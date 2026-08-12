@@ -71,6 +71,7 @@
     <module>templates</module>
     <module>ui-extension</module>
     <module>validation</module>
+    <module>user-profiles</module>
     <module>workflows</module>
   </modules>
 </project>
