@@ -16,8 +16,10 @@
  * limitations under the License.
  */
 
+import type { ReactElement } from "react";
+
 import { MenuList } from "@mui/material";
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render as renderBare, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 
 import { STORE_KEY as SLOTS_KEY, useAppBarBack } from "@iap/frontend-commons/appBarSlot";
@@ -26,6 +28,10 @@ import { jsonResponse, sessionInfo, stubFetch } from "@iap/frontend-commons/fetc
 import { SESSION_INFO_URL } from "@iap/frontend-commons/reLogin";
 import UserMenu, { STORE_KEY as USER_KEY } from "@iap/homepage/UserMenu";
 import { STORE_KEY, getActivePersona } from "@iap/ui-extension/personas";
+
+// The menu's identity entry is a router link, so every render needs a router around it. Wrapping
+// here rather than in each test keeps the tests about the menu instead of about its context.
+const render = (ui: ReactElement) => renderBare(<MemoryRouter>{ui}</MemoryRouter>);
 
 // Answers the two Sling endpoints the menu reads: the session info, with the username, and the
 // user's properties, with the full name
@@ -178,6 +184,29 @@ describe("UserMenu", () => {
     await waitFor(() => { expect(screen.queryByText("Sign out")).not.toBeInTheDocument(); });
   });
 
+  it("offers the identity itself as the way into the profile", async () => {
+    stubUserEndpoints("jdoe", { displayName: "Jane Doe" });
+
+    render(<UserMenu />);
+    fireEvent.click(await screen.findByRole("button", { name: "Account: jdoe" }));
+
+    // The name is what a person looks for when they want their own settings, so the name is what
+    // has to be clickable -- asserted through the link that wraps it rather than by its position
+    const identity = (await screen.findByText("jdoe")).closest("a");
+    expect(identity).toHaveAttribute("href", "/profile");
+    expect(identity).toHaveTextContent("Profile and settings");
+  });
+
+  it("closes the menu on the way to the profile", async () => {
+    stubUserEndpoints("jdoe", { displayName: "Jane Doe" });
+
+    render(<UserMenu />);
+    fireEvent.click(await screen.findByRole("button", { name: "Account: jdoe" }));
+    fireEvent.click(screen.getByText("Profile and settings"));
+
+    await waitFor(() => { expect(screen.queryByText("Sign out")).not.toBeInTheDocument(); });
+  });
+
   it("gives its lines, without the avatar, to the compact app bar's menu, and closes it once a persona is chosen",
     async () => {
       stubUserEndpoints("jdoe", { displayName: "Jane Doe" });
@@ -201,7 +230,7 @@ describe("UserMenu", () => {
       useAppBarBack();
       return null;
     }
-    render(<MemoryRouter><UserMenu /><BackPage /></MemoryRouter>);
+    render(<><UserMenu /><BackPage /></>);
 
     fireEvent.click(await screen.findByRole("button", { name: "Account: jdoe" }));
     fireEvent.click(await screen.findByRole("menuitem", { name: "Home" }));
