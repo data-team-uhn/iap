@@ -39,6 +39,7 @@ import { ActionsMenuContext } from "@iap/frontend-commons/components/ActionsMenu
 import { SESSION_INFO_URL } from "@iap/frontend-commons/reLogin";
 import { readJson } from "@iap/frontend-commons/requestFailure";
 import { TOUCH_TARGET } from "@iap/frontend-commons/touchTarget";
+import { initialsOf } from "@iap/frontend-commons/words";
 
 import PersonaSwitcher from "./PersonaSwitcher";
 
@@ -53,16 +54,6 @@ const fullNameOf = (user: Record<string, unknown>): string =>
   ((user.displayName as string | undefined) ?? "").trim()
   || [ user.firstname ?? user.givenName, user.lastname ?? user.familyName ]
     .filter(Boolean).join(" ").trim();
-
-// The first letters of a name's first and last words, in upper case. Empty for a blank name.
-const initialsOf = (name: string): string => {
-  const words = name.trim().split(/\s+/).filter(Boolean);
-  if (words.length === 0) {
-    return "";
-  }
-  const initials = words[0][0] + (words.length > 1 ? words[words.length - 1][0] : "");
-  return initials.toUpperCase();
-};
 
 interface AccountSectionProps {
   userName: string;

@@ -16,12 +16,23 @@
  * limitations under the License.
  */
 
-import { capitalize, countOf, listed, nounFor } from "@iap/frontend-commons/words";
+import { capitalize, countOf, initialsOf, listed, nounFor } from "@iap/frontend-commons/words";
 
 describe("capitalize", () => {
   it("puts the first letter in upper case, and leaves the rest and an empty word alone", () => {
     expect(capitalize("passage of text")).toBe("Passage of text");
     expect(capitalize("")).toBe("");
+  });
+});
+
+describe("initialsOf", () => {
+  it("takes the first letters of the first and last words, in upper case", () => {
+    expect(initialsOf("jane q. doe")).toBe("JD");
+    expect(initialsOf("  Jane  ")).toBe("J");
+  });
+
+  it("gives nothing for a blank name", () => {
+    expect(initialsOf("   ")).toBe("");
   });
 });
 
