@@ -37,6 +37,7 @@ import java.util.function.Function;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import io.uhndata.iap.documents.api.DocumentLimits;
 import io.uhndata.iap.errortracking.api.ErrorContext;
 import io.uhndata.iap.errortracking.api.ErrorLogger;
 
@@ -182,16 +183,21 @@ final class DaemonConnection
     /**
      * Builds the request handing the daemon a document to parse. It names no callback: the daemon POSTs outcomes to
      * the URL in its own configuration. A destination sent here would let anyone able to reach the daemon's
-     * unauthenticated port name one, and be handed the shared token with it.
+     * unauthenticated port name one, and be handed the shared token with it. The limits are sent so the daemon
+     * applies the configured ones, under its own.
      *
      * @param jobId the job the daemon's callback names
      * @param path the document to parse, as the daemon sees it
+     * @param limits the configured document limits
      * @return the request
      */
-    HttpRequest buildParseRequest(final String jobId, final String path)
+    HttpRequest buildParseRequest(final String jobId, final String path, final DocumentLimits limits)
     {
         return buildPostRequest("/parse?path=" + URLEncoder.encode(path, StandardCharsets.UTF_8) + "&job_id="
-            + URLEncoder.encode(jobId, StandardCharsets.UTF_8));
+            + URLEncoder.encode(jobId, StandardCharsets.UTF_8)
+            + "&max_bytes=" + limits.getMaxFileSize()
+            + "&max_pages=" + limits.getMaxPdfPages()
+            + "&max_expanded_bytes=" + limits.getMaxUnzippedSize());
     }
 
     /**

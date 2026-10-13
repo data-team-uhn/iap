@@ -36,12 +36,14 @@ import org.osgi.service.component.annotations.Reference;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import io.uhndata.iap.documents.api.DocumentLimits;
+
 /**
  * Dispatches a queued document parse to the Docling daemon, without waiting for the conversion itself. The daemon is
- * asked asynchronously — {@code POST /parse?path=&job_id=} — and answers "queued" right away, so no thread
- * sits on an open connection for the minutes a conversion takes; when the daemon finishes, it POSTs the outcome to
- * {@link ParseCallbackServlet}, which records it on the job node. This consumer only walks the node from
- * {@code queued} to {@code active}: the callback endpoint takes it from there.
+ * asked asynchronously — {@code POST /parse?path=&job_id=}, with the configured {@code DocumentLimits} — and
+ * answers "queued" right away, so no thread sits on an open connection for the minutes a conversion takes; when the
+ * daemon finishes, it POSTs the outcome to {@link ParseCallbackServlet}, which records it on the job node. This
+ * consumer only walks the node from {@code queued} to {@code active}: the callback endpoint takes it from there.
  *
  * <p>
  * Only a {@code queued} job is dispatched. Sling re-queues jobs it did not see finish, across a restart for instance,
@@ -102,6 +104,9 @@ public class ParseJobConsumer implements JobConsumer
 
     @Reference
     private DaemonCancellation cancellation;
+
+    @Reference
+    private DocumentLimits limits;
 
     /** Volatile, as is {@link #callbackConfigured}: job threads read it while a reconfiguration writes it. */
     private volatile DaemonConnection daemon;
@@ -204,7 +209,7 @@ public class ParseJobConsumer implements JobConsumer
     {
         final long startedAt = System.nanoTime();
         try {
-            final HttpResponse<String> response = send(this.daemon.buildParseRequest(jobId, path));
+            final HttpResponse<String> response = send(this.daemon.buildParseRequest(jobId, path, this.limits));
             final int status = response.statusCode();
             if ((status == 200 || status == 202) && DaemonAnswer.isAsyncAccept(jobId, response.body())) {
                 // The conversion itself is the daemon's; this only measures how long it took to take the work on,
