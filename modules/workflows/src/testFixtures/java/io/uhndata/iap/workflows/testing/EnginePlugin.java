@@ -21,6 +21,7 @@ import org.apache.sling.testing.mock.osgi.context.AbstractContextPlugin;
 import org.apache.sling.testing.mock.sling.context.SlingContextImpl;
 
 import io.uhndata.iap.conditions.internal.ConditionEvaluatorImpl;
+import io.uhndata.iap.conditions.internal.ConditionTypesImpl;
 import io.uhndata.iap.conditions.internal.LiteralOperandResolver;
 import io.uhndata.iap.conditions.internal.OwnPropertyOperandResolver;
 import io.uhndata.iap.conditions.internal.PropertyOperandResolver;
@@ -77,6 +78,7 @@ final class EnginePlugin extends AbstractContextPlugin<SlingContextImpl>
         context.registerInjectActivateService(OwnPropertyOperandResolver.class);
         context.registerInjectActivateService(TagsOperandResolver.class);
         context.registerInjectActivateService(VariableOperandResolver.class);
+        context.registerInjectActivateService(ConditionTypesImpl.class);
         context.registerInjectActivateService(ConditionEvaluatorImpl.class);
     }
 
