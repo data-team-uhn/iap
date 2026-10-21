@@ -49,6 +49,9 @@ public class DocumentRequirement extends Requirement
     @ValueMapValue
     private String[] acceptedFileTypes;
 
+    @ValueMapValue
+    private boolean generated;
+
     /**
      * Whether the submission is incomplete without this document. An optional document is still asked for.
      *
@@ -71,7 +74,19 @@ public class DocumentRequirement extends Requirement
     }
 
     /**
-     * A template of the document, offered to submitters.
+     * Whether the platform fills the document in from the submission, using {@link #getTemplate() the template},
+     * rather than the submitter providing it. A generated document cannot be uploaded.
+     *
+     * @return {@code true} if the document is generated
+     */
+    public boolean isGenerated()
+    {
+        return this.generated;
+    }
+
+    /**
+     * The template document: a blank one offered to submitters, or the {@code .docx} filled in when the document
+     * is {@link #isGenerated() generated}.
      *
      * @return the {@code nt:file} resource; {@code null} if there is no template
      */
