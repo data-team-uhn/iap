@@ -38,6 +38,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 
 import io.uhndata.iap.schemas.editing.internal.handlers.CreateSchemaVersionHandler;
+import io.uhndata.iap.schemas.editing.internal.handlers.SetTemplateHandler;
 import io.uhndata.iap.workflows.api.WorkflowException;
 import io.uhndata.iap.workflows.testing.InstalledWorkflows;
 import io.uhndata.iap.workflows.testing.ShippedWorkflows;
@@ -64,6 +65,8 @@ class SystemWorkflowDefinitionsTest
 
     private static final String PART = "sch/SchemaPart";
 
+    private static final String DOCUMENT = "sch/DocumentRequirement";
+
     private static final String OPTION = "sch/AnswerOption";
 
     private static final String UPDATE = "update";
@@ -75,11 +78,12 @@ class SystemWorkflowDefinitionsTest
     private static final List<String> PUBLISHED = List.of("active", RETIRED);
 
     private static final Set<String> BOUND_TYPES =
-        Set.of("sch/SchemasHomepage", SCHEMA, VERSION, PART, OPTION);
+        Set.of("sch/SchemasHomepage", SCHEMA, VERSION, PART, DOCUMENT, OPTION);
 
     private static final Set<String> HANDLERS = Set.of("createEntity", "callActivity", "addTag", "removeTag", "delete",
         "addLink", "copyContent", "updateContent", "createContent", "moveContent", "renameContent", "replaceContent",
-        "retireActiveVersions", CreateSchemaVersionHandler.HANDLER_NAME, "checkValid");
+        "retireActiveVersions", CreateSchemaVersionHandler.HANDLER_NAME, SetTemplateHandler.HANDLER_NAME,
+        "checkValid");
 
     private final SlingContext context = new SlingContextBuilder(ResourceResolverType.JCR_OAK)
         .plugin(WorkflowPlugins.ENGINE)
@@ -102,7 +106,7 @@ class SystemWorkflowDefinitionsTest
     @Test
     void everyDefinitionIsReachableAdministrativeAndPerformable()
     {
-        assertEquals(24, this.shipped.names().size());
+        assertEquals(26, this.shipped.names().size());
         for (final String name : this.shipped.names()) {
             assertTrue(BOUND_TYPES.contains(this.shipped.targetType(name)), name);
             assertEquals(List.of("iap-administrators"), this.shipped.performers(name), name);
@@ -221,6 +225,20 @@ class SystemWorkflowDefinitionsTest
             assertNull(answeringPart(PART, "rename", state));
         }
         assertNull(answeringPart(OPTION, "rename", DRAFT));
+    }
+
+    @Test
+    void documentTemplatesAreSetAndRemovedInDraftsOnly() throws WorkflowException, PersistenceException
+    {
+        // A template is part of what a version means, so a published one changes it only by a new version
+        assertEquals("setSchemaTemplate", answeringPart(DOCUMENT, "setTemplate", DRAFT));
+        assertEquals("removeSchemaTemplate", answeringPart(DOCUMENT, "removeTemplate", DRAFT));
+        for (final String state : PUBLISHED) {
+            assertNull(answeringPart(DOCUMENT, "setTemplate", state));
+            assertNull(answeringPart(DOCUMENT, "removeTemplate", state));
+        }
+        // Only a document requirement has a template
+        assertNull(answeringPart(PART, "setTemplate", DRAFT));
     }
 
     @Test
