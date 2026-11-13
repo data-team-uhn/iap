@@ -14,15 +14,17 @@ version. Once a version is published, only its wording can change.
 /Schemas                         sch:SchemasHomepage
 └── clinicalStudy                sch:Schema           title
     └── v1                       sch:SchemaVersion    version, description, workflow → wf:WorkflowVersion
-        ├── basics               sch:FormRequirement  label
+        ├── basics               sch:FormRequirement  label, documents, template
         │   ├── design           sch:Section          title
         │   │   └── arms         sch:Question         text, dataType, minAnswers, maxAnswers, …
         │   │       └── placebo  sch:AnswerOption     value, label
         │   └── cond:condition   (when this requirement applies)
-        ├── consent              sch:DocumentRequirement  required, acceptedFileTypes, template
+        ├── consent              sch:DocumentRequirement  required, skipParsing, acceptedFileTypes, template
         ├── protocol             sch:DocumentRequirement
         │   ├── funding          sch:SectionRequirement   label, required, headings, locationPrompt
         │   └── is_protocol      sch:Validation           label, prompt, confidenceThreshold, reference
+        ├── is_proposal          sch:ValidationRequirement      prompt, document, confidenceThreshold, template
+        ├── study_kind           sch:ClassificationRequirement  …, question → sch:Question (e.g. basics/kind)
         └── reb                  sch:ApprovalRequirement  approverGroup
             └── privacy          sch:Topic            text, description, assessmentPrompt, sources
 ```
@@ -58,6 +60,50 @@ list it.
 | `prompt` | What the model is asked to decide, and how to tell. |
 | `confidenceThreshold` | How sure the answer must be to count; `DEFAULT_CONFIDENCE_THRESHOLD` (0.7) when unset. |
 | `reference` | An optional `nt:file` of domain knowledge the model judges against, such as the typical structure of a protocol; `reference.md` for Markdown loaded as initial content. |
+
+### Decisions about an upload
+
+Two requirements ask a model about an uploaded document before anything else is read
+out of it. Both name the document requirement whose upload is read (`document`), what
+to ask (`prompt`), how sure the answer must be (`confidenceThreshold`, default 0.7), and
+optional reference text (a `template` or `template.md` child). They share the abstract
+`sch:DecisionRequirement`.
+
+| Type | Asks | The answer is saved as |
+|---|---|---|
+| `sch:ValidationRequirement` | Is the upload what the request needs, e.g. a research proposal? | a `sub:Validation` on the submission; the submitter never answers it |
+| `sch:ClassificationRequirement` | Which kind of request is it? | a suggestion on the answer to the question it references (`question`), which the submitter confirms |
+
+Each validation reads one document: the proposal has its own, the consent form its own,
+each with its own prompt and template. Once the uploads are parsed, the decisions are
+made one document at a time, in the order of the document requirements: the document's
+validation, then its classification. A sure `no` stops there. The document
+requirement's `label` goes into what the submitter is told, so it is written to fit
+"Unable to identify the <label>", "The <label> is missing, please upload it" and "The
+<label> could not be read, please try again", such as "research proposal".
+
+The classification's question is an ordinary question in a form requirement, so the form
+shows it like any other. A reference to a question of the same version still points at
+the right question when the version is copied.
+
+### What a model reads for a form
+
+A form requirement names the documents whose uploads a model reads to answer its
+questions (`documents`, the names of document requirements, in the order they are
+sent). It may carry reference text the model is shown with the questions, such as where
+a protocol usually states its sample size (a `template` or `template.md` child, as the
+decisions have). A form that names no documents is not read: its questions are left to
+the submitter.
+
+| Form | `documents` | What the model reads |
+|---|---|---|
+| Study details | `["proposal"]` | the proposal |
+| Clinical trial | `["proposal", "consent"]` | both, joined, each under its own heading |
+| Category | none | nothing: the classification fills its question |
+
+Only the questions with an `extractionPrompt` are asked, and only while the form
+applies, so a form whose condition reads the confirmed category is read only for that
+category. See [extraction.md](extraction.md).
 
 ### Questions
 
@@ -225,10 +271,11 @@ with values of its type: the answer to a question of the version, the submission
 or one of the submission's properties. It names a question by its `jcr:uuid`. A question
 taking its options from elsewhere (`optionsFrom`) offers the options
 `Question.getOfferedOptions` gives, read once for the version from
-`<question>.offeredOptions.json` (`OfferedOptionsServlet`). The submitter's form and the
-save check that a value is one the question offers use the same list, so a condition
-compares with values an answer can really hold. For a catalogue such as `/Categories`,
-that is its live leaves; for a plain folder, its labeled leaves.
+`<question>.offeredOptions.json` (`OfferedOptionsServlet`). The submitter's form, the
+save check that a value is one the question offers, and a model reading the documents
+all use the same list, so a condition compares with values an answer can really hold.
+For a catalogue such as `/Categories`, that is its live leaves; for a plain folder, its
+labeled leaves.
 
 A question either lists its options or takes them from elsewhere, as `optionsFrom`, but
 not both. `createSchemaPart` adds no option to a question with an `optionsFrom`: its
@@ -263,13 +310,14 @@ the update workflow that would run, so no editor keeps a list of its own. A vers
 A draft is **published** only when nothing in it would break once it is frozen: answer
 counts and value bounds that are not reversed, patterns that compile, option values that
 are present and unique, no question that both lists options and takes them from
-elsewhere, and conditions that use known comparators and aggregators on questions of
-this same version. Every problem is reported at once. Each rule is a `ValidityCheck`
-service (`io.uhndata.iap.validation.spi`) that applies to schema versions, and publishing
-runs every one that applies, so a module that adds parts to a schema can add the checks
-they need. Activating a version retires the one that was active, in the same run, so one
-version at a time takes new submissions. Those already filed against the retired one
-carry on.
+elsewhere, conditions that use known comparators and aggregators on questions and
+validations of this same version, and validations, classifications and forms that read
+only documents this version asks for and parses. Every problem is reported at once. Each
+rule is a `ValidityCheck` service (`io.uhndata.iap.validation.spi`) that applies to
+schema versions, and publishing runs every one that applies, so a module that adds parts
+to a schema can add the checks they need. Activating a version retires the one that was
+active, in the same run, so one version at a time takes new submissions. Those already
+filed against the retired one carry on.
 
 **Discarding** goes through the deletion service, into the archive: anything something
 else refers to, such as a version that submissions or a category point at, is refused,
