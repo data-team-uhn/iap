@@ -47,7 +47,7 @@ export interface CategoryNode {
   // Whether the category carries the retirement itself, rather than through an ancestor. Only that
   // category can have it lifted.
   retiredHere: boolean;
-  // The schema version bound to this category, if any.
+  // The schema version bound to this category, if any. Only a top-level one is used.
   schemaVersion?: SchemaVersionRef;
   // The workflow events the current user may send it, as the `events` selector lists them. Read
   // through `offers`.
