@@ -26,5 +26,11 @@
     "label": "Action label",
     "description": "What completing this task is called on the button that does it, e.g. \"Send for review\" for a task named \"Describe the study\". If none is given, the task's name stands for it.",
     "xmlLocation": "attribute"
+  },
+  "requirement": {
+    "jcr:primaryType": "wf:Parameter",
+    "label": "Requirement",
+    "description": "The name of the requirement this task is about, among those the submission's schema version asks, e.g. \"proposal\". The form then offers the task beside that requirement.",
+    "xmlLocation": "attribute"
   }
 }
