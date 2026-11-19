@@ -727,6 +727,8 @@ class DecisionJobConsumerTest
     void endsTheReadingAtOnceWhenTheValidationDoesNotApplyYet() throws Exception
     {
         final ConditionEvaluator conditions = Mockito.mock(ConditionEvaluator.class);
+        Mockito.when(conditions.applies(Mockito.any(), Mockito.any()))
+            .thenAnswer(call -> !(call.getArgument(0) instanceof ValidationRequirement));
         this.context.registerService(ConditionEvaluator.class, conditions);
 
         assertEquals(JobResult.OK, this.consumer.process(this.job));

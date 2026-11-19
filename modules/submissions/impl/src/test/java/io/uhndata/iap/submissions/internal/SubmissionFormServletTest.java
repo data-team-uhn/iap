@@ -148,6 +148,8 @@ class SubmissionFormServletTest
 
     private static final String DOCTORS_NOTE = "doctorsNote";
 
+    private static final String IS_NOTE = "is_note";
+
     private static final String REQUIREMENTS = "requirements";
 
     private static final String PROVENANCE = "provenance";
@@ -178,6 +180,8 @@ class SubmissionFormServletTest
         this.evaluator = Mockito.mock(ConditionEvaluator.class);
         Mockito.when(this.evaluator.applies(Mockito.any(), Mockito.any()))
             .thenAnswer(call -> !this.hidden.contains(((Content) call.getArgument(0)).getName()));
+        // The submission asks the same service, for what it reads
+        this.context.registerService(ConditionEvaluator.class, this.evaluator);
         this.servlet = new SubmissionFormServlet(this.evaluator);
         // The shipped describers, so these tests pin the whole document a reader is served
         this.servlet.setDescribers(builtinDescribers());
@@ -813,14 +817,39 @@ class SubmissionFormServletTest
     @Test
     void saysAValidationReadsTheDocumentsWithoutShowingIt() throws IOException
     {
-        this.context.create().resource(VERSION_PATH + "/isNote", Map.of(
-            TYPE, ValidationRequirement.RESOURCE_TYPE, SUPER_TYPE, REQUIREMENT, LABEL, "Is it a note?",
-            "prompt", "Is this a doctor's note?", "document", DOCTORS_NOTE));
+        createNoteValidation(DOCTORS_NOTE);
 
         final JsonObject form = form(REQUESTER);
 
         assertTrue(form.getBoolean("readsDocuments"));
-        assertFalse(names(form.getJsonArray(REQUIREMENTS)).contains("isNote"));
+        assertFalse(names(form.getJsonArray(REQUIREMENTS)).contains(IS_NOTE));
+    }
+
+    @Test
+    void saysAValidationNamingNoDocumentReadsNothing() throws IOException
+    {
+        createNoteValidation(null);
+
+        assertFalse(form(REQUESTER).getBoolean("readsDocuments"));
+    }
+
+    @Test
+    void saysADocumentIsReadWhileWhatReadsItIsHidden() throws IOException
+    {
+        modify(VERSION_PATH + "/" + DETAILS, "documents", new String[] {DOCTORS_NOTE});
+        this.hidden.add(DETAILS);
+
+        assertTrue(form(REQUESTER).getBoolean("readsDocuments"));
+    }
+
+    @Test
+    void saysNothingIsReadWhenTheDocumentDoesNotApply() throws IOException
+    {
+        modify(VERSION_PATH + "/" + DETAILS, "documents", new String[] {DOCTORS_NOTE});
+        createNoteValidation(DOCTORS_NOTE);
+        this.hidden.add(DOCTORS_NOTE);
+
+        assertFalse(form(REQUESTER).getBoolean("readsDocuments"));
     }
 
     @Test
@@ -1191,6 +1220,16 @@ class SubmissionFormServletTest
         } catch (final RepositoryException | PersistenceException e) {
             throw new IllegalStateException(e);
         }
+    }
+
+    private void createNoteValidation(final String document)
+    {
+        final Map<String, Object> properties = new HashMap<>(Map.of(TYPE, ValidationRequirement.RESOURCE_TYPE,
+            SUPER_TYPE, REQUIREMENT, LABEL, "Is it a note?", "prompt", "Is this a doctor's note?"));
+        if (document != null) {
+            properties.put("document", document);
+        }
+        this.context.create().resource(VERSION_PATH + "/" + IS_NOTE, properties);
     }
 
     private void modify(final String path, final String property, final Object value)

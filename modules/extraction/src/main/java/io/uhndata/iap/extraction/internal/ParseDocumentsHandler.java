@@ -44,9 +44,9 @@ import io.uhndata.iap.workflows.spi.WorkflowTaskContext;
 /**
  * The service task that sends a submission's uploads to be parsed. Each latest upload that still needs a parse is
  * copied to the shared volume and queued, and the submission is marked as being read. Every upload is parsed unless
- * its requirement skips parsing, and none is when nothing in the schema reads the documents
- * ({@link DecisionChain#getReadDocumentNames}). The {@code retryParse} workflow runs it. The checks and the answers come later,
- * through the {@code documentParsed} system workflow and the jobs it starts.
+ * its requirement skips parsing, and none is when nothing reads a document that applies
+ * ({@link Submission#getReadDocumentNames}). The {@code retryParse} workflow runs it. The checks and the answers come
+ * later, through the {@code documentParsed} system workflow and the jobs it starts.
  *
  * @version $Id$
  * @since 0.1.0
@@ -74,9 +74,6 @@ public class ParseDocumentsHandler implements ServiceTaskHandler
     @Reference
     private ReadingRequests requests;
 
-    @Reference
-    private DecisionChain chain;
-
     @Override
     public String getName()
     {
@@ -91,7 +88,7 @@ public class ParseDocumentsHandler implements ServiceTaskHandler
         SubmitterAccess.checkMayChange(submission, context.getActor());
         // Parsing again would start a reading a rejected request must not have
         this.requests.checkNotRejected(submission);
-        if (this.chain.getReadDocumentNames(submission).isEmpty()) {
+        if (submission.getReadDocumentNames().isEmpty()) {
             // A reading started now could only fail with "nothing is set up"
             LOGGER.info("Nothing reads the documents of {}, so none is parsed", target.getPath());
             return;

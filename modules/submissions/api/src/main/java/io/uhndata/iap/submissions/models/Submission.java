@@ -22,6 +22,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -36,6 +37,7 @@ import org.jetbrains.annotations.Nullable;
 import io.uhndata.iap.conditions.api.ConditionEvaluator;
 import io.uhndata.iap.conditions.models.Conditionable;
 import io.uhndata.iap.entities.models.Entity;
+import io.uhndata.iap.schemas.models.DocumentRequirement;
 import io.uhndata.iap.schemas.models.FormItem;
 import io.uhndata.iap.schemas.models.FormRequirement;
 import io.uhndata.iap.schemas.models.Question;
@@ -313,6 +315,27 @@ public class Submission extends Entity
     public boolean isApplicable(@NotNull final Conditionable item)
     {
         return this.conditionEvaluator == null || this.conditionEvaluator.applies(item, this);
+    }
+
+    /**
+     * Returns the documents a model reads for this submission: those something reads, whatever the reader's own
+     * condition, and whose document requirement applies. A reader may apply only once the submitter answers, and its
+     * document must be parsed by then. A document that does not apply is never read.
+     *
+     * @return the names of the document requirements read, in schema order; empty when nothing reads the uploads
+     * @since 0.1.0
+     */
+    @NotNull
+    public List<String> getReadDocumentNames()
+    {
+        final SchemaVersion version = this.getSchemaVersion();
+        final Set<String> read = version.getRequirements().stream()
+            .flatMap(requirement -> requirement.getReadDocumentNames().stream())
+            .collect(Collectors.toSet());
+        return version.getDocumentRequirements().stream()
+            .filter(document -> read.contains(document.getName()) && this.isApplicable(document))
+            .map(DocumentRequirement::getName)
+            .collect(Collectors.toList());
     }
 
     /**

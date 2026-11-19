@@ -536,6 +536,59 @@ class SubmissionTest
     }
 
     @Test
+    void readsADocumentWhateverTheConditionOfWhatReadsIt()
+        throws RepositoryException
+    {
+        this.registerConditionEvaluator();
+        this.createSchemaVersionWithRequirements();
+        this.context.resourceResolver().getResource("/Schemas/schema/1.0/form").adaptTo(ModifiableValueMap.class)
+            .put("documents", new String[] {"consent"});
+        this.context.create().resource("/Schemas/schema/1.0/form/cond:condition", Map.of(
+            SLING_RESOURCE_TYPE, SingleCondition.RESOURCE_TYPE, "comparator", "equals"));
+
+        assertEquals(List.of("consent"), this.createBareSubmission().getReadDocumentNames());
+    }
+
+    @Test
+    void readsADocumentAValidationChecks()
+        throws RepositoryException
+    {
+        this.registerConditionEvaluator();
+        this.createSchemaVersionWithRequirements();
+        this.context.create().resource("/Schemas/schema/1.0/is_consent", Map.of(
+            SLING_RESOURCE_TYPE, ValidationRequirement.RESOURCE_TYPE, SLING_RESOURCE_SUPER_TYPE,
+            Requirement.RESOURCE_TYPE, "document", "consent"));
+
+        assertEquals(List.of("consent"), this.createBareSubmission().getReadDocumentNames());
+    }
+
+    @Test
+    void readsNoDocumentThatDoesNotApply()
+        throws RepositoryException
+    {
+        this.registerConditionEvaluator();
+        this.createSchemaVersionWithRequirements();
+        this.context.resourceResolver().getResource("/Schemas/schema/1.0/form").adaptTo(ModifiableValueMap.class)
+            .put("documents", new String[] {"consent"});
+        this.context.create().resource("/Schemas/schema/1.0/consent/cond:condition", Map.of(
+            SLING_RESOURCE_TYPE, SingleCondition.RESOURCE_TYPE, "comparator", "equals"));
+
+        assertEquals(List.of(), this.createBareSubmission().getReadDocumentNames());
+    }
+
+    @Test
+    void readsNothingWhenNothingNamesADocument()
+        throws RepositoryException
+    {
+        this.createSchemaVersionWithRequirements();
+        this.context.create().resource("/Schemas/schema/1.0/is_consent", Map.of(
+            SLING_RESOURCE_TYPE, ValidationRequirement.RESOURCE_TYPE, SLING_RESOURCE_SUPER_TYPE,
+            Requirement.RESOURCE_TYPE));
+
+        assertEquals(List.of(), this.createBareSubmission().getReadDocumentNames());
+    }
+
+    @Test
     void asksOneRequirementByName()
         throws RepositoryException
     {

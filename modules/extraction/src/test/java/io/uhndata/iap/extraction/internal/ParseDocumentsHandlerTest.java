@@ -34,6 +34,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mockito;
 
 import io.uhndata.iap.conditions.api.ConditionEvaluator;
+import io.uhndata.iap.content.models.Content;
 import io.uhndata.iap.documents.api.ParseService;
 import io.uhndata.iap.errortracking.api.ErrorLogger;
 import io.uhndata.iap.errortracking.api.ErrorLoggerService;
@@ -80,7 +81,6 @@ class ParseDocumentsHandlerTest
         final DecisionChain chain = new DecisionChain();
         TestComponents.inject(this.handler, "requests",
             TestComponents.createRequests(Mockito.mock(JobManager.class), chain));
-        TestComponents.inject(this.handler, "chain", chain);
         this.tree.createDocumentRequirement("proposal");
         this.tree.setFormDocuments(SubmissionTree.FORM_PATH, "proposal");
         Mockito.when(this.parseService.stage(Mockito.eq("proposal.pdf"), Mockito.any())).thenReturn(STAGED);
@@ -153,12 +153,25 @@ class ParseDocumentsHandlerTest
     {
         this.tree.setFormDocuments(SubmissionTree.FORM_PATH);
         this.tree.createValidationRequirement("is_proposal", "proposal", "Is it a proposal?");
-        this.context.registerService(ConditionEvaluator.class, Mockito.mock(ConditionEvaluator.class));
+        hide("is_proposal");
         final Resource file = this.tree.createUnparsedFile();
 
         this.handler.execute(createTask(this.submission));
 
         Mockito.verify(this.parseService).queue(STAGED, file.getPath());
+    }
+
+    // The route without a protocol reads nothing, though a check still names the protocol
+    @Test
+    void parsesNothingWhenTheDocumentDoesNotApply() throws Exception
+    {
+        this.tree.createValidationRequirement("is_proposal", "proposal", "Is it a proposal?");
+        hide("proposal");
+        this.tree.createUnparsedFile();
+
+        this.handler.execute(createTask(this.submission));
+
+        Mockito.verifyNoInteractions(this.parseService);
     }
 
     @Test
@@ -315,5 +328,13 @@ class ParseDocumentsHandlerTest
         this.tree.createUnparsedFile();
         assertThrows(PersistenceException.class, () -> this.handler.execute(
             createTask(SubmissionTree.wrapResolverReadOnly(this.submission))));
+    }
+
+    private void hide(final String name)
+    {
+        final ConditionEvaluator conditions = Mockito.mock(ConditionEvaluator.class);
+        Mockito.when(conditions.applies(Mockito.any(), Mockito.any()))
+            .thenAnswer(call -> !name.equals(call.<Content>getArgument(0).getName()));
+        this.context.registerService(ConditionEvaluator.class, conditions);
     }
 }

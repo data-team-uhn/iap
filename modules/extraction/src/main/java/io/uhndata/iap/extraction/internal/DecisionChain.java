@@ -21,15 +21,12 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
-import java.util.stream.Collectors;
-import java.util.stream.Stream;
 
 import org.osgi.service.component.annotations.Component;
 
 import io.uhndata.iap.schemas.models.ClassificationRequirement;
 import io.uhndata.iap.schemas.models.DecisionRequirement;
 import io.uhndata.iap.schemas.models.DocumentRequirement;
-import io.uhndata.iap.schemas.models.Requirement;
 import io.uhndata.iap.schemas.models.ValidationRequirement;
 import io.uhndata.iap.submissions.models.File;
 import io.uhndata.iap.submissions.models.Submission;
@@ -64,7 +61,7 @@ public class DecisionChain
      */
     String findReasonNotToStart(final Submission submission)
     {
-        final List<String> read = getReadDocumentNames(submission);
+        final List<String> read = submission.getReadDocumentNames();
         if (read.isEmpty()) {
             return ReadingJobs.NOT_SET_UP_MESSAGE;
         }
@@ -98,25 +95,6 @@ public class DecisionChain
         final File file = SubmissionFiles.findCurrentFile(submission, name);
         return file != null && ParsePropertyNames.STATUS_FAILED.equals(file.getParseStatus())
             ? SubmissionFiles.findReasonUnreadable(submission, name) : null;
-    }
-
-    /**
-     * The documents something reads: a check or a form, whatever its condition. A condition may hold only once the
-     * submitter answers, or once the category is confirmed, and the upload must be parsed by then.
-     *
-     * @param submission the submission
-     * @return the names of the document requirements read, in schema order; empty when nothing reads the uploads
-     */
-    List<String> getReadDocumentNames(final Submission submission)
-    {
-        final Set<String> read = Stream.<Requirement>concat(getEveryDecision(submission).stream(),
-            submission.getSchemaVersion().getFormRequirements().stream())
-            .flatMap(requirement -> requirement.getReadDocumentNames().stream())
-            .collect(Collectors.toSet());
-        return submission.getSchemaVersion().getDocumentRequirements().stream()
-            .map(DocumentRequirement::getName)
-            .filter(read::contains)
-            .collect(Collectors.toList());
     }
 
     /**

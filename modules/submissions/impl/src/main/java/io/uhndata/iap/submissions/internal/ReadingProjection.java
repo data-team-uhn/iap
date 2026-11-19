@@ -22,9 +22,6 @@ import java.util.Optional;
 import jakarta.json.Json;
 import jakarta.json.JsonObjectBuilder;
 
-import io.uhndata.iap.schemas.models.DecisionRequirement;
-import io.uhndata.iap.schemas.models.FormRequirement;
-import io.uhndata.iap.schemas.models.SchemaVersion;
 import io.uhndata.iap.schemas.models.ValidationRequirement;
 import io.uhndata.iap.submissions.models.Submission;
 import io.uhndata.iap.submissions.models.Validation;
@@ -51,16 +48,14 @@ final class ReadingProjection
     }
 
     /**
-     * Whether a model reads the uploads: the schema version checks them with a validation or a classification, or
-     * has a form that names the documents it is read from.
+     * Whether a model reads the uploads of a submission: something reads a document that applies to it.
      *
-     * @param version the schema version
+     * @param submission the submission
      * @return {@code true} when uploads are read for answers
      */
-    static boolean isReadingDocuments(final SchemaVersion version)
+    static boolean isReadingDocuments(final Submission submission)
     {
-        return version.getRequirements().stream().anyMatch(requirement -> requirement instanceof DecisionRequirement
-            || requirement instanceof final FormRequirement form && !form.getReadDocumentNames().isEmpty());
+        return !submission.getReadDocumentNames().isEmpty();
     }
 
     /**
