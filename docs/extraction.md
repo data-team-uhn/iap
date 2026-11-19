@@ -20,7 +20,7 @@ says which class does the work, who calls it, and what it checks.
 ## The whole path
 
 ```
- submitter asks for a parse (retryParse; no upload step starts one yet)
+ an intake's parse step, or the submitter's retryParse
         |
         v
  parseDocuments ------ stage the file on the shared volume, queue a parse job
@@ -99,8 +99,8 @@ that runs as the `iap-extraction` user and commits on its own.
 ## Step 1: sending a document to be parsed
 
 **Class:** `ParseDocumentsHandler`. **Handler name:** `parseDocuments`. **Called by:**
-the `retryParse` system workflow. No upload step calls it yet: `attachDocument` only
-stores the file.
+the `retryParse` system workflow, and an intake workflow that parses as a step, such as
+the research proposal demo's `parseProposal`. `attachDocument` only stores the file.
 
 What it does, in order:
 
@@ -110,18 +110,22 @@ What it does, in order:
 2. Refuses (409) a request a validation rejected, with the validation's message
    (`ReadingRequests.checkNotRejected`). The intake ended there, and a parse would start
    a reading it must not have.
-3. Stops, parsing nothing, when nothing in the schema reads the documents: no
-   validation, classification or form names one (`DecisionChain.getReadDocumentNames`).
-   A check or a form counts whatever its condition, since the condition may hold only
-   once the submitter answers, and the upload must be parsed by then. A reading started
-   then could only fail with "Nothing is set up to read this request's documents".
-4. Takes the latest upload of each document (`SubmissionFiles.getFilesToParse`). A
+3. Stops, parsing nothing, when nothing reads a document that applies: no validation,
+   classification or form names a document whose own condition holds
+   (`Submission.getReadDocumentNames`). A reader counts whatever its own condition, since
+   it may apply only once the submitter answers, and the upload must be parsed by then.
+   A document that does not apply is never read, so a route that does not use it parses
+   nothing. A reading started then could only fail with "Nothing is set up to read this
+   request's documents".
+4. Refuses (409) when no document has an upload: "No document to read has been
+   uploaded". A workflow step would otherwise wait for a reading that never starts.
+5. Takes the latest upload of each document (`SubmissionFiles.getFilesToParse`). A
    document whose requirement sets `skipParsing` is left out, so its uploads are never
    parsed and no reading uses them. An upload is sent when its `parseStatus` is empty
    (never sent) or `failed`. One that is `queued` or `completed` is left alone. An
    upload with no content is skipped, and the problem "An uploaded file holds no content
    to parse" is recorded.
-5. For each upload it sends:
+6. For each upload it sends:
    - `ParseService.stage` copies the bytes into a new folder on the shared volume,
      `/shared-docs/<uuid>/<name>`. The name is `fileName` on the `sub:File`, or the
      document's `title` when that is missing (the upload handler keeps the uploaded name
@@ -134,11 +138,15 @@ What it does, in order:
    - If queueing fails, the staged folder is deleted at once, because usually no job
      node names it and no sweep would find it. If staging itself fails partway, the
      half-written folder stays on the volume.
-6. If it sent at least one upload, the submission gets `extractionStatus=running` and
+7. If it sent at least one upload, the submission gets `extractionStatus=running` and
    loses `extractionMessage`. The claim
    (`extractionReadingClaimedBy`) is removed too, since a
    new document means a new reading, and `extractionReadingId` gets a new id
    (`ReadingRequests.startReading`).
+8. If it sent none, no parse will end and start the checks. So when every upload is
+   parsed, no reading runs, and a check is still to be made, it queues the checks
+   itself. This is how an intake that comes back to its parse step reaches a check it
+   has not made.
 
 Staging and queueing happen inside the walk, before it commits. `queue` commits the job
 node in a session of its own, so the Sling job can see it. This means an outcome can
@@ -300,7 +308,7 @@ The checks, in order:
 | The job was queued for the reading going on now: its `readingId` is the submission's `extractionReadingId` | The job is dropped, without giving anything up. It waited in the queue while a later reading started, such as the one Next starts once the checks are done, and that reading is not its own. |
 | The submission is still `running` (`ExtractionStatus.isRunning`). A parse of a document already checked sets `running` again, and only a job ends it, even with nothing left to read. | The job is dropped, before it claims and without giving up: another job of the same submission, or a Stop, already ended the reading. |
 | The job's session can read the submission's schema version | `extractionStatus=failed`, "The document could not be read", and a problem is logged for an administrator. Throwing instead would end the job with `running` left behind. |
-| What this kind of job needs (`ReadingJob.findReasonNotToStart`). The decision job: a validation, classification or form, applying or not, that names one of the schema's documents (when no check applies yet, nothing is checked, and the job only ends the reading); every document still to be checked that is required (and whose condition holds) uploaded and parsed; no document a check or a form reads with a failed parse, even one already checked; and at least one of the documents a check or a form reads uploaded. The main extraction job: every document a form with open questions names that is required (and whose condition holds) uploaded and parsed. | `extractionStatus=failed` with the reason: "Nothing is set up to read this request's documents", "The <document label> is missing, please upload it", "The <document label> could not be read, please try again", "The <document label> is not set up to be read", or "No document to read has been uploaded". Reading anyway would find nothing to do and leave `running` forever. |
+| What this kind of job needs (`ReadingJob.findReasonNotToStart`). The decision job: a validation, classification or form, applying or not, that names one of the schema's documents whose own condition holds (when no check applies yet, nothing is checked, and the job only ends the reading); every document still to be checked that is required (and whose condition holds) uploaded and parsed; no document a check or a form reads with a failed parse, even one already checked; and at least one of the documents a check or a form reads uploaded. The main extraction job: every document a form with open questions names that is required (and whose condition holds) uploaded and parsed. | `extractionStatus=failed` with the reason: "Nothing is set up to read this request's documents", "The <document label> is missing, please upload it", "The <document label> could not be read, please try again", "The <document label> is not set up to be read", or "No document to read has been uploaded". Reading anyway would find nothing to do and leave `running` forever. |
 | The engine takes `readingStarted` (job id and reading id in the payload): the reading id is checked again in the step's own transaction, then `claimReading` writes the job's Sling job id in `extractionReadingClaimedBy`, and the walk commits. A claim that already holds this job's own id counts as its own: after a restart, Sling runs an unfinished job again with the same id. | A claim held by another id means another job has the reading: the step throws, and this job is dropped. Two jobs that race write different ids, so the engine refuses the second commit the same way. Any other refusal gives up the reading. |
 
 Then the job reads (see "Checking the uploads" and "The main extraction"). If that
@@ -386,8 +394,10 @@ name, such as `is_proposal`, and `iap-extraction` is among its performers
 person's task of the same name in another workflow. The intake's gateway reads the
 verdict through the `validation` operand and goes on, or ends. The intake waits at a
 task because the engine cannot yet wake a workflow with a named event (see "Waiting for
-the engine"). If no such task is open, or completing it fails, the error is recorded for
-an administrator, and a reading still `running` is given up: nothing else would end it.
+the engine"). The job looks for that task before it asks the model. If none is open,
+the model is not asked, since no intake would take the verdict. If none is open, or
+completing it fails, the error is recorded for an administrator, and a reading still
+`running` is given up: nothing else would end it.
 The intake does not wait for the categorisation: it acts on the category only once the
 submitter confirms it.
 
@@ -1132,7 +1142,7 @@ confirm what the model picked.
 
 | Class | Kind | Called by | Calls |
 | --- | --- | --- | --- |
-| `ParseDocumentsHandler` | handler `parseDocuments` | `retryParse` | `ReadingRequests.checkNotRejected`, `DecisionChain.getReadDocumentNames`, `ReadingRequests.startReading`, `ParseService.stage`, `.queue`, `.discardStaging` |
+| `ParseDocumentsHandler` | handler `parseDocuments` | `retryParse`, an intake's parse step | `ReadingRequests.checkNotRejected`, `Submission.getReadDocumentNames`, `ReadingRequests.startReading`, `ParseService.stage`, `.queue`, `.discardStaging`, `DecisionChain.getPendingDecisions`, `ReadingRequests.queue` |
 | `ParseCompletionHandler` | `ParseOutcomeHandler` | `ParseOutcomeDispatcher` | engine (`documentParsed`), `ParseResultIngester.discardStaging` |
 | `IngestParseHandler` | handler `ingestParse` | `documentParsed` | `ParseResultIngester.ingest` |
 | `ParseResultIngester` | component | the two above | `ParseService.isStagedPath`, `.discardStaging` |
@@ -1223,7 +1233,6 @@ a public dataset from ClinicalTrials.gov and run it:
 
 | Gap | Effect |
 | --- | --- |
-| Nothing runs `parseDocuments` when the submitter clicks Next after uploading | No upload is parsed on its own. Only `retryParse` sends one. |
 | The submission page only knows that a reading is running; the view that shows `extractionMessage` and where answers came from is not merged | Nobody sees why a reading failed, or which answers a model suggested |
 | No workflow on this branch places `checkValid` and `recordSuggestionDistances` after its send task | A request can be sent while a document is read, and no answer is measured against its suggestion until a submission workflow places both |
 | No intake workflow on this branch waits for the validations | A schema whose workflow has no task for the decision job to complete gets its reading given up after the first verdict (see "Validating") |
@@ -1341,7 +1350,7 @@ content in `src/main/resources/SLING-INF/content/`, prompts in
 | `SystemWorkflows/runMainExtraction` (`.json`, `bpmn.xml`) | The submitter's Next: queues the main extraction (`queueMainExtraction`). Performer: `@creator`. |
 | `SystemWorkflows/extracted` (`.json`, `bpmn.xml`) | Saves the answers and ends the reading (`endReading`). Performer: `iap-extraction` only. |
 | `SystemWorkflows/readAgain` (`.json`, `bpmn.xml`) | Queues the reading again for the submitter |
-| `SystemWorkflows/retryParse` (`.json`, `bpmn.xml`) | Sends again the uploads whose parse failed, and any never sent. Today the only workflow that runs `parseDocuments`. |
+| `SystemWorkflows/retryParse` (`.json`, `bpmn.xml`) | Sends again the uploads whose parse failed, and any never sent. |
 | `SystemWorkflows/stopProcessing` (`.json`, `bpmn.xml`) | Stops a parse or a reading that is still in progress |
 | `SystemWorkflows/reviewExtraction` (`.json`, `bpmn.xml`) | Records that the quotes behind a suggestion do not support it |
 

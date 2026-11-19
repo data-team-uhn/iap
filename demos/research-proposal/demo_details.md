@@ -184,24 +184,35 @@ The servlet then redirects the browser to that created path.
 The *New submission* dialog lists the top categories (`/Categories/Proposal`, `/Categories/PFQ`). Each
 names the schema version its submissions answer, and that path is what the dialog POSTs.
 
-`researchProposal` is a **user** workflow (it has an instance). It opens with the intake:
+`researchProposal` is a **user** workflow (it has an instance). It opens by asking for the route:
 
 ```
 demos/research-proposal/src/main/resources/SLING-INF/content/Workflows/researchProposal.json
-    "created"     → "is_proposal" // user task, performer iap-extraction: wait for the check
-    "is_proposal" → "isProposal"  // gateway on the validation operand
-    "isProposal"    → "notAProposal"  // validation is_proposal equals no: the request ends
-                    → "complete"      // default: user task, @creator, send for review
-    "complete"      → "review"
+    "created"        → "chooseRoute"    // user task, @creator: is there a protocol?
+    "hasProtocol"    → "uploadProposal" // answer protocol/hasProtocol equals true
+                     → "fillQuestionnaire" // equals false; no answer goes back to chooseRoute
+    "uploadProposal" → "parseProposal"  // parseDocuments
+    "parseProposal"  → "isChecked"      // checked on an earlier visit: on to isProposal
+                     → "is_proposal"    // user task, performer iap-extraction: wait for the check
+    "is_proposal"    → "isProposal"     // gateway on the validation operand
+    "isProposal"     → "notAProtocol"   // validation is_proposal equals no: questionnaire or close
+                     → "sendWithProtocol" // default: user task, @creator, send for review
+    "fillQuestionnaire" → "sendWithoutProtocol" // user task, then send for review
+    "canSendWithoutProtocol" → "writeProposal" // generateDocument, once nothing is missing
+    both "send" tasks   → "markSubmitted" → "review"
+    every route task    ⇢ "hasProtocol" // message boundary event changeRoute, @creator
 ```
 
-`InstanceRunner.start` walks from `created` and **stops at `is_proposal`**. Only the extraction
-job can complete that task: its performer is the `iap-extraction` service user. It waits at a task
-because the engine cannot yet deliver a message to a catching event.
+`InstanceRunner.start` walks from `created` and **stops at `chooseRoute`**. Once the route is yes and
+the upload is in, it **stops at `is_proposal`**. Only the extraction job can complete that task: its
+performer is the `iap-extraction` service user. When the submitter changes the answer, the editor
+sends `changeRoute` to the open task. A message boundary event on every route task, `is_proposal`
+too, cancels it and goes back to `hasProtocol`. `isChecked` skips the wait at `is_proposal` when it
+already has a verdict, after the upload is parsed.
 
 ---
 
-## 3. Step one: upload, then Next sends the documents
+## 3. Step one: upload, then Next parses the documents
 
 The editor shows a request whose documents are read in three steps (`IntakeSteps`, `intake.ts`). The
 first shows only the documents. **Next** waits until each required one is uploaded, saying "Please
@@ -223,7 +234,8 @@ The `attachDocument` system workflow stores the document version (`AttachDocumen
 anyone but the creator, a submission that is not a draft, a wrong type or a file too big), creates
 its parts and marks completeness. It parses nothing.
 
-**Next** — `sendDocuments` fires `retryParse`, whose one step is `parseDocuments`:
+**Next** completes `uploadProposal`, and the workflow's `parseProposal` step runs `parseDocuments`.
+*Try again* after a failed parse fires `retryParse`, whose one step is the same handler:
 
 ```java
 // modules/extraction/src/main/java/io/uhndata/iap/extraction/internal/ParseDocumentsHandler.java (trimmed)
@@ -323,9 +335,9 @@ fires `validated`. Its `recordValidation` step saves the run under the submissio
 
 | Verdict | `recordValidation` | The intake's gateway |
 | --- | --- | --- |
-| `no` (sure) | `done`, blocked, "Unable to identify the research proposal"; claim released | `notAProposal`: the request ends |
-| `yes` | the reading goes on | `complete` |
-| `unsure` (below `confidenceThreshold`) | the reading goes on | `complete` |
+| `no` (sure) | `done`, blocked, "Unable to identify the research proposal"; claim released | `notAProtocol`: the submitter switches to the questionnaire, or closes the request |
+| `yes` | the reading goes on | `sendWithProtocol` |
+| `unsure` (below `confidenceThreshold`) | the reading goes on | `sendWithProtocol` |
 
 Then `handOver` completes the open task whose performers include `iap-extraction`:
 
@@ -380,10 +392,10 @@ answered and the model never read, at most ten per call. The job fires `extracte
 
 ```mermaid
 flowchart TD
-  next1["Next: retryParse → parseDocuments"] --> parsed["documentParsed → queueDecisions"]
+  next1["Next: uploadProposal → parseProposal"] --> parsed["documentParsed → queueDecisions"]
   parsed --> validate["is_proposal → validated"]
   validate --> gate{"isProposal?"}
-  gate -->|"sure no"| ended["notAProposal: blocked, the request ends"]
+  gate -->|"sure no"| ended["notAProtocol: blocked, questionnaire or close"]
   gate -->|"yes or unsure"| categorise["proposal_category → categorised"]
   categorise --> decided["decided: Confirm the category to continue"]
   decided --> next2["the submitter confirms, Next: runMainExtraction"]
@@ -400,10 +412,14 @@ together.
 ## 8. Step three: check the answers, send for review
 
 Each suggestion is shown framed beside its quotes, and is saved only once the submitter confirms or
-edits it. `researchProposal` is on `complete` ("Send for review"). Completing that task walks:
+edits it. `researchProposal` is on `sendWithProtocol` ("Send for review"). Completing that task walks:
 
-`complete` → `canSend` (blocked or incomplete loops back) → `markSubmitted` → `review` (user task,
-group `proposal-reviewers`, outcomes `approved` / `rejected`) → parks.
+`sendWithProtocol` → `canSendWithProtocol` (answer no longer yes: back to `hasProtocol`; blocked or
+incomplete: loops back) → `markSubmitted` → `review` (user task, group `proposal-reviewers`, outcomes
+`approved` / `rejected`) → parks.
+
+Without a protocol it is `sendWithoutProtocol` → `canSendWithoutProtocol` (answer no longer no: back to
+`hasProtocol`; incomplete: loops back) → `writeProposal` → `markSubmitted`.
 
 A reviewer POSTs to that task with `outcome`. `InstanceRunner.complete` records it. Then:
 
@@ -447,10 +463,12 @@ then. *Try again* (`retryParse`) sends a failed parse back.
 | Any POST | Browser | `WorkflowEventServlet.doPost` | `WorkflowEventServlet.java` |
 | Dispatch | servlet | `WorkflowEngineImpl.receiveEvent` | `WorkflowEngineImpl.java` |
 | Create | `execute` | `CreateSubmissionHandler`, `MarkCompletenessHandler` | `createSubmission.json` |
-| Start process | `startWorkflow` | `WorkflowStarter` → `InstanceRunner.start`, parks on `is_proposal` | `researchProposal.json` |
+| Start process | `startWorkflow` | `WorkflowStarter` → `InstanceRunner.start`, parks on `chooseRoute` | `researchProposal.json` |
+| Pick the route | `completeTask` | `complete` on `chooseRoute`, then the `hasProtocol` gateway via `AnswerOperandResolver` | `researchProposal.json` |
+| Change the route | UI `sendEvent` | `changeRoute` on the open task → its message boundary event (`BoundaryMessage`) → `hasProtocol` | `researchProposal.json`, `TaskCompletion.java` |
 | Upload file | UI `attachDocument` | `AttachDocumentHandler` | `submissionForm.ts`, `attachDocument.json` |
 | Save answers | UI `POST path` | `SaveAnswersHandler` | `SaveAnswersHandler.java` |
-| Next, step one | UI `sendDocuments` | `retryParse` → `ParseDocumentsHandler` → `ParseService.queue` | `IntakeSteps.tsx`, `ParseDocumentsHandler.java` |
+| Next, step one | `completeTask` | `complete` on `uploadProposal` → `parseProposal` → `ParseDocumentsHandler` → `ParseService.queue` | `researchProposal.json`, `ParseDocumentsHandler.java` |
 | Daemon | `ParseJobConsumer` | Docling `POST /parse` | `ParseJobConsumer.java` |
 | Callback | daemon | `ParseCallbackServlet` → `ParseCompletionHandler` | `ParseCompletionHandler.java` |
 | Ingest | engine `documentParsed` | `IngestParseHandler`, then `QueueDecisionsHandler` | `documentParsed.json` |
@@ -462,9 +480,11 @@ then. *Try again* (`retryParse`) sends a failed parse back.
 | Next, step two | UI `runMainExtraction` | `QueueMainExtractionHandler` | `runMainExtraction.json` |
 | Read the forms | Sling job | `MainExtractionJobConsumer` → `FormReader` | `MainExtractionJobConsumer.java` |
 | Save the answers | engine `extracted` | `RecordExtractionHandler` | `extracted.json` |
+| No protocol: Next | `completeTask` | `complete` on `fillQuestionnaire`, then the editor's preview: `generateDocument` → `GenerateDocumentHandler` → the generation worker | `GenerateDocumentHandler.java` |
+| No protocol: send | `completeTask` | `complete` on `sendWithoutProtocol` → `canSendWithoutProtocol` → `writeProposal`, then `markSubmitted` | `researchProposal.json` |
 | Review | `completeTask` | `recordReview`, then the `decision` gateway | `researchProposal.json` |
 
 One instance lives on the submission: **`researchProposal`**. The model's work runs in background jobs
 outside any walk, and each result is saved by a short system workflow that commits on its own. The
-instance only waits at `is_proposal` for the verdict; the category, and everything read after it,
-reach it through the answers.
+instance waits at each submitter task, and at `is_proposal` for the verdict. The category, and
+everything read after it, reach it through the answers.
