@@ -6,30 +6,195 @@
     "version": "1.0",
     "bpmnAuthoritative": true,
     "tags": ["active"],
-    "description": "A researcher uploads a proposal, which is first checked to be one, checks what was read into the form, and sends it for review. A reviewer then accepts or refuses it.",
+    "description": "A researcher says whether they have a protocol. With one, it is uploaded, checked to be one, and read into the form; without one, a questionnaire is answered and the proposal is written from it. The researcher then sends it for review, and a reviewer accepts or refuses it.",
     "created": {
       "jcr:primaryType": "wf:StartEvent",
       "elementId": "created",
       "label": "Proposal started",
       "jcr:reference:flowNodeType": "/WorkflowTypes/StartEvent",
+      "toChooseRoute": {
+        "jcr:primaryType": "wf:SequenceFlow",
+        "elementId": "toChooseRoute",
+        "targetRef": "chooseRoute"
+      }
+    },
+    // The submitter first says whether they have a protocol. Changing the answer later sends changeRoute
+    // to the open task, whose boundary event takes the request back to hasProtocol.
+    "chooseRoute": {
+      "jcr:primaryType": "wf:Activity",
+      "elementId": "chooseRoute",
+      "label": "Say whether there is a protocol",
+      "performers": [
+        "@creator"
+      ],
+      "requirement": "protocol",
+      "jcr:reference:flowNodeType": "/WorkflowTypes/UserTask",
+      "toHasProtocol": {
+        "jcr:primaryType": "wf:SequenceFlow",
+        "elementId": "toHasProtocol",
+        "targetRef": "hasProtocol"
+      }
+    },
+    "hasProtocol": {
+      "jcr:primaryType": "wf:ExclusiveGateway",
+      "elementId": "hasProtocol",
+      "label": "Is there a protocol?",
+      "jcr:reference:flowNodeType": "/WorkflowTypes/ExclusiveGateway",
+      "toUploadProposal": {
+        "jcr:primaryType": "wf:SequenceFlow",
+        "elementId": "toUploadProposal",
+        "label": "Yes",
+        "targetRef": "uploadProposal",
+        "cond:condition": {
+          "jcr:primaryType": "cond:SingleCondition",
+          "comparator": "equals",
+          "operandA": {
+            "jcr:primaryType": "cond:ConditionOperand",
+            "source": "answer",
+            "value": [
+              "protocol/hasProtocol"
+            ]
+          },
+          "operandB": {
+            "jcr:primaryType": "cond:ConditionOperand",
+            "value": [
+              "true"
+            ]
+          }
+        }
+      },
+      "toFillQuestionnaire": {
+        "jcr:primaryType": "wf:SequenceFlow",
+        "elementId": "toFillQuestionnaire",
+        "label": "No",
+        "targetRef": "fillQuestionnaire",
+        "cond:condition": {
+          "jcr:primaryType": "cond:SingleCondition",
+          "comparator": "equals",
+          "operandA": {
+            "jcr:primaryType": "cond:ConditionOperand",
+            "source": "answer",
+            "value": [
+              "protocol/hasProtocol"
+            ]
+          },
+          "operandB": {
+            "jcr:primaryType": "cond:ConditionOperand",
+            "value": [
+              "false"
+            ]
+          }
+        }
+      },
+      "toChooseRouteAgain": {
+        "jcr:primaryType": "wf:SequenceFlow",
+        "elementId": "toChooseRouteAgain",
+        "label": "Not answered",
+        "targetRef": "chooseRoute",
+        "isDefault": true
+      }
+    },
+    "uploadProposal": {
+      "jcr:primaryType": "wf:Activity",
+      "elementId": "uploadProposal",
+      "label": "Upload the protocol",
+      "performers": [
+        "@creator"
+      ],
+      "requirement": "proposal",
+      "jcr:reference:flowNodeType": "/WorkflowTypes/UserTask",
+      "toParseProposal": {
+        "jcr:primaryType": "wf:SequenceFlow",
+        "elementId": "toParseProposal",
+        "targetRef": "parseProposal"
+      },
+      "uploadProposalRerouted": {
+        "jcr:primaryType": "wf:IntermediateCatchingEvent",
+        "elementId": "uploadProposalRerouted",
+        "label": "Route changed",
+        "messageName": "changeRoute",
+        "performers": [
+          "@creator"
+        ],
+        "jcr:reference:flowNodeType": "/WorkflowTypes/MessageBoundaryEvent",
+        "toHasProtocolFromUploadProposal": {
+          "jcr:primaryType": "wf:SequenceFlow",
+          "elementId": "toHasProtocolFromUploadProposal",
+          "targetRef": "hasProtocol"
+        }
+      }
+    },
+    // Parses every upload not parsed yet, so a new version is read even when the check is not asked again.
+    "parseProposal": {
+      "jcr:primaryType": "wf:Activity",
+      "elementId": "parseProposal",
+      "label": "Read the protocol",
+      "handler": "parseDocuments",
+      "jcr:reference:flowNodeType": "/WorkflowTypes/ServiceTask",
+      "toIsChecked": {
+        "jcr:primaryType": "wf:SequenceFlow",
+        "elementId": "toIsChecked",
+        "targetRef": "isChecked"
+      }
+    },
+    "isChecked": {
+      "jcr:primaryType": "wf:ExclusiveGateway",
+      "elementId": "isChecked",
+      "label": "Checked before?",
+      "jcr:reference:flowNodeType": "/WorkflowTypes/ExclusiveGateway",
+      "toCheckedBefore": {
+        "jcr:primaryType": "wf:SequenceFlow",
+        "elementId": "toCheckedBefore",
+        "label": "Already checked",
+        "targetRef": "isProposal",
+        "cond:condition": {
+          "jcr:primaryType": "cond:SingleCondition",
+          "comparator": "is not empty",
+          "operandA": {
+            "jcr:primaryType": "cond:ConditionOperand",
+            "source": "validation",
+            "value": [
+              "is_proposal"
+            ]
+          }
+        }
+      },
       "toCheckProposal": {
         "jcr:primaryType": "wf:SequenceFlow",
         "elementId": "toCheckProposal",
-        "targetRef": "is_proposal"
+        "targetRef": "is_proposal",
+        "isDefault": true
       }
     },
-    // The intake: waits here until the extraction job has checked the upload (only iap-extraction
-    // performs it), then goes on unless the model is sure the upload is not what was asked for.
+    // Waits until the extraction job has checked the upload (only iap-extraction performs it), then goes
+    // on unless the model is sure the upload is not what was asked for.
     "is_proposal": {
       "jcr:primaryType": "wf:Activity",
       "elementId": "is_proposal",
       "label": "Check the upload is a research proposal",
-      "performers": [ "iap-extraction" ],
+      "performers": [
+        "iap-extraction"
+      ],
       "jcr:reference:flowNodeType": "/WorkflowTypes/UserTask",
       "toIsProposal": {
         "jcr:primaryType": "wf:SequenceFlow",
         "elementId": "toIsProposal",
         "targetRef": "isProposal"
+      },
+      "is_proposalRerouted": {
+        "jcr:primaryType": "wf:IntermediateCatchingEvent",
+        "elementId": "is_proposalRerouted",
+        "label": "Route changed",
+        "messageName": "changeRoute",
+        "performers": [
+          "@creator"
+        ],
+        "jcr:reference:flowNodeType": "/WorkflowTypes/MessageBoundaryEvent",
+        "toHasProtocolFromIs_proposal": {
+          "jcr:primaryType": "wf:SequenceFlow",
+          "elementId": "toHasProtocolFromIs_proposal",
+          "targetRef": "hasProtocol"
+        }
       }
     },
     "isProposal": {
@@ -37,30 +202,65 @@
       "elementId": "isProposal",
       "label": "Is it a research proposal?",
       "jcr:reference:flowNodeType": "/WorkflowTypes/ExclusiveGateway",
-      "toNotAProposal": {
+      "toNotAProtocol": {
         "jcr:primaryType": "wf:SequenceFlow",
-        "elementId": "toNotAProposal",
+        "elementId": "toNotAProtocol",
         "label": "Surely not",
-        "targetRef": "notAProposal",
+        "targetRef": "notAProtocol",
         "cond:condition": {
           "jcr:primaryType": "cond:SingleCondition",
           "comparator": "equals",
           "operandA": {
             "jcr:primaryType": "cond:ConditionOperand",
             "source": "validation",
-            "value": [ "is_proposal" ]
+            "value": [
+              "is_proposal"
+            ]
           },
           "operandB": {
             "jcr:primaryType": "cond:ConditionOperand",
-            "value": [ "no" ]
+            "value": [
+              "no"
+            ]
           }
         }
       },
-      "toComplete": {
+      "toSendWithProtocol": {
         "jcr:primaryType": "wf:SequenceFlow",
-        "elementId": "toComplete",
-        "targetRef": "complete",
+        "elementId": "toSendWithProtocol",
+        "targetRef": "sendWithProtocol",
         "isDefault": true
+      }
+    },
+    // The model is sure the upload is not a proposal, and it is not asked again. The submitter can answer
+    // the questionnaire instead, or close the request.
+    "notAProtocol": {
+      "jcr:primaryType": "wf:Activity",
+      "elementId": "notAProtocol",
+      "label": "Answer the questionnaire instead",
+      "performers": [
+        "@creator"
+      ],
+      "jcr:reference:flowNodeType": "/WorkflowTypes/UserTask",
+      "toNotAProposal": {
+        "jcr:primaryType": "wf:SequenceFlow",
+        "elementId": "toNotAProposal",
+        "targetRef": "notAProposal"
+      },
+      "notAProtocolRerouted": {
+        "jcr:primaryType": "wf:IntermediateCatchingEvent",
+        "elementId": "notAProtocolRerouted",
+        "label": "Route changed",
+        "messageName": "changeRoute",
+        "performers": [
+          "@creator"
+        ],
+        "jcr:reference:flowNodeType": "/WorkflowTypes/MessageBoundaryEvent",
+        "toHasProtocolFromNotAProtocol": {
+          "jcr:primaryType": "wf:SequenceFlow",
+          "elementId": "toHasProtocolFromNotAProtocol",
+          "targetRef": "hasProtocol"
+        }
       }
     },
     "notAProposal": {
@@ -69,32 +269,70 @@
       "label": "Not a research proposal",
       "jcr:reference:flowNodeType": "/WorkflowTypes/EndEvent"
     },
-    // The researcher confirms the kind of study, checks what was read from the proposal, answers the
-    // rest, and sends it.
-    "complete": {
+    // The researcher confirms the kind of study, checks what was read from the protocol, answers the rest,
+    // and sends it.
+    "sendWithProtocol": {
       "jcr:primaryType": "wf:Activity",
-      "elementId": "complete",
+      "elementId": "sendWithProtocol",
       "label": "Send for review",
       "performers": [
         "@creator"
       ],
       "jcr:reference:flowNodeType": "/WorkflowTypes/UserTask",
-      "toCanSend": {
+      "toCanSendWithProtocol": {
         "jcr:primaryType": "wf:SequenceFlow",
-        "elementId": "toCanSend",
-        "targetRef": "canSend"
+        "elementId": "toCanSendWithProtocol",
+        "targetRef": "canSendWithProtocol"
+      },
+      "sendWithProtocolRerouted": {
+        "jcr:primaryType": "wf:IntermediateCatchingEvent",
+        "elementId": "sendWithProtocolRerouted",
+        "label": "Route changed",
+        "messageName": "changeRoute",
+        "performers": [
+          "@creator"
+        ],
+        "jcr:reference:flowNodeType": "/WorkflowTypes/MessageBoundaryEvent",
+        "toHasProtocolFromSendWithProtocol": {
+          "jcr:primaryType": "wf:SequenceFlow",
+          "elementId": "toHasProtocolFromSendWithProtocol",
+          "targetRef": "hasProtocol"
+        }
       }
     },
-    "canSend": {
+    "canSendWithProtocol": {
       "jcr:primaryType": "wf:ExclusiveGateway",
-      "elementId": "canSend",
+      "elementId": "canSendWithProtocol",
       "label": "Can it be sent?",
       "jcr:reference:flowNodeType": "/WorkflowTypes/ExclusiveGateway",
-      "toCompleteAgain": {
+      "toRouteFromSendWithProtocol": {
         "jcr:primaryType": "wf:SequenceFlow",
-        "elementId": "toCompleteAgain",
-        "label": "A document was rejected, or something is missing",
-        "targetRef": "complete",
+        "elementId": "toRouteFromSendWithProtocol",
+        "label": "No longer with a protocol",
+        "targetRef": "hasProtocol",
+        "cond:condition": {
+          "jcr:primaryType": "cond:SingleCondition",
+          "comparator": "not equals",
+          "operandA": {
+            "jcr:primaryType": "cond:ConditionOperand",
+            "source": "answer",
+            "value": [
+              "protocol/hasProtocol"
+            ]
+          },
+          "operandB": {
+            "jcr:primaryType": "cond:ConditionOperand",
+            "value": [
+              "true"
+            ]
+          }
+        }
+      },
+      "toSendWithProtocolAgain": {
+        "jcr:primaryType": "wf:SequenceFlow",
+        "elementId": "toSendWithProtocolAgain",
+        "label": "The upload was rejected, or something is missing",
+        "targetRef": "sendWithProtocol",
         "cond:condition": {
           "jcr:primaryType": "cond:ConditionGroup",
           "requireAll": false,
@@ -106,23 +344,6 @@
               "source": "validation",
               "value": [
                 "is_proposal"
-              ]
-            },
-            "operandB": {
-              "jcr:primaryType": "cond:ConditionOperand",
-              "value": [
-                "no"
-              ]
-            }
-          },
-          "questionnaireRejected": {
-            "jcr:primaryType": "cond:SingleCondition",
-            "comparator": "equals",
-            "operandA": {
-              "jcr:primaryType": "cond:ConditionOperand",
-              "source": "validation",
-              "value": [
-                "is_questionnaire"
               ]
             },
             "operandB": {
@@ -153,6 +374,136 @@
         "elementId": "toMarkSubmitted",
         "targetRef": "markSubmitted",
         "isDefault": true
+      }
+    },
+    // Without a protocol, the answers to the questionnaire are written into the proposal template instead.
+    "fillQuestionnaire": {
+      "jcr:primaryType": "wf:Activity",
+      "elementId": "fillQuestionnaire",
+      "label": "Answer the questionnaire",
+      "performers": [
+        "@creator"
+      ],
+      "requirement": "questionnaire",
+      "jcr:reference:flowNodeType": "/WorkflowTypes/UserTask",
+      "toSendWithoutProtocol": {
+        "jcr:primaryType": "wf:SequenceFlow",
+        "elementId": "toSendWithoutProtocol",
+        "targetRef": "sendWithoutProtocol"
+      },
+      "fillQuestionnaireRerouted": {
+        "jcr:primaryType": "wf:IntermediateCatchingEvent",
+        "elementId": "fillQuestionnaireRerouted",
+        "label": "Route changed",
+        "messageName": "changeRoute",
+        "performers": [
+          "@creator"
+        ],
+        "jcr:reference:flowNodeType": "/WorkflowTypes/MessageBoundaryEvent",
+        "toHasProtocolFromFillQuestionnaire": {
+          "jcr:primaryType": "wf:SequenceFlow",
+          "elementId": "toHasProtocolFromFillQuestionnaire",
+          "targetRef": "hasProtocol"
+        }
+      }
+    },
+    "sendWithoutProtocol": {
+      "jcr:primaryType": "wf:Activity",
+      "elementId": "sendWithoutProtocol",
+      "label": "Send for review",
+      "performers": [
+        "@creator"
+      ],
+      "jcr:reference:flowNodeType": "/WorkflowTypes/UserTask",
+      "toCanSendWithoutProtocol": {
+        "jcr:primaryType": "wf:SequenceFlow",
+        "elementId": "toCanSendWithoutProtocol",
+        "targetRef": "canSendWithoutProtocol"
+      },
+      "sendWithoutProtocolRerouted": {
+        "jcr:primaryType": "wf:IntermediateCatchingEvent",
+        "elementId": "sendWithoutProtocolRerouted",
+        "label": "Route changed",
+        "messageName": "changeRoute",
+        "performers": [
+          "@creator"
+        ],
+        "jcr:reference:flowNodeType": "/WorkflowTypes/MessageBoundaryEvent",
+        "toHasProtocolFromSendWithoutProtocol": {
+          "jcr:primaryType": "wf:SequenceFlow",
+          "elementId": "toHasProtocolFromSendWithoutProtocol",
+          "targetRef": "hasProtocol"
+        }
+      }
+    },
+    "canSendWithoutProtocol": {
+      "jcr:primaryType": "wf:ExclusiveGateway",
+      "elementId": "canSendWithoutProtocol",
+      "label": "Can it be sent?",
+      "jcr:reference:flowNodeType": "/WorkflowTypes/ExclusiveGateway",
+      "toRouteFromSendWithoutProtocol": {
+        "jcr:primaryType": "wf:SequenceFlow",
+        "elementId": "toRouteFromSendWithoutProtocol",
+        "label": "No longer without a protocol",
+        "targetRef": "hasProtocol",
+        "cond:condition": {
+          "jcr:primaryType": "cond:SingleCondition",
+          "comparator": "not equals",
+          "operandA": {
+            "jcr:primaryType": "cond:ConditionOperand",
+            "source": "answer",
+            "value": [
+              "protocol/hasProtocol"
+            ]
+          },
+          "operandB": {
+            "jcr:primaryType": "cond:ConditionOperand",
+            "value": [
+              "false"
+            ]
+          }
+        }
+      },
+      "toSendWithoutProtocolAgain": {
+        "jcr:primaryType": "wf:SequenceFlow",
+        "elementId": "toSendWithoutProtocolAgain",
+        "label": "Something is missing",
+        "targetRef": "sendWithoutProtocol",
+        "cond:condition": {
+          "jcr:primaryType": "cond:SingleCondition",
+          "comparator": "includes",
+          "operandA": {
+            "jcr:primaryType": "cond:ConditionOperand",
+            "source": "tags"
+          },
+          "operandB": {
+            "jcr:primaryType": "cond:ConditionOperand",
+            "value": [
+              "incomplete"
+            ]
+          }
+        }
+      },
+      "toWriteProposal": {
+        "jcr:primaryType": "wf:SequenceFlow",
+        "elementId": "toWriteProposal",
+        "targetRef": "writeProposal",
+        "isDefault": true
+      }
+    },
+    // Written once nothing is missing, from the answers as sent. Skipped when the submitter uploaded their
+    // own version.
+    "writeProposal": {
+      "jcr:primaryType": "wf:Activity",
+      "elementId": "writeProposal",
+      "label": "Write the proposal from the answers",
+      "handler": "generateDocument",
+      "requirement": "generatedProposal",
+      "jcr:reference:flowNodeType": "/WorkflowTypes/ServiceTask",
+      "toMarkSubmittedWithoutProtocol": {
+        "jcr:primaryType": "wf:SequenceFlow",
+        "elementId": "toMarkSubmittedWithoutProtocol",
+        "targetRef": "markSubmitted"
       }
     },
     "markSubmitted": {
@@ -215,11 +566,15 @@
           "operandA": {
             "jcr:primaryType": "cond:ConditionOperand",
             "source": "variable",
-            "value": [ "outcome" ]
+            "value": [
+              "outcome"
+            ]
           },
           "operandB": {
             "jcr:primaryType": "cond:ConditionOperand",
-            "value": [ "approved" ]
+            "value": [
+              "approved"
+            ]
           }
         }
       },
