@@ -64,6 +64,7 @@ import {
 } from "./submissionForm";
 import { schemaLabel } from "./submissionGrid";
 import SubmissionTasks from "./SubmissionTasks";
+import { useSubmissionTasks } from "./useSubmissionTasks";
 
 // The extension that asks for the editor rather than the read-only page
 const EDIT = ".edit";
@@ -257,11 +258,20 @@ function Approvals({ form }: { form: SubmissionForm | undefined }) {
   );
 }
 
-// The documents and approvals a request is asked for. Both come from the form the server serves,
-// since a requirement can be conditional and the server resolves the conditions. The form is read
-// again whenever `reloads` changes, which is when the page reads the submission again.
-function DocumentsAndApprovals({ path, documents, reloads }: {
+// Whether the form the server serves asks for a form of the schema. Until that form is read, every form
+// is shown.
+function isAsked(form: SubmissionForm | undefined, requirement: SerializedNode): boolean {
+  return form === undefined || form.requirements.some(asked => asked.path === requirement["@path"]);
+}
+
+// The forms, documents and approvals a request is asked for. Which ones come from the form the server
+// serves, since a requirement can be conditional and the server resolves the conditions. A form that no
+// longer applies keeps its answers, which are not shown. The form is read again whenever `reloads`
+// changes, which is when the page reads the submission again.
+function WhatIsAsked({ path, forms, answers, documents, reloads }: {
   path: string;
+  forms: SerializedNode[];
+  answers: SerializedNode[];
   documents: SerializedNode[];
   reloads: number;
 }) {
@@ -276,6 +286,15 @@ function DocumentsAndApprovals({ path, documents, reloads }: {
 
   return (
     <>
+      {forms.filter(requirement => isAsked(form, requirement)).map(requirement => (
+        <Panel
+          key={String(requirement["@name"])}
+          title={String(requirement.label ?? requirement["@name"])}
+          subtitle={requirement.description ? formatValue(requirement.description) : undefined}
+        >
+          <FormItems container={requirement} answers={answers} level={0} />
+        </Panel>
+      ))}
       {loadError
         ? <LoadError title="What this request asks for could not be read" message={loadError} onRetry={reload} />
         : null}
@@ -390,6 +409,16 @@ function SubmissionView() {
   // the same path
   const [reloads, setReloads] = useState(0);
   const readAgain = useCallback(() => setReloads(current => current + 1), []);
+  // What the workflow waits for, which the editor shows as steps. Read again with the submission, since a
+  // step or the end of a reading moves the workflow on.
+  const { reload: reloadSteps, ...steps } = useSubmissionTasks(path);
+  const stepsReadFor = useRef(reloads);
+  useEffect(() => {
+    if (stepsReadFor.current !== reloads) {
+      stepsReadFor.current = reloads;
+      void reloadSteps();
+    }
+  }, [reloads, reloadSteps]);
 
   // Reads the submission again, since the saves before the step may change what it still lacks.
   // Rejects with the reason when the submission is not ready for its next step.
@@ -485,6 +514,25 @@ function SubmissionView() {
       .then(readAgain, (e: unknown) => setStopFailure(describeRequestFailure(e)));
   }, [fetchUtil, path, readAgain]);
 
+  const taskButtons = (
+    <SubmissionTasks
+      path={path}
+      readinessNote={whyNotReady(submission)}
+      blocked={reading}
+      reloads={reloads}
+      queue={queue}
+      checkReady={checkReady}
+      onCompleted={() => {
+        if (shownPath.current !== path) {
+          return;
+        }
+        // Back to the read-only page, read again
+        readAgain();
+        void navigate(path);
+      }}
+    />
+  );
+
   // The way back, Stop, the steps the request is waiting for, and the switch between the two modes. It is
   // shown in every state of the page. Loading and failure are where somebody most needs a way out. While a
   // document is read, Stop is the only control left on: the rest waits for the reading to end.
@@ -495,21 +543,7 @@ function SubmissionView() {
         <Button variant="outlined" color="error" startIcon={<StopIcon />} disabled={!reading} onClick={stopReading}>
           Stop reading
         </Button>
-        <SubmissionTasks
-          path={path}
-          readinessNote={whyNotReady(submission)}
-          queue={queue}
-          checkReady={checkReady}
-          blocked={reading}
-          onCompleted={() => {
-            if (shownPath.current !== path) {
-              return;
-            }
-            // Back to the read-only page, read again
-            readAgain();
-            void navigate(path);
-          }}
-        />
+        {taskButtons}
         <ToggleButtonGroup
           exclusive
           disabled={reading}
@@ -553,7 +587,8 @@ function SubmissionView() {
         {isReadingAsked(submission) && <ReadingBanner path={path} reloads={reloads} onChanged={readAgain} />}
         {/* Keyed by path, so that another submission gets a new editor rather than showing the
             previous one's answers until its form arrives */}
-        <SubmissionEditor key={path} path={path} queueSave={queue} reading={reading} onChanged={readAgain} />
+        <SubmissionEditor key={path} path={path} queueSave={queue} reading={reading} steps={steps}
+          sendControls={taskButtons} onChanged={readAgain} />
       </Stack>
     );
   }
@@ -597,16 +632,7 @@ function SubmissionView() {
           {submission["jcr:lastModified"] ? ` • Last modified ${formatDate(submission["jcr:lastModified"])}` : ""}
         </Typography>
       </Box>
-      {forms.map((form, index) => (
-        <Panel
-          key={"form-" + index}
-          title={String(form.label ?? form["@name"])}
-          subtitle={form.description ? formatValue(form.description) : undefined}
-        >
-          <FormItems container={form} answers={answers} level={0} />
-        </Panel>
-      ))}
-      <DocumentsAndApprovals path={path} documents={documents} reloads={reloads} />
+      <WhatIsAsked path={path} forms={forms} answers={answers} documents={documents} reloads={reloads} />
       <Panel title="Reviews">
         {reviews.length > 0
           ? <Reviews reviews={reviews} />

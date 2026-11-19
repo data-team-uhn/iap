@@ -266,13 +266,21 @@ const EMPTY_FORM: SubmissionForm = {
   requirements: [],
 };
 
+// The form as the server would serve it for the schema below, asking for each of its forms
+const EVERY_FORM: SubmissionForm = {
+  ...EMPTY_FORM,
+  requirements: [ "BasicInformation", "ExtraForm" ].map(name => ({
+    name, path: `/Schemas/ClinicalTrial/1.0/${name}`, type: "sch/FormRequirement", label: name, items: [],
+  })),
+};
+
 // Answers the tag definitions, the submission's serializations and the form alike
 const pageOf = (submission: unknown, form: unknown): FetchRoute => request => request.url.endsWith(".form.json")
   ? jsonResponse(form)
   : tagAware(submission)(request);
 
 // Serves the page, so that a test can move between its two modes as a reader does
-const bothModes = (submission: unknown = DEEP_SUBMISSION, form: SubmissionForm = EMPTY_FORM) =>
+const bothModes = (submission: unknown = DEEP_SUBMISSION, form: SubmissionForm = EVERY_FORM) =>
   stubFetch(pageOf(submission, form));
 
 function renderAt(path: string) {
@@ -360,6 +368,16 @@ describe("SubmissionView", () => {
     expect(screen.getByText("on Study protocol")).toBeInTheDocument();
     expect(screen.getByText(/Formatting fixed/)).toBeInTheDocument();
     expect(screen.getByText(/✓/)).toBeInTheDocument();
+  });
+
+  // Its answers stay stored, for when it applies again, but they are no longer part of the request
+  it("leaves out a form the request is no longer asked for", async () => {
+    bothModes(DEEP_SUBMISSION, { ...EVERY_FORM, requirements: EVERY_FORM.requirements.slice(0, 1) });
+
+    renderAt("/Submissions/demo-1");
+
+    expect(await screen.findByText("Basic information")).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByText("ExtraForm")).toBeNull());
   });
 
   it("credits whoever raised the submission, not the engine that wrote it", async () => {
@@ -1039,7 +1057,7 @@ describe("SubmissionView", () => {
 
   describe("switching between reading and filling in", () => {
     it("opens the editor, which asks the server what the form is", async () => {
-      const fetchMock = bothModes();
+      const fetchMock = bothModes(DEEP_SUBMISSION, EMPTY_FORM);
       const user = userEvent.setup();
       renderAt("/Submissions/demo-1");
       await screen.findByText("Test my drug");
@@ -1051,7 +1069,7 @@ describe("SubmissionView", () => {
     });
 
     it("reads the submission while the editor is open", async () => {
-      const fetchMock = bothModes();
+      const fetchMock = bothModes(DEEP_SUBMISSION, EMPTY_FORM);
 
       renderAt("/Submissions/demo-1.edit");
 
@@ -1059,7 +1077,7 @@ describe("SubmissionView", () => {
     });
 
     it("comes back out of the editor, reading the submission afresh", async () => {
-      const fetchMock = bothModes();
+      const fetchMock = bothModes(DEEP_SUBMISSION, EMPTY_FORM);
       const user = userEvent.setup();
       renderAt("/Submissions/demo-1.edit");
       await screen.findByText("This request asks nothing yet.");
@@ -1071,7 +1089,7 @@ describe("SubmissionView", () => {
     });
 
     it("says which of the two is showing", async () => {
-      bothModes();
+      bothModes(DEEP_SUBMISSION, EMPTY_FORM);
       renderAt("/Submissions/demo-1.edit");
 
       expect(await screen.findByRole("button", { name: "Edit", pressed: true })).toBeInTheDocument();
@@ -1079,7 +1097,7 @@ describe("SubmissionView", () => {
     });
 
     it("stays where it is when the mode already showing is chosen again", async () => {
-      bothModes();
+      bothModes(DEEP_SUBMISSION, EMPTY_FORM);
       const user = userEvent.setup();
       renderAt("/Submissions/demo-1");
       await screen.findByText("Test my drug");
