@@ -37,9 +37,8 @@ import WorkflowsView from "./WorkflowsView";
 // /admin/workflows/Workflows/review is the workflow, and dropping another segment is the homepage it
 // is stored in.
 //
-// The path is therefore the thing being looked at and nothing else; the one page that opens on top of
-// it is asked for by a suffix (/admin/workflows/Workflows/review/v2.edit), so a version and its
-// editor are the same page asked two ways rather than one being read as a page below the other.
+// The path is therefore the thing being looked at and nothing else. A version is viewed and edited on the
+// same page: the page decides which, from what the server offers.
 //
 // Which of the three a path is takes the list of homepages, since a homepage sits at no predictable
 // depth (see consoleTarget). That list is discovered once and kept while the page lives, so this costs a
@@ -80,12 +79,9 @@ function WorkflowConsole() {
     case "workflow":
       return <WorkflowManager path={target.path} homepage={target.homepage} />;
     case "version":
-      // Keyed by version and mode, so that moving between them starts a fresh page rather than carrying the
-      // last one's unsaved state onto a canvas it never described
-      return (
-        <WorkflowEditor key={`${target.path}:${String(target.editing)}`}
-          path={target.path} homepage={target.homepage} editing={target.editing} />
-      );
+      // Keyed by version, so that moving between versions starts a fresh page rather than carrying the last
+      // one's unsaved state onto a canvas it never described
+      return <WorkflowEditor key={target.path} path={target.path} homepage={target.homepage} />;
     case "unknown":
       // A URL that names nothing showable says so plainly, rather than rendering the empty workflow that
       // querying the repository for it would produce. Unless the homepages could not be listed, in which

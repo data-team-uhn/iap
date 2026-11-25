@@ -27,6 +27,7 @@ import {
   useAppBarMenuNoticeText,
 } from "@iap/frontend-commons/appBarSlot";
 import { appTheme } from "@iap/frontend-commons/appTheme";
+import { ActionIcon } from "@iap/frontend-commons/components/EventAction";
 import { NoticeProvider } from "@iap/frontend-commons/components/NoticeSnackbar";
 import { jsonResponse, stubFailingFetch, stubFetch, type FetchRoute } from "@iap/frontend-commons/fetch.fixture";
 import { getPageCrumbs } from "@iap/frontend-commons/pageCrumbs";
@@ -34,7 +35,6 @@ import { useIsWorkspacePage } from "@iap/frontend-commons/workspacePage";
 import { loadExtensions } from "@iap/ui-extension/extensionManager";
 import WorkflowEditor from "@iap/workflows/WorkflowEditor";
 import type { WorkflowVersionActionProps } from "@iap/workflows/WorkflowVersionActions";
-import WorkflowVersionEditAction from "@iap/workflows/WorkflowVersionEditAction";
 
 import { isTagSearch, LIFECYCLE_TAGS } from "./lifecycleTags.fixture";
 
@@ -100,8 +100,7 @@ const stubServer = (body: unknown = definition) => stubFetch(serving(body));
 const stubServerReadingBack = (node: Record<string, unknown>) =>
   stubFetch({ [`${VERSION_PATH}.0.json`]: jsonResponse(node) }, serving(definition));
 
-// Wherever the router stands, query and all: which page a version is opened on is asked for there,
-// so a URL without it would not say whether the editor or the viewer was arrived at.
+// Wherever the router stands, query and all.
 function CurrentUrl() {
   const { pathname, search } = useLocation();
   return <div data-testid="url">{`${pathname}${search}`}</div>;
@@ -110,20 +109,19 @@ function CurrentUrl() {
 // Somewhere to go that is not this page, for what happens once it is left.
 const ELSEWHERE = "/elsewhere";
 
-// Renders the page the way the console does: the version's path and whether the URL asked to edit it
-// are worked out from the URL there and handed over, so this page is a function of the two. The router
+// Renders the page the way the console does, with the version's path worked out from the URL. The router
 // is a data router, as the console's is: leaving with unsaved changes is caught by a blocker, which only
 // a data router supports.
-const renderEditor = (options: { edit?: boolean; path?: string } = {}) => {
-  const { edit = false, path = VERSION_PATH } = options;
-  const url = `/admin/workflows${path}${edit ? ".edit" : ""}`;
+const renderEditor = (options: { path?: string } = {}) => {
+  const { path = VERSION_PATH } = options;
+  const url = `/admin/workflows${path}`;
   const router = createMemoryRouter([
     { path: ELSEWHERE, element: <CurrentUrl /> },
     {
       path: "*",
       element: (
         <>
-          <WorkflowEditor path={path} homepage={{ path: "/Workflows", title: "Workflows" }} editing={edit} />
+          <WorkflowEditor path={path} homepage={{ path: "/Workflows", title: "Workflows" }} />
           <CurrentUrl />
         </>
       ),
@@ -156,7 +154,7 @@ const latestCanvas = () => canvasProps.at(-1) ?? {};
 beforeEach(() => {
   canvasProps.length = 0;
   clearActions();
-  mockedLoadExtensions.mockResolvedValue([ { "ext:render": WorkflowVersionEditAction } ]);
+  mockedLoadExtensions.mockResolvedValue([]);
 });
 
 afterEach(() => {
@@ -202,50 +200,42 @@ describe("WorkflowEditor", () => {
     ]);
   });
 
-  it("offers to edit a draft it is only showing, at the same URL asked the other way", async () => {
-    // The editor is this version opened for editing, not a page below it -- the same move the
-    // workflow's own listing offers.
+  it("edits a draft, and shows any other version read-only", async () => {
+    stubServer();
+    const { unmount } = renderEditor();
+    expect(await screen.findByRole("button", { name: "Save" })).toBeInTheDocument();
+    expect(latestCanvas().editable).toBe(true);
+    unmount();
+
+    renderEditor({ path: "/Workflows/review/1-0" });
+    expect(await screen.findByText(/Only a draft can be edited/)).toBeInTheDocument();
+    expect(latestCanvas().editable).toBe(false);
+  });
+
+  it("opens the canvas only once it knows whether the version is editable", async () => {
     stubServer();
 
     renderEditor();
 
-    expect(await screen.findByRole("link", { name: "Edit" }))
-      .toHaveAttribute("href", "/admin/workflows/Workflows/review/2-0.edit");
+    await screen.findByRole("button", { name: "Save" });
+    expect(canvasProps.every(props => props.editable === true)).toBe(true);
   });
 
-  it("offers no editing of a version no longer a draft", async () => {
-    // Whatever is being followed is not changed from here, so there is nothing to offer
-    stubServer();
-
-    renderEditor({ path: "/Workflows/review/1-0" });
-
-    await screen.findByRole("heading", { name: /Standard review/ });
-    expect(screen.queryByRole("link", { name: "Edit" })).not.toBeInTheDocument();
-  });
-
-  it("does not offer to edit what is already open for editing", async () => {
-    stubServer();
-
-    renderEditor({ edit: true });
-
-    await screen.findByRole("heading", { name: /Standard review/ });
-    expect(screen.queryByRole("link", { name: "Edit" })).not.toBeInTheDocument();
-  });
-
-  it("offers the version's own actions beside its title while only showing it", async () => {
+  it("offers the version's own actions, and disables them while there are unsaved changes", async () => {
+    const user = userEvent.setup();
     mockedLoadExtensions.mockResolvedValue([
-      { "ext:render": ({ version }: WorkflowVersionActionProps) => <span>{`acts on ${version.version}`}</span> },
+      { "ext:render": ({ version }: WorkflowVersionActionProps) => (
+        <ActionIcon label={`act on ${version.version}`} icon={<span />} onClick={() => undefined} />
+      ) },
     ]);
     stubServer();
+    renderEditor();
+    const action = await screen.findByRole("button", { name: "act on 2.0" });
+    expect(action).toBeEnabled();
 
-    const { unmount } = renderEditor();
-    expect(await screen.findByText("acts on 2.0")).toBeInTheDocument();
-    unmount();
+    await user.click(screen.getByRole("button", { name: "pretend to draw" }));
 
-    // Not while it is being edited: moving it elsewhere in its lifecycle would leave the diagram half-saved
-    renderEditor({ edit: true });
-    await screen.findByRole("button", { name: "Save" });
-    expect(screen.queryByText("acts on 2.0")).not.toBeInTheDocument();
+    expect(action).toBeDisabled();
   });
 
   it("reads the workflow again when one of the version's actions asks", async () => {
@@ -279,10 +269,10 @@ describe("WorkflowEditor", () => {
     await waitFor(() => expect(currentUrl()).toBe("/admin/workflows/Workflows/review"));
   });
 
-  it("offers no way to write anything in view mode", async () => {
+  it("offers no way to write anything to a version that is not a draft", async () => {
     stubServer();
 
-    renderEditor();
+    renderEditor({ path: "/Workflows/review/1-0" });
 
     await screen.findByRole("heading", { name: /Standard review/ });
     expect(screen.queryByRole("button", { name: "Save" })).not.toBeInTheDocument();
@@ -290,10 +280,10 @@ describe("WorkflowEditor", () => {
     expect(latestCanvas().editable).toBe(false);
   });
 
-  it("saves the diagram in edit mode, and stops saying there are unsaved changes", async () => {
+  it("saves the diagram, and stops saying there are unsaved changes", async () => {
     const user = userEvent.setup();
     const fetchMock = stubServer();
-    renderEditor({ edit: true });
+    renderEditor();
     await screen.findByRole("heading", { name: /Standard review/ });
     // The page is handed the means to serialize once the canvas is ready
     ready();
@@ -321,7 +311,7 @@ describe("WorkflowEditor", () => {
     function Mark() {
       return <span>{`marked: ${useAppBarMenuNoticeText() ?? "no"}`}</span>;
     }
-    renderEditor({ edit: true });
+    renderEditor();
     render(<Mark />);
     await screen.findByRole("heading", { name: /Standard review/ });
     ready();
@@ -334,24 +324,10 @@ describe("WorkflowEditor", () => {
     expect(await screen.findByText("marked: no")).toBeInTheDocument();
   });
 
-  it("saves and then shows the version, on the same URL without the editor asked for", async () => {
-    const user = userEvent.setup();
-    const fetchMock = stubServer();
-    renderEditor({ edit: true });
-    await screen.findByRole("heading", { name: /Standard review/ });
-    ready();
-    await user.click(screen.getByRole("button", { name: "pretend to draw" }));
-
-    await user.click(screen.getByRole("button", { name: "Save and view" }));
-
-    await waitFor(() => expect(currentUrl()).toBe("/admin/workflows/Workflows/review/2-0"));
-    expect(fetchMock.mock.calls.filter(call => call[1]?.method === "POST")).toHaveLength(1);
-  });
-
   it("saves and then closes onto the workflow the version belongs to", async () => {
     const user = userEvent.setup();
     const fetchMock = stubServer();
-    renderEditor({ edit: true });
+    renderEditor();
     await screen.findByRole("heading", { name: /Standard review/ });
     ready();
     await user.click(screen.getByRole("button", { name: "pretend to draw" }));
@@ -367,7 +343,7 @@ describe("WorkflowEditor", () => {
     // offered again rather than navigated past
     const user = userEvent.setup();
     stubServer();
-    renderEditor({ edit: true });
+    renderEditor();
     await screen.findByRole("heading", { name: /Standard review/ });
     ready();
 
@@ -375,14 +351,14 @@ describe("WorkflowEditor", () => {
     await user.click(screen.getByRole("button", { name: "Save and close" }));
 
     expect(await screen.findByText("The workflow version 2.0 could not be saved")).toBeInTheDocument();
-    expect(currentUrl()).toBe("/admin/workflows/Workflows/review/2-0.edit");
+    expect(currentUrl()).toBe("/admin/workflows/Workflows/review/2-0");
   });
 
   it("says what is wrong when the saved process has problems, and stays on the page", async () => {
     const user = userEvent.setup();
     const problems = [ "A task has no type (task1)", "An arc has no target (flow2)" ];
     stubServerReadingBack({ ...definition["2-0"], "parseProblems": problems });
-    renderEditor({ edit: true });
+    renderEditor();
     await screen.findByRole("heading", { name: /Standard review/ });
     ready();
     await user.click(screen.getByRole("button", { name: "pretend to draw" }));
@@ -392,13 +368,15 @@ describe("WorkflowEditor", () => {
     expect(await screen.findByText(PROBLEMS_TITLE)).toBeInTheDocument();
     expect(screen.getByText(/A task has no type \(task1\)\s*An arc has no target \(flow2\)/)).toBeInTheDocument();
     expect(screen.queryByText("Unsaved changes")).not.toBeInTheDocument();
-    expect(currentUrl()).toBe("/admin/workflows/Workflows/review/2-0.edit");
+    expect(currentUrl()).toBe("/admin/workflows/Workflows/review/2-0");
   });
 
   it("reports a problem as an error, even a single one stored as a string", async () => {
     const user = userEvent.setup();
-    stubServerReadingBack({ ...definition["2-0"], "parseProblems": "A task has no type (task1)" });
-    renderEditor({ edit: true });
+    stubServerReadingBack({
+      ...definition["2-0"], "parseProblems": "A task has no type (task1)", "tags": [ "draft", "invalid" ],
+    });
+    renderEditor();
     await screen.findByRole("heading", { name: /Standard review/ });
     ready();
 
@@ -415,7 +393,7 @@ describe("WorkflowEditor", () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
     stubFetch({ [`GET ${VERSION_PATH}.0.json`]: new Response(null, { status: 500, statusText: "Broken" }) },
       serving(definition));
-    renderEditor({ edit: true });
+    renderEditor();
     await screen.findByRole("heading", { name: /Standard review/ });
     ready();
 
@@ -431,7 +409,7 @@ describe("WorkflowEditor", () => {
     // reload or a closed tab, and it only appears for a cancelled beforeunload
     const user = userEvent.setup();
     stubServer();
-    renderEditor({ edit: true });
+    renderEditor();
     await screen.findByRole("heading", { name: /Standard review/ });
 
     const clean = new Event("beforeunload", { cancelable: true });
@@ -449,14 +427,14 @@ describe("WorkflowEditor", () => {
     // Moving within the app unloads nothing, so the browser's own warning never comes
     const user = userEvent.setup();
     stubServer();
-    const { router } = renderEditor({ edit: true });
+    const { router } = renderEditor();
     await screen.findByRole("heading", { name: /Standard review/ });
     await user.click(screen.getByRole("button", { name: "pretend to draw" }));
 
     await navigateTo(router, "/admin/workflows/Workflows/review");
     expect(await screen.findByRole("dialog", { name: "Leave without saving?" })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Stay" }));
-    expect(currentUrl()).toBe("/admin/workflows/Workflows/review/2-0.edit");
+    expect(currentUrl()).toBe("/admin/workflows/Workflows/review/2-0");
 
     await navigateTo(router, "/admin/workflows/Workflows/review");
     await user.click(await screen.findByRole("button", { name: "Leave" }));
@@ -470,7 +448,7 @@ describe("WorkflowEditor", () => {
     const fetchMock = stubFetch(
       request => request.method === "POST" ? new Promise<Response>(resolve => { answerSave = resolve; }) : undefined,
       serving(definition));
-    renderEditor({ edit: true });
+    renderEditor();
     await screen.findByRole("heading", { name: /Standard review/ });
     ready();
     await user.click(screen.getByRole("button", { name: "pretend to draw" }));
@@ -490,7 +468,7 @@ describe("WorkflowEditor", () => {
     // The report outlives the page, and the page it would save from is gone
     const user = userEvent.setup();
     stubServer();
-    const { router } = renderEditor({ edit: true });
+    const { router } = renderEditor();
     await screen.findByRole("heading", { name: /Standard review/ });
     ready();
     stubFailingFetch(403);
@@ -508,7 +486,7 @@ describe("WorkflowEditor", () => {
   it("reports a save the server refused, and offers to try again", async () => {
     const user = userEvent.setup();
     stubServer();
-    renderEditor({ edit: true });
+    renderEditor();
     await screen.findByRole("heading", { name: /Standard review/ });
     ready();
 
@@ -522,7 +500,7 @@ describe("WorkflowEditor", () => {
   it("does nothing on Save until the canvas is ready to serialize", async () => {
     const user = userEvent.setup();
     const fetchMock = stubServer();
-    renderEditor({ edit: true });
+    renderEditor();
     await screen.findByRole("heading", { name: /Standard review/ });
 
     await user.click(screen.getByRole("button", { name: "Save" }));
@@ -530,27 +508,26 @@ describe("WorkflowEditor", () => {
     expect(fetchMock.mock.calls.filter(call => call[1]?.method === "POST")).toEqual([]);
   });
 
-  it("shows an active version read-only even when asked to edit it, and says why", async () => {
-    // The URL can always be typed; what a version's lifecycle allows is not the URL's decision
+  it("shows an active version read-only, and says why", async () => {
     stubServer();
 
-    renderEditor({ edit: true, path: "/Workflows/review/1-0" });
+    renderEditor({ path: "/Workflows/review/1-0" });
 
     expect(await screen.findByText(/Only a draft can be edited/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Save" })).not.toBeInTheDocument();
     expect(latestCanvas().editable).toBe(false);
   });
 
-  it("says as much for a retired version asked to be edited", async () => {
+  it("says as much for a retired version", async () => {
     stubServer({
       "jcr:primaryType": "wf:WorkflowDefinition",
       "title": "Standard review",
       "1-0": { "jcr:primaryType": "wf:WorkflowVersion", "version": "1.0", "tags": ["retired"] },
     });
 
-    renderEditor({ edit: true, path: "/Workflows/review/1-0" });
+    renderEditor({ path: "/Workflows/review/1-0" });
 
-    expect(await screen.findByText(/version 1.0 is shown read-only/)).toBeInTheDocument();
+    expect(await screen.findByText(/version 1.0 is read-only/)).toBeInTheDocument();
     expect(screen.getByText(/create a new draft from it/)).toBeInTheDocument();
   });
 
@@ -563,25 +540,12 @@ describe("WorkflowEditor", () => {
       "1-0": { "jcr:primaryType": "wf:WorkflowVersion", "version": "1.0", "tags": ["sensitive"] },
     });
 
-    renderEditor({ edit: true, path: "/Workflows/review/1-0" });
+    renderEditor({ path: "/Workflows/review/1-0" });
 
-    expect(await screen.findByText(/version 1.0 is shown read-only/)).toBeInTheDocument();
+    expect(await screen.findByText(/version 1.0 is read-only/)).toBeInTheDocument();
     expect(screen.getByText(/create a new draft from it/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Save" })).not.toBeInTheDocument();
     expect(latestCanvas().editable).toBe(false);
-  });
-
-  it("offers no way into the editor for a version in no lifecycle", async () => {
-    stubServer({
-      "jcr:primaryType": "wf:WorkflowDefinition",
-      "title": "Standard review",
-      "1-0": { "jcr:primaryType": "wf:WorkflowVersion", "version": "1.0", "tags": ["sensitive"] },
-    });
-
-    renderEditor({ edit: false, path: "/Workflows/review/1-0" });
-
-    expect(await screen.findByText("Version 1.0")).toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: "Edit" })).not.toBeInTheDocument();
   });
 
   it("shows a version on trial read-only, and says how to change it", async () => {
@@ -596,7 +560,7 @@ describe("WorkflowEditor", () => {
       },
     });
 
-    renderEditor({ edit: true, path: "/Workflows/review/1-0" });
+    renderEditor({ path: "/Workflows/review/1-0" });
 
     expect(await screen.findByText(/return it to being a draft/)).toBeInTheDocument();
     expect(await screen.findByText("Trial")).toBeInTheDocument();

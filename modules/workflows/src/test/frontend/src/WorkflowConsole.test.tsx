@@ -42,8 +42,8 @@ vi.mock("@iap/workflows/WorkflowManager", () => ({
 const { editorMounts } = vi.hoisted(() => ({ editorMounts: [] as string[] }));
 vi.mock("@iap/workflows/WorkflowEditor", () => ({
   default: function EditorStandIn(
-    { path, homepage, editing }: { path: string; homepage: { title: string }; editing: boolean }) {
-    const opened = `${path} ${editing ? "editing" : "read-only"}`;
+    { path, homepage }: { path: string; homepage: { title: string } }) {
+    const opened = path;
     useEffect(() => {
       editorMounts.push(opened);
       // Mounted once per page: the URL it was mounted for is all that is recorded
@@ -103,28 +103,22 @@ describe("WorkflowConsole", () => {
     expect(await screen.findByText("in System workflows")).toBeInTheDocument();
   });
 
-  it("opens one version, read-only", async () => {
+  it("opens one version", async () => {
     renderAt("/admin/workflows/Workflows/review/2-0");
 
-    expect(await screen.findByText("version /Workflows/review/2-0 read-only")).toBeInTheDocument();
-  });
-
-  it("opens the editor when the suffix asks for it", async () => {
-    renderAt("/admin/workflows/Workflows/review/2-0.edit");
-
-    expect(await screen.findByText("version /Workflows/review/2-0 editing")).toBeInTheDocument();
+    expect(await screen.findByText("version /Workflows/review/2-0")).toBeInTheDocument();
   });
 
   it("reads a version named after a page as itself", async () => {
     // Nothing in a path is taken for a page, so no name below a homepage is reserved
     renderAt("/admin/workflows/Workflows/review/edit");
 
-    expect(await screen.findByText("version /Workflows/review/edit read-only")).toBeInTheDocument();
+    expect(await screen.findByText("version /Workflows/review/edit")).toBeInTheDocument();
   });
 
   it("says so rather than guessing when a page is named in the path", async () => {
-    // What the editor's URL used to be: a version is the deepest thing below a homepage, and a
-    // fourth segment is one more than anything the console can place
+    // A version is the deepest thing below a homepage, and a fourth segment is one more than anything the
+    // console can place
     renderAt("/admin/workflows/Workflows/review/2-0/edit");
 
     expect(await screen.findByText(/does not point to a workflow/)).toBeInTheDocument();
@@ -143,16 +137,16 @@ describe("WorkflowConsole", () => {
     expect(await screen.findByText("workflow /Workflows/\u00e9valuationDesCong\u00e9s")).toBeInTheDocument();
   });
 
-  it("opens each version, and each way of opening it, as a page of its own", async () => {
-    const { router } = renderAt("/admin/workflows/Workflows/review/2-0.edit");
-    expect(await screen.findByText("version /Workflows/review/2-0 editing")).toBeInTheDocument();
+  it("opens each version as a page of its own", async () => {
+    const { router } = renderAt("/admin/workflows/Workflows/review/2-0");
+    expect(await screen.findByText("version /Workflows/review/2-0")).toBeInTheDocument();
 
     await act(async () => {
-      await router.navigate("/admin/workflows/Workflows/review/2-0");
+      await router.navigate("/admin/workflows/Workflows/review/1-0");
     });
 
-    expect(await screen.findByText("version /Workflows/review/2-0 read-only")).toBeInTheDocument();
-    expect(editorMounts).toEqual([ "/Workflows/review/2-0 editing", "/Workflows/review/2-0 read-only" ]);
+    expect(await screen.findByText("version /Workflows/review/1-0")).toBeInTheDocument();
+    expect(editorMounts).toEqual([ "/Workflows/review/2-0", "/Workflows/review/1-0" ]);
   });
 
   it("offers to ask again when the homepages could not be listed, rather than saying a URL names nothing", async () => {
@@ -189,7 +183,7 @@ describe("WorkflowConsole", () => {
     unmount();
 
     renderAt("/admin/workflows/Workflows/review/2-0");
-    expect(await screen.findByText("version /Workflows/review/2-0 read-only")).toBeInTheDocument();
+    expect(await screen.findByText("version /Workflows/review/2-0")).toBeInTheDocument();
 
     expect(vi.mocked(fetch)).toHaveBeenCalledTimes(1);
   });

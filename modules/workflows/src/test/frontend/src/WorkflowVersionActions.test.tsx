@@ -32,7 +32,6 @@ import type { WorkflowSummary, WorkflowVersionSummary } from "@iap/workflows/wor
 import WorkflowVersionActions, { type WorkflowVersionActionProps } from "@iap/workflows/WorkflowVersionActions";
 import WorkflowVersionActivateAction from "@iap/workflows/WorkflowVersionActivateAction";
 import WorkflowVersionDraftAction from "@iap/workflows/WorkflowVersionDraftAction";
-import WorkflowVersionEditAction from "@iap/workflows/WorkflowVersionEditAction";
 import WorkflowVersionRedraftAction from "@iap/workflows/WorkflowVersionRedraftAction";
 import WorkflowVersionRetireAction from "@iap/workflows/WorkflowVersionRetireAction";
 import WorkflowVersionTrialAction from "@iap/workflows/WorkflowVersionTrialAction";
@@ -133,7 +132,6 @@ const ACTIONS: [ string, "button" | "link", (props: WorkflowVersionActionProps) 
   [ "Start trial", "button", WorkflowVersionTrialAction, "startTrial" ],
   [ "Return to draft", "button", WorkflowVersionRedraftAction, "returnToDraft" ],
   [ "Retire", "button", WorkflowVersionRetireAction, "retire" ],
-  [ "Edit", "link", WorkflowVersionEditAction, "save" ],
 ];
 
 describe("every version action", () => {
@@ -190,31 +188,6 @@ describe("WorkflowVersionActions", () => {
 
     await waitFor(() => expect(mockedLoadExtensions).toHaveBeenCalled());
     expect(container).not.toHaveTextContent(/\w/);
-  });
-});
-
-describe("the edit action", () => {
-  it("links a draft to the editing mode of its page", () => {
-    const draft = version("1.0", "draft");
-
-    renderAction(WorkflowVersionEditAction, propsFor(draft, workflow(draft)));
-
-    expect(screen.getByRole("link", { name: "Edit" }))
-      .toHaveAttribute("href", "/admin/workflows/Workflows/review/1-0.edit");
-  });
-
-  it("is not offered for a version that is no longer a draft, or is in no lifecycle", () => {
-    // Editing an active or retired version would change a process out from under the things
-    // executing it, and a trial is being tried as it stands; carrying any of them forward means
-    // drafting — a copy of the first two, the trial itself. A version in no lifecycle
-    // cannot be shown to be a draft, so it is not editable either
-    for (const lifecycle of [ "trial", "active", "retired", null ] as (Lifecycle | null)[]) {
-      const target = version("1.0", lifecycle);
-      const { unmount } = renderAction(WorkflowVersionEditAction, propsFor(target, workflow(target)));
-
-      expect(screen.queryByRole("link", { name: "Edit" })).not.toBeInTheDocument();
-      unmount();
-    }
   });
 });
 
@@ -495,8 +468,7 @@ describe("the draft-from action", () => {
     await waitFor(() => expect(props.reload).toHaveBeenCalled());
     expect(fetchMock).toHaveBeenCalledWith("/Workflows/review.createVersion.json",
       expect.objectContaining({ method: "POST" }));
-    // Straight into the editor: a draft that was just copied exists to be changed
-    expect(await screen.findByText("went to /admin/workflows/Workflows/review/2-0.edit")).toBeInTheDocument();
+    expect(await screen.findByText("went to /admin/workflows/Workflows/review/2-0")).toBeInTheDocument();
   });
 
   it("refuses a label the workflow already uses", async () => {

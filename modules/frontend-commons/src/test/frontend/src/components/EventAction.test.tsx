@@ -19,7 +19,9 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 
-import { ActionIcon, EventAction, EventButton } from "@iap/frontend-commons/components/EventAction";
+import {
+  ActionIcon, ActionsDisabledContext, EventAction, EventButton,
+} from "@iap/frontend-commons/components/EventAction";
 import { NoticeProvider } from "@iap/frontend-commons/components/NoticeSnackbar";
 import { jsonResponse, stubFetch } from "@iap/frontend-commons/fetch.fixture";
 
@@ -166,5 +168,15 @@ describe("ActionIcon", () => {
     );
 
     expect(screen.getByRole("link", { name: "Back" })).not.toHaveAttribute("aria-current");
+  });
+
+  it("is disabled inside a context that disables actions", () => {
+    render(
+      <ActionsDisabledContext value>
+        <ActionIcon label="Retire" icon={<span />} onClick={vi.fn()} />
+      </ActionsDisabledContext>
+    );
+
+    expect(screen.getByRole("button", { name: "Retire" })).toBeDisabled();
   });
 });
