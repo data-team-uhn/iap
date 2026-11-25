@@ -34,7 +34,13 @@ import type { Element } from "bpmn-js/lib/model/Types";
 // bpmn-js drives an SVG canvas that jsdom can't lay out, so both classes are stood in for. That keeps
 // these tests about the component's own behaviour -- which class it picks, what it loads, what it
 // hands back -- rather than about bpmn-js. Hoisted so the stand-ins exist when the mocked modules load.
-const { ModelerMock, ViewerMock, instances, refuseImports } = vi.hoisted(() => {
+const {
+  ModelerMock,
+  ViewerMock,
+  instances,
+  refuseImports,
+  placeLogo,
+} = vi.hoisted(() => {
   // What a test needs of a canvas: which class it came from, and the calls made on it
   interface Canvas {
     kind: string;
@@ -49,6 +55,8 @@ const { ModelerMock, ViewerMock, instances, refuseImports } = vi.hoisted(() => {
   const created: Canvas[] = [];
   // What every canvas created from now on does with the diagram it is handed
   let importFailure: Error | null = null;
+  // What every canvas created from now on puts in its container, as bpmn-js puts its logo there
+  let logo: HTMLElement | null = null;
 
   class CanvasMock {
     importXML = vi.fn(() => importFailure ? Promise.reject(importFailure) : Promise.resolve({}));
@@ -68,6 +76,9 @@ const { ModelerMock, ViewerMock, instances, refuseImports } = vi.hoisted(() => {
 
     constructor(public kind: string, public options: unknown) {
       created.push(this);
+      if (logo) {
+        (options as { container: HTMLElement }).container.append(logo);
+      }
     }
   }
 
@@ -89,6 +100,9 @@ const { ModelerMock, ViewerMock, instances, refuseImports } = vi.hoisted(() => {
     instances: created,
     refuseImports: (failure: Error | null) => {
       importFailure = failure;
+    },
+    placeLogo: (element: HTMLElement | null) => {
+      logo = element;
     },
   };
 });
@@ -180,6 +194,7 @@ const renderEditor = (props: Partial<Parameters<typeof BpmnEditor>[0]> = {}) =>
 beforeEach(() => {
   instances.length = 0;
   refuseImports(null);
+  placeLogo(null);
 });
 
 afterEach(() => vi.unstubAllGlobals());
@@ -210,7 +225,7 @@ describe("BpmnEditor", () => {
   });
 
   it("draws the page's own controls over the canvas, even before the diagram has loaded", () => {
-    stubFetch();
+    stubDiagram();
 
     renderEditor({ controls: <button type="button">Close</button> });
 
@@ -324,13 +339,13 @@ describe("BpmnEditor", () => {
     const { container } = renderEditor();
 
     expect(await screen.findByRole("progressbar")).toBeInTheDocument();
-    expect(container.querySelector("[aria-hidden=\"true\"]")).toBeInTheDocument();
+    expect(container.querySelector("div[aria-hidden=\"true\"]")).toBeInTheDocument();
 
     settle(true);
 
     await waitFor(() => expect(instances[0].importXML).toHaveBeenCalledWith(DIAGRAM));
     expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
-    expect(container.querySelector("[aria-hidden=\"true\"]")).not.toBeInTheDocument();
+    expect(container.querySelector("div[aria-hidden=\"true\"]")).not.toBeInTheDocument();
   });
 
   it("reports a diagram the server refused to hand over", async () => {
@@ -461,12 +476,14 @@ describe("BpmnEditor layout", () => {
 
   const panelColumn = async () => (await screen.findByText("Please select an element.")).parentElement!.parentElement!;
 
+  const wideScreen = () => vi.stubGlobal("matchMedia", (query: string) => ({
+    matches: true, media: query, addListener: vi.fn(), removeListener: vi.fn(),
+    addEventListener: vi.fn(), removeEventListener: vi.fn(),
+  }));
+
   it("gives the panel the canvas's height, and a scroll of its own, where it sits beside the canvas", async () => {
     stubDiagram();
-    vi.stubGlobal("matchMedia", (query: string) => ({
-      matches: true, media: query, addListener: vi.fn(), removeListener: vi.fn(),
-      addEventListener: vi.fn(), removeEventListener: vi.fn(),
-    }));
+    wideScreen();
 
     renderEditor({ editable: true });
 
@@ -475,14 +492,47 @@ describe("BpmnEditor layout", () => {
     // The canvas's calc(100vh - 0px - 100px), at the 768px viewport jsdom has
     expect(getComputedStyle(column).height).toBe("668px");
     expect(instances[0].options).toMatchObject({ height: "calc(100vh - 0px - 100px)" });
+    expect(screen.queryByRole("button", { name: "Show the properties" })).not.toBeInTheDocument();
   });
 
-  it("leaves the panel to the page's scroll where it stacks under the canvas", async () => {
+  it("folds the panel away over a narrow canvas until asked for", async () => {
     stubDiagram();
 
     renderEditor({ editable: true });
 
     const column = await panelColumn();
-    expect(getComputedStyle(column).overflowY).not.toBe("auto");
+    expect(column).not.toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Show the properties" }));
+    expect(column).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Hide the properties" }));
+    expect(column).not.toBeVisible();
+  });
+
+  it("opens the panel on a selection, and leaves it folded when the selection is cleared", async () => {
+    stubDiagram();
+    renderEditor({ editable: true });
+    const column = await panelColumn();
+
+    await select(instances[0], serviceTask());
+    expect(column).toBeVisible();
+
+    fireEvent.click(screen.getByRole("button", { name: "Hide the properties" }));
+    act(() => fire(instances[0], "selection.changed", { newSelection: [] }));
+    expect(column).not.toBeVisible();
+  });
+
+  it("stops the panel above the bpmn.io logo", async () => {
+    stubDiagram();
+    // bpmn-js puts its logo in the container as it is built. jsdom lays nothing out, so the container's
+    // bottom is 0 and the logo sits 42.5px above it.
+    const logo = document.createElement("a");
+    logo.className = "bjs-powered-by";
+    logo.getBoundingClientRect = () => ({ top: -42.5 }) as DOMRect;
+    placeLogo(logo);
+
+    renderEditor({ editable: true });
+
+    const column = await panelColumn();
+    expect(getComputedStyle(column).bottom).toBe("43px");
   });
 });

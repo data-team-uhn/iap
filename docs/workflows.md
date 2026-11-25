@@ -849,8 +849,9 @@ with no palette, context pad or editing behaviour. **Save** and **Close** sit in
 canvas's bottom left corner, under the palette, with Ctrl+S (Cmd+S) also saving. A read-only
 version offers Close alone. Close asks first when there are unsaved changes. The version's actions are disabled while there are unsaved changes, because a
 lifecycle change rebuilds the canvas.
-Beside the canvas (at the `xl` breakpoint) the properties panel is as tall as the canvas and scrolls on its own;
-below it the panel stacks under the canvas and the page scrolls.
+From the `lg` breakpoint the properties panel sits beside the canvas, as tall as it, and scrolls on its own.
+On a narrower screen it lies over the canvas's right edge, stopping above the bpmn.io logo, and a tab folds it
+away. It opens when an element is selected.
 
 The buttons are extensions, not part of the pages: a workflow's own on
 **`WorkflowActions`** (`wf/workflow/actions`), beside its title, and each version's on
