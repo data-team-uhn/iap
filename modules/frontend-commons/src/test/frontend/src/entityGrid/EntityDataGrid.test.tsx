@@ -42,6 +42,24 @@ registerEntityType(TEST_TYPE, {
   rowLink: row => String(row["@path"]),
 });
 
+// A type whose titles are edited in their cells, on drafts only
+const saveTitle = vi.fn<(fetchUtil: unknown, row: unknown, field: string, value: unknown) => Promise<void>>();
+const EDITED_TYPE = "test/EditedEntity";
+registerEntityType(EDITED_TYPE, {
+  homepage: "/EditedEntities",
+  columns: [ { field: "title", headerName: "Title", editable: true }, { field: "status", headerName: "Status" } ],
+  rowLink: row => String(row["@path"]),
+  edits: { allowed: row => row.status === "draft", save: saveTitle },
+});
+
+// Every row of it editable
+const OPEN_TYPE = "test/OpenEntity";
+registerEntityType(OPEN_TYPE, {
+  homepage: "/OpenEntities",
+  columns: [ { field: "title", headerName: "Title", editable: true } ],
+  edits: { save: saveTitle },
+});
+
 // A minimal type: no default sort, no row links, and a column sorted server-side through a
 // different property than its field
 const PLAIN_TYPE = "test/PlainEntity";
@@ -477,6 +495,58 @@ describe("EntityDataGrid", () => {
     expect(clicked).toHaveBeenCalledTimes(2);
     expect(screen.queryByText("Entity page")).toBeNull();
     expect(screen.getByText("First entity")).toBeInTheDocument();
+  });
+
+  it("edits a cell where the type allows it, saving on Enter instead of opening the entity", async () => {
+    const user = userEvent.setup();
+    saveTitle.mockResolvedValue();
+    const edited = vi.fn();
+    const rows = [
+      { "@path": "/EditedEntities/e1", title: "Draft entity", status: "draft" },
+      { "@path": "/EditedEntities/e2", title: "Final entity", status: "final" },
+    ];
+    render(
+      <MemoryRouter initialEntries={["/"]}>
+        <Routes>
+          <Route path="/" element={<EntityDataGrid entityType={EDITED_TYPE} rows={rows} onEdited={edited}
+            disableVirtualization />} />
+          <Route path="/EditedEntities/e2" element={<div>Entity page</div>} />
+        </Routes>
+      </MemoryRouter>
+    );
+
+    await user.click(await screen.findByText("Draft entity"));
+    const input = await screen.findByRole("textbox");
+    await user.clear(input);
+    await user.type(input, "Renamed{Enter}");
+
+    await waitFor(() => expect(edited).toHaveBeenCalled());
+    expect(saveTitle).toHaveBeenCalledWith(expect.any(Function), rows[0], "title", "Renamed");
+    expect(screen.getByText("Renamed")).toBeInTheDocument();
+
+    // A cell of a row the type does not allow opens the entity, as any other
+    await user.click(screen.getByText("Final entity"));
+    expect(await screen.findByText("Entity page")).toBeInTheDocument();
+  });
+
+  it("puts the old value back and says why when a save is refused, until dismissed", async () => {
+    const user = userEvent.setup();
+    saveTitle.mockRejectedValueOnce(new Error("Only drafts change")).mockRejectedValueOnce("No answer");
+    render(<EntityDataGrid entityType={OPEN_TYPE} rows={[ { "@path": "/OpenEntities/e1", title: "Entity" } ]}
+      disableVirtualization />, { wrapper: MemoryRouter });
+
+    await user.click(await screen.findByText("Entity"));
+    await user.type(await screen.findByRole("textbox"), " two{Enter}");
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("The change could not be saved: Only drafts change");
+    expect(screen.getByText("Entity")).toBeInTheDocument();
+
+    await user.click(screen.getByText("Entity"));
+    await user.type(await screen.findByRole("textbox"), " three{Enter}");
+    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("No answer"));
+
+    await user.click(within(screen.getByRole("alert")).getByRole("button", { name: "Close" }));
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 
   it("routes the toolbar quick filter to the server-side full text search", async () => {

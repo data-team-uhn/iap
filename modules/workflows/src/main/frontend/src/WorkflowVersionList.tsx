@@ -54,6 +54,7 @@ function WorkflowVersionList({ workflow, reload }: {
       emptyMessage="This workflow has no versions yet."
       noResultsMessage="No version matches"
       searchLabel="Search versions"
+      onEdited={reload}
     />
   );
 }

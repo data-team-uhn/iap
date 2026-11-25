@@ -22,6 +22,8 @@ import { Alert, Box, Stack, useMediaQuery } from "@mui/material";
 import { useTheme } from "@mui/material/styles";
 import {
   DataGridPro,
+  type GridCellParams,
+  gridClasses,
   type GridFilterModel,
   type GridGroupNode,
   type GridListViewColDef,
@@ -29,12 +31,16 @@ import {
   type GridRenderCellParams,
   type GridSortModel,
   GridTreeDataGroupingCell,
+  useGridApiRef,
 } from "@mui/x-data-grid-pro";
 import { useNavigate } from "react-router";
 
 // Imported for its side effect: registers the MUI X license before the first Pro render
 import "../muiLicense";
+import { useAuthenticatedFetch } from "../reLogin";
+import { messageOf } from "../requestFailure";
 import { withCompactDates, withElementCellsCentred } from "./columns";
+import { EDIT_HINT, EDITABLE_CONTENT, withEditHints } from "./editHints";
 import { BOTTOM_SHEET_SX, EntityGridSheetPanel, RemoveConditionLabel, filterPanelProps } from "./EntityGridPanels";
 import EntityGridStatusOverlay from "./EntityGridStatusOverlay";
 import EntityGridToolbar from "./EntityGridToolbar";
@@ -106,6 +112,8 @@ interface EntityDataGridProps {
   // Rows to show instead of fetching any. Paging, sorting, searching and filtering then happen in
   // the browser.
   rows?: EntityRow[];
+  // Called once an edited cell is saved, such as to read the rows again
+  onEdited?: () => void;
 }
 
 // One empty array for every grid that adds no columns, so that the column list keeps its identity
@@ -137,6 +145,7 @@ function EntityDataGrid(props: EntityDataGridProps) {
     leadingColumns = NO_EXTRA_COLUMNS,
     refreshToken = 0,
     rows: givenRows,
+    onEdited,
   } = props;
   const config = getEntityTypeConfig(entityType);
   // The type's own columns, then the added ones. An added column usually shows no property, so it
@@ -147,6 +156,9 @@ function EntityDataGrid(props: EntityDataGridProps) {
       : [ ...leadingColumns.map(added), ...config?.columns ?? [], ...extraColumns.map(added) ];
   }, [ config?.columns, extraColumns, leadingColumns ]);
   const navigate = useNavigate();
+  const fetchUtil = useAuthenticatedFetch();
+  const apiRef = useGridApiRef();
+  const [editError, setEditError] = useState<string>();
   const theme = useTheme();
   // On a narrow screen the grid uses the Pro list mode: one card per row instead of columns, and a
   // sort menu in the toolbar
@@ -170,8 +182,8 @@ function EntityDataGrid(props: EntityDataGridProps) {
   const rows = givenRows ?? page.rows;
   const { rowCount, approximate, error, retry } = page;
 
-  const gridColumns = useMemo(() => withElementCellsCentred(withCompactDates(withServerFilterOperators(
-    tree ? columns.filter(column => column.field !== tree.treeField) : columns))), [columns, tree]);
+  const gridColumns = useMemo(() => withEditHints(withElementCellsCentred(withCompactDates(withServerFilterOperators(
+    tree ? columns.filter(column => column.field !== tree.treeField) : columns)))), [columns, tree]);
   const gridRows = useMemo(() => treeRows(rows, tree), [rows, tree]);
   // The grid compares sort models by identity, and goes back to the first page on every new one
   const gridSortModel = useMemo(() => sortModel.map(item => ({ ...item, field: toTreeField(item.field, tree) })),
@@ -234,9 +246,31 @@ function EntityDataGrid(props: EntityDataGridProps) {
       : <EntityListItem row={params.row} columns={visibleColumns} config={config} />,
   };
 
-  // A click on a row opens the entity's page, where the type's rowLink gives one
-  const { rowLink } = config;
-  const openRow = rowLink && ((row: EntityRow) => {
+  const { rowLink, edits } = config;
+  const cellEditable = (params: GridCellParams<EntityRow>) => Boolean(params.colDef.editable) && edits !== undefined
+    && (edits.allowed?.(params.row, params.field) ?? true);
+  // Stores every field the edit changed, which in cell editing is the one cell. A refused save keeps the old row,
+  // since the grid would otherwise stay in edit mode.
+  const saveEdit = edits && (async (row: EntityRow, previous: EntityRow) => {
+    try {
+      for (const field of Object.keys(row).filter(key => row[key] !== previous[key])) {
+        await edits.save(fetchUtil, previous, field, row[field]);
+      }
+    } catch (error: unknown) {
+      setEditError(messageOf(error));
+      return previous;
+    }
+    setEditError(undefined);
+    onEdited?.();
+    return row;
+  });
+
+  // A click on a row opens the entity's page, where the type's rowLink gives one. A click on a cell that can be
+  // edited edits it instead.
+  const openRow = rowLink && ((row: EntityRow, target: EventTarget) => {
+    if (target instanceof Element && target.closest(`.${gridClasses["cell--editable"]}`)) {
+      return;
+    }
     const link = rowLink(row);
     if (link) {
       void navigate(link);
@@ -244,94 +278,139 @@ function EntityDataGrid(props: EntityDataGridProps) {
   });
 
   return (
-    <Box
-      sx={{
-        height,
-        width: "100%",
-        "& .MuiDataGrid-row": { cursor: openRow ? "pointer" : "inherit" },
-        [`& .${ENTITY_CELL}`]: { fontWeight: "fontWeightBold", color: "primary.main" },
-      }}
-    >
-      <DataGridPro
-        columns={gridColumns}
-        rows={gridRows}
-        getRowId={row => rowId(row, gridRows)}
-        treeData={Boolean(tree)}
-        getTreeDataPath={tree && treeDataPath}
-        groupingColDef={tree && {
-          ...groupingColumn(columns, tree),
-          renderCell: (params: GridRenderCellParams<EntityRow>) => <TreeCell params={params} tree={tree} />,
-        }}
-        isGroupExpandedByDefault={tree?.expanded ? () => true : undefined}
-        // The rows nested under an entity keep their order, and are never filtered out
-        disableChildrenSorting
-        disableChildrenFiltering
-        // An approximate total is a lower bound. The grid is told the count is unknown, with an
-        // estimate, so that it keeps the next page reachable and words the total as an estimate.
-        // A rowCount would stop it at the last page that count allows.
-        rowCount={local ? undefined : approximate ? -1 : rowCount}
-        estimatedRowCount={approximate ? rowCount : undefined}
-        paginationMeta={approximate ? APPROXIMATE_META : undefined}
-        loading={!local && page.loading}
-        // DataGridPro shows one endless list unless told to paginate
-        pagination
-        paginationMode={local ? "client" : "server"}
-        paginationModel={paginationModel}
-        onPaginationModelChange={setPaginationModel}
-        pageSizeOptions={pageSizeOptions}
-        sortingMode={local ? "client" : "server"}
-        sortModel={gridSortModel}
-        onSortModelChange={model =>
-          changeSort(model.map(item => ({ ...item, field: fromTreeField(item.field, tree) })))}
-        filterMode={local ? "client" : "server"}
-        onFilterModelChange={local ? undefined : searchFor}
-        listView={compactList}
-        listViewColumn={listColumn}
-        // A card is as tall as its content; a regular row keeps the fixed height
-        getRowHeight={compactList ? () => "auto" : undefined}
-        slots={{
-          toolbar: EntityGridToolbar,
-          noRowsOverlay: EntityGridStatusOverlay,
-          // On a narrow screen a panel has a header with its title and a close button. A filter
-          // condition has a Remove button instead of the delete icon.
-          ...compactList && { panel: EntityGridSheetPanel, filterPanelDeleteIcon: RemoveConditionLabel },
-        }}
-        slotProps={{
-          // On a narrow screen the filters and columns panels are docked to the bottom of the screen
-          ...compactList && { basePopper: { sx: BOTTOM_SHEET_SX } },
-          filterPanel: filterPanelProps(compactList),
-          // The server filters, so the grid sees zero rows both when nothing matches and when there
-          // is nothing to list. The message tells them apart. A failed read also leaves no rows,
-          // and shows the error with a Retry button instead.
-          noRowsOverlay: {
-            message: fullText || columnFilters.length > 0 ? noResultsMessage : emptyMessage,
-            error,
-            onRetry: retry,
+    <>
+      { editError && (
+        <Alert severity="error" onClose={() => setEditError(undefined)} sx={{ mb: 1 }}>
+          {`The change could not be saved: ${editError}`}
+        </Alert>
+      ) }
+      <Box
+        sx={{
+          height,
+          width: "100%",
+          "& .MuiDataGrid-row": { cursor: openRow ? "pointer" : "inherit" },
+          // A cell that can be edited says so under the pointer, with an outline and a pencil that overlay the cell, so
+          // that nothing rewraps. Where there is no pointer the pencil is always shown, beside the content.
+          [`& .${gridClasses["cell--editable"]}`]: { cursor: "text" },
+          [`& .${gridClasses["cell--editable"]}:hover`]: {
+            outline: "1px solid",
+            outlineColor: "primary.light",
+            outlineOffset: "-2px",
+            borderRadius: 0.5,
           },
-          toolbar: {
-            showSortMenu: compactList,
-            sortableColumns: columns
-              .filter(column => column.sortable !== false)
-              .map(column => ({ field: column.field, headerName: column.headerName })),
-            sortModel,
-            onSortModelChange: changeSort,
-            searchLabel,
+          [`& .${EDIT_HINT}`]: {
+            display: "none",
+            position: "absolute",
+            top: "50%",
+            right: 4,
+            transform: "translateY(-50%)",
+            width: 24,
+            height: 24,
+            borderRadius: "50%",
+            bgcolor: "background.paper",
+            color: "text.secondary",
+            boxShadow: 1,
+            alignItems: "center",
+            justifyContent: "center",
+            "& svg": { fontSize: "0.95rem" },
           },
+          [`& .${gridClasses["cell--editable"]}:hover .${EDIT_HINT}`]: { display: "flex" },
+          "@media (hover: none)": {
+            [`& .${gridClasses["cell--editable"]} .${EDITABLE_CONTENT}`]: { pr: 3.5 },
+            [`& .${gridClasses["cell--editable"]} .${EDIT_HINT}`]: { display: "flex" },
+          },
+          [`& .${ENTITY_CELL}`]: { fontWeight: "fontWeightBold", color: "primary.main" },
         }}
-        columnVisibilityModel={columnVisibilityModel}
-        onColumnVisibilityModelChange={changeColumnVisibility}
-        showToolbar
-        disableRowSelectionOnClick
-        onRowClick={openRow && (params => openRow(params.row as EntityRow))}
-        localeText={{
-          // The grid's own overlay for no results, which it shows only when it filters in the browser
-          noResultsOverlayLabel: noResultsMessage,
-          // The accessible name matches the button's visible "Remove"
-          ...compactList && { filterPanelDeleteIconLabel: "Remove" },
-        }}
-        disableVirtualization={disableVirtualization}
-      />
-    </Box>
+      >
+        <DataGridPro
+          apiRef={apiRef}
+          columns={gridColumns}
+          rows={gridRows}
+          getRowId={row => rowId(row, gridRows)}
+          treeData={Boolean(tree)}
+          getTreeDataPath={tree && treeDataPath}
+          groupingColDef={tree && {
+            ...groupingColumn(columns, tree),
+            renderCell: (params: GridRenderCellParams<EntityRow>) => <TreeCell params={params} tree={tree} />,
+          }}
+          isGroupExpandedByDefault={tree?.expanded ? () => true : undefined}
+          // The rows nested under an entity keep their order, and are never filtered out
+          disableChildrenSorting
+          disableChildrenFiltering
+          // An approximate total is a lower bound. The grid is told the count is unknown, with an
+          // estimate, so that it keeps the next page reachable and words the total as an estimate.
+          // A rowCount would stop it at the last page that count allows.
+          rowCount={local ? undefined : approximate ? -1 : rowCount}
+          estimatedRowCount={approximate ? rowCount : undefined}
+          paginationMeta={approximate ? APPROXIMATE_META : undefined}
+          loading={!local && page.loading}
+          // DataGridPro shows one endless list unless told to paginate
+          pagination
+          paginationMode={local ? "client" : "server"}
+          paginationModel={paginationModel}
+          onPaginationModelChange={setPaginationModel}
+          pageSizeOptions={pageSizeOptions}
+          sortingMode={local ? "client" : "server"}
+          sortModel={gridSortModel}
+          onSortModelChange={model =>
+            changeSort(model.map(item => ({ ...item, field: fromTreeField(item.field, tree) })))}
+          filterMode={local ? "client" : "server"}
+          onFilterModelChange={local ? undefined : searchFor}
+          listView={compactList}
+          listViewColumn={listColumn}
+          // A card is as tall as its content; a regular row keeps the fixed height
+          getRowHeight={compactList ? () => "auto" : undefined}
+          slots={{
+            toolbar: EntityGridToolbar,
+            noRowsOverlay: EntityGridStatusOverlay,
+            // On a narrow screen a panel has a header with its title and a close button. A filter
+            // condition has a Remove button instead of the delete icon.
+            ...compactList && { panel: EntityGridSheetPanel, filterPanelDeleteIcon: RemoveConditionLabel },
+          }}
+          slotProps={{
+            // On a narrow screen the filters and columns panels are docked to the bottom of the screen
+            ...compactList && { basePopper: { sx: BOTTOM_SHEET_SX } },
+            filterPanel: filterPanelProps(compactList),
+            // The server filters, so the grid sees zero rows both when nothing matches and when there
+            // is nothing to list. The message tells them apart. A failed read also leaves no rows,
+            // and shows the error with a Retry button instead.
+            noRowsOverlay: {
+              message: fullText || columnFilters.length > 0 ? noResultsMessage : emptyMessage,
+              error,
+              onRetry: retry,
+            },
+            toolbar: {
+              showSortMenu: compactList,
+              sortableColumns: columns
+                .filter(column => column.sortable !== false)
+                .map(column => ({ field: column.field, headerName: column.headerName })),
+              sortModel,
+              onSortModelChange: changeSort,
+              searchLabel,
+            },
+          }}
+          columnVisibilityModel={columnVisibilityModel}
+          onColumnVisibilityModelChange={changeColumnVisibility}
+          showToolbar
+          disableRowSelectionOnClick
+          onRowClick={openRow && ((params, event) => openRow(params.row as EntityRow, event.target))}
+          isCellEditable={cellEditable}
+          onCellClick={(params: GridCellParams<EntityRow>) => {
+            if (params.cellMode === "view" && cellEditable(params)) {
+              apiRef.current?.startCellEditMode({ id: params.id, field: params.field });
+            }
+          }}
+          processRowUpdate={saveEdit}
+          localeText={{
+            // The grid's own overlay for no results, which it shows only when it filters in the browser
+            noResultsOverlayLabel: noResultsMessage,
+            // The accessible name matches the button's visible "Remove"
+            ...compactList && { filterPanelDeleteIconLabel: "Remove" },
+          }}
+          disableVirtualization={disableVirtualization}
+        />
+      </Box>
+    </>
   );
 }
 

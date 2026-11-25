@@ -21,9 +21,11 @@ import { Stack, Typography } from "@mui/material";
 import { dateValue } from "@iap/frontend-commons/entityGrid/columns";
 import type { EntityRow } from "@iap/frontend-commons/entityGrid/pagination";
 import { type EntityGridColumn, registerEntityType } from "@iap/frontend-commons/entityGrid/registry";
+import { offers } from "@iap/frontend-commons/workflowEvents";
 import LifecycleChip from "@iap/tags/LifecycleChip";
 
 import { adminUrl, labelOf, WORKFLOWS_ROOT, type WorkflowVersionSummary } from "./workflowModel";
+import { saveVersionProperties } from "./workflowWrites";
 
 export const WORKFLOW_VERSION_TYPE = "wf/WorkflowVersion";
 
@@ -51,7 +53,7 @@ const COLUMNS: EntityGridColumn[] = [
     filterable: false,
     renderCell: params => <LifecycleChip tags={versionOf(params.row).tags} />,
   },
-  { field: "description", headerName: "Description", flex: 2, minWidth: 180 },
+  { field: "description", headerName: "Description", flex: 2, minWidth: 180, editable: true },
   {
     field: "lastModified",
     headerName: "Last modified",
@@ -75,10 +77,15 @@ function VersionCard({ version }: { version: WorkflowVersionSummary }) {
 }
 
 // Registered at import, so any grid importing this module can list workflow versions. A row opens the
-// version it is.
+// version it is, and a draft's description is edited in its cell.
 registerEntityType(WORKFLOW_VERSION_TYPE, {
   homepage: WORKFLOWS_ROOT,
   columns: COLUMNS,
   rowLink: row => adminUrl(versionOf(row).path),
   listItem: row => <VersionCard version={versionOf(row)} />,
+  edits: {
+    allowed: row => offers(versionOf(row), "saveProperties"),
+    save: (fetchUtil, row, _field, value) =>
+      saveVersionProperties(fetchUtil, versionOf(row).path, { description: String(value).trim() }),
+  },
 });
