@@ -826,16 +826,14 @@ the workflows of any homepage:
 | `/admin/workflows` | Redirects to `/admin/workflows/Workflows`, the default homepage's listing |
 | `/admin/workflows/SystemWorkflows` | The workflows stored in one homepage, a tab per homepage beside it |
 | `/admin/workflows/Workflows/review` | One workflow: its properties, and its versions with their actions |
-| `/admin/workflows/Workflows/review/v2` | That version's diagram, read-only |
-| `/admin/workflows/Workflows/review/v2.edit` | The same diagram, editable — drafts only |
+| `/admin/workflows/Workflows/review/v2` | That version's diagram, editable on a draft and read-only otherwise |
 
 **Every prefix down to the homepage is a page**, so dropping a segment moves up to what
 contained it. Since homepages are found by node type at any depth, a path's meaning is
 counted from its homepage — below one it is always homepage, workflow, version — so
 resolving a URL needs the list of homepages, which `GET /Workflows.homepages.json` gives
 and the console fetches once per page load. Nothing below a homepage is a reserved name,
-so a version named `edit` is read as itself, and a URL that places nowhere names
-nothing.
+and a URL that places nowhere names nothing.
 
 The console registers a single view, `/admin/workflows/*`, whose page works out what a
 URL addresses and names its breadcrumbs with `usePageCrumbs`: a trail reads
@@ -844,20 +842,21 @@ title and whether it runs; a version's by its label after its workflow's title, 
 lifecycle and its description. A version's page is a [workspace page](ui-extensions.md#page-shell), with its
 heading and buttons in the app bar, and a back arrow to the workflow in place of the breadcrumb trail.
 
-**The read-only view is a different bpmn-js class**, a `NavigatedViewer` rather than a
-`Modeler`: it pans and zooms with no palette, context pad or editing behaviour.
-**Editing is refused for anything but a draft**, in the page as well as in the URL. The
-editor offers **Save**, **Save and view** and **Save and close**, the same save
-differing only in where it leaves the user; a save the engine refuses navigates nowhere,
-since leaving would lose what was drawn. Beside the canvas (at the `xl` breakpoint) the
-properties panel is as tall as the canvas and scrolls on its own; below it the panel
-stacks under the canvas and the page scrolls.
+**A version's page edits it where the server offers its `save` event**, which is on a
+draft, and shows it read-only otherwise, saying how to change it. The read-only view is a
+different bpmn-js class, a `NavigatedViewer` rather than a `Modeler`: it pans and zooms
+with no palette, context pad or editing behaviour. The editor offers **Save** and **Save
+and close**; a save the engine refuses navigates nowhere, since leaving would lose what
+was drawn. The version's actions are disabled while there are unsaved changes, because a
+lifecycle change rebuilds the canvas.
+Beside the canvas (at the `xl` breakpoint) the properties panel is as tall as the canvas and scrolls on its own;
+below it the panel stacks under the canvas and the page scrolls.
 
 The buttons are extensions, not part of the pages: a workflow's own on
 **`WorkflowActions`** (`wf/workflow/actions`), beside its title, and each version's on
 **`WorkflowVersionActions`** (`wf/workflowVersion/actions`), in its row and beside its
-title on its own page. Six ship with the module — edit, start trial, activate, return to
-draft, retire, and draft a copy — each offered exactly where the server offers its
+title on its own page. Five ship with the module: start trial, activate, return to
+draft, retire, and draft a copy. Each is offered exactly where the server offers its
 event. Another needs an `ext:Extension` and an asset built by its own module's
 `assets.config`; an extension naming an asset that was never built is dropped without a
 word.

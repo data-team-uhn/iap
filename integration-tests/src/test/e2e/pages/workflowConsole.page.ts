@@ -56,15 +56,16 @@ export class WorkflowConsolePage {
     return new URL(this.page.url()).pathname.replace(/^\/admin\/workflows/, '');
   }
 
-  /** Opens a version from its workflow's page in the editor, the way an author does, and says which it is. */
+  /** Opens a draft from its workflow's page in the editor, the way an author does, and says which it is. */
   async edit(label: string): Promise<string> {
-    await this.version(label).getByRole('link', { name: 'Edit' }).click();
-    return this.editedVersion();
+    const from = this.page.url();
+    await this.version(label).getByRole('gridcell', { name: label, exact: true }).click();
+    return this.editedVersion(from);
   }
 
   /** Opens a version's diagram in the editor, and waits for the canvas to draw it. */
   async openEditor(version: string): Promise<void> {
-    await this.page.goto(`/admin/workflows${version}.edit`);
+    await this.page.goto(`/admin/workflows${version}`);
     await this.editorReady();
   }
 
@@ -145,29 +146,29 @@ export class WorkflowConsolePage {
    * @returns the copy's repository path
    */
   async draftFrom(label: string, suggested: string): Promise<string> {
+    const from = this.page.url();
     await this.version(label).getByRole('button', { name: 'New draft from this', exact: true }).click();
     const dialog = this.page.getByRole('dialog');
     await expect(dialog.getByRole('heading', { name: `New draft from version ${label}` })).toBeVisible();
     await expect(dialog.getByRole('textbox', { name: 'Version', exact: true })).toHaveValue(suggested);
     await dialog.getByRole('button', { name: 'Create draft' }).click();
     await expect(dialog).toHaveCount(0);
-    return this.editedVersion();
+    return this.editedVersion(from);
   }
 
-  /** The repository path of the version the editor has open, read off its URL once the editor is there. */
   /**
-   * Waits for the editor's own canvas. Until the workflow is read the page shows the version read-only, on a
-   * viewer that is replaced once editing is allowed; the Save button appears with that, so the shapes found
-   * after it are the editor's.
+   * Waits for the editor's canvas. The page draws it only once the workflow is read, with the Save button beside
+   * it, so the shapes found after the button are the editor's.
    */
   private async editorReady(): Promise<void> {
     await expect(this.page.getByRole('button', { name: 'Save', exact: true })).toBeVisible();
     await expect(this.page.locator('.djs-shape').first()).toBeVisible();
   }
 
-  private async editedVersion(): Promise<string> {
-    await expect(this.page).toHaveURL(/\.edit$/);
+  /** The repository path of the version the editor has open, read off its URL once it has moved on from `from`. */
+  private async editedVersion(from: string): Promise<string> {
+    await expect(this.page).not.toHaveURL(from);
     await this.editorReady();
-    return new URL(this.page.url()).pathname.replace(/^\/admin\/workflows/, '').replace(/\.edit$/, '');
+    return new URL(this.page.url()).pathname.replace(/^\/admin\/workflows/, '');
   }
 }

@@ -31,6 +31,7 @@ import { useBlocker, useNavigate } from "react-router";
 
 import AdminScreen from "@iap/admin-console/AdminScreen";
 import { useAppBarBack } from "@iap/frontend-commons/appBarSlot";
+import { ActionsDisabledContext } from "@iap/frontend-commons/components/EventAction";
 import LoadError from "@iap/frontend-commons/components/LoadError";
 import { useNotice } from "@iap/frontend-commons/components/NoticeSnackbar";
 import { PageAction } from "@iap/frontend-commons/components/PageActions";
@@ -55,27 +56,18 @@ interface WorkflowEditorProps {
   path: string;
   // The homepage its workflow is stored in, which the breadcrumb trail leads back to
   homepage: WorkflowHomepage;
-  // Whether the URL asked for edit mode (the .edit suffix). Granting it is still this page's decision:
-  // only a draft is editable.
-  editing: boolean;
 }
 
-// The diagram of one workflow version, viewed or edited.
+// The diagram of one workflow version, edited where the server offers to save it and viewed otherwise.
 //
 // The version is addressed by its repository path, carried in the URL after the console's own prefix
-// (/admin/workflows/Workflows/review/v1), with a .edit suffix asking for the editing mode — which is a
-// request rather than a grant: only a draft is editable, whatever the URL asks for. The page holds
-// the identity — which version this is, what state it is in — and the buttons that save it and move
-// on; the canvas below it holds the diagram.
-//
-// Viewing and editing are the same URL asked two ways, so each offers the way to the other: a draft
-// being looked at offers Edit, and the editor saves either where it stands, on its way to the
-// viewer, or on its way back to the workflow.
+// (/admin/workflows/Workflows/review/v1). The page holds the identity: which version this is and what state
+// it is in. It also holds the version's actions and the buttons that save it. The canvas below holds the
+// diagram.
 //
 // Load, Save-as and New are deliberately absent: this page is opened for one version, from the page
 // that manages the workflow, which is where versions are created and chosen between.
-function WorkflowEditor({ path, homepage, editing }: WorkflowEditorProps) {
-  const requestedEdit = editing;
+function WorkflowEditor({ path, homepage }: WorkflowEditorProps) {
   const navigate = useNavigate();
   // Use a focused, compact screen: no footer, and a back arrow in place of the breadcrumb trail.
   useWorkspacePage();
@@ -100,7 +92,12 @@ function WorkflowEditor({ path, homepage, editing }: WorkflowEditorProps) {
   // knows a version's label and state, and this page needs both to say what is being looked at
   const definitionPath = path.slice(0, path.lastIndexOf("/"));
 
-  const { workflow, loadError, reload } = useWorkflow(definitionPath);
+  const {
+    workflow,
+    loading,
+    loadError,
+    reload,
+  } = useWorkflow(definitionPath);
   const reloadWorkflow = useCallback(() => void reload(), [ reload ]);
   // The steps above this page that its path cannot name: the homepage, and the workflow under its title
   // once it is read
@@ -144,9 +141,9 @@ function WorkflowEditor({ path, homepage, editing }: WorkflowEditorProps) {
 
   const version: WorkflowVersionSummary | undefined =
     workflow?.versions.find(candidate => candidate.path === path);
-  // Editable where the server offers to save the diagram, which is on a draft. Anything else opens
-  // read-only, with an explanation.
-  const editable = requestedEdit && version !== undefined && offers(version, "save");
+  // Editable where the server offers to save the diagram, which is on a draft. Anything else is read-only,
+  // with an explanation.
+  const editable = version !== undefined && offers(version, "save");
   const label = version ? labelOf(version) : lastSegmentOf(path);
 
   // The problems the server found in the process it was just sent. The save itself succeeded, so a failed read
@@ -234,10 +231,12 @@ function WorkflowEditor({ path, homepage, editing }: WorkflowEditorProps) {
               <PageAction label="Save and close" disabled={saving} onClick={() => save(adminUrl(definitionPath))} />
             </>
           )}
-          { /* The version's own actions, Edit among them where saving is offered, while it is only shown */ }
-          { !requestedEdit && workflow && version && (
-            <WorkflowVersionActions version={version} workflow={workflow} reload={reloadWorkflow}
-              removed={() => void navigate(adminUrl(definitionPath))} />
+          { /* A lifecycle change rebuilds the canvas, so it waits until the changes are saved */ }
+          { workflow && version && (
+            <ActionsDisabledContext value={dirty}>
+              <WorkflowVersionActions version={version} workflow={workflow} reload={reloadWorkflow}
+                removed={() => void navigate(adminUrl(definitionPath))} />
+            </ActionsDisabledContext>
           )}
         </>
       }
@@ -251,20 +250,23 @@ function WorkflowEditor({ path, homepage, editing }: WorkflowEditorProps) {
             This workflow has no version stored at {path}; the workflow below is whatever that path holds.
           </Alert>
         )}
-        { requestedEdit && version && !editable && (
+        { version && !editable && (
           <Alert severity="info">
-            Only a draft can be edited, so version {label} is shown read-only —
+            Only a draft can be edited, so version {label} is read-only.
             { offers(version, "returnToDraft")
-              ? " to change what it does, return it to being a draft."
-              : " to change what it does, create a new draft from it." }
+              ? " To change what it does, return it to being a draft."
+              : " To change what it does, create a new draft from it." }
           </Alert>
         )}
-        <BpmnEditor
-          versionPath={path}
-          editable={editable}
-          onDirtyChange={onDirtyChange}
-          onReady={onReady}
-        />
+        { /* Whether the canvas is editable is known once the workflow is read, and changing it rebuilds the canvas */ }
+        { !loading && (
+          <BpmnEditor
+            versionPath={path}
+            editable={editable}
+            onDirtyChange={onDirtyChange}
+            onReady={onReady}
+          />
+        )}
       </Stack>
       { blocker.state === "blocked" && (
         <ResponsiveDialog open title="Leave without saving?" width="xs" withCloseButton onClose={() => blocker.reset()}>
