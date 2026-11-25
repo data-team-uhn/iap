@@ -28,6 +28,7 @@ import org.mockito.Mockito;
 
 import io.uhndata.iap.llm.LLMClient;
 import io.uhndata.iap.llm.LLMMessage;
+import io.uhndata.iap.llm.LLMReply;
 import io.uhndata.iap.llm.LLMRequestOptions;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -71,7 +72,13 @@ class DocumentReaderTest
     private void stubReplies(final String first, final String... more) throws IOException
     {
         Mockito.when(this.client.chat(ArgumentMatchers.anyString(), ArgumentMatchers.anyList(),
-            ArgumentMatchers.any())).thenReturn(first, more);
+            ArgumentMatchers.any())).thenReturn(createReply(first),
+                Arrays.stream(more).map(DocumentReaderTest::createReply).toArray(LLMReply[]::new));
+    }
+
+    private static LLMReply createReply(final String text)
+    {
+        return new LLMReply(text, null, null, null);
     }
 
     private ArgumentCaptor<LLMRequestOptions> captureOptions(final int calls) throws IOException
@@ -80,6 +87,22 @@ class DocumentReaderTest
         Mockito.verify(this.client, Mockito.times(calls)).chat(ArgumentMatchers.anyString(),
             ArgumentMatchers.anyList(), options.capture());
         return options;
+    }
+
+    // So a change in how answers turn out can be traced to a new model or a new prompt
+    @Test
+    void marksEachAnswerWithTheModelThatGaveItAndThePromptItWasAsked() throws IOException
+    {
+        final String key = "acronym";
+        Mockito.doReturn(new LLMReply(buildReply(key, "SARDINE"), "asked", "served-2026", "fp_1"))
+            .when(this.client).chat(ArgumentMatchers.anyString(), ArgumentMatchers.anyList(),
+                ArgumentMatchers.any());
+
+        final FieldResult acronym = DocumentReader.read(this.client, createPlan(key), DocumentScan.of(TEXT))
+            .answers().get(key);
+
+        assertEquals(new RunOrigin("asked", "served-2026", "fp_1", ExtractionPrompt.computePromptVersion(), null,
+            null), acronym.origin());
     }
 
     @Test
@@ -216,7 +239,8 @@ class DocumentReaderTest
     {
         final IOException outage = new IOException("connection refused");
         Mockito.when(this.client.chat(ArgumentMatchers.anyString(), ArgumentMatchers.anyList(),
-            ArgumentMatchers.any())).thenReturn("{\"title\": {\"evidence\": [{\"quote\": \"x\"}], \"value\": \"Sard")
+            ArgumentMatchers.any()))
+            .thenReturn(createReply("{\"title\": {\"evidence\": [{\"quote\": \"x\"}], \"value\": \"Sard"))
             .thenThrow(outage);
 
         final DocumentReader.Reading reading =
