@@ -16,11 +16,13 @@
  * limitations under the License.
  */
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 
 import "bpmn-js/dist/assets/diagram-js.css";
 import "bpmn-js/dist/assets/bpmn-font/css/bpmn-embedded.css";
-import { Alert, Box, CircularProgress, Grid, Stack, useMediaQuery, useTheme } from "@mui/material";
+import ChevronLeftIcon from "@mui/icons-material/ChevronLeft";
+import ChevronRightIcon from "@mui/icons-material/ChevronRight";
+import { Alert, Box, CircularProgress, IconButton, Stack, Tooltip, useMediaQuery, useTheme } from "@mui/material";
 import Modeler from "bpmn-js/lib/Modeler";
 import NavigatedViewer from "bpmn-js/lib/NavigatedViewer";
 
@@ -59,6 +61,8 @@ export interface DiagramEditor {
 // One list while the vocabulary is not there, so that the panel does not match elements again for a new empty one
 const NO_TYPES: readonly FlowNodeType[] = [];
 
+const PANEL_OVERLAY_WIDTH = "min(360px, 85%)";
+
 // The BPMN canvas for one workflow version, with the properties panel beside it.
 export default function BpmnEditor({
   versionPath,
@@ -84,7 +88,11 @@ export default function BpmnEditor({
     : `The workflow node types could not be loaded. ${vocabulary.loadError}`;
   // The canvas's height, once measured, which the properties panel takes as its own where it sits beside it
   const [ height, setHeight ] = useState<string>();
-  const sideBySide = useMediaQuery(useTheme().breakpoints.up("xl"));
+  const sideBySide = useMediaQuery(useTheme().breakpoints.up("lg"));
+  // Over the canvas, how far the panel stops short of the canvas's bottom edge to leave the bpmn.io logo showing
+  const [ logoClearance, setLogoClearance ] = useState(0);
+  const [ panelOpen, setPanelOpen ] = useState(false);
+  const panelId = useId();
 
   // useLayoutEffect so the container is measured before paint.
   useLayoutEffect(() => {
@@ -99,6 +107,8 @@ export default function BpmnEditor({
       ? new Modeler({ ...options, additionalModules: [ panelEditsModule ] })
       : new NavigatedViewer(options);
     setViewer(instance);
+    const logo = container.querySelector(".bjs-powered-by");
+    setLogoClearance(logo ? Math.ceil(container.getBoundingClientRect().bottom - logo.getBoundingClientRect().top) : 0);
 
     return () => instance.destroy();
   }, [editable]);
@@ -179,6 +189,20 @@ export default function BpmnEditor({
     return () => viewer.off("commandStack.changed", changed);
   }, [viewer, editable, onDirtyChange]);
 
+  // Selecting an element opens the panel over the canvas. Clearing the selection leaves it as it is.
+  useEffect(() => {
+    if (!viewer) {
+      return undefined;
+    }
+    const selected = (event: { newSelection: unknown[] }) => {
+      if (event.newSelection.length > 0) {
+        setPanelOpen(true);
+      }
+    };
+    viewer.on("selection.changed", selected);
+    return () => viewer.off("selection.changed", selected);
+  }, [viewer]);
+
   // A value typed and not yet written counts as unsaved, so leaving the page asks first.
   const drafted = useCallback(() => onDirtyChange?.(true), [onDirtyChange]);
 
@@ -191,10 +215,10 @@ export default function BpmnEditor({
   return (
     <Stack>
       { !editable && vocabularyFailure !== undefined && <Alert severity="warning">{vocabularyFailure}</Alert> }
-      <Grid container>
+      <Box sx={{ display: "flex", position: "relative" }}>
         {/* The canvas keeps its place even while covered: bpmn-js sizes itself against the element it is
             given, so taking that element out of the layout would leave it measured against nothing */}
-        <Grid size={{ xs: 12, xl: 10 }} sx={{ position: "relative" }}>
+        <Box sx={{ flex: 1, minWidth: 0, position: "relative" }}>
           {/* The Bpmn modeler/viewer does not currently support dark mode: force a white background */}
           <Box
             ref={bpmnContainerRef}
@@ -216,23 +240,60 @@ export default function BpmnEditor({
             </Box>
           )}
           { controls && <Box sx={{ position: "absolute", left: 16, bottom: 16 }}>{controls}</Box> }
-        </Grid>
-        {/* Below xl the panel stacks under the canvas and the page scrolls. Beside it, the panel scrolls on its
-            own, so a long form does not push the canvas out of view */}
-        <Grid
-          size={{ xs: 12, xl: 2 }}
+        </Box>
+        {/* The panel scrolls on its own, so a long form does not push the canvas out of view. On a narrow
+            screen it lies over the canvas's right edge and folds away behind a tab */}
+        <Box
+          id={panelId}
           sx={{
+            boxSizing: "border-box",
             bgcolor: "background.paper",
             p: 2,
+            overflowY: "auto",
+            borderInlineStart: "1px solid",
             borderColor: "divider",
-            ...(sideBySide
-              ? { height, overflowY: "auto", borderInlineStart: "1px solid" }
-              : { borderBlockStart: "1px solid" }),
+            ...(!sideBySide
+              ? {
+                position: "absolute",
+                insetBlockStart: 0,
+                insetBlockEnd: logoClearance,
+                insetInlineEnd: 0,
+                width: PANEL_OVERLAY_WIDTH,
+                zIndex: 1,
+                boxShadow: 4,
+                display: panelOpen ? "block" : "none",
+              }
+              : { height, width: { lg: "25%", xl: `${100 / 6}%` }, flexShrink: 0 }),
           }}
         >
           <PropertiesPanel viewer={viewer} types={types} readOnly={!editable} onDraft={drafted} />
-        </Grid>
-      </Grid>
+        </Box>
+        { !sideBySide && (
+          <Tooltip title={panelOpen ? "Hide the properties" : "Show the properties"} placement="left">
+            <IconButton
+              aria-label={panelOpen ? "Hide the properties" : "Show the properties"}
+              aria-controls={panelId}
+              aria-expanded={panelOpen}
+              onClick={() => setPanelOpen(open => !open)}
+              size="small"
+              sx={{
+                position: "absolute",
+                insetBlockStart: 16,
+                insetInlineEnd: panelOpen ? PANEL_OVERLAY_WIDTH : 0,
+                zIndex: 1,
+                bgcolor: "background.paper",
+                border: "1px solid",
+                borderColor: "divider",
+                borderInlineEnd: panelOpen ? 0 : undefined,
+                borderRadius: 0,
+                "&:hover": { bgcolor: "background.paper" },
+              }}
+            >
+              { panelOpen ? <ChevronRightIcon /> : <ChevronLeftIcon /> }
+            </IconButton>
+          </Tooltip>
+        )}
+      </Box>
     </Stack>
   );
 }
