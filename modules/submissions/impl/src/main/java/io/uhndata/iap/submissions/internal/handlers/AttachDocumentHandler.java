@@ -51,7 +51,7 @@ import io.uhndata.iap.workflows.spi.WorkflowTaskContext;
  * to the requirement's document.
  *
  * <p>What a submitter may attach, and when, is decided here, not by an ACL. The rule is the one saving answers
- * follows: only the person who raised the request, and only while it is a draft.</p>
+ * follows: only the person who raised the request, and only while it is open to changes.</p>
  *
  * <p>The type is checked before the content is read, and it is the type the caller claims. Nothing here checks
  * that the bytes are of that type.</p>

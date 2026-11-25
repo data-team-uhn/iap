@@ -40,8 +40,8 @@ import io.uhndata.iap.workflows.spi.WorkflowTaskContext;
  * The service task that removes what was uploaded for a document requirement: every version of its document, and the
  * title the last upload gave it. The document stays, empty, as the requirement's part.
  *
- * <p>The rule is the one attaching follows: only the person who raised the request, and only while it is a
- * draft.</p>
+ * <p>The rule is the one attaching follows: only the person who raised the request, and only while it is open
+ * to changes.</p>
  *
  * @version $Id$
  * @since 0.1.0

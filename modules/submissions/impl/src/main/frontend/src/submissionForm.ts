@@ -136,7 +136,7 @@ export function toFileUrl(path: string): string {
 export interface SubmissionForm {
   path: string;
   title: string;
-  // Whether the reader may still change the submission: they raised it, and it is still a draft
+  // Whether the reader may still change the submission: they raised it, and it is open to changes
   editable: boolean;
   requirements: Requirement[];
 }

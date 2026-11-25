@@ -113,7 +113,7 @@ public class CreateSubmissionHandler implements ServiceTaskHandler
     }
 
     /**
-     * Places the {@code draft} lifecycle tag on the submission just raised. Saving answers requires it.
+     * Places the {@code draft} lifecycle tag on the submission just raised, which opens it to its submitter's changes.
      *
      * <p>An end event would tag the workflow's target, which here is the homepage and not the submission, so the
      * tag is placed here.</p>
