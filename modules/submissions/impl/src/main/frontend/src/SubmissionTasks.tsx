@@ -29,23 +29,27 @@ import { offers, sendEvent } from "@iap/frontend-commons/workflowEvents";
 import { actionOf, COMPLETE_EVENT, type SubmissionTask } from "./taskModel";
 import { useSubmissionTasks } from "./useSubmissionTasks";
 
-// The tasks a submission is waiting for, as buttons saying what completing each does, as its workflow names it, or
-// else labelled with the task's label.
+export interface TaskCompletion {
+  offered: SubmissionTask[];
+  working: boolean;
+  complete: (task: SubmissionTask) => void;
+}
+
+// The tasks a submission is waiting for that the reader can complete with a click, and a way to
+// complete one.
 //
-// Only a task whose `@events` offers the reader `complete` is shown. Another person's task is absent,
-// not disabled. A task with outcome options is left out, since the button sends no outcome.
+// Only a task whose `@events` offers the reader `complete` is offered. Another person's task is absent,
+// not disabled. A task with outcome options is left out, since a click sends no outcome.
 //
 // Completing a task is one piece of work on `queue`, the queue that also holds the saves of the
 // submission. It starts once the saves before it have settled, and a save asked for meanwhile waits
 // for it. It first calls `checkReady`. When that rejects, nothing is completed, and the reader is told
-// why. `readinessNote`, when given, says what still stands between the submission and its next step.
-function SubmissionTasks({ path, readinessNote, queue, checkReady, onCompleted }: {
-  path: string;
-  readinessNote?: string;
+// why.
+export function useTaskCompletion(path: string, { queue, checkReady, onCompleted }: {
   queue: Enqueue;
   checkReady?: () => Promise<void>;
   onCompleted?: () => void;
-}) {
+}): TaskCompletion {
   const { tasks, reload } = useSubmissionTasks(path);
   const doFetch = useAuthenticatedFetch();
   const notify = useNotice();
@@ -64,6 +68,18 @@ function SubmissionTasks({ path, readinessNote, queue, checkReady, onCompleted }
     .catch((error: unknown) => notify({ title: `${actionOf(task)} did not go through`, message: messageOf(error) })));
 
   const offered = tasks.filter(task => offers(task, COMPLETE_EVENT) && task.outcomeOptions.length === 0);
+  return { offered, working, complete };
+}
+
+// The tasks of `completion`, as buttons saying what completing each does, as its workflow names it, or
+// else labelled with the task's label. The page may show them in
+// more than one place: each place shares the one completion, so a click on any of them turns all of
+// them off. `readinessNote`, when given, says what still stands between the submission and its next
+// step.
+function SubmissionTasks({ completion: { offered, working, complete }, readinessNote }: {
+  completion: TaskCompletion;
+  readinessNote?: string;
+}) {
   if (offered.length === 0) {
     return null;
   }
