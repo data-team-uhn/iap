@@ -189,9 +189,9 @@ export default function BpmnEditor({
   const showDiagram = !loading && error === undefined;
 
   return (
-    <Stack spacing={2}>
+    <Stack>
       { !editable && vocabularyFailure !== undefined && <Alert severity="warning">{vocabularyFailure}</Alert> }
-      <Grid container spacing={4}>
+      <Grid container>
         {/* The canvas keeps its place even while covered: bpmn-js sizes itself against the element it is
             given, so taking that element out of the layout would leave it measured against nothing */}
         <Grid size={{ xs: 12, xl: 10 }} sx={{ position: "relative" }}>
@@ -219,7 +219,17 @@ export default function BpmnEditor({
         </Grid>
         {/* Below xl the panel stacks under the canvas and the page scrolls. Beside it, the panel scrolls on its
             own, so a long form does not push the canvas out of view */}
-        <Grid size={{ xs: 12, xl: 2 }} sx={sideBySide ? { height, overflowY: "auto" } : undefined}>
+        <Grid
+          size={{ xs: 12, xl: 2 }}
+          sx={{
+            bgcolor: "background.paper",
+            p: 2,
+            borderColor: "divider",
+            ...(sideBySide
+              ? { height, overflowY: "auto", borderInlineStart: "1px solid" }
+              : { borderBlockStart: "1px solid" }),
+          }}
+        >
           <PropertiesPanel viewer={viewer} types={types} readOnly={!editable} onDraft={drafted} />
         </Grid>
       </Grid>
