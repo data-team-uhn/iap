@@ -113,7 +113,7 @@ public class CreateSubmissionHandler implements ServiceTaskHandler
     }
 
     /**
-     * Places the {@code draft} lifecycle tag on the submission just raised. Saving answers requires it.
+     * Places the {@code draft} lifecycle tag on the submission just raised, which opens it to its submitter's changes.
      *
      * @param submission the submission just created
      * @throws PersistenceException when the tag cannot be written

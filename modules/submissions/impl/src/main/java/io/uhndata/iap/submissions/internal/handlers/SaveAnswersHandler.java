@@ -62,9 +62,9 @@ import io.uhndata.iap.workflows.spi.WorkflowTaskContext;
  * question the same save reveals is accepted along with the answer that reveals it. Clearing an answer is always
  * accepted.</p>
  *
- * <p>Only the person who raised the submission may save, and only while it is a draft. The start event also names
- * {@code @creator} as its performer, but administrators pass every performer check, so the first rule is checked
- * again here.</p>
+ * <p>Only the person who raised the submission may save, and only while it is open to changes. The start event
+ * also names {@code @creator} as its performer, but administrators pass every performer check, so the first rule
+ * is checked again here.</p>
  *
  * @version $Id$
  * @since 0.1.0
@@ -136,12 +136,12 @@ public class SaveAnswersHandler implements ServiceTaskHandler
     }
 
     /**
-     * Refuses a change to a submission that is not its submitter's, or that comes after it stopped being a draft.
+     * Refuses a change to a submission that is not its submitter's, or that is not open to changes.
      *
      * @param submission the submission being changed
      * @param actor the user id of whoever is changing it
      * @throws NotAuthorizedException when somebody else is changing it
-     * @throws InvalidStateException when it is no longer a draft
+     * @throws InvalidStateException when it is not open to changes
      */
     static void checkMayEdit(final Submission submission, final String actor)
         throws NotAuthorizedException, InvalidStateException
@@ -150,7 +150,7 @@ public class SaveAnswersHandler implements ServiceTaskHandler
         if (!actor.equals(submission.getCreatedBy())) {
             throw new NotAuthorizedException("Only the person who raised a request may change it");
         }
-        if (!submission.isDraft()) {
+        if (!submission.isOpenToChanges()) {
             throw new InvalidStateException("This request has been submitted and can no longer be changed");
         }
     }
