@@ -845,9 +845,9 @@ heading and buttons in the app bar, and a back arrow to the workflow in place of
 **A version's page edits it where the server offers its `save` event**, which is on a
 draft, and shows it read-only otherwise, saying how to change it. The read-only view is a
 different bpmn-js class, a `NavigatedViewer` rather than a `Modeler`: it pans and zooms
-with no palette, context pad or editing behaviour. The editor offers **Save** and **Save
-and close**; a save the engine refuses navigates nowhere, since leaving would lose what
-was drawn. The version's actions are disabled while there are unsaved changes, because a
+with no palette, context pad or editing behaviour. **Save** and **Close** sit in the
+canvas's bottom left corner, under the palette, with Ctrl+S (Cmd+S) also saving. A read-only
+version offers Close alone. Close asks first when there are unsaved changes. The version's actions are disabled while there are unsaved changes, because a
 lifecycle change rebuilds the canvas.
 Beside the canvas (at the `xl` breakpoint) the properties panel is as tall as the canvas and scrolls on its own;
 below it the panel stacks under the canvas and the page scrolls.

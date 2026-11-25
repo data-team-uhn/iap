@@ -16,7 +16,7 @@
  * limitations under the License.
  */
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 
 import "bpmn-js/dist/assets/diagram-js.css";
 import "bpmn-js/dist/assets/bpmn-font/css/bpmn-embedded.css";
@@ -47,6 +47,8 @@ interface BpmnEditorProps {
   onDirtyChange?: (dirty: boolean) => void;
   // Hands the page the means to serialize the current diagram.
   onReady?: (editor: DiagramEditor | null) => void;
+  // Drawn over the canvas's bottom left corner, below the palette.
+  controls?: ReactNode;
 }
 
 // What the page can ask of the canvas it is editing.
@@ -58,7 +60,13 @@ export interface DiagramEditor {
 const NO_TYPES: readonly FlowNodeType[] = [];
 
 // The BPMN canvas for one workflow version, with the properties panel beside it.
-export default function BpmnEditor({ versionPath, editable = false, onDirtyChange, onReady }: BpmnEditorProps) {
+export default function BpmnEditor({
+  versionPath,
+  editable = false,
+  onDirtyChange,
+  onReady,
+  controls,
+}: BpmnEditorProps) {
   const fetchUtil = useAuthenticatedFetch();
 
   const bpmnContainerRef = useRef<HTMLDivElement>(null);
@@ -207,6 +215,7 @@ export default function BpmnEditor({ versionPath, editable = false, onDirtyChang
                 : <Alert severity="error">{error}</Alert> }
             </Box>
           )}
+          { controls && <Box sx={{ position: "absolute", left: 16, bottom: 16 }}>{controls}</Box> }
         </Grid>
         {/* Below xl the panel stacks under the canvas and the page scrolls. Beside it, the panel scrolls on its
             own, so a long form does not push the canvas out of view */}

@@ -209,6 +209,14 @@ describe("BpmnEditor", () => {
     expect(instances[0].options).toMatchObject({ additionalModules: [ panelEditsModule ] });
   });
 
+  it("draws the page's own controls over the canvas, even before the diagram has loaded", () => {
+    stubFetch();
+
+    renderEditor({ controls: <button type="button">Close</button> });
+
+    expect(screen.getByRole("button", { name: "Close" })).toBeInTheDocument();
+  });
+
   it("hands over the means to serialize what is drawn, but only when editing", async () => {
     stubDiagram();
     const onReady: SerializerHandler = vi.fn();

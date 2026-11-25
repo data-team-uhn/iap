@@ -16,6 +16,8 @@
  * limitations under the License.
  */
 
+import type { ReactNode } from "react";
+
 import { ThemeProvider } from "@mui/material/styles";
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -49,6 +51,8 @@ vi.mock("@iap/workflows/BpmnEditor", () => ({
         >
           pretend to draw
         </button>
+        <input aria-label="pretend field" />
+        {props.controls as ReactNode}
       </div>
     );
   },
@@ -269,6 +273,7 @@ describe("WorkflowEditor", () => {
 
     await screen.findByRole("heading", { name: /Standard review/ });
     expect(screen.queryByRole("button", { name: "Save" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Close" })).toBeInTheDocument();
     // The canvas is asked for a viewer, and is not offered anything to serialize into
     expect(latestCanvas().editable).toBe(false);
   });
@@ -298,34 +303,80 @@ describe("WorkflowEditor", () => {
     await waitFor(() => expect(screen.queryByText("The workflow was saved")).not.toBeInTheDocument());
   });
 
-  it("saves and then closes onto the workflow the version belongs to", async () => {
-    const user = userEvent.setup();
-    const fetchMock = stubServer();
-    renderEditor();
-    await screen.findByRole("heading", { name: /Standard review/ });
-    ready();
-    await user.click(screen.getByRole("button", { name: "pretend to draw" }));
-
-    await user.click(screen.getByRole("button", { name: "Save and close" }));
-
-    await waitFor(() => expect(currentUrl()).toBe("/admin/workflows/Workflows/review"));
-    expect(fetchMock.mock.calls.filter(call => call[1]?.method === "POST")).toHaveLength(1);
-  });
-
-  it("stays where the unsaved diagram is when a save on its way somewhere is refused", async () => {
-    // Leaving would take the only copy of what was drawn with it, so a refusal is reported here and
-    // offered again rather than navigated past
+  it("closes onto the workflow the version belongs to", async () => {
     const user = userEvent.setup();
     stubServer();
     renderEditor();
     await screen.findByRole("heading", { name: /Standard review/ });
+
+    await user.click(screen.getByRole("button", { name: "Close" }));
+
+    await waitFor(() => expect(currentUrl()).toBe("/admin/workflows/Workflows/review"));
+  });
+
+  it("asks before closing on unsaved changes", async () => {
+    const user = userEvent.setup();
+    stubServer();
+    renderEditor();
+    await screen.findByRole("heading", { name: /Standard review/ });
+    await user.click(screen.getByRole("button", { name: "pretend to draw" }));
+
+    await user.click(screen.getByRole("button", { name: "Close" }));
+
+    expect(await screen.findByRole("dialog", { name: "Leave without saving?" })).toBeInTheDocument();
+    expect(currentUrl()).toBe("/admin/workflows/Workflows/review/2-0");
+  });
+
+  it.each([ [ "Ctrl+S", "{Control>}s{/Control}" ], [ "Cmd+S", "{Meta>}S{/Meta}" ] ])(
+    "saves on %s, instead of the browser saving the page", async (_name, keys) => {
+      const user = userEvent.setup();
+      const fetchMock = stubServer();
+      renderEditor();
+      await screen.findByRole("heading", { name: /Standard review/ });
+      ready();
+      const pressed = vi.fn((event: KeyboardEvent) => event.defaultPrevented);
+      window.addEventListener("keydown", pressed);
+
+      await user.keyboard(keys);
+
+      expect(await screen.findByText("The workflow was saved")).toBeInTheDocument();
+      expect(fetchMock.mock.calls.filter(call => call[1]?.method === "POST")).toHaveLength(1);
+      expect(pressed.mock.results.some(result => result.value === true)).toBe(true);
+      window.removeEventListener("keydown", pressed);
+    });
+
+  it("leaves the field being typed in before it saves on Ctrl+S, so that the field writes its value", async () => {
+    const user = userEvent.setup();
+    stubServer();
+    renderEditor();
+    await screen.findByRole("heading", { name: /Standard review/ });
+    const field = screen.getByRole("textbox", { name: "pretend field" });
+    const serialize = vi.fn(() => Promise.resolve(document.activeElement === field ? "<typing/>" : "<drawn/>"));
+    ready(serialize);
+
+    await user.click(field);
+    await user.keyboard("x{Control>}s{/Control}");
+
+    expect(await screen.findByText("The workflow was saved")).toBeInTheDocument();
+    await expect(serialize.mock.results[0]?.value).resolves.toBe("<drawn/>");
+  });
+
+  it("ignores other keys, and a second Ctrl+S while a save is out", async () => {
+    const user = userEvent.setup();
+    const fetchMock = stubFetch(
+      request => request.method === "POST" ? new Promise<Response>(() => undefined) : undefined, serving(definition));
+    renderEditor();
+    await screen.findByRole("heading", { name: /Standard review/ });
     ready();
 
-    stubFailingFetch(403);
-    await user.click(screen.getByRole("button", { name: "Save and close" }));
+    await user.keyboard("s{Control>}a{/Control}");
+    expect(fetchMock.mock.calls.filter(call => call[1]?.method === "POST")).toHaveLength(0);
 
-    expect(await screen.findByText("The workflow version 2.0 could not be saved")).toBeInTheDocument();
-    expect(currentUrl()).toBe("/admin/workflows/Workflows/review/2-0");
+    await user.keyboard("{Control>}s{/Control}");
+    await waitFor(() => expect(fetchMock.mock.calls.filter(call => call[1]?.method === "POST")).toHaveLength(1));
+    await user.keyboard("{Control>}s{/Control}");
+
+    expect(fetchMock.mock.calls.filter(call => call[1]?.method === "POST")).toHaveLength(1);
   });
 
   it("says what is wrong when the saved process has problems, and stays on the page", async () => {
@@ -337,12 +388,11 @@ describe("WorkflowEditor", () => {
     ready();
     await user.click(screen.getByRole("button", { name: "pretend to draw" }));
 
-    await user.click(screen.getByRole("button", { name: "Save and close" }));
+    await user.click(screen.getByRole("button", { name: "Save" }));
 
     expect(await screen.findByText(PROBLEMS_TITLE)).toBeInTheDocument();
     expect(screen.getByText(/A task has no type \(task1\)\s*An arc has no target \(flow2\)/)).toBeInTheDocument();
     expect(screen.queryByText("Unsaved changes")).not.toBeInTheDocument();
-    expect(currentUrl()).toBe("/admin/workflows/Workflows/review/2-0");
   });
 
   it("reports a problem as an error, even a single one stored as a string", async () => {
@@ -446,7 +496,7 @@ describe("WorkflowEditor", () => {
     await screen.findByRole("heading", { name: /Standard review/ });
     ready();
     stubFailingFetch(403);
-    await user.click(screen.getByRole("button", { name: "Save and close" }));
+    await user.click(screen.getByRole("button", { name: "Save" }));
     expect(await screen.findByText("The workflow version 2.0 could not be saved")).toBeInTheDocument();
 
     await navigateTo(router, ELSEWHERE);
