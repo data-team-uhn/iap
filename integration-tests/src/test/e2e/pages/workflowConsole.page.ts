@@ -89,8 +89,7 @@ export class WorkflowConsolePage {
     const field = this.page.getByRole('textbox', { name: 'Name', exact: true });
     await field.fill(name);
     await field.press('Enter');
-    // The bar clips what does not fit in it, and clipped text is still visible to Playwright, but not in the viewport
-    await expect(this.page.getByText('Unsaved changes')).toBeInViewport({ ratio: 1 });
+    await expect(this.page.getByText('Unsaved changes')).toBeVisible();
   }
 
   /** Saves the diagram open in the editor, staying in it. */
