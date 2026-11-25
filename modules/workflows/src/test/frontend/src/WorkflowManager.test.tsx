@@ -60,6 +60,7 @@ const definition = {
     "jcr:primaryType": "wf:WorkflowVersion",
     "version": "3.0",
     "tags": ["draft"],
+    "@events": ["saveProperties"],
   },
 };
 
@@ -198,6 +199,37 @@ describe("WorkflowManager", () => {
     await user.click(within(rows[2]).getByText("2.0"));
 
     await waitFor(() => expect(screen.getByTestId("where")).toHaveTextContent("/admin/workflows/Workflows/review/2-0"));
+  });
+
+  it("edits a draft's description in its row, and reads the workflow again", async () => {
+    const user = userEvent.setup();
+    const fetchMock = stubServer();
+    renderManager();
+    const rows = await screen.findAllByRole("row");
+    const cell = rows[3].querySelector<HTMLElement>("[data-field='description']")!;
+    const reads = () => fetchMock.mock.calls.filter(([url]) => url === `${WORKFLOW_PATH}.1.events.json`).length;
+    const readsBefore = reads();
+
+    await user.click(cell);
+    await user.type(await within(cell).findByRole("textbox"), "Adds a reviewer{Enter}");
+
+    await waitFor(() => expect(fetchMock.mock.calls.some(([url]) => url === `${WORKFLOW_PATH}/3-0.saveProperties.json`))
+      .toBe(true));
+    const save = fetchMock.mock.calls.find(([url]) => url.endsWith(".saveProperties.json"));
+    expect(Object.fromEntries((save?.[1]?.body as URLSearchParams).entries())).toEqual({ description: "Adds a reviewer" });
+    await waitFor(() => expect(reads()).toBeGreaterThan(readsBefore));
+    expect(screen.getByTestId("where")).toHaveTextContent(`/admin/workflows${WORKFLOW_PATH}`);
+  });
+
+  it("opens a version from its description where it cannot be edited", async () => {
+    const user = userEvent.setup();
+    stubServer();
+    renderManager();
+    const rows = await screen.findAllByRole("row");
+
+    await user.click(within(rows[1]).getByText("The initial cut"));
+
+    await waitFor(() => expect(screen.getByTestId("where")).toHaveTextContent("/admin/workflows/Workflows/review/1-0"));
   });
 
   it("lists the versions as cards on a phone", async () => {

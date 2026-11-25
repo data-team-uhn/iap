@@ -841,6 +841,8 @@ URL addresses and names its breadcrumbs with `usePageCrumbs`: a trail reads
 title and whether it runs; a version's by its label after its workflow's title, its
 lifecycle and its description. A version's page is a [workspace page](ui-extensions.md#page-shell), with its
 heading and buttons in the app bar, and a back arrow to the workflow in place of the breadcrumb trail.
+A draft's description is edited in its row of the workflow's version list, or through its
+Edit properties action.
 
 **A version's page edits it where the server offers its `save` event**, which is on a
 draft, and shows it read-only otherwise, saying how to change it. The read-only view is a
@@ -856,8 +858,8 @@ away. It opens when an element is selected.
 The buttons are extensions, not part of the pages: a workflow's own on
 **`WorkflowActions`** (`wf/workflow/actions`), beside its title, and each version's on
 **`WorkflowVersionActions`** (`wf/workflowVersion/actions`), in its row and beside its
-title on its own page. Five ship with the module: start trial, activate, return to
-draft, retire, and draft a copy. Each is offered exactly where the server offers its
+title on its own page. Six ship with the module: edit properties, start trial,
+activate, return to draft, retire, and draft a copy. Each is offered exactly where the server offers its
 event. Another needs an `ext:Extension` and an asset built by its own module's
 `assets.config`; an extension naming an asset that was never built is dropped without a
 word.
@@ -873,6 +875,7 @@ itself:
 | `POST <workflow>` | `save` | `saveWorkflow` |
 | `POST <workflow>.createVersion.json` | `createVersion` | `createWorkflowVersion` |
 | `POST <version>` | `save` | `saveWorkflowDiagram` |
+| `POST <version>.saveProperties.json` | `saveProperties` | `saveWorkflowVersion` |
 | `POST <version>.activate.json` | `activate` | `activateWorkflowVersion` |
 | `POST <version>.startTrial.json` | `startTrial` | `startWorkflowVersionTrial` |
 | `POST <version>.returnToDraft.json` | `returnToDraft` | `returnWorkflowVersionToDraft` |
@@ -933,7 +936,8 @@ come from. A copy takes the flag and `bpmnXmlParsedHash` from its source, so the
 leaves a copied graph as it is rather than reparsing it, and a hand-written graph stays
 hand-written.
 
-Saving a workflow's own properties goes through `saveProperties`, which writes only what
+Saving a workflow's title, or a draft version's description, goes through the
+`saveProperties` handler, which writes only what
 the activity's `editable` list names and refuses what its `required` list says must
 arrive with a value. That listing is the whole of its safety: without it the handler
 would write whatever a caller named, `jcr:primaryType` included.
@@ -1209,7 +1213,7 @@ content, a deployment can change what requesting a workflow does — add a valid
 step, a notification — by editing it.
 
 **Everything else that authors a workflow works the same way.** `createSystemWorkflow`,
-`createWorkflowVersion`, `saveWorkflow`, `saveWorkflowDiagram`,
+`createWorkflowVersion`, `saveWorkflow`, `saveWorkflowDiagram`, `saveWorkflowVersion`,
 `activateWorkflowVersion`, `startWorkflowVersionTrial`, `returnWorkflowVersionToDraft`
 and `retireWorkflowVersion` ship beside it, over four handlers of their own —
 `createWorkflowVersion`, `saveProperties`, `saveWorkflowDiagram` and

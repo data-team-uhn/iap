@@ -32,6 +32,7 @@ import type { WorkflowSummary, WorkflowVersionSummary } from "@iap/workflows/wor
 import WorkflowVersionActions, { type WorkflowVersionActionProps } from "@iap/workflows/WorkflowVersionActions";
 import WorkflowVersionActivateAction from "@iap/workflows/WorkflowVersionActivateAction";
 import WorkflowVersionDraftAction from "@iap/workflows/WorkflowVersionDraftAction";
+import WorkflowVersionPropertiesAction from "@iap/workflows/WorkflowVersionPropertiesAction";
 import WorkflowVersionRedraftAction from "@iap/workflows/WorkflowVersionRedraftAction";
 import WorkflowVersionRetireAction from "@iap/workflows/WorkflowVersionRetireAction";
 import WorkflowVersionTrialAction from "@iap/workflows/WorkflowVersionTrialAction";
@@ -47,7 +48,7 @@ type Lifecycle = "draft" | "trial" | "active" | "retired";
 // What the server offers on a version with each lifecycle tag: the guards on the version workflows' start
 // events
 const OFFERED: Record<Lifecycle, string[]> = {
-  draft: [ "activate", "startTrial", "save" ],
+  draft: [ "activate", "startTrial", "save", "saveProperties" ],
   trial: [ "activate", "returnToDraft" ],
   active: [ "retire" ],
   retired: [ "activate" ],
@@ -132,6 +133,7 @@ const ACTIONS: [ string, "button" | "link", (props: WorkflowVersionActionProps) 
   [ "Start trial", "button", WorkflowVersionTrialAction, "startTrial" ],
   [ "Return to draft", "button", WorkflowVersionRedraftAction, "returnToDraft" ],
   [ "Retire", "button", WorkflowVersionRetireAction, "retire" ],
+  [ "Edit properties", "button", WorkflowVersionPropertiesAction, "saveProperties" ],
 ];
 
 describe("every version action", () => {
@@ -437,6 +439,42 @@ describe("the retire action", () => {
       expect(screen.queryByRole("button", { name: "Retire" })).not.toBeInTheDocument();
       unmount();
     }
+  });
+});
+
+describe("the properties action", () => {
+  it("saves a draft's description, and has the page read it again", async () => {
+    const user = userEvent.setup();
+    const fetchMock = stubEngine();
+    const props = propsFor({ ...version("2.0", "draft"), description: "Old" }, workflow());
+    renderAction(WorkflowVersionPropertiesAction, props);
+
+    await user.click(screen.getByRole("button", { name: "Edit properties" }));
+    const dialog = await screen.findByRole("dialog", { name: "Version 2.0 properties" });
+    const field = within(dialog).getByRole("textbox", { name: "Description" });
+    await user.clear(field);
+    await user.type(field, " Adds a second reviewer ");
+    await user.click(within(dialog).getByRole("button", { name: "Save" }));
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    const save = fetchMock.mock.calls.find(call => call[1]?.method === "POST");
+    expect(save?.[0]).toBe("/Workflows/review/2-0.saveProperties.json");
+    expect(Object.fromEntries((save?.[1]?.body as URLSearchParams).entries())).toEqual({
+      description: "Adds a second reviewer",
+    });
+    expect(props.reload).toHaveBeenCalled();
+  });
+
+  it("can be cancelled without saving anything", async () => {
+    const user = userEvent.setup();
+    const fetchMock = stubEngine();
+    renderAction(WorkflowVersionPropertiesAction, propsFor(version("2.0", "draft"), workflow()));
+
+    await user.click(screen.getByRole("button", { name: "Edit properties" }));
+    await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Cancel" }));
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(fetchMock.mock.calls.filter(call => call[1]?.method === "POST")).toEqual([]);
   });
 });
 

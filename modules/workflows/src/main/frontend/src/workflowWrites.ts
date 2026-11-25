@@ -103,6 +103,17 @@ Promise<void> {
   await sendEvent(fetchUtil, path, "save", { title: fields.title });
 }
 
+// The editable properties of a version, apart from its diagram, which saveDiagram replaces
+export interface VersionFields {
+  description: string;
+}
+
+// The server takes this for a draft only. An empty description removes it.
+export async function saveVersionProperties(fetchUtil: AuthenticatedFetch, versionPath: string, fields: VersionFields):
+Promise<void> {
+  await sendEvent(fetchUtil, versionPath, "saveProperties", { description: fields.description });
+}
+
 // Replaces a version's diagram outright. The server refuses this for anything but a draft — not just
 // the editor declining to open one.
 export async function saveDiagram(fetchUtil: AuthenticatedFetch, versionPath: string, xml: string): Promise<void> {

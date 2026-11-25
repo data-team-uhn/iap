@@ -17,7 +17,9 @@
  */
 
 import { jsonResponse } from "@iap/frontend-commons/fetch.fixture";
-import { createVersion, createWorkflow, draftFromVersion, saveDiagram, updateWorkflow } from "@iap/workflows/workflowWrites";
+import {
+  createVersion, createWorkflow, draftFromVersion, saveDiagram, saveVersionProperties, updateWorkflow,
+} from "@iap/workflows/workflowWrites";
 
 // A stubbed fetch: the URL, and the request options an event carries.
 type FetchStub = (url: string, options?: RequestInit) => Promise<Response>;
@@ -138,6 +140,17 @@ describe("updateWorkflow", () => {
 
     await expect(updateWorkflow(fetchUtil, "/Workflows/review", { title: "  " }))
       .rejects.toThrow("A title is required");
+  });
+});
+
+describe("saveVersionProperties", () => {
+  it("sends the version's saveProperties event, carrying its description", async () => {
+    const fetchUtil = completingFetch();
+
+    await saveVersionProperties(fetchUtil, "/Workflows/review/1-0", { description: "Adds a reviewer" });
+
+    expect(fetchUtil.mock.calls[0][0]).toBe("/Workflows/review/1-0.saveProperties.json");
+    expect(paramsOf(fetchUtil, 0)).toEqual({ description: "Adds a reviewer" });
   });
 });
 

@@ -241,6 +241,21 @@ registerEntityType("sch/Schema", {
 Paging, sorting and searching still apply to the schemas alone. On a small screen the
 list keeps one card per schema, and the card ends with the schema's versions.
 
+A column marked `editable: true` is edited in its cell when the type has `edits`. A click on
+the cell starts editing it instead of opening the entity, and leaving it saves. A cell that can be
+edited shows an outline and a pencil under the pointer, or a pencil always where there is no pointer:
+
+```ts
+edits: {
+  allowed: row => offers(versionOf(row), "saveProperties"),   // which rows; every row if absent
+  save: (fetchUtil, row, field, value) => saveVersionProperties(fetchUtil, versionOf(row).path, { description: String(value) }),
+},
+```
+
+A refused save puts the old value back and shows the error above the grid. The grid's
+`onEdited` runs after each save, such as to read the rows again. A card on a phone is never
+edited in place.
+
 `PdfViewer` shows a PDF with PDF.js's own viewer, finds and marks passages in it, and
 shows what changed since an older version. It is a module of its own,
 `modules/documents/pdf-viewer`, imported as `@iap/documents-pdf-viewer/PdfViewer`, and
