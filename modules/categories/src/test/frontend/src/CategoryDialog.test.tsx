@@ -36,7 +36,6 @@ const tree = parseCategoryTree({
       "label": "Retrospective Data Studies",
       "schemaVersion": {
         "jcr:primaryType": "sch:SchemaVersion",
-        "jcr:uuid": "uuid-sv1",
         "version": "1.0",
         "@path": "/Schemas/basic/1.0",
       },
@@ -57,7 +56,6 @@ const stubSchemasEndpoint = () =>
       "title": "Basic schema",
       "1.0": {
         "jcr:primaryType": "sch:SchemaVersion",
-        "jcr:uuid": "uuid-sv1",
         "version": "1.0",
         "tags": ["active"],
       },
@@ -232,6 +230,27 @@ describe("CategoryDialog", () => {
 
     await waitFor(() => expect(onSave).toHaveBeenCalled());
     expect(onSave.mock.calls[0][0].fields.schemaVersion).toBeNull();
+  });
+
+  it("leaves an unchanged schema version binding out of the save", async () => {
+    stubSchemasEndpoint();
+    const onSave = onSaveMock();
+    render(
+      <CategoryDialog
+        mode="edit"
+        node={tree[0].children[0]}
+        parentPath="/Categories/Retrospective"
+        tree={tree}
+        onClose={vi.fn()}
+        onSave={onSave}
+      />
+    );
+
+    fireEvent.change(screen.getByLabelText(/Label/), { target: { value: "Renamed" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => expect(onSave).toHaveBeenCalled());
+    expect(onSave.mock.calls[0][0].fields).toEqual({ label: "Renamed", description: "", schemaVersion: undefined });
   });
 
   it("keeps the dialog open and shows the problem when saving fails", async () => {

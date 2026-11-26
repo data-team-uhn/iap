@@ -28,14 +28,11 @@ under leaves, and only leaves are expected to carry a `schemaVersion`. A node ty
 cannot express "only when it has no children of this type", so the UI upholds the
 rule. `CategoryDialog` hides the schema version picker on a category with children,
 and warns before a bound parent gains its first one. Saving then removes the parent's
-binding with `unbindSchemaVersion()`.
+binding with an `update` event, before it creates or moves the child.
 
-**Node names must not be numeric.** The UI reads the children as the keys of the
-parent's JSON object (`parseCategoryChildren` walks `Object.entries`). JavaScript lists
-integer-like keys first, in numeric order, so `2024` comes back out of its stored
-position, and reordering then picks the wrong neighbour. Nothing enforces this:
-`create()` sends `:nameHint=<label>`. Name the node `studies2024`, and put the year in
-the `label`.
+**Labels are unique among siblings.** The workflows refuse a label a sibling already
+has, as written. The dialog also refuses one that differs only in case or surrounding
+spaces.
 
 ## Retirement
 
@@ -53,8 +50,8 @@ public boolean isRetired()     { return as(Taggable.class).hasTag(RETIRED_TAG); 
 public boolean isRetiredHere() { return as(Taggable.class).hasOwnTag(RETIRED_TAG); }
 ```
 
-Only the category that carries the tag can have it lifted, so the UI offers to unretire
-only there.
+Only the category that carries the tag can have it lifted, and only while no ancestor
+carries it too.
 
 ## Java API
 
@@ -92,10 +89,25 @@ introduction are the homepage's autocreated `title` and `description`.
 
 ## Writes
 
-Deletion goes through the platform's deletion endpoint. Every other write is a POST
-from `useCategoryTree` to the Sling POST servlet, and each is followed by a reload of
-the whole tree. The direct POSTs are temporary (see the gaps below), so their request
-shapes are documented in the hook.
+Every change but deletion is a workflow event, a POST to `<path>.<event>.json`. The
+module ships one system workflow for each, built from the generic content steps, and
+each admits `iap-administrators` only. `useCategoryTree` reloads the whole tree after
+every write.
+
+| Workflow | Target | Event | Does | Refused when |
+|---|---|---|---|---|
+| `createCategory` | `/Categories` | `create` | Adds a top-level category, named after its label | |
+| `createSubcategory` | a category | `create` | Adds a subcategory, named after its label | |
+| `updateCategory` | a category | `update` | Writes `label`, `description`, `schemaVersion` from `patch` | |
+| `moveCategory` | a category | `move` | Moves it to `parent`, before `before`, within the tree | |
+| `retireCategory` | a category | `retire` | Places the `retired` tag | it is retired |
+| `reopenCategory` | a category | `activate` | Removes the `retired` tag | not retired by itself, or a parent is |
+
+`create` and `update` refuse a label a sibling already has. `schemaVersion` must name
+an `sch:SchemaVersion` under `/Schemas`, and `null` removes the binding.
+
+Editing or moving a category checks it out and leaves it checked out. Retiring and
+reopening change only its tags, which a checked-in category still accepts.
 
 `DELETE` answers **409** when something still references the category or a deletion
 guard refuses, with the reason in `status.message`. `useCategoryTree` raises
@@ -110,7 +122,8 @@ category cannot be moved under itself), `findNode`, `childrenOf`, `isDescendantP
 `hasDuplicateLabel`.
 
 `useCategoryTree.ts` does all the reading and writing, and exposes `create`, `update`,
-`unbindSchemaVersion`, `move`, `reorder`, `setRetired`, `remove` and `reload`.
+`move`, `retire`, `reopen`, `remove` and `reload`. `update` writes only the fields it
+is given.
 
 The manager is at `/admin/categories`, through two extensions: `iap/coreUI/view` →
 `CategoryManager.js` (lazy), and `iap/adminDashboard/entry` → `CategoriesWidget.js`.
@@ -127,9 +140,8 @@ paths, such as `/libs`, `/apps` and the login page, whatever the ACLs say.
 - **Nothing references a category yet.** `sub:Submission` has no `category` property.
   Adding one has to settle how it relates to the submission's own mandatory
   `schemaVersion`.
-- **Administrative writes belong in the workflow engine.** The direct POSTs should
-  become `createCategory`/`moveCategory`/… system workflows.
-- **Retiring writes the tag directly**, without the checks `Taggable.tag()` makes: the
-  tag is defined, applies to this resource type, and is not a system tag. There is no
-  HTTP endpoint for tagging yet.
+- **Only the UI upholds the leaf rule.** No workflow clears a parent's binding when it
+  gains a child, or refuses a binding on a category with children.
+- **Creating a top-level category and a subcategory are two definitions**, identical
+  but for their target, because a workflow version targets one resource type.
 - **No `oak:index`** for querying categories.

@@ -143,7 +143,7 @@ Put every request for a feature behind one hook, exposing operations rather than
 requests, and let components call those:
 
 ```tsx
-const { tree, create, update, move, reorder, setRetired, remove, reload } = useCategoryTree();
+const { tree, create, update, move, retire, reopen, remove, reload } = useCategoryTree();
 ```
 
 The advantage is that the reload policy, the error wording and the request shapes live

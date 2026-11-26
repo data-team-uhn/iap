@@ -21,7 +21,8 @@ import { MemoryRouter } from "react-router";
 
 import CategoryManager from "@iap/categories/CategoryManager";
 import { NoticeProvider } from "@iap/frontend-commons/components/NoticeSnackbar";
-import { jsonResponse, stubFailingFetch, stubFetch } from "@iap/frontend-commons/fetch.fixture";
+import { jsonResponse, sentRequests, stubFailingFetch, stubFetch } from "@iap/frontend-commons/fetch.fixture";
+import type { FetchRoute, FetchRoutes } from "@iap/frontend-commons/fetch.fixture";
 
 // A tree with a branch (whose deletion must be blocked), a bound leaf, and a retired category.
 const treeJson = {
@@ -35,7 +36,6 @@ const treeJson = {
       "label": "Retrospective Data Studies",
       "schemaVersion": {
         "jcr:primaryType": "sch:SchemaVersion",
-        "jcr:uuid": "uuid-sv1",
         "version": "1.0",
         "@path": "/Schemas/basic/1.0",
       },
@@ -48,12 +48,15 @@ const treeJson = {
   },
 };
 
-// A server that answers everything, except the writes `refusing` picks out by their payload, which
-// get a 403. A test singles out one step of a save that way.
-const stubServer = (refusing: (body: string) => boolean = () => false) => stubFetch(request =>
-  refusing(request.params.toString())
-    ? new Response(null, { status: 403, statusText: "Forbidden" })
-    : jsonResponse(request.url.startsWith("/Schemas") ? { "jcr:primaryType": "sch:SchemasHomepage" } : treeJson));
+// A server that answers every request with the tree, or the schema list, unless one of `overrides`
+// answers it first. A test singles out one step of a save that way.
+const stubServer = (...overrides: (FetchRoutes | FetchRoute)[]) => stubFetch(...overrides, request =>
+  jsonResponse(request.url.startsWith("/Schemas") ? { "jcr:primaryType": "sch:SchemasHomepage" } : treeJson));
+
+const FORBIDDEN = new Response(null, { status: 403, statusText: "Forbidden" });
+
+// Refuses every move, whatever is moved
+const refusingMoves: FetchRoute = request => request.url.endsWith(".move.json") ? FORBIDDEN.clone() : undefined;
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -85,16 +88,16 @@ describe("CategoryManager", () => {
     expect(screen.getByLabelText(/Label/)).toBeInTheDocument();
   });
 
-  // The writes the manager sent, matched by payload: a reload follows every write, so the order of
-  // the calls says little.
-  const postsMatching = (predicate: (body: string) => boolean) =>
-    vi.mocked(fetch).mock.calls.filter(([, init]) => {
-      const body = init?.body;
-      return body instanceof URLSearchParams && predicate(body.toString());
-    });
+  // The workflow events the manager sent to a node: a reload follows every write, so the order of the
+  // calls says little.
+  const eventsSent = (path: string, event: string) =>
+    sentRequests().filter(request => request.method === "POST" && request.url === `${path}.${event}.json`);
 
-  const postTo = (path: string) =>
-    vi.mocked(fetch).mock.calls.filter(([url, init]) => url === path && !!init?.method);
+  // What the first such event carried
+  const paramsOf = (path: string, event: string) => eventsSent(path, event)[0]?.params;
+
+  // Every request that was not a read
+  const writes = () => sentRequests().filter(request => request.method !== "GET");
 
   describe("saving a category", () => {
     it("creates one under the parent the tree row names, leaving an unbound parent's fields alone", async () => {
@@ -107,9 +110,9 @@ describe("CategoryManager", () => {
       expect(screen.queryByText(/will lose its schema version/)).not.toBeInTheDocument();
       fireEvent.click(screen.getByRole("button", { name: "Create" }));
 
-      await waitFor(() => { expect(postTo("/Categories/Paper/")).toHaveLength(1); });
-      expect(postsMatching(body => body.includes("label=Posters"))).not.toHaveLength(0);
-      expect(postTo("/Categories/Paper")).toHaveLength(0);
+      await waitFor(() => { expect(eventsSent("/Categories/Paper", "create")).toHaveLength(1); });
+      expect(paramsOf("/Categories/Paper", "create")?.get("patch")).toContain('"label":"Posters"');
+      expect(eventsSent("/Categories/Paper", "update")).toHaveLength(0);
     });
 
     it("frees the parent's schema version before giving it a subcategory", async () => {
@@ -122,13 +125,12 @@ describe("CategoryManager", () => {
       fireEvent.change(screen.getByLabelText(/Label/), { target: { value: "Chart reviews" } });
       fireEvent.click(screen.getByRole("button", { name: "Create" }));
 
-      await waitFor(() => {
-        expect(postTo("/Categories/Retrospective/RetrospectiveData/")).toHaveLength(1);
-      });
-      const sent = vi.mocked(fetch).mock.calls;
-      const unbound = sent.findIndex(([url, init]) => url === "/Categories/Retrospective/RetrospectiveData"
-        && init?.body instanceof URLSearchParams && init.body.has("schemaVersion@Delete"));
-      const created = sent.findIndex(([url]) => url === "/Categories/Retrospective/RetrospectiveData/");
+      const parent = "/Categories/Retrospective/RetrospectiveData";
+      await waitFor(() => { expect(eventsSent(parent, "create")).toHaveLength(1); });
+      expect(paramsOf(parent, "update")?.get("patch")).toBe('{"schemaVersion":null}');
+      const sent = sentRequests();
+      const unbound = sent.findIndex(request => request.url === `${parent}.update.json`);
+      const created = sent.findIndex(request => request.url === `${parent}.create.json`);
       expect(unbound).toBeGreaterThanOrEqual(0);
       expect(unbound).toBeLessThan(created);
     });
@@ -142,9 +144,9 @@ describe("CategoryManager", () => {
       fireEvent.change(await screen.findByLabelText(/Label/), { target: { value: "Paper forms" } });
       fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
-      await waitFor(() => { expect(postTo("/Categories/Paper")).not.toHaveLength(0); });
-      expect(postsMatching(body => body.includes("label=Paper+forms"))).not.toHaveLength(0);
-      expect(postsMatching(body => body.includes("operation=move"))).toHaveLength(0);
+      await waitFor(() => { expect(eventsSent("/Categories/Paper", "update")).toHaveLength(1); });
+      expect(paramsOf("/Categories/Paper", "update")?.get("patch")).toContain('"label":"Paper forms"');
+      expect(eventsSent("/Categories/Paper", "move")).toHaveLength(0);
     });
 
     it("moves one when a different parent is picked", async () => {
@@ -158,15 +160,12 @@ describe("CategoryManager", () => {
       fireEvent.click(await screen.findByRole("option", { name: "Retrospective studies" }));
       fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
-      await waitFor(() => {
-        expect(postsMatching(body => body.includes("operation=move"))).not.toHaveLength(0);
-      });
-      const move = postsMatching(body => body.includes("operation=move"))[0];
-      expect((move[1]!.body as URLSearchParams).get(":dest")).toBe("/Categories/Retrospective/");
+      await waitFor(() => { expect(eventsSent("/Categories/Paper", "move")).toHaveLength(1); });
+      expect(paramsOf("/Categories/Paper", "move")?.get("parent")).toBe("/Categories/Retrospective");
     });
 
     it("says so when the fields were saved but the move was refused", async () => {
-      stubServer(body => body.includes("operation=move"));
+      stubServer(refusingMoves);
       renderManager();
       await screen.findByText("Paper submissions");
       fireEvent.click(screen.getByRole("button", { name: "Edit Paper submissions" }));
@@ -181,7 +180,7 @@ describe("CategoryManager", () => {
         "The changes were saved, but the category could not be moved to Retrospective studies"
       )).toBeInTheDocument();
       // The fields were saved
-      expect(postsMatching(body => body.includes("label=Paper+forms"))).not.toHaveLength(0);
+      expect(paramsOf("/Categories/Paper", "update")?.get("patch")).toContain('"label":"Paper forms"');
     });
 
     it("closes the dialog without saving anything when cancelled", async () => {
@@ -194,7 +193,7 @@ describe("CategoryManager", () => {
       fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
 
       await waitFor(() => { expect(screen.queryByLabelText(/Label/)).not.toBeInTheDocument(); });
-      expect(postsMatching(() => true)).toHaveLength(0);
+      expect(writes()).toHaveLength(0);
     });
   });
 
@@ -209,13 +208,11 @@ describe("CategoryManager", () => {
       // The row action only asks
       expect(await screen.findByRole("heading", { name: "Retire Retrospective studies?" })).toBeInTheDocument();
       expect(screen.getByText(/no longer be available for new submissions/)).toBeInTheDocument();
-      expect(postsMatching(body => body.includes("tags=%2Bretired"))).toHaveLength(0);
+      expect(writes()).toHaveLength(0);
 
       fireEvent.click(screen.getByRole("button", { name: "Retire" }));
 
-      await waitFor(() => {
-        expect(postsMatching(body => body.includes("tags=%2Bretired"))).not.toHaveLength(0);
-      });
+      await waitFor(() => { expect(eventsSent("/Categories/Retrospective", "retire")).toHaveLength(1); });
     });
 
     it("abandons a retirement that is called off", async () => {
@@ -230,7 +227,7 @@ describe("CategoryManager", () => {
       await waitFor(() => {
         expect(screen.queryByRole("button", { name: "Retire" })).not.toBeInTheDocument();
       });
-      expect(postsMatching(body => body.includes("tags=%2Bretired"))).toHaveLength(0);
+      expect(writes()).toHaveLength(0);
     });
 
     it("unretires a retired category without asking", async () => {
@@ -241,7 +238,7 @@ describe("CategoryManager", () => {
       fireEvent.click(screen.getByRole("button", { name: "Unretire Paper submissions" }));
 
       await waitFor(() => {
-        expect(postsMatching(body => body.includes("tags=-retired"))).not.toHaveLength(0);
+        expect(eventsSent("/Categories/Paper", "activate")).toHaveLength(1);
       });
     });
 
@@ -253,7 +250,7 @@ describe("CategoryManager", () => {
       fireEvent.click(screen.getByRole("button", { name: "Move Paper submissions up" }));
 
       await waitFor(() => {
-        expect(postsMatching(body => body.includes("order=before+Retrospective"))).not.toHaveLength(0);
+        expect(paramsOf("/Categories/Paper", "move")?.get("before")).toBe("Retrospective");
       });
     });
 
@@ -266,29 +263,29 @@ describe("CategoryManager", () => {
       fireEvent.click(await screen.findByRole("button", { name: "Delete" }));
 
       await waitFor(() => {
-        expect(vi.mocked(fetch).mock.calls.filter(([url, init]) =>
-          url === "/Categories/Paper" && init?.method === "DELETE")).toHaveLength(1);
+        expect(sentRequests().filter(request =>
+          request.method === "DELETE" && request.url === "/Categories/Paper")).toHaveLength(1);
       });
     });
 
     it("retires a category that could not be deleted, having said why", async () => {
-      stubServer();
-      const fetchMock = vi.mocked(fetch);
+      // The deletion endpoint refuses, naming what refers to the category
+      stubServer({
+        "DELETE /Categories/Paper": jsonResponse({
+          "status": "referenced",
+          "status.message": "This item is referenced in 2 submissions (S-1, S-2).",
+        }, 409),
+      });
       renderManager();
       await screen.findByText("Paper submissions");
       fireEvent.click(screen.getByRole("button", { name: "Delete Paper submissions" }));
-      // The deletion endpoint refuses, naming what refers to the category
-      fetchMock.mockResolvedValueOnce(jsonResponse({
-        "status": "referenced",
-        "status.message": "This item is referenced in 2 submissions (S-1, S-2).",
-      }, 409));
       fireEvent.click(await screen.findByRole("button", { name: "Delete" }));
 
       expect(await screen.findByText(/referenced in 2 submissions/)).toBeInTheDocument();
       fireEvent.click(screen.getByRole("button", { name: "Retire instead" }));
 
       await waitFor(() => {
-        expect(postsMatching(body => body.includes("tags=%2Bretired"))).not.toHaveLength(0);
+        expect(eventsSent("/Categories/Paper", "retire")).toHaveLength(1);
       });
     });
 
@@ -304,13 +301,13 @@ describe("CategoryManager", () => {
       await waitFor(() => {
         expect(screen.queryByRole("button", { name: "Delete" })).not.toBeInTheDocument();
       });
-      expect(postsMatching(body => body.includes("operation=delete"))).toHaveLength(0);
+      expect(writes()).toHaveLength(0);
     });
   });
 
   describe("when something goes wrong", () => {
     it("names what did not happen when a row action is refused, and lets the report be dismissed", async () => {
-      stubServer(body => body.includes("order="));
+      stubServer(refusingMoves);
       renderManager();
       await screen.findByText("Paper submissions");
 
@@ -352,26 +349,24 @@ describe("CategoryManager", () => {
       fireEvent.click(screen.getByRole("button", { name: "Retry" }));
 
       await waitFor(() => {
-        expect(postsMatching(body => body.includes("tags=-retired"))).toHaveLength(2);
+        expect(eventsSent("/Categories/Paper", "activate")).toHaveLength(2);
       });
       expect(await screen.findByRole("alert")).toHaveTextContent("Paper submissions could not be unretired");
 
       fireEvent.click(screen.getByRole("button", { name: "Retry" }));
 
       await waitFor(() => {
-        expect(postsMatching(body => body.includes("tags=-retired"))).toHaveLength(3);
+        expect(eventsSent("/Categories/Paper", "activate")).toHaveLength(3);
       });
       await waitFor(() => { expect(screen.queryByRole("alert")).not.toBeInTheDocument(); });
     });
 
     it("reports a refused retirement inside the dialog that asked for it", async () => {
-      stubServer();
-      const fetchMock = vi.mocked(fetch);
+      stubServer({ "POST /Categories/Retrospective.retire.json": FORBIDDEN });
       renderManager();
       await screen.findByText("Retrospective studies");
       fireEvent.click(screen.getByRole("button", { name: "Retire Retrospective studies" }));
 
-      fetchMock.mockResolvedValueOnce(new Response(null, { status: 403 }));
       fireEvent.click(await screen.findByRole("button", { name: "Retire" }));
 
       // Reported inside the dialog, which stays open

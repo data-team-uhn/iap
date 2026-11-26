@@ -52,9 +52,9 @@ export interface CategoryActions {
   onAddChild: (node: CategoryNode) => void;
   onDelete: (node: CategoryNode) => void;
   onToggleRetired: (node: CategoryNode) => void;
-  // `order` is in Sling's :order syntax, such as "before <siblingName>". `direction` is the same
-  // move as the user asked for it.
-  onReorder: (node: CategoryNode, order: string, direction: MoveDirection) => void;
+  // `before` names the sibling the category goes before; undefined puts it last. `direction` is the
+  // same move as the user asked for it.
+  onReorder: (node: CategoryNode, before: string | undefined, direction: MoveDirection) => void;
 }
 
 interface CategoryTreeProps {
@@ -197,6 +197,11 @@ function CategoryTreeItem({ node, actions, depth, onMoveUp, onMoveDown }: Catego
   );
 }
 
+// The sibling to place the category at `index` before, to move it down one place: the one after its
+// next sibling, since placing it before its next sibling would leave it where it is. Undefined puts
+// it last.
+const placeBelow = (nodes: CategoryNode[], index: number): string | undefined => nodes.at(index + 2)?.name;
+
 // A list of categories, each with its subcategories under it. The move actions are built here,
 // where the siblings' names are known. A nested list indents with a logical property, so the
 // indentation mirrors in a right-to-left language.
@@ -210,10 +215,10 @@ function CategoryTree({ nodes, actions, depth = 0 }: CategoryTreeProps) {
           actions={actions}
           depth={depth}
           onMoveUp={index > 0
-            ? () => actions.onReorder(node, `before ${nodes[index - 1].name}`, "up")
+            ? () => actions.onReorder(node, nodes[index - 1].name, "up")
             : undefined}
           onMoveDown={index < nodes.length - 1
-            ? () => actions.onReorder(node, `after ${nodes[index + 1].name}`, "down")
+            ? () => actions.onReorder(node, placeBelow(nodes, index), "down")
             : undefined}
         />
       ))}
