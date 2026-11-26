@@ -43,3 +43,16 @@ export function changeAndCommit<Value = string>({ onChange, onCommit }: {
     onCommit?.(next);
   };
 }
+
+// The problem with how many values a list holds, if any. A list holding values needs at least `minValues`
+// of them, and may hold at most `maxValues`. An empty list is never flagged here: whether a value is
+// required is the field's own check. Without bounds, any number passes.
+export function countProblems(count: number, minValues = 0, maxValues = Infinity): string[] {
+  if (count > 0 && count < minValues) {
+    return [ `At least ${minValues} values are needed.` ];
+  }
+  if (count <= maxValues) {
+    return [];
+  }
+  return [ maxValues === 1 ? "At most 1 value is accepted." : `At most ${maxValues} values are accepted.` ];
+}
