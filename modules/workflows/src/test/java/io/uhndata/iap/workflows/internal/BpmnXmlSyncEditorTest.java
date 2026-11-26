@@ -43,8 +43,8 @@ import io.uhndata.iap.errortracking.api.ErrorLogger;
 import io.uhndata.iap.errortracking.api.ErrorLoggerService;
 import io.uhndata.iap.utils.NodeTypeRegistries;
 import io.uhndata.iap.utils.NodeTypeRegistry;
-import io.uhndata.iap.workflows.NodeTypesFixture;
-import io.uhndata.iap.workflows.VocabularyFixture;
+import io.uhndata.iap.workflows.testing.NodeTypesFixture;
+import io.uhndata.iap.workflows.testing.VocabularyFixture;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;

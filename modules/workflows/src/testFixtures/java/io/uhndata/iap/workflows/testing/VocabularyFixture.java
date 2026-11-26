@@ -15,7 +15,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package io.uhndata.iap.workflows;
+package io.uhndata.iap.workflows.testing;
 
 import java.nio.charset.StandardCharsets;
 import java.util.UUID;

@@ -39,17 +39,20 @@ import org.jetbrains.annotations.NotNull;
  * comes from the type's own node under {@code /libs}, which names its parent. Sling Models picks a flow node's model
  * by walking that chain, and the engine finds a workflow's flow nodes by it.
  *
- * <p>The types are read from the bundle's own initial content, so a type added there is installed here too.</p>
+ * <p>The types are read from the bundle's own initial content, so a type added there is installed here too. The
+ * condition types a guard is made of are installed the same way, from the conditions bundle.</p>
  *
  * @version $Id$
  * @since 0.1.0
  */
 public final class WorkflowResourceTypes
 {
-    /** Where the bundle keeps the types, one folder each, holding a {@code ROOT.json}. */
-    private static final String SHIPPED = "SLING-INF/content/libs/wf";
+    /** Where a bundle keeps the types of a namespace, one folder each, holding a {@code ROOT.json}. */
+    private static final String SHIPPED = "SLING-INF/content/libs/";
 
-    private static final String INSTALLED = "/libs/wf/";
+    private static final String INSTALLED = "/libs/";
+
+    private static final String WORKFLOWS = "wf";
 
     private WorkflowResourceTypes()
     {
@@ -63,20 +66,34 @@ public final class WorkflowResourceTypes
      */
     public static void installIn(@NotNull final SlingContextImpl context)
     {
-        shippedTypes().stream()
-            .filter(type -> context.resourceResolver().getResource(INSTALLED + type) == null)
-            .forEach(type -> context.load().json("/" + SHIPPED + "/" + type + "/ROOT.json", INSTALLED + type));
+        installIn(context, WORKFLOWS);
     }
 
-    private static List<String> shippedTypes()
+    /**
+     * Installs each type of one namespace the context does not have yet, from whichever bundle on the test
+     * classpath ships it.
+     *
+     * @param context the context to install the types in
+     * @param namespace the namespace, such as {@code cond}
+     */
+    static void installIn(final SlingContextImpl context, final String namespace)
     {
+        shippedTypes(namespace).stream()
+            .filter(type -> context.resourceResolver().getResource(INSTALLED + namespace + "/" + type) == null)
+            .forEach(type -> context.load().json("/" + SHIPPED + namespace + "/" + type + "/ROOT.json",
+                INSTALLED + namespace + "/" + type));
+    }
+
+    private static List<String> shippedTypes(final String namespace)
+    {
+        final String folder = SHIPPED + namespace;
         try {
             final URI shipped = Objects.requireNonNull(
-                WorkflowResourceTypes.class.getClassLoader().getResource(SHIPPED),
-                "The workflows bundle is on the test classpath").toURI();
+                WorkflowResourceTypes.class.getClassLoader().getResource(folder),
+                () -> "No bundle on the test classpath ships the " + namespace + " resource types").toURI();
             if ("jar".equals(shipped.getScheme())) {
                 try (FileSystem bundle = FileSystems.newFileSystem(shipped, Map.of())) {
-                    return namesIn(bundle.getPath(SHIPPED));
+                    return namesIn(bundle.getPath(folder));
                 }
             }
             return namesIn(Path.of(shipped));

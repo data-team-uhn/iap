@@ -18,17 +18,11 @@
 package io.uhndata.iap.schemas.editing.internal;
 
 import java.io.IOException;
-import java.io.Reader;
-import java.net.URISyntaxException;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
-import java.util.stream.Stream;
 
 import javax.jcr.PropertyType;
 import javax.jcr.RepositoryException;
@@ -36,15 +30,17 @@ import javax.jcr.Session;
 import javax.jcr.nodetype.NodeTypeManager;
 import javax.jcr.nodetype.PropertyDefinition;
 
-import jakarta.json.Json;
 import jakarta.json.JsonObject;
 import jakarta.json.JsonValue;
 
 import org.apache.sling.testing.mock.sling.ResourceResolverType;
 import org.apache.sling.testing.mock.sling.junit5.SlingContext;
 import org.apache.sling.testing.mock.sling.junit5.SlingContextExtension;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+
+import io.uhndata.iap.workflows.testing.ShippedWorkflows;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -70,12 +66,12 @@ class UpdateFieldsTest
 
     // For each node type a create workflow makes, the draft update whose fields it must list too
     private static final Map<String, String> DRAFT_UPDATES = Map.of(
-        "sch:FormRequirement", "updateDraftSchemaPart.json",
-        "sch:DocumentRequirement", "updateDraftSchemaPart.json",
-        "sch:ApprovalRequirement", "updateDraftSchemaPart.json",
-        "sch:Section", "updateDraftSchemaPart.json",
-        "sch:Question", "updateDraftSchemaPart.json",
-        "sch:AnswerOption", "updateDraftAnswerOption.json");
+        "sch:FormRequirement", "updateDraftSchemaPart",
+        "sch:DocumentRequirement", "updateDraftSchemaPart",
+        "sch:ApprovalRequirement", "updateDraftSchemaPart",
+        "sch:Section", "updateDraftSchemaPart",
+        "sch:Question", "updateDraftSchemaPart",
+        "sch:AnswerOption", "updateDraftAnswerOption");
 
     // The property types `updateContent` edits
     private static final Set<Integer> EDITABLE = Set.of(PropertyType.STRING, PropertyType.LONG, PropertyType.DOUBLE,
@@ -83,28 +79,36 @@ class UpdateFieldsTest
 
     private final SlingContext context = new SlingContext(ResourceResolverType.JCR_OAK);
 
+    private ShippedWorkflows shipped;
+
+    @BeforeEach
+    void setUp() throws IOException
+    {
+        this.shipped = ShippedWorkflows.of(UpdateFieldsTest.class);
+    }
+
     @Test
-    void everyListedFieldIsOneATargetedTypeDeclares() throws IOException, URISyntaxException, RepositoryException
+    void everyListedFieldIsOneATargetedTypeDeclares() throws RepositoryException
     {
         final NodeTypeManager types =
             this.context.resourceResolver().adaptTo(Session.class).getWorkspace().getNodeTypeManager();
         int checked = 0;
-        for (final Path path : definitions()) {
-            final JsonObject version = read(path).getJsonObject("v1");
+        for (final String name : this.shipped.names()) {
+            final JsonObject version = this.shipped.firstVersion(name);
             final JsonObject fields = version.getJsonObject("update") == null ? null
                 : version.getJsonObject("update").getJsonObject("fields");
             if (fields == null) {
                 continue;
             }
-            final List<String> targeted = targetedTypes(version);
+            final List<String> targeted = targetedTypes(name);
             for (final String type : targeted) {
-                assertTrue(types.hasNodeType(type), path.getFileName() + ": " + type);
+                assertTrue(types.hasNodeType(type), name + ": " + type);
             }
             for (final Map.Entry<String, JsonValue> field : fields.entrySet()) {
                 if (field.getValue().getValueType() != JsonValue.ValueType.OBJECT) {
                     continue;
                 }
-                final String where = path.getFileName() + ": " + field.getKey();
+                final String where = name + ": " + field.getKey();
                 assertTrue(declared(types, targeted, field.getKey()), where);
                 final JsonObject applicability = field.getValue().asJsonObject().getJsonObject("appliesWhen");
                 if (applicability != null) {
@@ -118,22 +122,22 @@ class UpdateFieldsTest
     }
 
     @Test
-    void createsWithTheFieldsADraftsUpdateOffers() throws IOException, URISyntaxException, RepositoryException
+    void createsWithTheFieldsADraftsUpdateOffers() throws RepositoryException
     {
         final NodeTypeManager types =
             this.context.resourceResolver().adaptTo(Session.class).getWorkspace().getNodeTypeManager();
         int compared = 0;
-        for (final Path path : definitions()) {
-            final JsonObject version = read(path).getJsonObject("v1");
-            if (creating(version) == null) {
+        for (final String name : this.shipped.names()) {
+            final JsonObject version = this.shipped.firstVersion(name);
+            if (creating(name) == null) {
                 continue;
             }
             final JsonObject fields = version.getJsonObject("update").getJsonObject("fields");
-            for (final String created : targetedTypes(version)) {
-                final JsonObject draft = read(path.resolveSibling(DRAFT_UPDATES.get(created)))
-                    .getJsonObject("v1").getJsonObject("update").getJsonObject("fields");
+            for (final String created : targetedTypes(name)) {
+                final JsonObject draft = this.shipped.firstVersion(DRAFT_UPDATES.get(created))
+                    .getJsonObject("update").getJsonObject("fields");
                 assertEquals(declaredFields(types, created, draft), declaredFields(types, created, fields),
-                    path.getFileName() + ": " + created);
+                    name + ": " + created);
                 compared++;
             }
         }
@@ -144,14 +148,14 @@ class UpdateFieldsTest
      * The node types an update's fields are held to: the types the workflow creates, if it creates any, or else the
      * types it targets.
      *
-     * @param version a workflow version
+     * @param name a shipped workflow
      * @return the node types
      */
-    private static List<String> targetedTypes(final JsonObject version)
+    private List<String> targetedTypes(final String name)
     {
-        final JsonObject create = creating(version);
+        final JsonObject create = creating(name);
         if (create == null) {
-            return NODE_TYPES.get(version.getString("targetResourceType"));
+            return NODE_TYPES.get(this.shipped.targetType(name));
         }
         return create.getJsonObject("types").values().stream()
             .filter(type -> type.getValueType() == JsonValue.ValueType.OBJECT)
@@ -162,15 +166,13 @@ class UpdateFieldsTest
     /**
      * The activity of a workflow that creates content, if it has one.
      *
-     * @param version a workflow version
+     * @param name a shipped workflow
      * @return its {@code createContent} activity; {@code null} if it has none
      */
-    private static JsonObject creating(final JsonObject version)
+    private JsonObject creating(final String name)
     {
-        return version.values().stream()
-            .filter(node -> node.getValueType() == JsonValue.ValueType.OBJECT)
-            .map(JsonValue::asJsonObject)
-            .filter(node -> "createContent".equals(node.getString("handler", null)))
+        return this.shipped.activities(name).stream()
+            .filter(activity -> "createContent".equals(activity.getString("handler")))
             .findFirst()
             .orElse(null);
     }
@@ -214,21 +216,5 @@ class UpdateFieldsTest
     {
         return definition.getName().equals(name) && !definition.isProtected()
             && EDITABLE.contains(definition.getRequiredType());
-    }
-
-    private static List<Path> definitions() throws IOException, URISyntaxException
-    {
-        final Path directory = Path.of(Objects.requireNonNull(
-            UpdateFieldsTest.class.getResource("/SLING-INF/content/SystemWorkflows")).toURI());
-        try (Stream<Path> files = Files.list(directory)) {
-            return files.filter(file -> file.toString().endsWith(".json")).sorted().toList();
-        }
-    }
-
-    private static JsonObject read(final Path path) throws IOException
-    {
-        try (Reader reader = Files.newBufferedReader(path)) {
-            return Json.createReader(reader).readObject();
-        }
     }
 }

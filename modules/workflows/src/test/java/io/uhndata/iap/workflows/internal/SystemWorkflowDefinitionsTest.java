@@ -17,44 +17,27 @@
  */
 package io.uhndata.iap.workflows.internal;
 
-import java.io.ByteArrayInputStream;
 import java.io.IOException;
-import java.io.Reader;
-import java.lang.reflect.Field;
-import java.net.URISyntaxException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
-import java.util.TreeSet;
-import java.util.stream.Stream;
 
-import jakarta.json.Json;
-import jakarta.json.JsonObject;
-import jakarta.json.JsonObjectBuilder;
+import javax.jcr.RepositoryException;
+
 import jakarta.json.JsonString;
-import jakarta.json.JsonValue;
 
+import org.apache.sling.api.resource.PersistenceException;
 import org.apache.sling.api.resource.Resource;
+import org.apache.sling.testing.mock.sling.ResourceResolverType;
 import org.apache.sling.testing.mock.sling.junit5.SlingContext;
+import org.apache.sling.testing.mock.sling.junit5.SlingContextBuilder;
 import org.apache.sling.testing.mock.sling.junit5.SlingContextExtension;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 
-import io.uhndata.iap.conditions.internal.ConditionEvaluatorImpl;
-import io.uhndata.iap.conditions.internal.LiteralOperandResolver;
-import io.uhndata.iap.conditions.internal.PropertyOperandResolver;
-import io.uhndata.iap.conditions.internal.TagsOperandResolver;
-import io.uhndata.iap.conditions.models.Condition;
-import io.uhndata.iap.conditions.models.ConditionGroup;
-import io.uhndata.iap.conditions.models.ConditionOperand;
-import io.uhndata.iap.conditions.models.SingleCondition;
-import io.uhndata.iap.content.models.Content;
 import io.uhndata.iap.validation.spi.ValidityCheck;
+import io.uhndata.iap.workflows.api.WorkflowException;
 import io.uhndata.iap.workflows.internal.checks.StartEventCheck;
 import io.uhndata.iap.workflows.internal.checks.SystemWorkflowTriggerCheck;
 import io.uhndata.iap.workflows.internal.checks.SystemWorkflowWaitCheck;
@@ -65,8 +48,12 @@ import io.uhndata.iap.workflows.internal.handlers.RetireActiveVersionsHandler;
 import io.uhndata.iap.workflows.internal.handlers.SaveDiagramHandler;
 import io.uhndata.iap.workflows.internal.handlers.SavePropertiesHandler;
 import io.uhndata.iap.workflows.models.WorkflowFixture;
+import io.uhndata.iap.workflows.testing.InstalledWorkflows;
+import io.uhndata.iap.workflows.testing.ShippedWorkflows;
+import io.uhndata.iap.workflows.testing.WorkflowPlugins;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -91,209 +78,134 @@ class SystemWorkflowDefinitionsTest
         SaveDiagramHandler.HANDLER_NAME, RetireActiveVersionsHandler.HANDLER_NAME,
         CheckValidHandler.HANDLER_NAME);
 
-    private final SlingContext context = new SlingContext();
+    private final SlingContext context = new SlingContextBuilder(ResourceResolverType.JCR_OAK)
+        .plugin(WorkflowPlugins.ENGINE)
+        .build();
 
-    private final ConditionEvaluatorImpl evaluator = new ConditionEvaluatorImpl();
+    private ShippedWorkflows shipped;
+
+    private InstalledWorkflows installed;
 
     private int targets;
 
     @BeforeEach
-    void setUp() throws IOException, URISyntaxException, ReflectiveOperationException
+    void setUp() throws IOException, RepositoryException
     {
-        this.context.addModelsForClasses(Content.class, SingleCondition.class, ConditionGroup.class,
-            ConditionOperand.class);
-        this.context.create().resource("/libs/cond/SingleCondition", "sling:resourceSuperType", "cond/Condition");
-        this.context.create().resource("/libs/cond/ConditionGroup", "sling:resourceSuperType", "cond/Condition");
-        final Field resolvers = ConditionEvaluatorImpl.class.getDeclaredField("resolvers");
-        resolvers.setAccessible(true);
-        resolvers.set(this.evaluator,
-            List.of(new LiteralOperandResolver(), new PropertyOperandResolver(), new TagsOperandResolver()));
-        for (final Path path : definitions()) {
-            final String json = withResourceTypes(read(path)).toString();
-            this.context.load().json(new ByteArrayInputStream(json.getBytes(StandardCharsets.UTF_8)),
-                "/SystemWorkflows/" + path.getFileName().toString().replace(".json", ""));
+        this.shipped = ShippedWorkflows.of(SystemWorkflowDefinitionsTest.class);
+        this.installed = this.shipped.installIn(this.context);
+    }
+
+    @Test
+    void everyDefinitionIsActiveReachableAdministrativeAndPerformable()
+    {
+        assertEquals(9, this.shipped.names().size());
+        for (final String name : this.shipped.names()) {
+            assertEquals(List.of("active"),
+                this.shipped.firstVersion(name).getJsonArray("tags").getValuesAs(JsonString::getString), name);
+            assertTrue(BOUND_TYPES.contains(this.shipped.targetType(name)), name);
+            assertEquals(List.of("iap-administrators"), this.shipped.performers(name), name);
+            assertTrue(HANDLERS.containsAll(this.shipped.handlers(name)), name);
         }
     }
 
     @Test
-    void everyDefinitionIsActiveReachableAdministrativeAndPerformable() throws IOException, URISyntaxException
-    {
-        final List<Path> definitions = definitions();
-        assertEquals(9, definitions.size());
-        for (final Path path : definitions) {
-            final JsonObject version = read(path).getJsonObject("v1");
-            final String name = path.getFileName().toString();
-            assertEquals(List.of("active"), strings(version, "tags"), name);
-            assertTrue(BOUND_TYPES.contains(version.getString("targetResourceType")), name);
-            assertEquals(List.of("iap-administrators"), strings(version.getJsonObject("requested"), "performers"),
-                name);
-            version.values().stream()
-                .filter(node -> node.getValueType() == JsonValue.ValueType.OBJECT)
-                .map(JsonValue::asJsonObject)
-                .filter(node -> "wf:Activity".equals(node.getString("jcr:primaryType")))
-                .forEach(activity -> assertTrue(HANDLERS.contains(activity.getString("handler")), name));
-        }
-    }
-
-    @Test
-    void everyShippedVersionCouldRun() throws IOException, URISyntaxException
+    void everyShippedVersionCouldRun()
     {
         // The flow nodes are read through their models, which need the type registry to dispatch
         WorkflowFixture.setUp(this.context);
         final List<ValidityCheck> checks = List.of(new StartEventCheck(), new SystemWorkflowTriggerCheck(),
             new SystemWorkflowWaitCheck());
-        for (final Path path : definitions()) {
-            final Resource version = this.context.resourceResolver().getResource(
-                "/SystemWorkflows/" + path.getFileName().toString().replace(".json", "") + "/v1");
+        for (final String name : this.shipped.names()) {
+            final Resource version = this.context.resourceResolver().getResource("/SystemWorkflows/" + name + "/v1");
             assertEquals(List.of(), checks.stream()
                 .filter(check -> check.appliesTo(version))
                 .flatMap(check -> check.check(version).stream())
-                .toList(), path.getFileName().toString());
+                .toList(), name);
         }
     }
 
     @Test
-    void aDraftIsEditedTriedOrActivated()
+    void aDraftIsEditedTriedOrActivated() throws WorkflowException, PersistenceException
     {
-        assertEquals(Set.of("saveWorkflowDiagram"), answering(VERSION, "save", "draft"));
-        assertEquals(Set.of("startWorkflowVersionTrial"), answering(VERSION, "startTrial", "draft"));
-        assertEquals(Set.of("activateWorkflowVersion"), answering(VERSION, "activate", "draft"));
-        assertEquals(Set.of(), answering(VERSION, "returnToDraft", "draft"));
-        assertEquals(Set.of(), answering(VERSION, "retire", "draft"));
+        assertEquals("saveWorkflowDiagram", answering(VERSION, "save", "draft"));
+        assertEquals("startWorkflowVersionTrial", answering(VERSION, "startTrial", "draft"));
+        assertEquals("activateWorkflowVersion", answering(VERSION, "activate", "draft"));
+        assertNull(answering(VERSION, "returnToDraft", "draft"));
+        assertNull(answering(VERSION, "retire", "draft"));
     }
 
     @Test
-    void aTrialIsActivatedOrReturnedToDraft()
+    void aTrialIsActivatedOrReturnedToDraft() throws WorkflowException, PersistenceException
     {
-        assertEquals(Set.of("activateWorkflowVersion"), answering(VERSION, "activate", "trial"));
-        assertEquals(Set.of("returnWorkflowVersionToDraft"), answering(VERSION, "returnToDraft", "trial"));
+        assertEquals("activateWorkflowVersion", answering(VERSION, "activate", "trial"));
+        assertEquals("returnWorkflowVersionToDraft", answering(VERSION, "returnToDraft", "trial"));
         // Frozen like anything past drafting
-        assertEquals(Set.of(), answering(VERSION, "save", "trial"));
-        assertEquals(Set.of(), answering(VERSION, "startTrial", "trial"));
-        assertEquals(Set.of(), answering(VERSION, "retire", "trial"));
+        assertNull(answering(VERSION, "save", "trial"));
+        assertNull(answering(VERSION, "startTrial", "trial"));
+        assertNull(answering(VERSION, "retire", "trial"));
     }
 
     @Test
-    void anActiveVersionIsRetired()
+    void anActiveVersionIsRetired() throws WorkflowException, PersistenceException
     {
-        assertEquals(Set.of("retireWorkflowVersion"), answering(VERSION, "retire", "active"));
-        assertEquals(Set.of(), answering(VERSION, "activate", "active"));
-        assertEquals(Set.of(), answering(VERSION, "save", "active"));
-        assertEquals(Set.of(), answering(VERSION, "returnToDraft", "active"));
+        assertEquals("retireWorkflowVersion", answering(VERSION, "retire", "active"));
+        assertNull(answering(VERSION, "activate", "active"));
+        assertNull(answering(VERSION, "save", "active"));
+        assertNull(answering(VERSION, "returnToDraft", "active"));
     }
 
     @Test
-    void theVersionThatActivatesOthersIsNeverOfferedRetirement()
+    void theVersionThatActivatesOthersIsNeverOfferedRetirement() throws WorkflowException
     {
         // Retired, it would leave nothing able to activate anything, itself included; activating another version
         // replaces it instead
         final Resource activator =
             this.context.resourceResolver().getResource("/SystemWorkflows/activateWorkflowVersion/v1");
-        assertEquals(Set.of(), answering(activator, VERSION, "retire"));
+        assertNull(this.installed.answering(activator, "retire"));
     }
 
     @Test
-    void aRetiredVersionIsReactivated()
+    void aRetiredVersionIsReactivated() throws WorkflowException, PersistenceException
     {
-        assertEquals(Set.of("activateWorkflowVersion"), answering(VERSION, "activate", "retired"));
-        assertEquals(Set.of(), answering(VERSION, "retire", "retired"));
-        assertEquals(Set.of(), answering(VERSION, "save", "retired"));
+        assertEquals("activateWorkflowVersion", answering(VERSION, "activate", "retired"));
+        assertNull(answering(VERSION, "retire", "retired"));
+        assertNull(answering(VERSION, "save", "retired"));
     }
 
     @Test
-    void aVersionInNoLifecycleIsNeitherEditedNorRun()
+    void aVersionInNoLifecycleIsNeitherEditedNorRun() throws WorkflowException, PersistenceException
     {
         // Copying it into a new draft of its workflow is the only way left to carry it forward
-        assertEquals(Set.of(), answering(VERSION, "activate"));
-        assertEquals(Set.of(), answering(VERSION, "save"));
+        assertNull(answering(VERSION, "activate"));
+        assertNull(answering(VERSION, "save"));
     }
 
     @Test
-    void aWorkflowIsCreatedRenamedAndGivenVersions()
+    void aWorkflowIsCreatedRenamedAndGivenVersions() throws WorkflowException, PersistenceException
     {
-        assertEquals(Set.of("createWorkflow"), answering("wf/WorkflowsHomepage", "create"));
-        assertEquals(Set.of("createSystemWorkflow"), answering("wf/SystemWorkflowsHomepage", "create"));
-        assertEquals(Set.of("saveWorkflow"), answering(DEFINITION, "save"));
-        assertEquals(Set.of("createWorkflowVersion"), answering(DEFINITION, "createVersion"));
+        assertEquals("createWorkflow", answering("wf/WorkflowsHomepage", "create"));
+        assertEquals("createSystemWorkflow", answering("wf/SystemWorkflowsHomepage", "create"));
+        assertEquals("saveWorkflow", answering(DEFINITION, "save"));
+        assertEquals("createWorkflowVersion", answering(DEFINITION, "createVersion"));
     }
 
     /**
-     * The shipped workflows that would take an event aimed at content carrying the given tags.
+     * The shipped workflow that would take an event aimed at new content of a type, carrying the given tags.
      *
      * @param type the content's resource type
      * @param event the event
      * @param tags the tags placed on the content itself
-     * @return the names of the definitions whose start event catches it and whose guard holds
+     * @return the name of the definition the engine finds, or {@code null} if none takes the event
+     * @throws WorkflowException if several definitions take the event
+     * @throws PersistenceException if the content cannot be committed
      */
-    private Set<String> answering(final String type, final String event, final String... tags)
+    private String answering(final String type, final String event, final String... tags)
+        throws WorkflowException, PersistenceException
     {
-        return answering(this.context.create().resource("/content/target" + this.targets++, Map.of(
-            "sling:resourceType", type, "tags", tags)), type, event);
-    }
-
-    /**
-     * The shipped workflows that would take an event aimed at a given resource.
-     *
-     * @param content the resource the event is aimed at
-     * @param type the resource type it is treated as
-     * @param event the event
-     * @return the names of the definitions whose start event catches it and whose guard holds
-     */
-    private Set<String> answering(final Resource content, final String type, final String event)
-    {
-        final Content target = content.adaptTo(Content.class);
-        final Set<String> answering = new TreeSet<>();
-        for (final Resource definition : this.context.resourceResolver().getResource("/SystemWorkflows")
-            .getChildren()) {
-            final Resource version = definition.getChild("v1");
-            final Resource start = version.getChild("requested");
-            if (type.equals(version.getValueMap().get("targetResourceType"))
-                && event.equals(start.getValueMap().get("messageName"))) {
-                final Resource guard = start.getChild("cond:condition");
-                if (guard == null || this.evaluator.isSatisfied(guard.adaptTo(Condition.class), target)) {
-                    answering.add(definition.getName());
-                }
-            }
-        }
-        return answering;
-    }
-
-    private static List<String> strings(final JsonObject node, final String name)
-    {
-        return node.getJsonArray(name).getValuesAs(value -> ((JsonString) value).getString());
-    }
-
-    /**
-     * A definition as the repository would store it, where every node carries the resource type its node type
-     * autocreates: the mock repository has no node types to do that.
-     *
-     * @param node a node of the definition
-     * @return the same, with resource types
-     */
-    private static JsonObject withResourceTypes(final JsonObject node)
-    {
-        final JsonObjectBuilder builder = Json.createObjectBuilder();
-        node.forEach((key, value) -> builder.add(key,
-            value.getValueType() == JsonValue.ValueType.OBJECT ? withResourceTypes(value.asJsonObject()) : value));
-        if (node.containsKey("jcr:primaryType")) {
-            builder.add("sling:resourceType", node.getString("jcr:primaryType").replace(':', '/'));
-        }
-        return builder.build();
-    }
-
-    private static List<Path> definitions() throws IOException, URISyntaxException
-    {
-        final Path directory = Path.of(Objects.requireNonNull(
-            SystemWorkflowDefinitionsTest.class.getResource("/SLING-INF/content/SystemWorkflows")).toURI());
-        try (Stream<Path> files = Files.list(directory)) {
-            return files.filter(file -> file.toString().endsWith(".json")).sorted().toList();
-        }
-    }
-
-    private static JsonObject read(final Path path) throws IOException
-    {
-        try (Reader reader = Files.newBufferedReader(path)) {
-            return Json.createReader(reader).readObject();
-        }
+        final Resource target = this.context.create().resource("/content/target" + this.targets++,
+            Map.of("sling:resourceType", type, "tags", tags));
+        // The engine reads through a session of its own, which sees committed content only
+        this.context.resourceResolver().commit();
+        return this.installed.answering(target, event);
     }
 }

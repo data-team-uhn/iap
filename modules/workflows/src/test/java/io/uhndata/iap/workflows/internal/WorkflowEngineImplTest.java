@@ -42,7 +42,6 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mockito;
 
 import io.uhndata.iap.conditions.api.ConditionEvaluator;
-import io.uhndata.iap.conditions.models.Condition;
 import io.uhndata.iap.conditions.models.ConditionOperand;
 import io.uhndata.iap.conditions.models.SingleCondition;
 import io.uhndata.iap.entities.models.Entity;
@@ -108,8 +107,6 @@ class WorkflowEngineImplTest
 {
     private static final String ELEMENT_ID = "elementId";
 
-    private static final String SUPER_TYPE = "sling:resourceSuperType";
-
     private static final String MESSAGE_NAME = "messageName";
 
 
@@ -146,9 +143,6 @@ class WorkflowEngineImplTest
     {
         WorkflowFixture.setUp(this.context);
         this.context.addModelsForClasses(SingleCondition.class, ConditionOperand.class);
-        this.context.create().resource("/libs/cond/Condition", Map.of(SUPER_TYPE, "data/EntityPart"));
-        this.context.create().resource("/libs/cond/SingleCondition", Map.of(SUPER_TYPE, Condition.RESOURCE_TYPE));
-        this.context.create().resource("/libs/cond/ConditionOperand", Map.of(SUPER_TYPE, "data/EntityPart"));
         Stream.of(new CreateEntityHandler(), new CallActivityHandler(), new StartWorkflowHandler())
             .forEach(handler -> this.context.registerService(ServiceTaskHandler.class, handler));
     }

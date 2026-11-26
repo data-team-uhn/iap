@@ -25,6 +25,8 @@ import org.apache.jackrabbit.oak.plugins.memory.EmptyNodeState;
 import org.apache.jackrabbit.oak.spi.state.NodeBuilder;
 import org.apache.jackrabbit.oak.spi.state.NodeState;
 
+import io.uhndata.iap.workflows.testing.NodeTypesFixture;
+
 /**
  * Parses a process written inline in a test, against a vocabulary the test built.
  *
