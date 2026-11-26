@@ -39,7 +39,10 @@
       <bpmn:outgoing>toRecord</bpmn:outgoing>
     </bpmn:serviceTask>
     <bpmn:sequenceFlow id="toRecord" sourceRef="parts" targetRef="record" />
-    <bpmn:serviceTask id="record" iap:handler="saveDataSelection" name="Record the selection">
+    <bpmn:serviceTask id="record" name="Record the selection">
+      <bpmn:extensionElements>
+        <iap:saveDataSelection />
+      </bpmn:extensionElements>
       <bpmn:incoming>toRecord</bpmn:incoming>
       <bpmn:outgoing>toMark</bpmn:outgoing>
     </bpmn:serviceTask>

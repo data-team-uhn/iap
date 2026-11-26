@@ -1,0 +1,11 @@
+{
+  "jcr:primaryType": "wf:ActivityType",
+  "label": "Save Data Selection",
+  "category": ["Service Task", "Submissions"],
+  "description": "Records which catalogue fields the submitter chose for one data requirement of their submission, named in the request. Each save replaces the whole selection.",
+  "priority": 10,
+  "xmlElement": "bpmn:serviceTask",
+  "xmlExtensionElement": "saveDataSelection",
+  "jcrNodeType": "wf:Activity",
+  "jcrProperties": "{\"handler\": \"saveDataSelection\"}"
+}

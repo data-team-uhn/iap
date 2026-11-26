@@ -37,7 +37,7 @@
       "elementId": "record",
       "label": "Record the selection",
       "handler": "saveDataSelection",
-      "jcr:reference:flowNodeType": "/WorkflowTypes/ServiceTask",
+      "jcr:reference:flowNodeType": "/WorkflowTypes/SaveDataSelection",
       "toMark": {
         "jcr:primaryType": "wf:SequenceFlow",
         "elementId": "toMark",
