@@ -642,6 +642,12 @@ the execution has created, once it has created something, and on the target othe
 | `replaceContent` | `child`, `nodeTypes` | Replaces a child with the tree the event gives as `content` |
 | `copyContent` | `sourceType`, `skipProperties`, `dropTagCategories` | Copies what the event's `source` holds |
 | `addLink` | `linkType`, `to`, `linkLabel` | Links to the content the event names in its `to` entry |
+| `assignSerialNumber` | `prefix`, `digits` | Gives the host a `serialNumber` such as `IA-00042`: the prefix, then the next number of its series, zero-padded to `digits`; a host that has one keeps it |
+
+`assignSerialNumber` counts each series at `/Counters/<prefix>`. Two deliveries
+numbering at once would read the same count and write the same next value, which Oak
+merges without a conflict, so each also writes a random `claim` beside it: the commits
+then conflict, and the engine runs the loser again on the winner's count.
 
 A call activity, BPMN's `bpmn:callActivity`, hands work on to another workflow and waits
 for it to finish, by sending the event named in its `message` to the host with the
