@@ -129,7 +129,7 @@ public class WorkflowEventServlet extends SlingJakartaAllMethodsServlet
         // Read as an event, a Sling operation arrives empty and answers 200 having done nothing
         if (request.getRequestParameter(OPERATION_PARAMETER) != null) {
             JsonResponses.writeError(response, HttpServletResponse.SC_BAD_REQUEST,
-                "Sling operations are not accepted here: send a workflow event, or an HTTP DELETE to remove it");
+                "Sling operations are not accepted here: send a workflow event, such as delete to remove it");
             return;
         }
         try {

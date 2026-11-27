@@ -42,8 +42,8 @@ import io.uhndata.iap.deletion.api.Veto;
 /**
  * Deletes a content resource on {@code DELETE <path>}. By default it moves the resource into the archive, and refuses
  * if other resources reference it. Two boolean parameters change that. {@code recursive=true} deletes the referencing
- * resources too, and {@code permanent=true} skips the archive. Content is deleted by a workflow's {@code delete}
- * event; this serves the test data and the integration tests, which clean up through it.
+ * resources too, and {@code permanent=true} skips the archive. It serves the integration tests, which clean up
+ * through it: {@link DirectDeletionFilter} lets a request reach it only on an instance that allows direct deletion.
  *
  * <p>
  * It answers in JSON: 200 with the outcome, and 409 when references or a guard block the deletion. It answers 401

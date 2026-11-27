@@ -81,7 +81,7 @@ access to the resource that holds it.
 | Request | Meaning |
 |---|---|
 | `GET <path>.deletion.json` | What the `delete` event would do, changing nothing |
-| `DELETE <path>` | Archive it, refusing if anything other than a removable link references it; for cleaning up test data |
+| `DELETE <path>` | Archive it, refusing if anything other than a removable link references it; for the integration tests' cleanup |
 | `DELETE <path>?recursive=true` | Also delete the referencing resources |
 | `DELETE <path>?permanent=true` | Skip the archive, remove for good |
 | `POST <entry>.restore.json` | Restore an archive entry |
@@ -93,10 +93,10 @@ access to the resource that holds it.
 The deletion endpoint is bound to `data/Content`, so it serves every content
 resource. `.deletion.json` describes what the `delete` event does (see below): an
 archiving deletion that refuses while anything other than a removable link refers to
-the resource. Content is deleted by that event; the `DELETE` requests serve the test
-data and the integration tests. The listing and the counts are bound to `del/Archive`, and the other archive
-endpoints to `del/ArchiveEntry`. A user who cannot read the archive gets a 404 from
-Sling's resource resolution, with no permission check of its own.
+the resource. Content is deleted by that event; the `DELETE` requests serve the
+integration tests. The listing and the counts are bound to `del/Archive`, and the other
+archive endpoints to `del/ArchiveEntry`. A user who cannot read the archive gets a 404
+from Sling's resource resolution, with no permission check of its own.
 
 Every command answers in JSON with `status.code`, a `status` word a client can switch
 on, and `status.message` when there is something to explain:
@@ -108,6 +108,7 @@ on, and `status.message` when there is something to explain:
 | 401/403 | `denied`: the requesting user may not delete everything the deletion affects |
 | 400 | `invalid`: the target cannot be deleted at all, such as content inside `/Archive`, which is purged rather than deleted |
 | 404 | `missing`: the resource has no JCR node |
+| 405 | `refused`: direct deletion is off on this instance, so content is deleted by its `delete` event |
 | 500 | `failed`: the deletion service failed, which the log and the error records describe |
 
 `DeleteItem` asks `.deletion.json` before it asks for confirmation, shows the impact,
@@ -120,6 +121,12 @@ Content is deleted only by a workflow: the `delete` event, sent as
 `POST <path>.delete.json`. `deleteSubmission` (for a submission's creator and for
 administrators) and `deleteCategory` (for administrators) ship that way. A schema
 draft is thrown away with `discard` instead, a different act with its own workflows.
+
+Nothing else deletes content. `DirectDeletionFilter` answers 405 to an HTTP `DELETE`,
+and to a `POST` asking the Sling POST servlet for its `delete` operation, whatever it
+names with `:applyTo`. The framework property `iap.deletion.direct=allowed` lets them
+through. The platform integration-test instance sets it, since its stories remove what
+they create. Nothing else sets it, so leaving it out refuses.
 
 A workflow deletes its target with the `delete` service task, which goes through the
 same service. It archives unless the activity sets `permanent`, and it refuses
