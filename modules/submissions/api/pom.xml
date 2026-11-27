@@ -155,6 +155,42 @@
           <type>test-jar</type>
           <scope>test</scope>
         </dependency>
+        <!-- ShippedWorkflows, which reads the shipped workflows and installs them for the engine, which says which
+             one takes an event -->
+        <dependency>
+          <groupId>${project.groupId}</groupId>
+          <artifactId>iap-workflows</artifactId>
+          <version>${project.version}</version>
+          <type>test-jar</type>
+          <scope>test</scope>
+        </dependency>
+        <!-- The Delete step, which the deletion workflow runs -->
+        <dependency>
+          <groupId>${project.groupId}</groupId>
+          <artifactId>iap-deletion</artifactId>
+          <version>${project.version}</version>
+          <scope>test</scope>
+        </dependency>
+        <!-- The node types the workflows are installed against -->
+        <dependency>
+          <groupId>${project.groupId}</groupId>
+          <artifactId>iap-java-utils</artifactId>
+          <version>${project.version}</version>
+          <type>test-jar</type>
+          <scope>test</scope>
+        </dependency>
+        <!-- The plugin a test's context is built with -->
+        <dependency>
+          <groupId>org.apache.sling</groupId>
+          <artifactId>org.apache.sling.testing.osgi-mock.core</artifactId>
+          <scope>test</scope>
+        </dependency>
+        <!-- A real repository, where the engine reads the installed workflows -->
+        <dependency>
+          <groupId>org.apache.sling</groupId>
+          <artifactId>org.apache.sling.testing.sling-mock-oak</artifactId>
+          <scope>test</scope>
+        </dependency>
       </dependencies>
     </profile>
   </profiles>

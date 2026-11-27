@@ -47,7 +47,7 @@ class CategoryWorkflowsTest
     private static final Set<String> TARGETS = Set.of("cat/CategoriesHomepage", "cat/Category");
 
     private static final Set<String> HANDLERS =
-        Set.of("createContent", "updateContent", "moveContent", "addTag", "removeTag");
+        Set.of("createContent", "updateContent", "moveContent", "addTag", "removeTag", "delete");
 
     private ShippedWorkflows shipped;
 
@@ -60,8 +60,8 @@ class CategoryWorkflowsTest
     @Test
     void theModuleShipsAWorkflowForEachChangeToACategory()
     {
-        assertEquals(List.of("createCategory", "createSubcategory", "moveCategory", "reopenCategory",
-            "retireCategory", "updateCategory"), this.shipped.names());
+        assertEquals(List.of("createCategory", "createSubcategory", "deleteCategory", "moveCategory",
+            "reopenCategory", "retireCategory", "updateCategory"), this.shipped.names());
     }
 
     @Test

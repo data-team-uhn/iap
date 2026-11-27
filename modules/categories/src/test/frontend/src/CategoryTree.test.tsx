@@ -22,8 +22,8 @@ import type { CategoryNode } from "@iap/categories/categoryModel";
 import CategoryTree, { type CategoryActions } from "@iap/categories/CategoryTree";
 
 // The events the category workflows accept on an open category, and on one retired by itself
-const OPEN = [ "create", "update", "move", "retire" ];
-const RETIRED_HERE = [ "create", "update", "move", "activate" ];
+const OPEN = [ "create", "update", "move", "retire", "delete" ];
+const RETIRED_HERE = [ "create", "update", "move", "activate", "delete" ];
 
 const node = (name: string, overrides: Partial<CategoryNode> = {}): CategoryNode => ({
   name,
@@ -98,6 +98,7 @@ describe("CategoryTree", () => {
     expect(screen.getByRole("button", { name: "Add subcategory to Locked" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Move Locked down" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Retire Locked" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Delete Locked" })).toBeDisabled();
   });
 
   it("offers to retire a category that is still in use", () => {

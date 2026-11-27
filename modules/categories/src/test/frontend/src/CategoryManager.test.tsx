@@ -25,8 +25,8 @@ import { jsonResponse, sentRequests, stubFailingFetch, stubFetch } from "@iap/fr
 import type { FetchRoute, FetchRoutes } from "@iap/frontend-commons/fetch.fixture";
 
 // The events the category workflows accept on an open category, and on one retired by itself
-const OPEN = [ "create", "update", "move", "retire" ];
-const RETIRED_HERE = [ "create", "update", "move", "activate" ];
+const OPEN = [ "create", "update", "move", "retire", "delete" ];
+const RETIRED_HERE = [ "create", "update", "move", "activate", "delete" ];
 
 // A tree with a branch (whose deletion must be blocked), a bound leaf, and a retired category.
 const treeJson = {
@@ -272,19 +272,14 @@ describe("CategoryManager", () => {
 
       fireEvent.click(await screen.findByRole("button", { name: "Delete" }));
 
-      await waitFor(() => {
-        expect(sentRequests().filter(request =>
-          request.method === "DELETE" && request.url === "/Categories/Paper")).toHaveLength(1);
-      });
+      await waitFor(() => { expect(eventsSent("/Categories/Paper", "delete")).toHaveLength(1); });
     });
 
     it("retires a category that could not be deleted, having said why", async () => {
-      // The deletion endpoint refuses, naming what refers to the category
+      // The engine refuses, naming what refers to the category
       stubServer({
-        "DELETE /Categories/Retrospective/RetrospectiveData": jsonResponse({
-          "status": "referenced",
-          "status.message": "This item is referenced in 2 submissions (S-1, S-2).",
-        }, 409),
+        "POST /Categories/Retrospective/RetrospectiveData.delete.json":
+          jsonResponse({ error: "This item is referenced in 2 submissions (S-1, S-2)." }, 409),
       });
       renderManager();
       await screen.findByText("Retrospective Data Studies");

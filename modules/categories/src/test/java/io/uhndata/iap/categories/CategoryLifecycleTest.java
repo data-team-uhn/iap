@@ -43,8 +43,8 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 
 /**
  * Checks the category lifecycle the shipped workflows make up, by asking the engine which one takes each event. Any
- * category is edited, moved and given subcategories. An open one is retired, and a category retired by itself is
- * reopened while its parent is open.
+ * category is edited, moved, given subcategories and deleted. An open one is retired, and a category retired by itself
+ * is reopened while its parent is open.
  *
  * @version $Id$
  * @since 0.1.0
@@ -73,11 +73,16 @@ class CategoryLifecycleTest
     @Test
     void aTopLevelCategoryIsAddedOnTheHomepage() throws WorkflowException, PersistenceException
     {
-        final Resource homepage = this.context.create().resource("/Categories",
-            Map.of("sling:resourceType", "cat/CategoriesHomepage"));
-        this.context.resourceResolver().commit();
+        assertEquals("createCategory", this.installed.answering(homepage(), "create"));
+    }
 
-        assertEquals("createCategory", this.installed.answering(homepage, "create"));
+    @Test
+    void anyCategoryIsDeletedButNotTheHomepage() throws WorkflowException, PersistenceException
+    {
+        assertNull(this.installed.answering(homepage(), "delete"));
+        for (final Resource category : List.of(openCategory(), retiredCategory(), categoryOfARetiredParent())) {
+            assertEquals("deleteCategory", this.installed.answering(category, "delete"));
+        }
     }
 
     @Test
@@ -114,6 +119,14 @@ class CategoryLifecycleTest
         assertNull(this.installed.answering(retiredCategoryOfARetiredParent(), "activate"));
         // Retired only through its parent, which reopening the parent undoes
         assertNull(this.installed.answering(categoryOfARetiredParent(), "activate"));
+    }
+
+    private Resource homepage() throws PersistenceException
+    {
+        final Resource homepage = this.context.create().resource("/Categories",
+            Map.of("sling:resourceType", "cat/CategoriesHomepage"));
+        this.context.resourceResolver().commit();
+        return homepage;
     }
 
     private Resource openCategory() throws PersistenceException

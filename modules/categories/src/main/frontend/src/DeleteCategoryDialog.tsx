@@ -21,11 +21,10 @@ import { useState } from "react";
 import { Alert, DialogContentText } from "@mui/material";
 
 import ConfirmActionDialog from "@iap/frontend-commons/components/ConfirmActionDialog";
-import { isRefusal } from "@iap/frontend-commons/requestFailure";
+import { conflictReasonOf, isRefusal } from "@iap/frontend-commons/requestFailure";
 import { offers } from "@iap/frontend-commons/workflowEvents";
 
 import { RETIREMENT_EFFECT } from "./RetireCategoryDialog";
-import { DeletionRefusedError } from "./useCategoryTree";
 
 import type { CategoryNode } from "./categoryModel";
 
@@ -38,9 +37,6 @@ interface DeleteCategoryDialogProps {
   onRetire: (node: CategoryNode) => Promise<void>;
 }
 
-// Whether trying again would fail the same way: a refused deletion, or a refused retirement.
-const isFinal = (error: unknown): boolean => error instanceof DeletionRefusedError || isRefusal(error);
-
 // Asks before deleting a category. If the server refuses, because something references the
 // category or a deletion guard objected, the dialog shows the server's reason. It offers to retire
 // the category instead, when the category can be retired.
@@ -50,11 +46,12 @@ function DeleteCategoryDialog({ node, onClose, onDelete, onRetire }: DeleteCateg
   // A refused deletion turns the dialog into the offer to retire, rather than being reported as a
   // failure. A category that cannot be retired, such as one already retired, gets the refusal alone.
   const takeRefusalAsAnOffer = (error: unknown): boolean => {
-    if (error instanceof DeletionRefusedError && offers(node, "retire")) {
-      setRefusal(error.message);
-      return true;
+    const reason = conflictReasonOf(error);
+    if (reason === undefined || !offers(node, "retire")) {
+      return false;
     }
-    return false;
+    setRefusal(reason);
+    return true;
   };
 
   return (
@@ -65,7 +62,7 @@ function DeleteCategoryDialog({ node, onClose, onDelete, onRetire }: DeleteCateg
       onConfirm={refusal ? () => onRetire(node) : () => onDelete(node)}
       // Only a deletion can be refused, and a failed retirement is reported as a failure
       interceptFailure={refusal ? undefined : takeRefusalAsAnOffer}
-      isFinal={isFinal}
+      isFinal={isRefusal}
       onClose={onClose}
     >
       { refusal

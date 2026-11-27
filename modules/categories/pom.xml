@@ -158,6 +158,13 @@
           <version>${project.version}</version>
           <scope>test</scope>
         </dependency>
+        <!-- The Delete step, which the deletion workflow runs -->
+        <dependency>
+          <groupId>${project.groupId}</groupId>
+          <artifactId>iap-deletion</artifactId>
+          <version>${project.version}</version>
+          <scope>test</scope>
+        </dependency>
         <!-- The node types a diagram is parsed against -->
         <dependency>
           <groupId>${project.groupId}</groupId>
