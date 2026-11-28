@@ -229,30 +229,31 @@ final class InstanceRunner
     }
 
     /**
-     * Fires the boundary timer a task's deadline belongs to.
+     * Fires a boundary event on a task: the timer its passed deadline belongs to, or the one a message sent to it is
+     * for.
      *
-     * <p>An interrupting timer cancels the task, and the task's token leaves along the timer's arc. A non-interrupting
-     * timer leaves the task open and starts a second branch along the timer's arc, with a token of its own.</p>
+     * <p>An interrupting event cancels the task, and the task's token leaves along the event's arc. A non-interrupting
+     * event leaves the task open and starts a second branch along the event's arc, with a token of its own.</p>
      *
-     * @param task the task whose deadline has passed
+     * @param task the task the event watches
      * @param definition the activity the task was raised from
-     * @param timer the boundary event counting down to it
+     * @param event the boundary event that fired
      * @throws WorkflowException when the definition cannot be run on from here
      * @throws PersistenceException when the instance cannot be written
      */
-    void fireDeadline(final TaskInstance task, final Activity definition, final IntermediateCatchingEvent timer)
+    void fireBoundaryEvent(final TaskInstance task, final Activity definition, final IntermediateCatchingEvent event)
         throws WorkflowException, PersistenceException
     {
         final Resource instanceResource = instanceOf(task);
-        if (timer.isInterrupting()) {
+        if (event.isInterrupting()) {
             // Gateways downstream see the last recorded outcome, if there is one
             this.records.cancelTask(this.records.getResource(task.getPath()));
-            runFrom(instanceResource, this.records.findTokenAt(instanceResource, definition.getElementId()), timer,
+            runFrom(instanceResource, this.records.findTokenAt(instanceResource, definition.getElementId()), event,
                 null);
             return;
         }
-        this.records.recordFiredTimer(this.records.getResource(task.getPath()), definition, timer);
-        runFrom(instanceResource, this.records.createToken(instanceResource, timer.getElementId()), timer, null);
+        this.records.recordFiredEvent(this.records.getResource(task.getPath()), definition, event);
+        runFrom(instanceResource, this.records.createToken(instanceResource, event.getElementId()), event, null);
     }
 
     /**

@@ -41,6 +41,7 @@ import org.osgi.service.component.annotations.Component;
 import org.osgi.service.component.annotations.Reference;
 
 import io.uhndata.iap.workflows.models.FlowNode;
+import io.uhndata.iap.workflows.models.IntermediateCatchingEvent;
 import io.uhndata.iap.workflows.models.WorkflowVersion;
 
 /**
@@ -52,7 +53,8 @@ import io.uhndata.iap.workflows.models.WorkflowVersion;
  * materializes it as an access control list.</p>
  *
  * <p>Read goes to the person the instance runs for, and to the performers of every node a token waits on. Those are
- * the user tasks, and the catching events waiting for a message, whose performers send it. Deriving
+ * the user tasks, and the catching events waiting for a message, whose performers send it. So do the performers of
+ * the boundary events a message fires, who send it to a user task they may not otherwise act on. Deriving
  * that from {@code performers} rather than declaring readers separately means the two cannot disagree. Access lasts
  * for the life of the instance, not only while a task is open.</p>
  *
@@ -88,7 +90,7 @@ public class HostAccess
         final String actor) throws PersistenceException
     {
         final List<String> named = version.getAllFlowNodes().stream()
-            .filter(FlowNode::raisesTask)
+            .filter(HostAccess::isActedOn)
             .flatMap(node -> node.getPerformers().stream())
             .distinct()
             .collect(Collectors.toList());
@@ -97,6 +99,19 @@ public class HostAccess
         // Special names such as @creator are answered against the host, since an ACL needs real principals
         readers.addAll(this.performers.resolve(named, host));
         grant(resolver, host.getPath(), readers);
+    }
+
+    /**
+     * Whether people act on the node while a token waits: a node a token waits on, or a boundary event a message
+     * sent to a waiting task fires.
+     *
+     * @param node a flow node of the workflow
+     * @return {@code true} if its performers act on the running instance
+     */
+    private static boolean isActedOn(final FlowNode node)
+    {
+        return node.raisesTask()
+            || node instanceof final IntermediateCatchingEvent event && event.isMessageBoundaryEvent();
     }
 
     /**

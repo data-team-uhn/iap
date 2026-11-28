@@ -169,4 +169,16 @@ public class IntermediateCatchingEvent extends IntermediateEvent
     {
         return this.getActivity() == null && this.getMessageName() != null;
     }
+
+    /**
+     * Whether a message fires this event: it watches a user task and names a message, which sent to the task while
+     * it is open fires the event. Only a user task stays open long enough to be sent anything.
+     *
+     * @return {@code true} if this event watches a user task and names a message
+     */
+    public boolean isMessageBoundaryEvent()
+    {
+        final Activity activity = this.getActivity();
+        return activity != null && activity.raisesTask() && this.getMessageName() != null;
+    }
 }

@@ -127,6 +127,45 @@ class IntermediateCatchingEventTest
     }
 
     @Test
+    void isFiredByAMessageWhenItWatchesAUserTaskAndNamesOne()
+    {
+        final Resource resource = this.context.create().resource(ACTIVITY_PATH + "/withdrawn", Map.of(
+            TYPE, IntermediateCatchingEvent.RESOURCE_TYPE, "elementId", "withdrawn", "messageName", "withdraw"));
+
+        assertTrue(((IntermediateCatchingEvent) resource.adaptTo(FlowNode.class)).isMessageBoundaryEvent());
+    }
+
+    @Test
+    void isNotFiredByAMessageWhenItNamesNone()
+    {
+        final Resource resource = this.context.create().resource(ACTIVITY_PATH + "/timeout", Map.of(
+            TYPE, IntermediateCatchingEvent.RESOURCE_TYPE, "elementId", "timeout", "timerDuration", "P5D"));
+
+        assertFalse(((IntermediateCatchingEvent) resource.adaptTo(FlowNode.class)).isMessageBoundaryEvent());
+    }
+
+    @Test
+    void isNotFiredByAMessageWhenItWatchesAServiceTask()
+    {
+        // A service task is done within the walk that reaches it, so nothing can be sent to it meanwhile
+        this.context.create().resource(VERSION_PATH + "/notify", Map.of(
+            TYPE, Activity.RESOURCE_TYPE, "elementId", "notify", "handler", "notify"));
+        final Resource resource = this.context.create().resource(VERSION_PATH + "/notify/withdrawn", Map.of(
+            TYPE, IntermediateCatchingEvent.RESOURCE_TYPE, "elementId", "withdrawn", "messageName", "withdraw"));
+
+        assertFalse(((IntermediateCatchingEvent) resource.adaptTo(FlowNode.class)).isMessageBoundaryEvent());
+    }
+
+    @Test
+    void isNotFiredByAMessageWhenStandingInTheFlowOnItsOwn()
+    {
+        final Resource resource = this.context.create().resource(VERSION_PATH + "/wait_1", Map.of(
+            TYPE, IntermediateCatchingEvent.RESOURCE_TYPE, "elementId", "wait_1", "messageName", "assessed"));
+
+        assertFalse(((IntermediateCatchingEvent) resource.adaptTo(FlowNode.class)).isMessageBoundaryEvent());
+    }
+
+    @Test
     void adaptsThroughEveryAbstractBaseInTheChain()
     {
         // Three levels of abstract base, so this is a strong check that the /libs supertype chain holds

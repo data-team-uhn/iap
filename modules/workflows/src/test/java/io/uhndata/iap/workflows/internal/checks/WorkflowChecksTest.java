@@ -21,6 +21,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import javax.jcr.RepositoryException;
+
 import org.apache.sling.api.resource.Resource;
 import org.apache.sling.testing.mock.sling.junit5.SlingContext;
 import org.apache.sling.testing.mock.sling.junit5.SlingContextExtension;
@@ -30,6 +32,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 
 import io.uhndata.iap.workflows.internal.PendingNotifications;
 import io.uhndata.iap.workflows.models.Activity;
+import io.uhndata.iap.workflows.models.CatchingEventType;
 import io.uhndata.iap.workflows.models.EndEvent;
 import io.uhndata.iap.workflows.models.FlowNode;
 import io.uhndata.iap.workflows.models.IntermediateCatchingEvent;
@@ -58,6 +61,8 @@ class WorkflowChecksTest
     private static final String USER_VERSION = "/Workflows/approveThing/v1";
 
     private static final String MESSAGE_NAME = "messageName";
+
+    private static final String MESSAGE_DEFINITION = "bpmn:messageEventDefinition";
 
     private static final String WAITS = "a system workflow cannot wait, but it has a user task or a catching event";
 
@@ -187,6 +192,47 @@ class WorkflowChecksTest
     }
 
     @Test
+    void acceptsBoundaryEventsThatWaitForSomethingTheEngineDelivers() throws RepositoryException
+    {
+        final Resource version = version(USER_VERSION, null);
+        userTask(version);
+        boundaryEvent("withdrawn", vocabularyEntry("MessageBoundaryEvent", MESSAGE_DEFINITION),
+            Map.of(MESSAGE_NAME, "withdraw"));
+        boundaryEvent("overdue", vocabularyEntry("TimerBoundaryEvent", "bpmn:timerEventDefinition"),
+            Map.of("timerDuration", "P5D"));
+        // Never fired, but not waiting for a message either
+        boundaryEvent("failed", vocabularyEntry("ErrorBoundaryEvent", "bpmn:errorEventDefinition"), Map.of());
+        boundaryEvent("untyped", null, Map.of());
+
+        assertEquals(List.of(), new CatchingEventCheck().check(version));
+    }
+
+    @Test
+    void refusesAMessageBoundaryEventThatNamesNoMessage() throws RepositoryException
+    {
+        final Resource version = version(USER_VERSION, null);
+        userTask(version);
+        boundaryEvent("withdrawn", vocabularyEntry("MessageBoundaryEvent", MESSAGE_DEFINITION), Map.of());
+
+        assertEquals(List.of("the catching event withdrawn waits for nothing: it names no message"),
+            new CatchingEventCheck().check(version));
+    }
+
+    @Test
+    void refusesABoundaryEventWaitingForAnEventItsTaskTakes()
+    {
+        final Resource version = version(USER_VERSION, null);
+        userTask(version);
+        boundaryEvent("completed", null, Map.of(MESSAGE_NAME, "complete"));
+        boundaryEvent("timedOut", null, Map.of(MESSAGE_NAME, "timeout"));
+
+        assertEquals(List.of(
+            "the boundary event completed waits for complete, which the task it watches takes as its own event",
+            "the boundary event timedOut waits for timeout, which the task it watches takes as its own event"),
+            new CatchingEventCheck().check(version));
+    }
+
+    @Test
     void acceptsMessageEventsThatNameTheirMessage()
     {
         final Resource version = version(USER_VERSION, null);
@@ -281,5 +327,39 @@ class WorkflowChecksTest
     {
         this.context.create().resource(version, "review", Map.of(
             WorkflowFixture.TYPE, Activity.RESOURCE_TYPE, "elementId", "review"));
+    }
+
+    /**
+     * Attaches a boundary event to the user task {@link #userTask} created.
+     *
+     * @param name the event's node name and element identifier
+     * @param typeId the identifier of the vocabulary entry it points at, or {@code null} for none
+     * @param properties the event's own properties
+     */
+    private void boundaryEvent(final String name, final String typeId, final Map<String, Object> properties)
+    {
+        final Map<String, Object> event = new HashMap<>(properties);
+        if (typeId != null) {
+            event.put("flowNodeType", typeId);
+        }
+        node(this.context.resourceResolver().getResource(USER_VERSION + "/review"), name,
+            IntermediateCatchingEvent.RESOURCE_TYPE, event);
+    }
+
+    /**
+     * Adds a boundary event entry to the vocabulary, reachable by its identifier.
+     *
+     * @param name the entry's node name
+     * @param definition the BPMN event definition the entry is built from
+     * @return the entry's identifier
+     * @throws RepositoryException never, only declared by the mocked JCR API
+     */
+    private String vocabularyEntry(final String name, final String definition) throws RepositoryException
+    {
+        final String path = "/WorkflowTypes/" + name;
+        this.context.create().resource(path, Map.of(WorkflowFixture.TYPE, CatchingEventType.RESOURCE_TYPE,
+            "xmlElement", "bpmn:boundaryEvent", "xmlChildElement", definition));
+        WorkflowFixture.resolveReference(this.context, name, path);
+        return name;
     }
 }

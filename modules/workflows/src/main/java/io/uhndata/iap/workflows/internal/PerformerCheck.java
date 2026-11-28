@@ -142,14 +142,15 @@ final class PerformerCheck
     }
 
     /**
-     * Whether the list admits the actor.
+     * Whether the list admits the actor. A caller passes the list itself when a node's performers default to someone
+     * if it names nobody.
      *
      * @param admitted the principals admitted, as a definition writes them
      * @param subject the resource being worked on, whose creator {@code @creator} names
      * @return {@code true} if the actor is among them
      * @throws WorkflowFailedException when the actor's group membership cannot be read
      */
-    private boolean admits(final List<String> admitted, final Resource subject) throws WorkflowFailedException
+    boolean admits(final List<String> admitted, final Resource subject) throws WorkflowFailedException
     {
         if (this.authorizable == null) {
             return false;

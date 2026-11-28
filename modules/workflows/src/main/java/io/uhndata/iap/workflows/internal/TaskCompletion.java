@@ -21,6 +21,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.TreeSet;
 
 import org.apache.sling.api.resource.PersistenceException;
 import org.apache.sling.api.resource.Resource;
@@ -42,8 +43,9 @@ import io.uhndata.iap.workflows.models.TaskInstance;
 import io.uhndata.iap.workflows.spi.Payloads;
 
 /**
- * Ends a task and carries its instance on from there. A person completes a user task with a decision, or its
- * deadline runs out. A task a catching event waits on ends when the message it waits for arrives.
+ * Ends a task and carries its instance on from there. A person completes a user task with a decision, its deadline
+ * runs out, or a message one of its boundary events waits for arrives. A task a catching event waits on ends when the
+ * message it waits for arrives.
  *
  * <p>Completing is authorized by the same mechanism as everything else, asked one step later. The node a task was
  * raised from names who may complete it. {@link PerformerCheck} asks that node exactly as it asks a start event who
@@ -56,16 +58,16 @@ import io.uhndata.iap.workflows.spi.Payloads;
 public class TaskCompletion
 {
     /** The domain event that completes a user task. */
-    static final String COMPLETE_EVENT = "complete";
+    public static final String COMPLETE_EVENT = "complete";
+
+    /** The event a passed deadline delivers. */
+    public static final String TIMEOUT_EVENT = "timeout";
 
     /** The payload entry carrying the person's decision. */
     static final String OUTCOME_PARAMETER = "outcome";
 
     /** The payload entry carrying what the person deciding said about it. */
     static final String OUTCOME_NOTE_PARAMETER = "outcomeNote";
-
-    /** The event a passed deadline delivers. */
-    static final String TIMEOUT_EVENT = "timeout";
 
     private final Performers performers;
 
@@ -85,12 +87,12 @@ public class TaskCompletion
     }
 
     /**
-     * The events the actor could send to the task right now: the one that completes it, while it is open and its
-     * definition admits them.
+     * The events the actor could send to the task right now, while it is open: the one that completes it if its
+     * definition admits them, and on a user task, each message a boundary event waits for from them.
      *
      * @param taskResource the task, resolved through the engine's session
      * @param check whom the definitions admit, for the asking user
-     * @return {@code complete} for a user task, the message for a task a catching event waits on, or nothing
+     * @return {@code complete} or the message the task waits for, and the messages its boundary events wait for
      * @throws WorkflowFailedException when the actor's group membership cannot be read
      */
     static Set<String> availableEvents(final Resource taskResource, final PerformerCheck check)
@@ -99,12 +101,27 @@ public class TaskCompletion
         final TaskInstance task = Objects.requireNonNull(taskResource.adaptTo(TaskInstance.class),
             "A wf:TaskInstance resource always adapts to its model");
         final FlowNode definition = task.getDefinition();
-        return TaskInstance.OPEN_STATUS.equals(task.getStatus()) && definition != null
-            && check.admits(definition, findHost(taskResource)) ? Set.of(findCompletingEvent(definition)) : Set.of();
+        if (!TaskInstance.OPEN_STATUS.equals(task.getStatus()) || definition == null) {
+            return Set.of();
+        }
+        final Resource host = findHost(taskResource);
+        final Set<String> events = new TreeSet<>();
+        if (check.admits(definition, host)) {
+            events.add(findCompletingEvent(definition));
+        }
+        if (definition instanceof final Activity activity) {
+            // Loops rather than streams: asking about a performer can fail with a checked exception
+            for (final BoundaryMessage message : BoundaryMessage.listAll(activity)) {
+                if (check.admits(message.listWhoMaySend(), host)) {
+                    events.add(message.getName());
+                }
+            }
+        }
+        return events;
     }
 
     /**
-     * Completes the task the event resumes, or times it out.
+     * Completes the task the event resumes, times it out, or fires a boundary event on it.
      *
      * @param resolver the engine's own session
      * @param taskResource the task the event resumes
@@ -144,38 +161,6 @@ public class TaskCompletion
     }
 
     /**
-     * What can happen to an open user task, and the only events it waits for.
-     *
-     * @version $Id$
-     * @since 0.1.0
-     */
-    private enum TaskEvent
-    {
-        /** A person completes it. */
-        COMPLETE,
-
-        /** Its deadline runs out. */
-        TIMEOUT;
-
-        /**
-         * The kind of an event aimed at a user task.
-         *
-         * @param event the incoming event
-         * @return what the event does to the task
-         * @throws NoApplicableWorkflowException when the event neither completes nor times out a task
-         */
-        static TaskEvent of(final WorkflowEvent event) throws NoApplicableWorkflowException
-        {
-            return switch (event.getName()) {
-                case COMPLETE_EVENT -> COMPLETE;
-                case TIMEOUT_EVENT -> TIMEOUT;
-                default -> throw new NoApplicableWorkflowException("A user task has nothing waiting for a "
-                    + event.getName() + " event: it can only be completed, or run out of time");
-            };
-        }
-    }
-
-    /**
      * An event about to end one open task: the task, the host it drives, who is sending, and what carries the
      * instance on.
      *
@@ -199,17 +184,17 @@ public class TaskCompletion
         void receive(final WorkflowEvent event, final IntermediateCatchingEvent definition)
             throws WorkflowException, PersistenceException
         {
-            final String message = definition.getMessageName();
-            if (!event.getName().equals(message) && !event.getName().equals(WorkflowEvent.MESSAGE_PREFIX + message)) {
-                throw new NoApplicableWorkflowException(this.task.getPath() + " waits for the " + message
-                    + " message, not for a " + event.getName() + " event");
+            if (!event.isMessage(definition.getMessageName())) {
+                throw new NoApplicableWorkflowException(this.task.getPath() + " waits for the "
+                    + definition.getMessageName() + " message, not for a " + event.getName() + " event");
             }
             this.check.verify(definition, this.host);
             this.runner.completeTask(this.task, definition);
         }
 
         /**
-         * Ends a user task: a person completes it, or its deadline runs out.
+         * Ends a user task, or fires a boundary event on it: a person completes it, its deadline runs out, or a
+         * message one of its boundary events waits for arrives.
          *
          * @param event the incoming event
          * @param definition the user task
@@ -219,13 +204,27 @@ public class TaskCompletion
          */
         void decide(final WorkflowEvent event, final Activity definition) throws WorkflowException, PersistenceException
         {
-            if (TaskEvent.of(event) == TaskEvent.TIMEOUT) {
-                final TaskDeadline deadline = new TaskDeadline(this.task, definition);
-                this.check.verify(deadline.listWhoMayFire(), this.host);
-                deadline.checkPassed();
-                this.runner.fireDeadline(this.task, definition, deadline.getTimer());
-                return;
+            if (COMPLETE_EVENT.equals(event.getName())) {
+                complete(event, definition);
+            } else if (TIMEOUT_EVENT.equals(event.getName())) {
+                timeOut(definition);
+            } else {
+                fireBoundaryMessage(BoundaryMessage.find(definition, event), definition);
             }
+        }
+
+        /**
+         * Completes a user task, with the decision the event carries if the task offers one.
+         *
+         * @param event the completing event
+         * @param definition the user task
+         * @throws WorkflowException when the sender may not complete it, the outcome is missing or not one the task
+         *             offers, or the definition cannot be run on from here
+         * @throws PersistenceException when the instance cannot be written
+         */
+        private void complete(final WorkflowEvent event, final Activity definition)
+            throws WorkflowException, PersistenceException
+        {
             this.check.verify(definition, this.host);
             final Optional<String> outcome = readOutcome(event, this.task, definition);
             if (outcome.isPresent()) {
@@ -233,6 +232,38 @@ public class TaskCompletion
             } else {
                 this.runner.completeTask(this.task, definition);
             }
+        }
+
+        /**
+         * Fires the boundary timer a task's passed deadline belongs to.
+         *
+         * @param definition the user task
+         * @throws WorkflowException when nothing counts down to the task, the sender may not fire the timer, the
+         *             deadline has not passed, or the definition cannot be run on from here
+         * @throws PersistenceException when the instance cannot be written
+         */
+        private void timeOut(final Activity definition) throws WorkflowException, PersistenceException
+        {
+            final TaskDeadline deadline = new TaskDeadline(this.task, definition);
+            this.check.verify(deadline.listWhoMayFire(), this.host);
+            deadline.checkPassed();
+            this.runner.fireBoundaryEvent(this.task, definition, deadline.getTimer());
+        }
+
+        /**
+         * Fires the boundary event a message sent to the task is for.
+         *
+         * @param message the message, and the boundary event waiting for it
+         * @param definition the user task
+         * @throws WorkflowException when the sender may not send the message, or the definition cannot be run on
+         *             from here
+         * @throws PersistenceException when the instance cannot be written
+         */
+        private void fireBoundaryMessage(final BoundaryMessage message, final Activity definition)
+            throws WorkflowException, PersistenceException
+        {
+            this.check.verify(message.listWhoMaySend(), this.host);
+            this.runner.fireBoundaryEvent(this.task, definition, message.getEvent());
         }
     }
 

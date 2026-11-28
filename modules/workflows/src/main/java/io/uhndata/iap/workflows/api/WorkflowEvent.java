@@ -82,6 +82,18 @@ public final class WorkflowEvent
     }
 
     /**
+     * Whether this event is the named message, called by the message's own name or marked with the
+     * {@link #MESSAGE_PREFIX}. A task takes a message either way.
+     *
+     * @param message the name of the message waited for, or {@code null} when nothing names one
+     * @return {@code true} if this event is that message
+     */
+    public boolean isMessage(@Nullable final String message)
+    {
+        return message != null && (this.name.equals(message) || message.equals(getMarkedMessage()));
+    }
+
+    /**
      * The data carried by the event, e.g. the submitted form fields of the HTTP request it was translated from.
      *
      * @return an unmodifiable map, possibly empty

@@ -178,6 +178,8 @@ class BpmnXmlSyncEditorTest
 
     private final String timerBoundaryEventTypeId = UUID.randomUUID().toString();
 
+    private final String messageBoundaryEventTypeId = UUID.randomUUID().toString();
+
     private final ErrorLoggerService errors = Mockito.mock(ErrorLoggerService.class);
 
     @BeforeEach
@@ -231,6 +233,37 @@ class BpmnXmlSyncEditorTest
         assertTrue(boundary.getChildNode(FLOW_1).exists(), "the arc belongs to the event it leaves");
         assertEquals(END_1, boundary.getChildNode(FLOW_1).getString("targetRef"));
         assertFalse(after.getChildNode(FLOW_1).exists(), "and not to the version");
+    }
+
+    @Test
+    void readsAMessageBoundaryEventWithWhoMaySendItsMessage() throws Exception
+    {
+        final NodeBuilder root = richBase();
+        flowNodeType(root.child("WorkflowTypes"), "MessageBoundaryEvent", this.messageBoundaryEventTypeId,
+            "bpmn:boundaryEvent", "bpmn:messageEventDefinition", "wf:IntermediateCatchingEvent", 10);
+        root.child("WorkflowTypes").getChildNode("MessageBoundaryEvent").setProperty("properties",
+            List.of("{" + IAP_NS + "}performers=performers[]"), Type.STRINGS);
+
+        final NodeState after = firstSave(root, DEFS_OPEN.replace("<bpmn:definitions",
+            "<bpmn:definitions xmlns:iap=\"" + IAP_NS + "\"")
+            + "  <bpmn:message id=\"changeRouteMessage\" name=\"changeRoute\" />\n" + PROCESS_OPEN
+            + "    <bpmn:userTask id=\"" + TASK_1 + "\" />\n"
+            + "    <bpmn:boundaryEvent id=\"routeChanged\" attachedToRef=\"" + TASK_1 + "\""
+            + " iap:performers=\"@creator\" cancelActivity=\"false\">\n"
+            + "      <bpmn:outgoing>" + FLOW_1 + "</bpmn:outgoing>\n"
+            + "      <bpmn:messageEventDefinition messageRef=\"changeRouteMessage\" />\n"
+            + "    </bpmn:boundaryEvent>\n"
+            + "    <bpmn:sequenceFlow id=\"" + FLOW_1 + "\" sourceRef=\"routeChanged\" targetRef=\"" + END_1
+            + "\" />\n"
+            + "    <bpmn:endEvent id=\"" + END_1 + "\" />\n"
+            + PROCESS_CLOSE + DEFS_CLOSE);
+
+        final NodeState boundary = after.getChildNode(TASK_1).getChildNode("routeChanged");
+        assertEquals(this.messageBoundaryEventTypeId, boundary.getProperty(FLOW_NODE_TYPE).getValue(Type.REFERENCE));
+        assertEquals("changeRoute", boundary.getString("messageName"));
+        assertEquals(List.of("@creator"), boundary.getProperty("performers").getValue(Type.STRINGS));
+        assertFalse(boundary.getBoolean("interrupting"));
+        assertEquals(END_1, boundary.getChildNode(FLOW_1).getString("targetRef"));
     }
 
     @Test

@@ -447,18 +447,19 @@ final class InstanceRecords
     }
 
     /**
-     * Records that a non-interrupting timer has fired on a task that stays open, and arms its next deadline, if any.
+     * Records that a non-interrupting boundary event has fired on a task that stays open, and arms its next deadline,
+     * if any. A message may fire its event again, and each time is listed.
      *
-     * @param task the task the timer watches
+     * @param task the task the event watches
      * @param definition the activity the task was raised from
-     * @param timer the timer that fired
+     * @param event the event that fired
      */
-    void recordFiredTimer(final Resource task, final Activity definition, final IntermediateCatchingEvent timer)
+    void recordFiredEvent(final Resource task, final Activity definition, final IntermediateCatchingEvent event)
     {
         final ModifiableValueMap properties = getModifiableProperties(task);
         final List<String> fired =
             new ArrayList<>(List.of(properties.get(TaskInstance.FIRED_EVENTS_PROPERTY, new String[0])));
-        fired.add(timer.getElementId());
+        fired.add(event.getElementId());
         properties.put(TaskInstance.FIRED_EVENTS_PROPERTY, fired.toArray(String[]::new));
         final Calendar started = properties.get(TaskInstance.START_TIME_PROPERTY, Calendar.class);
         armNextDeadline(definition, Objects.requireNonNullElseGet(started, Calendar::getInstance), fired, properties);

@@ -23,8 +23,10 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Unit tests for {@link WorkflowEvent}.
@@ -54,5 +56,14 @@ class WorkflowEventTest
 
         assertEquals("Before", event.get("title"));
         assertThrows(UnsupportedOperationException.class, () -> event.getPayload().put("title", "Hacked"));
+    }
+
+    @Test
+    void isAMessageByItsOwnNameOrMarkedAsOne()
+    {
+        assertTrue(new WorkflowEvent("changeRoute", Map.of()).isMessage("changeRoute"));
+        assertTrue(new WorkflowEvent(WorkflowEvent.MESSAGE_PREFIX + "changeRoute", Map.of()).isMessage("changeRoute"));
+        assertFalse(new WorkflowEvent("complete", Map.of()).isMessage("changeRoute"));
+        assertFalse(new WorkflowEvent("complete", Map.of()).isMessage(null));
     }
 }

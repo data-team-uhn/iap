@@ -142,6 +142,17 @@ class UserWorkflowTest
 
     private static final WorkflowEvent RAISE = new WorkflowEvent("raise", Map.of());
 
+    /** The message a boundary event on the approval task waits for. */
+    private static final WorkflowEvent WITHDRAW = new WorkflowEvent("withdraw", Map.of());
+
+    /** The element identifier of that boundary event, and the tag the end event it leads to places. */
+    private static final String WITHDRAWN = "withdrawn";
+
+    private static final String WITHDRAWAL = PROCESS + "/" + APPROVE + "/" + WITHDRAWN;
+
+    /** A group the requester does not belong to, so they cannot decide a task it performs. */
+    private static final String APPROVERS = "approvers";
+
     /** Where the system workflow raising a submission and starting its process puts it. */
     private static final String RAISED = "/Submissions/raised";
 
@@ -448,6 +459,139 @@ class UserWorkflowTest
         assertEquals("created", read(TASK).get(STATUS));
     }
 
+    @Test
+    void carriesTheInstanceDownABoundaryEventsArcWhenItsMessageArrives() throws Exception
+    {
+        // The requester may not decide the request, but may withdraw it while it waits
+        createProcess(APPROVERS);
+        listenForWithdrawal(PrincipalService.CREATOR_SPECIAL_NAME);
+        final WorkflowEngine engine = started();
+
+        engine.receiveEvent(as(TASK, EngineFixture.REQUESTER), WITHDRAW);
+
+        assertEquals(TaskInstance.CANCELLED_STATUS, read(TASK).get(STATUS));
+        assertNull(read(TASK).get("assignee"));
+        assertNull(read(TASK).get("outcome"));
+        assertEquals(List.of("draft", WITHDRAWN), List.of((String[]) read(HOST).get("tags")));
+        assertEquals("completed", read(HOST + "/wf:instances/timeOffRequest").get(STATUS));
+    }
+
+    @Test
+    void takesABoundaryMessageMarkedAsOne() throws Exception
+    {
+        createProcess(APPROVERS);
+        listenForWithdrawal(PrincipalService.CREATOR_SPECIAL_NAME);
+        final WorkflowEngine engine = started();
+
+        engine.receiveEvent(as(TASK, EngineFixture.REQUESTER),
+            new WorkflowEvent(WorkflowEvent.MESSAGE_PREFIX + WITHDRAW.getName(), Map.of()));
+
+        assertEquals(TaskInstance.CANCELLED_STATUS, read(TASK).get(STATUS));
+    }
+
+    @Test
+    void startsASecondBranchWhenABoundaryMessageDoesNotInterrupt() throws Exception
+    {
+        createProcess(APPROVERS);
+        listenForWithdrawal(PrincipalService.CREATOR_SPECIAL_NAME);
+        EngineFixture.modify(this.context, WITHDRAWAL).put("interrupting", false);
+        final WorkflowEngine engine = started();
+
+        engine.receiveEvent(as(TASK, EngineFixture.REQUESTER), WITHDRAW);
+
+        assertEquals(TaskInstance.OPEN_STATUS, read(TASK).get(STATUS));
+        assertArrayEquals(new String[] {WITHDRAWN}, (String[]) read(TASK).get("firedEvents"));
+        assertEquals(List.of("draft", WITHDRAWN), List.of((String[]) read(HOST).get("tags")));
+        assertEquals("active", read(HOST + "/wf:instances/timeOffRequest").get(STATUS));
+    }
+
+    @Test
+    void refusesABoundaryMessageFromSomeoneTheEventDoesNotName() throws Exception
+    {
+        // Deciding the request does not let the requester withdraw it
+        createProcess(EngineFixture.REQUESTERS);
+        listenForWithdrawal("assessors");
+        final WorkflowEngine engine = started();
+
+        assertThrows(NotAuthorizedException.class,
+            () -> engine.receiveEvent(as(TASK, EngineFixture.REQUESTER), WITHDRAW));
+        assertEquals(TaskInstance.OPEN_STATUS, read(TASK).get(STATUS));
+    }
+
+    @Test
+    void letsTheTasksPerformersSendABoundaryMessageThatNamesNobody() throws Exception
+    {
+        createProcess(EngineFixture.REQUESTERS);
+        listenForWithdrawal();
+        final WorkflowEngine engine = started();
+
+        engine.receiveEvent(as(TASK, EngineFixture.REQUESTER), WITHDRAW);
+
+        assertEquals(TaskInstance.CANCELLED_STATUS, read(TASK).get(STATUS));
+    }
+
+    @Test
+    void refusesABoundaryMessageThatNamesNobodyFromSomeoneTheTaskDoesNotName() throws Exception
+    {
+        createProcess(APPROVERS);
+        listenForWithdrawal();
+        final WorkflowEngine engine = started();
+
+        assertThrows(NotAuthorizedException.class,
+            () -> engine.receiveEvent(as(TASK, EngineFixture.REQUESTER), WITHDRAW));
+        assertEquals(TaskInstance.OPEN_STATUS, read(TASK).get(STATUS));
+    }
+
+    @Test
+    void offersTheBoundaryMessagesATaskTakesFromTheSender() throws Exception
+    {
+        createProcess(APPROVERS);
+        listenForWithdrawal(PrincipalService.CREATOR_SPECIAL_NAME);
+        final WorkflowEngine engine = started();
+
+        assertEquals(Set.of(WITHDRAW.getName()), engine.getAvailableEvents(as(TASK, EngineFixture.REQUESTER)));
+        assertEquals(Set.of(), engine.getAvailableEvents(as(TASK, "somebody-else")));
+    }
+
+    @Test
+    void offersCompletionAndTheBoundaryMessagesToWhoeverMaySendBoth() throws Exception
+    {
+        createProcess(EngineFixture.REQUESTERS);
+        listenForWithdrawal();
+        final WorkflowEngine engine = started();
+
+        assertEquals(Set.of(TaskCompletion.COMPLETE_EVENT, WITHDRAW.getName()),
+            engine.getAvailableEvents(as(TASK, EngineFixture.REQUESTER)));
+    }
+
+    @Test
+    void grantsReadToWhoeverMaySendABoundaryMessage() throws Exception
+    {
+        createProcess(EngineFixture.REQUESTERS);
+        // Nothing else in the process names them, so their grant can only come from the boundary event
+        listenForWithdrawal(EngineFixture.ADMIN);
+
+        started();
+
+        assertTrue(this.sessions.granted().contains(EngineFixture.ADMIN));
+    }
+
+    @Test
+    void describesABoundaryMessageToTheHistoryAsAnEventOnTheTask() throws Exception
+    {
+        createProcess(APPROVERS);
+        listenForWithdrawal(PrincipalService.CREATOR_SPECIAL_NAME);
+        final WorkflowEngine engine = started();
+
+        engine.receiveEvent(as(TASK, EngineFixture.REQUESTER), WITHDRAW);
+
+        final RecordedAction withdrawn = history().described().get(history().described().size() - 1);
+        assertEquals(EngineFixture.REQUESTER, withdrawn.getRequestedBy());
+        assertEquals(WITHDRAW.getName(), withdrawn.getEvent());
+        assertEquals(TASK, withdrawn.getTaskInstance());
+        assertNull(withdrawn.getOutcome());
+    }
+
     /**
      * Moves the approval task's deadline an hour into the past.
      */
@@ -500,6 +644,23 @@ class UserWorkflowTest
         this.context.create().resource(PROCESS + "/end" + elementId, endTag == null
             ? Map.of(TYPE, EndEvent.RESOURCE_TYPE, ELEMENT_ID, "end" + elementId)
             : Map.of(TYPE, EndEvent.RESOURCE_TYPE, ELEMENT_ID, "end" + elementId, "hostTag", endTag));
+    }
+
+    /**
+     * Attaches an interrupting boundary event to the approval task that the {@link #WITHDRAW} message fires, with an
+     * arc to an end event tagging the request withdrawn.
+     *
+     * @param senders who may send the message; none leaves it to whoever may complete the task
+     */
+    private void listenForWithdrawal(final String... senders)
+    {
+        this.context.create().resource(WITHDRAWAL, Map.of(
+            TYPE, IntermediateCatchingEvent.RESOURCE_TYPE, ELEMENT_ID, WITHDRAWN,
+            MESSAGE_NAME, WITHDRAW.getName(), "performers", senders));
+        this.context.create().resource(WITHDRAWAL + "/toWithdrawnEnd", Map.of(
+            TYPE, SequenceFlow.RESOURCE_TYPE, ELEMENT_ID, "toWithdrawnEnd", TARGET_REF, "withdrawnEnd"));
+        this.context.create().resource(PROCESS + "/withdrawnEnd", Map.of(
+            TYPE, EndEvent.RESOURCE_TYPE, ELEMENT_ID, "withdrawnEnd", "hostTag", WITHDRAWN));
     }
 
     /**

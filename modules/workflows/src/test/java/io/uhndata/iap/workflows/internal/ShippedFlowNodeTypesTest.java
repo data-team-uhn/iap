@@ -48,6 +48,12 @@ class ShippedFlowNodeTypesTest
         assertTrue(listCopiedProperties("MessageIntermediateCatchEvent").contains(PERFORMERS));
     }
 
+    @Test
+    void keepsWhoMaySendTheMessageABoundaryEventWaitsFor() throws IOException
+    {
+        assertTrue(listCopiedProperties("MessageBoundaryEvent").contains(PERFORMERS));
+    }
+
     private static List<String> listCopiedProperties(final String type) throws IOException
     {
         try (InputStream entry = Objects.requireNonNull(ShippedFlowNodeTypesTest.class.getResourceAsStream(
