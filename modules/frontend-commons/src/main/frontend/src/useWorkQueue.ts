@@ -16,28 +16,43 @@
  * limitations under the License.
  */
 
-import { useCallback, useRef } from "react";
+import { useMemo, useRef } from "react";
 
 // Hands work to a queue, and returns the work's own promise
 export type Enqueue = <T>(start: () => Promise<T>) => Promise<T>;
+
+// A queue running work one piece at a time
+export interface WorkQueue {
+  // Hands work to the queue. It starts once all the work handed over before it has settled.
+  enqueue: Enqueue;
+  // Runs work once all the work handed over so far has settled, without holding up the work handed over
+  // after it, such as reading back what that work changed
+  afterQueued: Enqueue;
+}
 
 // Runs work one piece at a time, in the order it was handed over, such as saves that would conflict
 // if they reached the server together. Each piece starts once all the work before it has settled. A
 // piece that fails does not hold up the next.
 //
 // Sample usage:
-// const enqueue = useWorkQueue();
+// const queue = useWorkQueue();
 // ...
-// <Editor queueSave={enqueue} />
-// <Button onClick={() => enqueue(submit)}>Submit</Button>
+// <Editor queueSave={queue.enqueue} />
+// <Button onClick={() => queue.enqueue(submit)}>Submit</Button>
 //
-export function useWorkQueue(): Enqueue {
+export function useWorkQueue(): WorkQueue {
   const last = useRef<Promise<unknown>>(Promise.resolve());
 
-  return useCallback<Enqueue>(start => {
-    const run = () => start();
-    const work = last.current.then(run, run);
-    last.current = work;
-    return work;
-  }, []);
+  return useMemo<WorkQueue>(() => ({
+    enqueue: start => {
+      const run = () => start();
+      const work = last.current.then(run, run);
+      last.current = work;
+      return work;
+    },
+    afterQueued: start => {
+      const run = () => start();
+      return last.current.then(run, run);
+    },
+  }), []);
 }

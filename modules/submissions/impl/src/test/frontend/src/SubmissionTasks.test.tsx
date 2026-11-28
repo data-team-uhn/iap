@@ -49,7 +49,7 @@ function repositoryFailingRereads(container: unknown) {
   });
 }
 
-const renderTasks = ({ readinessNote, queue = aQueue(), checkReady, onCompleted }: {
+const renderTasks = ({ readinessNote, queue = aQueue().enqueue, checkReady, onCompleted }: {
   readinessNote?: string;
   queue?: Enqueue;
   checkReady?: () => Promise<void>;
@@ -124,7 +124,7 @@ describe("SubmissionTasks", () => {
 
   it("checks and completes the step once the work queued before it has settled", async () => {
     const fetchMock = repository(waitingOn(PATH, { fillIn: SEND }));
-    const queue = aQueue();
+    const queue = aQueue().enqueue;
     const saving = Promise.withResolvers<undefined>();
     const checkReady = vi.fn(() => Promise.resolve());
     void queue(() => saving.promise);
@@ -143,7 +143,7 @@ describe("SubmissionTasks", () => {
     const completion = Promise.withResolvers<Response>();
     const fetchMock = stubFetch(request => request.method === "POST" ? completion.promise : undefined,
       repositoryOf(waitingOn(PATH, { fillIn: SEND })));
-    const queue = aQueue();
+    const queue = aQueue().enqueue;
     const later = vi.fn(() => Promise.resolve());
 
     renderTasks({ queue });
