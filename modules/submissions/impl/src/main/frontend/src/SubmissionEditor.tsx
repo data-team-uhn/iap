@@ -120,13 +120,14 @@ function SubmissionEditor({ path, queue, onChanged }: {
   }, [ doFetch, path, reload, queue, onChanged ]);
 
   // Reads the form again after a requirement's component changed the submission, such as by
-  // attaching a file
+  // attaching a file. The read holds the newest token, so it waits for the saves queued before it: read
+  // before one of them committed, it would put back what that save replaced.
   const changed = useCallback(() => {
     const token = latestFormRead.current + 1;
     latestFormRead.current = token;
     onChanged?.();
-    reload(token).catch((e: unknown) => setError(messageOf(e)));
-  }, [ reload, onChanged ]);
+    queue.afterQueued(() => reload(token)).catch((e: unknown) => setError(messageOf(e)));
+  }, [ queue, reload, onChanged ]);
 
   if (error) {
     return <Alert severity="error">{error}</Alert>;
