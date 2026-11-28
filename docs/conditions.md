@@ -87,7 +87,7 @@ mismatched is not comparable and fails closed with a warning.
 | `source` | Resolves to |
 |---|---|
 | `literal` (default) | the operand's own `value`, as stored |
-| `answer` | the recorded answer to the question named by `value`; served by the submissions module |
+| `answer` | the recorded answer to the question named by `value`, or none while the question's requirement does not apply; served by the submissions module |
 | `tags` | the enclosing entity's effective tags — `tags` + `aggregatedTags` + `inheritedTags`; `value` ignored |
 | `property` | the enclosing entity's property named by `value` — e.g. `status`, `jcr:createdBy` |
 | `ownProperty` | the property named by `value`, read on the content the condition is evaluated on rather than on its enclosing entity — e.g. a question's `optionsFrom` |
@@ -112,6 +112,22 @@ moved question, or to anything under a moved part, would no longer find it, so t
 operand is changed to name it by identifier before the move. When content moves into
 another entity, the conditions moving with it also switch to identifiers for what they
 name outside it.
+
+**An answer to a question in a requirement that does not apply to the submission reads
+as no answer.** The stored answer stays, and counts again once the requirement applies
+again. A research proposal shows why. Its category form is asked only with a protocol,
+and its prospective form only for the prospective category. A submitter who drops the
+protocol keeps the stored category, yet the prospective form turns off without its
+condition repeating the protocol test. A question outside any requirement is always
+read. So is a question read by a condition inside its own requirement, since that
+condition only matters while the requirement applies. `decision` operands follow the
+same rule.
+
+Deciding whether a requirement applies evaluates its condition, which may read answers
+in other requirements in turn. **A requirement counts as applying while its own decision
+is under way**, so two requirements reading each other's answers end the chain instead
+of looping. `RequirementApplicability` makes the decisions, and decides each requirement
+once per chain.
 
 An `answer` operand on a question offering a fixed set of answers compares the chosen
 option's **`value`** (see [schemas.md](schemas.md)), and saving refuses any other value.

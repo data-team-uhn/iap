@@ -19,8 +19,10 @@ package io.uhndata.iap.submissions.internal;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 
 import org.osgi.service.component.annotations.Component;
 import org.slf4j.Logger;
@@ -34,6 +36,7 @@ import io.uhndata.iap.conditions.spi.OperandResolver;
 import io.uhndata.iap.content.models.Content;
 import io.uhndata.iap.errortracking.api.ErrorContext;
 import io.uhndata.iap.errortracking.api.ErrorLogger;
+import io.uhndata.iap.schemas.models.Requirement;
 import io.uhndata.iap.schemas.models.SchemaVersion;
 import io.uhndata.iap.submissions.models.Submission;
 
@@ -49,6 +52,13 @@ import io.uhndata.iap.submissions.models.Submission;
  * first: the context's own subtree, then one ancestor at a time up to the submission holding the context. A
  * condition evaluated inside a node that holds its own answer to the question sees that answer, before any other in
  * the submission. A context outside any submission has no answer.
+ * </p>
+ *
+ * <p>
+ * An answer to a question in a requirement that does not apply to the submission reads as no answer. The stored
+ * answer stays, so it counts again once the requirement applies again. A question outside any requirement is always
+ * read. So is a question read by a condition inside its own requirement, since that condition only matters while the
+ * requirement applies. {@link RequirementApplicability} decides, and breaks cycles between requirements.
  * </p>
  *
  * @version $Id$
@@ -75,8 +85,10 @@ public class AnswerOperandResolver implements OperandResolver
 
     private static final Logger LOGGER = LoggerFactory.getLogger(AnswerOperandResolver.class);
 
+    private final RequirementApplicability applicability = new RequirementApplicability();
+
     /**
-     * The {@code jcr:uuid} and the data type of the question an operand names.
+     * The {@code jcr:uuid}, the data type and the node of the question an operand names.
      *
      * @version $Id$
      * @since 0.1.0
@@ -87,10 +99,14 @@ public class AnswerOperandResolver implements OperandResolver
 
         private final OperandType type;
 
-        Question(final String identifier, final OperandType type)
+        /** The question node; {@code null} when an identifier names a question that cannot be read. */
+        private final Content node;
+
+        Question(final String identifier, final OperandType type, final Content node)
         {
             this.identifier = identifier;
             this.type = type;
+            this.node = node;
         }
     }
 
@@ -116,15 +132,11 @@ public class AnswerOperandResolver implements OperandResolver
         if (question == null) {
             return Operand.NO_VALUES;
         }
-        Content searched = null;
-        for (final Content scope : scopes) {
-            final Optional<Content> answer = this.findAnswer(scope, searched, question.identifier);
-            if (answer.isPresent()) {
-                return Operand.of(this.readValues(answer.get()), question.type);
-            }
-            searched = scope;
-        }
-        return Operand.of(null, question.type);
+        final Object values = this.findNearestAnswer(scopes, question.identifier)
+            .filter(answer -> this.isRequirementApplicable(question, operand, scopes.getLast()))
+            .map(this::readValues)
+            .orElse(null);
+        return Operand.of(values, question.type);
     }
 
     /**
@@ -153,8 +165,9 @@ public class AnswerOperandResolver implements OperandResolver
     private Question resolveQuestion(final String reference, final ConditionOperand operand, final Content submission)
     {
         if (UUID_FORMAT.matcher(reference).matches()) {
-            // The question node is read only for its type. If it cannot be read, the type is inferred from the values.
-            return new Question(reference, declaredType(submission.getReference(reference, Content.class)));
+            // If the question node cannot be read, the type is inferred from the values
+            final Content question = submission.getReference(reference, Content.class);
+            return new Question(reference, declaredType(question), question);
         }
         final SchemaVersion version = schemaVersionOf(submission);
         final Content question = version == null ? null : version.getChild(reference, Content.class);
@@ -173,7 +186,7 @@ public class AnswerOperandResolver implements OperandResolver
                 problemIn(operand).with("question", question.getPath()));
             return null;
         }
-        return new Question(questionId, declaredType(question));
+        return new Question(questionId, declaredType(question), question);
     }
 
     private static ErrorContext problemIn(final ConditionOperand operand)
@@ -190,6 +203,42 @@ public class AnswerOperandResolver implements OperandResolver
     {
         final String dataType = question == null ? null : question.get(DATA_TYPE_PROPERTY, String.class);
         return dataType == null ? null : OperandType.parse(dataType);
+    }
+
+    private Optional<Content> findNearestAnswer(final List<Content> scopes, final String questionId)
+    {
+        Content searched = null;
+        for (final Content scope : scopes) {
+            final Optional<Content> answer = this.findAnswer(scope, searched, questionId);
+            if (answer.isPresent()) {
+                return answer;
+            }
+            searched = scope;
+        }
+        return Optional.empty();
+    }
+
+    private boolean isRequirementApplicable(final Question question, final ConditionOperand operand,
+        final Content submission)
+    {
+        return findRequirement(question.node)
+            .filter(requirement -> !isInside(operand, requirement))
+            .flatMap(requirement -> Optional.ofNullable(submission.as(Submission.class))
+                .map(model -> this.applicability.isApplicable(requirement, model)))
+            .orElse(true);
+    }
+
+    private static boolean isInside(final ConditionOperand operand, final Requirement requirement)
+    {
+        return operand.getPath().startsWith(requirement.getPath() + "/");
+    }
+
+    private static Optional<Requirement> findRequirement(final Content question)
+    {
+        return Stream.iterate(question, Objects::nonNull, Content::getParent)
+            .filter(node -> node.isOfType(Requirement.RESOURCE_TYPE))
+            .findFirst()
+            .map(node -> node.as(Requirement.class));
     }
 
     private Optional<Content> findAnswer(final Content node, final Content searched, final String questionId)

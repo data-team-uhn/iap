@@ -24,6 +24,7 @@ import javax.jcr.Node;
 import javax.jcr.RepositoryException;
 import javax.jcr.Session;
 
+import org.apache.sling.api.resource.Resource;
 import org.apache.sling.api.resource.ResourceResolver;
 import org.apache.sling.testing.mock.sling.junit5.SlingContext;
 import org.apache.sling.testing.mock.sling.junit5.SlingContextExtension;
@@ -32,15 +33,24 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mockito;
 
+import io.uhndata.iap.conditions.api.ConditionEvaluator;
 import io.uhndata.iap.conditions.api.Operand;
 import io.uhndata.iap.conditions.api.OperandType;
+import io.uhndata.iap.conditions.internal.ConditionEvaluatorImpl;
+import io.uhndata.iap.conditions.internal.LiteralOperandResolver;
+import io.uhndata.iap.conditions.models.Condition;
 import io.uhndata.iap.conditions.models.ConditionOperand;
+import io.uhndata.iap.conditions.models.SingleCondition;
+import io.uhndata.iap.conditions.spi.OperandResolver;
 import io.uhndata.iap.content.models.Content;
 import io.uhndata.iap.entities.models.EntityPart;
+import io.uhndata.iap.schemas.models.FormRequirement;
+import io.uhndata.iap.schemas.models.Requirement;
 import io.uhndata.iap.schemas.models.SchemaVersion;
 import io.uhndata.iap.submissions.models.Submission;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -55,6 +65,8 @@ class AnswerOperandResolverTest
 {
     private static final String SLING_RESOURCE_TYPE = "sling:resourceType";
 
+    private static final String SUPER_TYPE = "sling:resourceSuperType";
+
     private static final String ENTITY_TYPE = "data/Entity";
 
     private static final String SUBMISSION_TYPE = "sub/Submission";
@@ -67,6 +79,24 @@ class AnswerOperandResolverTest
 
     private static final String VERSION_PATH = "/Schemas/schema/1.0";
 
+    private static final String SUBMISSION_PATH = "/Submissions/sub";
+
+    private static final String HAS_PROTOCOL_ID = "aaaaaaaa-0000-0000-0000-000000000001";
+
+    private static final String KIND_ID = "aaaaaaaa-0000-0000-0000-000000000002";
+
+    private static final String NOTE_ID = "aaaaaaaa-0000-0000-0000-000000000003";
+
+    private static final String YES = "yes";
+
+    private static final String PROSPECTIVE = "prospective";
+
+    private static final String HAS_PROTOCOL = "protocol/hasProtocol";
+
+    private static final String KIND = "category/kind";
+
+    private static final String GATEWAY_OPERAND = "/Workflows/proposal/v1/route/toProspective/cond:condition/operandA";
+
     private final SlingContext context = new SlingContext();
 
     private final AnswerOperandResolver resolver = new AnswerOperandResolver();
@@ -75,7 +105,7 @@ class AnswerOperandResolverTest
     void setUp()
     {
         this.context.addModelsForClasses(Content.class, EntityPart.class, ConditionOperand.class, Submission.class,
-            SchemaVersion.class);
+            SchemaVersion.class, FormRequirement.class, SingleCondition.class);
         this.context.create().resource(VERSION_PATH, SLING_RESOURCE_TYPE, SchemaVersion.RESOURCE_TYPE);
     }
 
@@ -114,6 +144,69 @@ class AnswerOperandResolverTest
     private void createAnswer(final String path, final String question, final String value)
     {
         this.context.create().resource(path, Map.of("question", question, "value", new String[] { value }));
+    }
+
+    /** Registers a condition evaluator that resolves literal and answer operands, for the submission to decide by. */
+    private ConditionEvaluator wireTheConditionEvaluator()
+    {
+        this.context.registerService(OperandResolver.class, new LiteralOperandResolver());
+        this.context.registerService(OperandResolver.class, this.resolver);
+        return this.context.registerInjectActivateService(new ConditionEvaluatorImpl());
+    }
+
+    /** Creates a form requirement in the schema version, applying when a question is answered with a value. */
+    private Requirement createForm(final String name, final String question, final String value)
+    {
+        final Resource form = this.context.create().resource(VERSION_PATH + "/" + name, Map.of(
+            SLING_RESOURCE_TYPE, FormRequirement.RESOURCE_TYPE, SUPER_TYPE, Requirement.RESOURCE_TYPE));
+        this.createCondition(form.getPath() + "/cond:condition", question, value);
+        return form.adaptTo(Requirement.class);
+    }
+
+    /** Creates a form requirement in the schema version, asked of every submission. */
+    private void createForm(final String name)
+    {
+        this.context.create().resource(VERSION_PATH + "/" + name, Map.of(
+            SLING_RESOURCE_TYPE, FormRequirement.RESOURCE_TYPE, SUPER_TYPE, Requirement.RESOURCE_TYPE));
+    }
+
+    private void createCondition(final String path, final String question, final String value)
+    {
+        this.context.create().resource(path, Map.of(
+            SLING_RESOURCE_TYPE, SingleCondition.RESOURCE_TYPE, SUPER_TYPE, Condition.RESOURCE_TYPE,
+            "comparator", "equals"));
+        this.createOperandAt(path + "/operandA", question);
+        this.context.create().resource(path + "/operandB", Map.of(
+            SLING_RESOURCE_TYPE, ConditionOperand.RESOURCE_TYPE, "value", new String[] { value }));
+    }
+
+    private void createQuestion(final String path, final String identifier)
+    {
+        this.context.create().resource(VERSION_PATH + "/" + path, Map.of("jcr:uuid", identifier));
+    }
+
+    /**
+     * Builds a proposal schema: a protocol form asked of everyone, then a category form asked when there is a
+     * protocol. The submission answers that it has a protocol, or not, and keeps the category it gave.
+     */
+    private ConditionEvaluator createProposal(final String hasProtocol)
+        throws RepositoryException
+    {
+        this.makeTheVersionReachable();
+        final ConditionEvaluator evaluator = this.wireTheConditionEvaluator();
+        this.createForm("protocol");
+        this.createQuestion(HAS_PROTOCOL, HAS_PROTOCOL_ID);
+        this.createForm("category", HAS_PROTOCOL, YES);
+        this.createQuestion(KIND, KIND_ID);
+        this.createSubmission(SUBMISSION_PATH);
+        this.createAnswer(SUBMISSION_PATH + "/a1", HAS_PROTOCOL_ID, hasProtocol);
+        this.createAnswer(SUBMISSION_PATH + "/a2", KIND_ID, PROSPECTIVE);
+        return evaluator;
+    }
+
+    private Content getSubmission()
+    {
+        return this.context.resourceResolver().getResource(SUBMISSION_PATH).adaptTo(Content.class);
     }
 
     @Test
@@ -374,5 +467,77 @@ class AnswerOperandResolverTest
         this.createAnswer("/Submissions/sub/a1", QUESTION_ID, "yes");
 
         assertTrue(this.resolver.resolve(operand, submission).isEmpty());
+    }
+
+    @Test
+    void readsAnAnswerInARequirementThatNoLongerAppliesAsNoAnswer()
+        throws RepositoryException
+    {
+        this.createProposal("no");
+        final ConditionOperand operand = this.createOperandAt(GATEWAY_OPERAND, KIND);
+
+        assertTrue(this.resolver.resolve(operand, this.getSubmission()).isEmpty());
+    }
+
+    @Test
+    void readsAnAnswerInARequirementThatApplies()
+        throws RepositoryException
+    {
+        this.createProposal(YES);
+        final ConditionOperand operand = this.createOperandAt(GATEWAY_OPERAND, KIND);
+
+        assertEquals(PROSPECTIVE, this.resolver.resolve(operand, this.getSubmission()).get(0));
+    }
+
+    @Test
+    void readsAnAnswerInARequirementWithNoCondition()
+        throws RepositoryException
+    {
+        this.createProposal("no");
+        final ConditionOperand operand = this.createOperandAt(GATEWAY_OPERAND, HAS_PROTOCOL);
+
+        assertEquals("no", this.resolver.resolve(operand, this.getSubmission()).get(0));
+    }
+
+    // Its own condition need not repeat the protocol test to follow the category form out
+    @Test
+    void turnsOffARequirementWhoseConditionReadsOneThatNoLongerApplies()
+        throws RepositoryException
+    {
+        final ConditionEvaluator evaluator = this.createProposal("no");
+        final Requirement prospective = this.createForm(PROSPECTIVE, KIND, PROSPECTIVE);
+
+        assertFalse(evaluator.applies(prospective, this.getSubmission()));
+    }
+
+    // That condition only matters while its own requirement applies
+    @Test
+    void readsTheStoredAnswerForAConditionInsideTheQuestionsOwnRequirement()
+        throws RepositoryException
+    {
+        this.createProposal("no");
+        this.createQuestion("category/note", NOTE_ID);
+        final ConditionOperand operand =
+            this.createOperandAt(VERSION_PATH + "/category/note/cond:condition/operandA", KIND);
+
+        assertEquals(PROSPECTIVE, this.resolver.resolve(operand, this.getSubmission()).get(0));
+    }
+
+    @Test
+    void endsTheChainWhenTwoRequirementsReadEachOthersAnswers()
+        throws RepositoryException
+    {
+        this.makeTheVersionReachable();
+        this.wireTheConditionEvaluator();
+        this.createForm("first", "second/q", YES);
+        this.createQuestion("first/q", HAS_PROTOCOL_ID);
+        this.createForm("second", "first/q", YES);
+        this.createQuestion("second/q", KIND_ID);
+        this.createSubmission(SUBMISSION_PATH);
+        this.createAnswer(SUBMISSION_PATH + "/a1", HAS_PROTOCOL_ID, YES);
+        this.createAnswer(SUBMISSION_PATH + "/a2", KIND_ID, YES);
+        final ConditionOperand operand = this.createOperandAt(GATEWAY_OPERAND, "first/q");
+
+        assertEquals(YES, this.resolver.resolve(operand, this.getSubmission()).get(0));
     }
 }
