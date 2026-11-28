@@ -423,7 +423,7 @@ function SubmissionView() {
         <SubmissionTasks
           path={path}
           readinessNote={whyNotReady(submission)}
-          queue={queue}
+          queue={queue.enqueue}
           checkReady={checkReady}
           onCompleted={() => {
             if (shownPath.current !== path) {
@@ -469,7 +469,7 @@ function SubmissionView() {
         {header}
         {/* Keyed by path, so that another submission gets a new editor rather than showing the
             previous one's answers until its form arrives */}
-        <SubmissionEditor key={path} path={path} queueSave={queue} onChanged={readAgain} />
+        <SubmissionEditor key={path} path={path} queue={queue} onChanged={readAgain} />
       </Stack>
     );
   }
