@@ -516,25 +516,15 @@ class DecisionJobConsumerTest
         assertTrue(references.getValue().contains("A proposal states its aims and methods."));
     }
 
-    // A no ends the reading only once the intake took it, so a missing intake is reported as for any verdict
+    // Left running, the submission would spin forever: nothing else carries the intake on. A verdict saved now
+    // would be taken by no intake, so the model is not asked.
     @Test
-    void givesUpOnANoWhenNoWorkflowWaits() throws Exception
-    {
-        stubVerdict("no", SubmissionTree.SURE);
-
-        assertEquals(JobResult.OK, this.consumer.process(this.job));
-
-        assertEquals(List.of(STARTED, "validated", "readingFailed"), getFiredEventNames());
-        assertEquals(ReadingJobs.NOT_SET_UP_MESSAGE, getProperties().get(ExtractionStatus.MESSAGE_PROPERTY));
-    }
-
-    // Left running, the submission would spin forever: nothing else carries the intake on
-    @Test
-    void givesUpWhenNoWorkflowWaits() throws Exception
+    void givesUpWithoutAskingWhenNoWorkflowWaits() throws Exception
     {
         assertEquals(JobResult.OK, this.consumer.process(this.job));
 
-        assertEquals(List.of(STARTED, "validated", "readingFailed"), getFiredEventNames());
+        Mockito.verifyNoInteractions(this.intake);
+        assertEquals(List.of(STARTED, "readingFailed"), getFiredEventNames());
         assertEquals(ExtractionStatus.STATUS_FAILED, getProperties().get(ExtractionStatus.STATUS_PROPERTY));
         assertEquals(ReadingJobs.NOT_SET_UP_MESSAGE, getProperties().get(ExtractionStatus.MESSAGE_PROPERTY));
     }
@@ -546,7 +536,8 @@ class DecisionJobConsumerTest
 
         this.consumer.process(this.job);
 
-        assertEquals(List.of(STARTED, "validated", "readingFailed"), getFiredEventNames());
+        assertEquals(List.of(STARTED, "readingFailed"), getFiredEventNames());
+        Mockito.verifyNoInteractions(this.intake);
     }
 
     @Test
@@ -556,7 +547,8 @@ class DecisionJobConsumerTest
 
         this.consumer.process(this.job);
 
-        assertEquals(List.of(STARTED, "validated", "readingFailed"), getFiredEventNames());
+        assertEquals(List.of(STARTED, "readingFailed"), getFiredEventNames());
+        Mockito.verifyNoInteractions(this.intake);
     }
 
     // The consent was left out, so the intake must not take the proposal's verdict as the consent's
@@ -664,6 +656,7 @@ class DecisionJobConsumerTest
     @Test
     void givesUpWhenTheModelCouldNotBeAsked() throws Exception
     {
+        createWaitingTask();
         Mockito.doReturn(IntakeResult.createModelFailure(IntakeResult.UNREACHABLE_MESSAGE)).when(this.intake)
             .askQuestions(Mockito.any(), Mockito.any(), Mockito.anyList(), Mockito.any());
 
@@ -676,6 +669,7 @@ class DecisionJobConsumerTest
     @Test
     void givesUpWhenTheTextCannotBeRead() throws Exception
     {
+        createWaitingTask();
         final ParsedDocuments documents = Mockito.mock(ParsedDocuments.class);
         Mockito.when(documents.scan(Mockito.any())).thenThrow(new IOException("The repository is down"));
         TestComponents.inject(this.harness.getReader(), "documents", documents);

@@ -91,11 +91,13 @@ public class DocumentValidator
     void validate(final Resource submission, final String jobId, final ValidationRequirement requirement,
         final File file) throws ReadingEndedException, WorkflowException
     {
+        // Asked only while an intake waits, so no verdict is saved that no intake takes
+        final Resource task = findWaitingTaskOrGiveUp(submission, jobId, requirement);
         // A verdict saved before its hand-over was lost is handed over without asking the model again
         if (!this.chain.hasVerdict(SubmissionFiles.getSubmission(submission), requirement)) {
             askAndRecordVerdict(submission, jobId, requirement, file);
         }
-        handOver(submission, jobId, requirement);
+        handOver(submission, jobId, task);
     }
 
     /**
@@ -121,13 +123,13 @@ public class DocumentValidator
     }
 
     /**
-     * Completes the task the intake waits at, so the intake goes on. When that cannot happen, the reading is given
-     * up if it is still running, since nothing else would end it.
+     * The open task the intake waits at for this validation. When there is none, the reading is given up if it is
+     * still running, since nothing else would end it.
      *
-     * @throws ReadingEndedException when the intake could not take the verdict, so the reading was given up
+     * @throws ReadingEndedException when no intake waits, so the reading was given up
      */
-    private void handOver(final Resource submission, final String jobId, final ValidationRequirement requirement)
-        throws ReadingEndedException
+    private Resource findWaitingTaskOrGiveUp(final Resource submission, final String jobId,
+        final ValidationRequirement requirement) throws ReadingEndedException
     {
         final Resource task = findWaitingTask(submission, requirement);
         if (task == null) {
@@ -139,6 +141,18 @@ public class DocumentValidator
             giveUpIfRunning(submission, jobId, ReadingJobs.NOT_SET_UP_MESSAGE);
             throw new ReadingEndedException();
         }
+        return task;
+    }
+
+    /**
+     * Completes the task the intake waits at, so the intake goes on. When that cannot happen, the reading is given
+     * up if it is still running, since nothing else would end it.
+     *
+     * @throws ReadingEndedException when the intake could not take the verdict, so the reading was given up
+     */
+    private void handOver(final Resource submission, final String jobId, final Resource task)
+        throws ReadingEndedException
+    {
         try {
             this.engine.receiveEvent(task, new WorkflowEvent(COMPLETE_EVENT, Map.of()));
         } catch (final WorkflowException | RuntimeException e) {
