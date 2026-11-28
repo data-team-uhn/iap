@@ -81,6 +81,7 @@ class ParseDocumentsHandlerTest
         final DecisionChain chain = new DecisionChain();
         TestComponents.inject(this.handler, "requests",
             TestComponents.createRequests(Mockito.mock(JobManager.class), chain));
+        TestComponents.inject(this.handler, "chain", chain);
         this.tree.createDocumentRequirement("proposal");
         this.tree.setFormDocuments(SubmissionTree.FORM_PATH, "proposal");
         Mockito.when(this.parseService.stage(Mockito.eq("proposal.pdf"), Mockito.any())).thenReturn(STAGED);
@@ -261,17 +262,60 @@ class ParseDocumentsHandlerTest
         Mockito.verify(this.parseService).queue(STAGED, file.getPath());
     }
 
+    // The step would wait for a reading that never starts
     @Test
-    void skipsADocumentWithNoUpload() throws Exception
+    void refusesWhenNothingToReadIsUploaded()
     {
         this.tree.createEmptyDocumentVersion();
+
+        final InvalidStateException refused =
+            assertThrows(InvalidStateException.class, () -> this.handler.execute(createTask(this.submission)));
+
+        assertEquals(SubmissionFiles.NO_DOCUMENT_MESSAGE, refused.getMessage());
+        Mockito.verifyNoInteractions(this.parseService);
+    }
+
+    // No parse ends now, so nothing else would start the checks
+    @Test
+    void startsTheChecksWhenEveryUploadIsParsed() throws Exception
+    {
+        this.tree.createValidationRequirement("is_proposal", "proposal", "Is it a proposal?");
+        createProposalFile();
 
         this.handler.execute(createTask(this.submission));
 
         Mockito.verifyNoInteractions(this.parseService);
+        assertEquals(ExtractionStatus.STATUS_RUNNING,
+            this.submission.getValueMap().get(ExtractionStatus.STATUS_PROPERTY, String.class));
     }
 
-    // Counted as queued, it would start a reading that no parse ever ends
+    // The parse under way starts the checks when it ends
+    @Test
+    void leavesTheChecksToAParseUnderWay() throws Exception
+    {
+        this.tree.createValidationRequirement("is_proposal", "proposal", "Is it a proposal?");
+        createProposalFile().adaptTo(ModifiableValueMap.class).put("parseStatus", "queued");
+
+        this.handler.execute(createTask(this.submission));
+
+        assertNull(this.submission.getValueMap().get(ExtractionStatus.STATUS_PROPERTY, String.class));
+    }
+
+    @Test
+    void leavesTheChecksToTheReadingUnderWay() throws Exception
+    {
+        this.tree.createValidationRequirement("is_proposal", "proposal", "Is it a proposal?");
+        createProposalFile();
+        final ModifiableValueMap properties = this.submission.adaptTo(ModifiableValueMap.class);
+        properties.put(ExtractionStatus.STATUS_PROPERTY, ExtractionStatus.STATUS_RUNNING);
+        properties.put(ExtractionStatus.READING_ID_PROPERTY, "reading-1");
+
+        this.handler.execute(createTask(this.submission));
+
+        assertEquals("reading-1",
+            this.submission.getValueMap().get(ExtractionStatus.READING_ID_PROPERTY, String.class));
+    }
+
     @Test
     void skipsAFileWithNoUpload() throws Exception
     {
@@ -328,6 +372,13 @@ class ParseDocumentsHandlerTest
         this.tree.createUnparsedFile();
         assertThrows(PersistenceException.class, () -> this.handler.execute(
             createTask(SubmissionTree.wrapResolverReadOnly(this.submission))));
+    }
+
+    private Resource createProposalFile()
+    {
+        return this.tree.createParsedFileFor(
+            this.context.resourceResolver().getResource(SubmissionTree.VERSION_PATH + "/proposal"),
+            "A study of sardines.");
     }
 
     private void hide(final String name)

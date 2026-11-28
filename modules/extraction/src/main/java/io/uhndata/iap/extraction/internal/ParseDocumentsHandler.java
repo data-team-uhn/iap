@@ -37,6 +37,7 @@ import io.uhndata.iap.errortracking.api.ErrorLogger;
 import io.uhndata.iap.submissions.models.Document;
 import io.uhndata.iap.submissions.models.File;
 import io.uhndata.iap.submissions.models.Submission;
+import io.uhndata.iap.workflows.api.InvalidStateException;
 import io.uhndata.iap.workflows.api.WorkflowException;
 import io.uhndata.iap.workflows.spi.ServiceTaskHandler;
 import io.uhndata.iap.workflows.spi.WorkflowTaskContext;
@@ -45,8 +46,10 @@ import io.uhndata.iap.workflows.spi.WorkflowTaskContext;
  * The service task that sends a submission's uploads to be parsed. Each latest upload that still needs a parse is
  * copied to the shared volume and queued, and the submission is marked as being read. Every upload is parsed unless
  * its requirement skips parsing, and none is when nothing reads a document that applies
- * ({@link Submission#getReadDocumentNames}). The {@code retryParse} workflow runs it. The checks and the answers come
- * later, through the {@code documentParsed} system workflow and the jobs it starts.
+ * ({@link Submission#getReadDocumentNames}). It refuses when nothing was uploaded. The checks and the answers
+ * come later, through the {@code documentParsed} system workflow and the jobs it starts. When every upload is parsed
+ * already, no parse ends, so it starts the checks still to be made itself. The {@code retryParse} workflow runs it,
+ * and so may an intake workflow, as a step.
  *
  * @version $Id$
  * @since 0.1.0
@@ -74,6 +77,9 @@ public class ParseDocumentsHandler implements ServiceTaskHandler
     @Reference
     private ReadingRequests requests;
 
+    @Reference
+    private DecisionChain chain;
+
     @Override
     public String getName()
     {
@@ -93,6 +99,9 @@ public class ParseDocumentsHandler implements ServiceTaskHandler
             LOGGER.info("Nothing reads the documents of {}, so none is parsed", target.getPath());
             return;
         }
+        if (SubmissionFiles.getCurrentFiles(submission).isEmpty()) {
+            throw new InvalidStateException(SubmissionFiles.NO_DOCUMENT_MESSAGE);
+        }
         int queued = 0;
         for (final File file : SubmissionFiles.getFilesToParse(submission)) {
             // Send only an upload never sent, or one whose parse failed: a failure is usually the daemon being
@@ -109,7 +118,21 @@ public class ParseDocumentsHandler implements ServiceTaskHandler
         if (queued > 0) {
             ExtractionStatus.startReading(target);
             LOGGER.info("Reading started: submission={} parsesQueued={}", target.getPath(), queued);
+        } else if (isReadyToCheck(target, submission)) {
+            // No parse will end and start the checks, so they start here
+            this.requests.queue(context, DecisionJobConsumer.JOB_TOPIC);
+            LOGGER.info("Reading started: submission={} step=checks", target.getPath());
         }
+    }
+
+    /**
+     * Whether the checks can start now: one is still to be made, no reading runs, and every upload is parsed.
+     */
+    private boolean isReadyToCheck(final Resource target, final Submission submission)
+    {
+        return !ExtractionStatus.isRunning(target) && !this.chain.getPendingDecisions(submission).isEmpty()
+            && SubmissionFiles.getFilesToParse(submission).stream()
+                .allMatch(file -> ParsePropertyNames.STATUS_COMPLETED.equals(file.getParseStatus()));
     }
 
     /**
