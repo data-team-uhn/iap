@@ -106,7 +106,9 @@ watches; the same node type directly under the version is an ordinary mid-proces
 and `IntermediateCatchingEvent.getActivity()` tells the two apart. Its `interrupting`
 flag, parsed from BPMN's `cancelActivity` and true by default, decides whether it
 cancels the activity or [runs beside it](#more-than-one-branch-at-once); a free-standing
-event ignores it.
+event ignores it. A boundary event on a user task fires on a timer, its `timerDuration`,
+or on a message, its `messageName`; see [what an open task
+takes](#what-an-open-task-takes).
 
 ### What an executable graph carries
 
@@ -117,7 +119,8 @@ by hand.
 
 - **`messageName` on an event** is the domain event name it catches or throws, resolved
   from the BPMN `messageRef`. A catching event is reached by an incoming event of that
-  name; a throwing event names the notification it announces.
+  name, and a boundary event fires when that message is sent to the task it watches; a
+  throwing event names the notification it announces.
 - **`recipients`, `template` and `urgency` on a message throw or end event** say who to
   tell and how; see [message events](#message-events-tell-people-what-happened).
 - **`subject` on a service task or a message event** chooses the resource it acts on:
@@ -295,7 +298,8 @@ as sending it would:
 - **`getAvailableEvents(resource)`** — which events the asking user could send to the
   resource in its current state. On a task, the event that completes it while it is open
   and its `performers` admit the user: `complete`, or the message a catching event waits
-  for. Anywhere else, the message of every system start event for the resource's type
+  for. On an open user task, also each message a boundary event on it takes from the
+  user. Anywhere else, the message of every system start event for the resource's type
   whose guard holds and whose `performers` admit them, and each message a task on the
   resource waits for from the user, with its `message.` prefix. Over HTTP it is the
   `events` serialization processor, off by default: `GET
@@ -708,8 +712,9 @@ That is the whole answer to "who can create a workflow", editable per deployment
 shipped bootstraps admit `iap-administrators` for `/Workflows` and `everyone` for
 `/Submissions`. The rules:
 
-- **An empty or absent list admits nobody.** Silence is never permission. The one
-  exception is a boundary timer, whose empty list admits the `iap-timer` service user.
+- **An empty or absent list admits nobody.** Silence is never permission. There are two
+  exceptions, both boundary events: a timer's empty list admits the `iap-timer` service
+  user, and a message boundary event's admits the performers of the task it watches.
 - **`everyone` means any authenticated user**, matched by name since it is a dynamic
   principal.
 - **`@creator` means whoever raised the resource being worked on** — the event's target,
@@ -1028,8 +1033,58 @@ task alone and records that it gave up.
 **Read access is materialized when the instance starts.** Acting is authorized by the
 definitions, but reading cannot be, since no engine can run a workflow per query row. So
 the engine writes an ACL granting read to the person the instance runs for and to the
-performers of every node a token waits on, user tasks and catching events alike. It is
-derived from `performers`, so the two cannot disagree.
+performers of every node a token waits on, user tasks and catching events alike, and of
+every message boundary event on a user task. It is derived from `performers`, so the
+two cannot disagree.
+
+### What an open task takes
+
+An open user task takes three kinds of event, each sent to the task itself. Any other
+event is refused with a 409.
+
+| Event | Who may send it | What happens |
+|---|---|---|
+| `complete` | The task's `performers` | The task closes with its outcome; the token leaves down the task's arc |
+| `timeout` | The timer's `performers`, or `iap-timer` if it names none | After the deadline only, the timer fires |
+| A boundary event's `messageName` | The event's `performers`, or the task's if it names none | The boundary event fires |
+
+**A task can take a message while it is open.** A message boundary event names a
+`messageName` and, like a timer, has an arc of its own. Sending that message to the task
+fires it: `POST <task>.withdraw.json`, or `<task>.message.withdraw.json` with the
+prefix. An interrupting one cancels the task, with no assignee and no outcome, and the
+token leaves down the event's arc. A non-interrupting one leaves the task open, adds the
+event to `firedEvents`, and starts a second branch down the arc; it fires again each
+time the message is sent. The history records the message as an event on the task.
+
+```json
+"approveRequest": {
+  "jcr:primaryType": "wf:Activity",
+  "performers": ["approvers"],
+  "withdrawn": {
+    "jcr:primaryType": "wf:IntermediateCatchingEvent",
+    "elementId": "withdrawn",
+    "messageName": "withdraw",
+    "performers": ["@creator"],
+    "interrupting": true,
+    "toWithdrawnEnd": {
+      "jcr:primaryType": "wf:SequenceFlow",
+      "elementId": "toWithdrawnEnd",
+      "targetRef": "withdrawnEnd"
+    }
+  }
+}
+```
+
+The event, not the task, is asked who may send it, so it can admit people the task does
+not: here the requester may withdraw a request only an approver may decide. An event
+naming no `performers` admits the task's own, since whoever may do the work may also say
+it is no longer needed. In BPMN the senders are an `iap:performers` attribute on the
+`bpmn:boundaryEvent`, mapped by `MessageBoundaryEvent.json` as for a timer.
+
+`CatchingEventCheck` refuses to activate a message boundary event that names no message,
+and a boundary event waiting for `complete` or `timeout`, which the task takes as its
+own events, so it would never fire. It tells a message boundary event from a timer or an
+error one by its vocabulary entry.
 
 ### More than one branch at once
 
@@ -1105,7 +1160,11 @@ each completed on its own.
   `callActivity` hand it to the target's system workflows only, so a message sent to a
   host that way is refused even when a task there waits for it.
 - **A message's `outcome` is not checked.** A catching event's task offers no outcomes,
-  yet one sent with the message is written to the history as the task's decision.
+  yet one sent with the message is written to the history as the task's decision. The
+  same goes for a message sent to a boundary event.
+- **A boundary event takes its message only at its task.** A message sent to the host
+  reaches the catching events waiting there, never a boundary event, so its sender needs
+  the task's path.
 - **A message reaches a host only where its type is under workflow control.** The event
   servlet is registered for the types some system workflow targets, so a host with
   content workflows and no system workflow of its own takes messages only at its tasks.
