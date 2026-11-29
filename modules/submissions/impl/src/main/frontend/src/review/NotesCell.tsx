@@ -20,6 +20,7 @@ import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "re
 
 import { Box, TextField, Typography } from "@mui/material";
 
+import { getCutShortStyle } from "@iap/frontend-commons/cutShortStyle";
 import { useAuthenticatedFetch } from "@iap/frontend-commons/reLogin";
 
 import { writeComment } from "./reviewApi";
@@ -110,8 +111,7 @@ export default function NotesCell({ path, me }: { path: string; me: string }) {
     >
       <Typography
         variant="body2"
-        sx={{ color: note ? "text.primary" : "text.disabled", whiteSpace: "normal", display: "-webkit-box",
-          WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}
+        sx={{ color: note ? "text.primary" : "text.disabled", whiteSpace: "normal", ...getCutShortStyle(2) }}
       >
         {note?.text ?? "Add a note"}
       </Typography>
