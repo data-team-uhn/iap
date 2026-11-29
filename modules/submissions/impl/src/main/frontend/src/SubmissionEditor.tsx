@@ -137,6 +137,8 @@ function SubmissionEditor({ path, queueSave, onChanged }: {
     return <CircularProgress aria-label="Loading the request" />;
   }
 
+  // PRETOTYPE: what the study team fills in; where the approvals stand is the submission page's Progress
+  const toFill = form.requirements.filter(requirement => !isApprovalRequirement(requirement));
   return (
     <AskedByProvider approvals={form.requirements.filter(isApprovalRequirement).map(one => one.path)}>
       <Stack spacing={2}>
@@ -146,7 +148,7 @@ function SubmissionEditor({ path, queueSave, onChanged }: {
             This request can no longer be changed. It is shown as it was submitted.
           </Alert>
         ) }
-        { form.requirements.map(requirement => (
+        { toFill.map(requirement => (
           <Panel
             key={requirement.name} title={requirement.label || requirement.name} subtitle={requirement.description}
           >
@@ -163,7 +165,7 @@ function SubmissionEditor({ path, queueSave, onChanged }: {
             </ErrorBoundary>
           </Panel>
         )) }
-        { form.requirements.length === 0 && (
+        { toFill.length === 0 && (
           <Typography variant="placeholder">This request asks nothing yet.</Typography>
         ) }
       </Stack>

@@ -49,7 +49,7 @@ import {
   type SubmissionForm,
 } from "@iap/submissions/submissionForm";
 
-import { NEEDS_APPROVAL, approval } from "./approvals.fixture";
+import { approval } from "./approvals.fixture";
 import { aQueue, settle } from "./workQueue.fixture";
 
 vi.mock("@iap/ui-extension/extensionManager", () => ({
@@ -270,13 +270,13 @@ describe("SubmissionEditor", () => {
     });
   });
 
-  it("says who an approval needs, since somebody else grants it", async () => {
+  it("leaves the approvals out, since somebody else grants them", async () => {
     serving(form({ requirements: [ approval() ] }));
 
     render(<SubmissionEditor path={PATH} queueSave={aQueue()} />);
 
-    expect(await screen.findByText("Approval")).toBeInTheDocument();
-    expect(screen.getByText(NEEDS_APPROVAL)).toBeInTheDocument();
+    expect(await screen.findByText("This request asks nothing yet.")).toBeInTheDocument();
+    expect(screen.queryByText("Approval")).toBeNull();
   });
 
   describe("answering a document requirement", () => {
