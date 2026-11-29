@@ -91,7 +91,9 @@ import NoteKindIcon, { KindCount } from "./noteIcons";
 import { emailText, issuesEmail } from "./notifyEmail";
 import { GroupLabels, usePersonName } from "./people";
 import { pulseWhenThere } from "./pulse";
-import { approvalLetter, draftLetter, letterText } from "./rebLetter";
+import {
+  type ApprovedDocument, approvalLetter, decisionLetter, draftLetter, letterText, localDay, oneYearFrom,
+} from "./rebLetter";
 import { writeComment } from "./reviewApi";
 import { answersIn, changedAnswers, comparisonFor, groupShortName, isMine, kindInfo, NOTE_KINDS, notesAbout,
   defaultNature, parseGroups, parseReview, parseTopics, raiseAsIssue, resubmittedAt, sentBackCopy, shortDate,
@@ -310,6 +312,8 @@ export default function ReviewScreen({ path }: { path: string }) {
   const [ loaded, setLoaded ] = useState<Loaded>();
   const [ error, setError ] = useState<string>();
   const [ selected, setSelected ] = useState<string>();
+  // PRETOTYPE: until when the REB's approval of this submission's documents holds, as the reviewer sets it on approving
+  const [ validUntil, setValidUntil ] = useState(() => localDay(oneYearFrom(new Date())));
   // PRETOTYPE: a mark followed while the review is open, for the review to show where it lists it
   const [ revealed, setRevealed ] = useState<{ id: string; at: number }>();
   // PRETOTYPE: an issue written from the page while the notes are shown, by what it says, to open in the review once
@@ -1089,6 +1093,18 @@ export default function ReviewScreen({ path }: { path: string }) {
   // questions and changes, in an email from the platform; a group consulting for the approving ones finishes its
   // review rather than approving
   const lettered = letterInput.template !== undefined;
+  // PRETOTYPE: what the REB's approval approves, as it approves documents rather than the submission: the documents its
+  // risks draw on, in the submission's order, each in its latest version, and the letter saying so, with the
+  // reviewer's suggestions
+  const approvedDocuments: ApprovedDocument[] = requirements.filter(one => isMine(one.name, groups, myGroups))
+    .flatMap(requirement => {
+      const document = data.documents.get(requirement.name);
+      const latest = document?.versions.at(-1);
+      return document && latest ? [ { uuid: latest.uuid, label: requirement.label, file: document.title,
+        version: latest.number, date: latest.created } ] : [];
+    });
+  const decision = lettered
+    ? decisionLetter({ ...letterInput, issues: suggestions, documents: approvedDocuments, validUntil }) : undefined;
   const wrote = lettered ? "You requested changes" : "You wrote to the study team";
   const decided = !data.decided ? undefined
     : data.decided.outcome === "approved"
@@ -1763,9 +1779,11 @@ export default function ReviewScreen({ path }: { path: string }) {
                   {dialog === "approve" && (
                     <ConfirmActionDialog
                       title={consulting ? `Finish your review of ${text(submission.identifier)}?`
-                        : `Approve ${text(submission.identifier)}?`}
-                      confirmLabel={consulting ? "Finish" : "Approve"} workingLabel={consulting ? "Finishing…" : "Approving…"}
-                      onConfirm={() => decide("approved", suggestions.length > 0
+                        : decision ? `Approve ${text(submission.identifier)} and send the decision letter?`
+                          : `Approve ${text(submission.identifier)}?`}
+                      confirmLabel={consulting ? "Finish" : decision ? "Approve and send" : "Approve"}
+                      workingLabel={consulting ? "Finishing…" : "Approving…"} width={decision ? "md" : undefined}
+                      onConfirm={() => decide("approved", decision ? letterText(decision) : suggestions.length > 0
                         ? approvalLetter({ ...letterInput, issues: suggestions }) : undefined)}
                       onClose={() => setDialog(undefined)}
                     >
@@ -1791,15 +1809,28 @@ export default function ReviewScreen({ path }: { path: string }) {
                           </Box>
                         </>
                       )}
-                      {suggestions.length > 0 && (
+                      {!decision && suggestions.length > 0 && (
                         <DialogContentText sx={{ mb: 1 }}>
                           Your {suggestions.length === 1 ? "suggestion goes" : `${suggestions.length} suggestions go`} to
                           the study team with the approval.
                         </DialogContentText>
                       )}
-                      <DialogContentText>
+                      <DialogContentText sx={decision ? { mb: 2 } : undefined}>
                         {consulting ? "Finishing your review cannot be taken back." : "An approval cannot be taken back."}
+                        {decision && " The study team receives this letter, which approves these documents in these "
+                          + "versions."}
                       </DialogContentText>
+                      {decision && (
+                        <TextField
+                          type="date" size="small" label="Approval valid until" value={validUntil}
+                          onChange={event => event.target.value && setValidUntil(event.target.value)}
+                          slotProps={{ inputLabel: { shrink: true },
+                            htmlInput: { min: localDay(new Date()) } }}
+                          helperText="Set for this submission; the letter says it."
+                          sx={{ mb: 2 }}
+                        />
+                      )}
+                      {decision && <LetterPage letter={decision} />}
                     </ConfirmActionDialog>
                   )}
                   {dialog === "board" && (

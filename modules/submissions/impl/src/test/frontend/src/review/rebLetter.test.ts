@@ -17,7 +17,7 @@
  */
 import { describe, expect, it } from "vitest";
 
-import { draftLetter, letterText, remarksOf } from "./rebLetter";
+import { decisionLetter, draftLetter, letterText, remarksOf } from "./rebLetter";
 
 const input = { title: "A study", identifier: "IA-00001", pi: "Dr. Kim", about: () => "", issues: [], risks: [],
   reviewer: "Sam Okafor", group: "research ethics" };
@@ -36,5 +36,34 @@ describe("the reviewer's own paragraphs in a letter", () => {
       const text = letterText(letter);
       expect(text.indexOf("Please also send the updated budget.")).toBeLessThan(text.indexOf("Sincerely,"));
     }
+  });
+});
+
+describe("the REB's decision letter", () => {
+  const documents = [ { uuid: "v2", label: "Study protocol", file: "protocol.pdf", version: 2,
+    date: "2026-11-22T10:00:00Z" } ];
+
+  it("approves each document in the version reviewed, and says until when", () => {
+    const letter = decisionLetter({ ...input, documents });
+    const approved = letter.lists?.find(list => list.heading === "Documents approved");
+    expect(approved?.items).toEqual([ "Study protocol, version 2 of 22 November 2026 (protocol.pdf)" ]);
+    expect(letter.lists?.find(list => list.heading === "Approval")?.items.some(item => item.startsWith("Valid until")))
+      .toBe(true);
+    expect(letterText(letter)).toContain("- Study protocol, version 2 of 22 November 2026 (protocol.pdf)");
+  });
+
+  it("lasts as long as the reviewer set for the submission", () => {
+    const letter = decisionLetter({ ...input, documents, validUntil: "2027-06-30" });
+    expect(letter.lists?.find(list => list.heading === "Approval")?.items).toContain("Valid until 30 June 2027");
+  });
+
+  it("puts the suggestions apart, as no conditions of approval", () => {
+    const suggestion = { id: "s", kind: "issue" as const, text: "Consider a sensitivity analysis.", author: "me",
+      created: "", mine: true, subjects: [], replies: [], nature: "suggestion" as const };
+    const letter = decisionLetter({ ...input, issues: [ suggestion ], documents });
+    expect(letter.sections).toHaveLength(1);
+    expect(letter.sections[0].heading).toBe("Suggestions, not conditions of approval");
+    expect(letter.sections[0].points[0]).toMatchObject({ label: "Suggestion", text: "Consider a sensitivity analysis." });
+    expect(decisionLetter({ ...input, documents }).sections).toEqual([]);
   });
 });
