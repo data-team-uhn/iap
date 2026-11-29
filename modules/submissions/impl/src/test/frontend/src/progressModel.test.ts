@@ -1,0 +1,158 @@
+/*
+ * Copyright 2026 DATA @ UHN. See the NOTICE file
+ * distributed with this work for additional information
+ * regarding copyright ownership.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+import { describe, expect, it } from "vitest";
+
+import {
+  describeIssues,
+  progressOf,
+  reviewsOf,
+  studyOf,
+  type ProgressApproval,
+  type ProgressReview,
+  type ProgressStudy,
+} from "@iap/submissions/progressModel";
+
+const day = (iso: string) => iso.slice(5, 10);
+const options = { day, long: (iso: string) => iso.slice(0, 10), now: new Date("2026-11-29T12:00:00Z") };
+
+const reb: ProgressApproval = { name: "reb", path: "/S/v1/reb", label: "Research ethics", consulting: false,
+  lettered: true };
+const rqi: ProgressApproval = { name: "rqi", path: "/S/v1/rqi", label: "Research quality", consulting: true,
+  lettered: false };
+const digital: ProgressApproval = { name: "digital", path: "/S/v1/digital", label: "Digital review",
+  consulting: false, lettered: false };
+
+const study = (more: Partial<ProgressStudy> = {}): ProgressStudy =>
+  ({ approvedAt: {}, approvedUntil: {}, reviewDue: "2026-12-01T12:00:00Z", ...more });
+
+const review = (requirement: string, more: Partial<ProgressReview> = {}): ProgressReview =>
+  ({ requirement, tags: [ "in-progress" ], openedAt: "2026-11-17T10:00:00Z", letters: [], issues: [], ...more });
+
+const sentBack = (at: string) => ({ outcome: "changes-requested", at, text: "Please change these." });
+
+describe("progressOf", () => {
+  it("has a group not started until one of its reviewers opens a review, and in review once one does", () => {
+    const { rows } = progressOf([ reb, digital ], [ review(digital.path) ], study(), options);
+
+    expect(rows.map(row => [ row.stage, row.detail ])).toEqual([
+      [ "not-started", undefined ],
+      [ "in-review", "Since 11-17" ],
+    ]);
+  });
+
+  it("says the study is back with its team, with what the group asked for in the round it sent back", () => {
+    const issues = [
+      { nature: "required-change" as const, at: "2026-11-10T10:00:00Z" },
+      { at: "2026-11-19T09:00:00Z" },
+      { nature: "question" as const, at: "2026-11-19T09:00:00Z" },
+      { nature: "required-change" as const, at: "2026-11-19T09:30:00Z" },
+      { nature: "question" as const, at: "2026-11-25T09:00:00Z" },
+    ];
+    const letters = [ sentBack("2026-11-11T10:00:00Z"), sentBack("2026-11-19T10:00:00Z") ];
+    const { rows } = progressOf([ reb ], [ review(reb.path, { tags: [ "changes-requested" ], letters, issues }) ],
+      study({ resubmittedAt: "2026-11-15T10:00:00Z" }), options);
+
+    expect(rows[0]).toMatchObject({ stage: "back", detail: "Sent back 11-19 · 2 required changes and 1 question",
+      letter: { action: "Read the letter", text: "Please change these." } });
+  });
+
+  it("counts a consulting group's issues as questions when they do not say", () => {
+    const { rows } = progressOf([ rqi ], [ review(rqi.path, { tags: [ "changes-requested" ],
+      letters: [ sentBack("2026-11-19T10:00:00Z") ], issues: [ { at: "2026-11-18T10:00:00Z" } ] }) ], study(), options);
+
+    expect(rows[0]).toMatchObject({ detail: "Sent back 11-19 · 1 question", letter: { action: "Read the message" } });
+  });
+
+  it("says the team's answers are in review once it sent the study again after the group asked", () => {
+    const { rows } = progressOf([ reb ], [ review(reb.path, { tags: [ "changes-requested" ],
+      letters: [ sentBack("2026-11-19T10:00:00Z") ] }) ], study({ resubmittedAt: "2026-11-23T10:00:00Z" }), options);
+
+    expect(rows[0]).toMatchObject({ stage: "answered", detail: "You answered 11-23 · sent back 11-19" });
+  });
+
+  it("gives an approval its date, how long it lasts and its decision letter, and a consulting group's review", () => {
+    const approved = { outcome: "approved", at: "2026-11-20T10:00:00Z", text: "Approved." };
+    const { rows, done } = progressOf([ reb, rqi, digital ], [
+      review(reb.path, { tags: [ "approved" ], letters: [ approved ] }),
+      review(rqi.path, { tags: [ "approved" ], letters: [ approved ] }),
+      review(digital.path),
+    ], study({ approvedAt: { reb: "2026-11-21T10:00:00Z" }, approvedUntil: { reb: "2027-11-21T05:00:00Z" } }),
+    options);
+
+    expect(rows.slice(0, 2)).toMatchObject([
+      { stage: "approved", detail: "11-21 · valid until 2027-11-21", letter: { action: "Read the decision letter" } },
+      { stage: "reviewed", detail: "11-20", letter: { action: "Read the message" } },
+    ]);
+    expect(done).toBe(2);
+  });
+
+  it("counts a rejection as done", () => {
+    const { rows, done } = progressOf([ digital ], [ review(digital.path, { tags: [ "rejected" ],
+      letters: [ { outcome: "rejected", at: "2026-11-22T10:00:00Z", text: "No." } ] }) ], study(), options);
+
+    expect(rows[0]).toMatchObject({ stage: "rejected", detail: "11-22" });
+    expect(done).toBe(1);
+  });
+
+  it("tells the team when the reviews are due, that the clock waits for them, and nothing once all are done", () => {
+    const running = progressOf([ reb ], [], study(), options);
+    const paused = progressOf([ reb ], [], study({ reviewPausedAt: "2026-11-25T12:00:00Z" }), options);
+    const overdue = progressOf([ reb ], [], study({ reviewDue: "2026-11-27T12:00:00Z" }), options);
+    const finished = progressOf([ reb ], [], study({ approvedAt: { reb: "2026-11-21T10:00:00Z" } }), options);
+
+    expect(running.clock).toBe("The reviews are due 12-01, in 2 days.");
+    expect(paused.clock).toBe("The reviewers' clock is paused while the study is with you.");
+    expect(overdue.clock).toBe("The reviews are 2 days overdue.");
+    expect(finished.clock).toBeUndefined();
+  });
+});
+
+describe("describeIssues", () => {
+  it("lists required changes, then questions, then suggestions", () => {
+    expect(describeIssues([ "suggestion", "question", "required-change", "suggestion" ]))
+      .toBe("1 required change, 1 question and 2 suggestions");
+    expect(describeIssues([])).toBe("");
+  });
+});
+
+describe("reviewsOf and studyOf", () => {
+  it("read a submission's reviews, letters, issues and approval dates", () => {
+    const submission = {
+      "jcr:primaryType": "sub:Submission",
+      rebApprovedAt: "2026-11-21T10:00:00Z",
+      reviewDue: "2026-12-01T12:00:00Z",
+      "review-reb": {
+        "sling:resourceType": "sub/Review",
+        requirement: { "@path": "/S/v1/reb" },
+        tags: [ "approved" ],
+        "jcr:created": "2026-11-28T10:00:00Z",
+        dated: "2026-11-17T10:00:00Z",
+        issue0: { "sling:resourceType": "sub/Comment", tags: [ "major", "question" ], "jcr:created": "2026-11-18T10:00:00Z" },
+        decision: { "sling:resourceType": "sub/Comment", decision: "approved", text: "Approved.",
+          "jcr:created": "2026-11-21T10:00:00Z" },
+      },
+    };
+
+    expect(reviewsOf(submission)).toEqual([ { requirement: "/S/v1/reb", tags: [ "approved" ],
+      openedAt: "2026-11-17T10:00:00Z", letters: [ { outcome: "approved", at: "2026-11-21T10:00:00Z", text: "Approved." } ],
+      issues: [ { nature: "question", at: "2026-11-18T10:00:00Z" } ] } ]);
+    expect(studyOf(submission, [ reb, rqi ])).toEqual({ resubmittedAt: undefined, reviewDue: "2026-12-01T12:00:00Z",
+      reviewPausedAt: undefined, approvedAt: { reb: "2026-11-21T10:00:00Z" }, approvedUntil: {} });
+  });
+});

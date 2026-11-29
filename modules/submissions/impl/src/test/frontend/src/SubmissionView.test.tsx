@@ -35,7 +35,7 @@ import {
 import SubmissionView from "@iap/submissions/SubmissionView";
 import { tagAware } from "@iap/tags/tagDefinitions.fixture";
 
-import { NEEDS_APPROVAL, approval } from "./approvals.fixture";
+import { approval } from "./approvals.fixture";
 import { SEND, SEND_LABEL, waitingOn } from "./workflowTasks.fixture";
 import { settle } from "./workQueue.fixture";
 
@@ -467,7 +467,7 @@ describe("SubmissionView", () => {
     expect(await screen.findByText(/It could not be found on the server/)).toBeInTheDocument();
   });
 
-  describe("the documents and approvals sections", () => {
+  describe("the progress and documents sections", () => {
     const PROTOCOL = {
       name: "Protocol",
       path: "/Schemas/ClinicalTrial/1.0/Protocol",
@@ -480,6 +480,9 @@ describe("SubmissionView", () => {
     };
 
     const serving = (form: unknown, submission: unknown = DEEP_SUBMISSION) => stubFetch(pageOf(submission, form));
+
+    // The request once its team sent it
+    const SENT = { ...DEEP_SUBMISSION, submittedAt: "2026-07-02T10:00:00.000-04:00" };
 
     function projection(requirements: unknown[] = [PROTOCOL]) {
       return { ...EMPTY_FORM, requirements };
@@ -607,13 +610,13 @@ describe("SubmissionView", () => {
       expect(screen.queryByText("This request asks for no documents")).toBeNull();
     });
 
-    it("leaves the approvals out when what was asked could not be read", async () => {
-      withAProjection(() => Promise.reject(new Error("no projection")));
+    it("leaves the progress out when what was asked could not be read", async () => {
+      withAProjection(() => Promise.reject(new Error("no projection")), SENT);
 
       renderAt("/Submissions/demo-1");
 
       expect(await screen.findByText("No documents attached")).toBeInTheDocument();
-      expect(screen.queryByRole("heading", { name: "Approvals" })).toBeNull();
+      expect(screen.queryByRole("heading", { name: "Progress" })).toBeNull();
     });
 
     it("reads what was asked again when told to retry", async () => {
@@ -621,12 +624,12 @@ describe("SubmissionView", () => {
       withAProjection(() => {
         attempts += 1;
         return attempts === 1 ? Promise.reject(new Error("no projection")) : jsonResponse(projection([ approval() ]));
-      });
+      }, SENT);
 
       renderAt("/Submissions/demo-1");
       await userEvent.click(await screen.findByRole("button", { name: "Retry" }));
 
-      expect(await screen.findByText(NEEDS_APPROVAL)).toBeInTheDocument();
+      expect(await screen.findByRole("heading", { name: "Progress" })).toBeInTheDocument();
       expect(screen.queryByText("What this request asks for could not be read")).toBeNull();
     });
 
@@ -639,22 +642,28 @@ describe("SubmissionView", () => {
       expect(screen.queryByText("This request asks for no documents")).toBeNull();
     });
 
-    it("says nothing about the approvals needed while the projection is on its way", async () => {
-      withAProjection(() => new Promise<Response>(() => undefined));
+    it("says where a sent request stands with each approval it needs", async () => {
+      serving(projection([ approval() ]), SENT);
 
       renderAt("/Submissions/demo-1");
 
-      expect(await screen.findByRole("progressbar", { name: "Loading the approvals" })).toBeInTheDocument();
-      expect(screen.queryByText("This request needs no approvals")).toBeNull();
+      expect(await screen.findByRole("heading", { name: "Progress" })).toBeInTheDocument();
+      expect(screen.getByText("Approval")).toBeInTheDocument();
+      expect(screen.getByText("Not started yet")).toBeInTheDocument();
+      expect(screen.getByRole("progressbar", { name: "Reviews complete" })).toBeInTheDocument();
     });
 
-    it("says which approvals the request needs, and where each stands", async () => {
+    it("leaves the progress out until the request is sent, or when it needs no approval", async () => {
       serving(projection([ approval() ]));
+      const { unmount } = renderAt("/Submissions/demo-1");
+      expect(await screen.findByText("This request asks for no documents")).toBeInTheDocument();
+      expect(screen.queryByRole("heading", { name: "Progress" })).toBeNull();
+      unmount();
 
+      serving(projection(), SENT);
       renderAt("/Submissions/demo-1");
-
-      expect(await screen.findByRole("heading", { name: "Approval" })).toBeInTheDocument();
-      expect(screen.getByText(NEEDS_APPROVAL)).toBeInTheDocument();
+      expect(await screen.findByRole("heading", { name: "Study protocol" })).toBeInTheDocument();
+      expect(screen.queryByRole("heading", { name: "Progress" })).toBeNull();
     });
 
     it("reads a projection that lists no requirements as asking for nothing", async () => {
@@ -662,24 +671,15 @@ describe("SubmissionView", () => {
 
       renderAt("/Submissions/demo-1");
 
-      expect(await screen.findByText("This request needs no approvals")).toBeInTheDocument();
-      expect(screen.getByText("This request asks for no documents")).toBeInTheDocument();
-    });
-
-    it("says so when the request needs no approval at all", async () => {
-      serving(projection());
-
-      renderAt("/Submissions/demo-1");
-
-      expect(await screen.findByText("This request needs no approvals")).toBeInTheDocument();
+      expect(await screen.findByText("This request asks for no documents")).toBeInTheDocument();
     });
 
     it("reads what the request is asked for once, for both sections", async () => {
-      const fetchMock = serving(projection([ PROTOCOL, approval() ]));
+      const fetchMock = serving(projection([ PROTOCOL, approval() ]), SENT);
 
       renderAt("/Submissions/demo-1");
 
-      expect(await screen.findByRole("heading", { name: "Approval" })).toBeInTheDocument();
+      expect(await screen.findByRole("heading", { name: "Progress" })).toBeInTheDocument();
       expect(screen.getByRole("heading", { name: "Study protocol" })).toBeInTheDocument();
       expect(fetchMock.mock.calls.filter(([ url ]) => url.endsWith(".form.json"))).toHaveLength(1);
     });
