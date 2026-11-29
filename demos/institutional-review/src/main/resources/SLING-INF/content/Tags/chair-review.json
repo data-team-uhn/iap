@@ -1,0 +1,10 @@
+{
+  "jcr:primaryType": "tag:Definition",
+  "label": "With the Chair",
+  "description": "The REB coordinator's Letter of Review waits on the Chair, who sends it or returns it.",
+  "category": ["review"],
+  "system": true,
+  "color": "#5c4b8a",
+  "icon": "SupervisorAccountOutlined",
+  "order": 45
+}

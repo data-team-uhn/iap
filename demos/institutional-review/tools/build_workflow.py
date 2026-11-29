@@ -32,7 +32,7 @@ APPROVAL_TAGS = {"reb": "reb-approved", "digitalReview": "digital-approved", "de
                  "crdac": "crdac-reviewed", "healthProfessions": "health-professions-reviewed"}
 
 REVIEWS = [
-    ("reb", "Research ethics review", "reb-reviewers", "approved,changes-requested,rejected", None),
+    ("reb", "Research ethics review", "reb-reviewers", "approved,changes-requested,rejected,chair-review", None),
     ("digitalReview", "Digital review", "digital-reviewers", "approved,changes-requested", None),
     ("deptHead", "Department head review", "department-heads", "approved,changes-requested", None),
     ("rqi", "Research quality review", "rqi-reviewers", "approved,changes-requested", None),
@@ -217,6 +217,25 @@ def build():
                      '    </bpmn:endEvent>')
         d.shape("studyRejected", 1100, y + 70, 36, 36)
         flow("rebRejected", decision, "studyRejected", guard("variable", "outcome", "rejected"))
+        # PRETOTYPE: the coordinator's Letter of Review can go to the Chair first, who sends it to the study team as a
+        # request for changes, or returns it to the coordinator; the clock keeps running meanwhile
+        nodes.append('    <bpmn:serviceTask id="rebToChair" name="With the Chair" iap:handler="addTag"'
+                     ' iap:tag="chair-review" />')
+        d.shape("rebToChair", 700, y + 130, 100, 60)
+        flow("rebChairArc", decision, "rebToChair", guard("variable", "outcome", "chair-review"))
+        nodes.append('    <bpmn:userTask id="chairReview" name="Review the Letter of Review" iap:performers="reb-chairs"'
+                     ' iap:outcomeOptions="send,return" />')
+        d.shape("chairReview", 840, y + 120, 120, 80)
+        flow("toChairReview", "rebToChair", "chairReview")
+        nodes.append('    <bpmn:serviceTask id="chairRecorded" name="Write the Chair\'s decision down"'
+                     ' iap:handler="chairDecision" />')
+        d.shape("chairRecorded", 840, y + 230, 120, 80)
+        flow("toChairRecorded", "chairReview", "chairRecorded")
+        nodes.append('    <bpmn:exclusiveGateway id="chairChoice" name="The Chair\'s decision" default="chairReturned" />')
+        d.shape("chairChoice", 720, y + 245, 50, 50, marker=True)
+        flow("toChairChoice", "chairRecorded", "chairChoice")
+        flow("chairSent", "chairChoice", "markChanges", guard("variable", "outcome", "send"))
+        flow("chairReturned", "chairChoice", task)
 
     nodes.append('    <bpmn:endEvent id="studyApproved" name="Authorized" iap:hostTag="approved" />')
     d.shape("studyApproved", 1480, middle, 36, 36)

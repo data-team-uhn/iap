@@ -135,6 +135,16 @@ export interface ReviewNote {
   // PRETOTYPE: the policy an issue or an AI comment rests on, and the REB's standard question it raised, by path
   citation?: string;
   standard?: string;
+  // PRETOTYPE: the Chair's change to an issue they did not write: who, when, and what it said and was tagged before
+  change?: IssueChange;
+}
+
+export interface IssueChange {
+  by: string;
+  at: string;
+  textBefore: string;
+  severityBefore?: string;
+  natureBefore?: Nature;
 }
 
 // PRETOTYPE: one of the REB's standard questions under a risk, the wording the board agreed for what it asks most
@@ -200,6 +210,9 @@ export interface ReviewData {
   letters: Letter[];
   // PRETOTYPE: what the reviewer adds to their letter after its points
   letterRemarks?: string;
+  // PRETOTYPE: the reviewer's letter waits on the Chair, since when; or the Chair returned it, when, who, saying what
+  withChair?: string;
+  returned?: { by: string; at: string; note?: string };
 }
 
 export interface Decided {
@@ -317,7 +330,19 @@ function comment(node: Node, kind: NoteKind, me: string, topic?: Node, topics?: 
     from: text(node.from) || undefined,
     citation: text(node.citation) || undefined,
     standard: text(node.standard) || undefined,
+    change: changeOf(node),
   };
+}
+
+function changeOf(node: Node): IssueChange | undefined {
+  const by = text(node.changedBy);
+  if (!by) {
+    return undefined;
+  }
+  const before = Array.isArray(node.tagsBefore) ? node.tagsBefore.map(String) : [];
+  return { by, at: text(node.changedAt), textBefore: text(node.textBefore),
+    severityBefore: before.find(tag => (SEVERITIES as readonly string[]).includes(tag)),
+    natureBefore: NATURES.find(nature => before.includes(nature)) };
 }
 
 export function parseReview(submission: Node, schema: string, me: string, topics?: Map<string, Topic>): ReviewData {
@@ -336,6 +361,8 @@ export function parseReview(submission: Node, schema: string, me: string, topics
   let decided: Decided | undefined;
   const letters: Letter[] = [];
   let letterRemarks: string | undefined;
+  let withChair: string | undefined;
+  let returned: ReviewData["returned"];
   for (const node of Object.values(submission).filter(isNode)) {
     const type = node["sling:resourceType"];
     if (type === "sub/Answer") {
@@ -396,6 +423,13 @@ export function parseReview(submission: Node, schema: string, me: string, topics
       const comments = childrenOf(node, "sub:Comment").filter(one => !text(one.decision));
       if (node.reviewer === me) {
         letterRemarks = text(node.letterRemarks) || letterRemarks;
+        const tags = Array.isArray(node.tags) ? node.tags.map(String) : [];
+        if (tags.includes("chair-review")) {
+          withChair = text(node.decidedAt) || text(node["jcr:lastModified"]);
+        }
+        if (text(node.returnedAt) && tags.includes("in-progress")) {
+          returned = { by: text(node.chairNoteBy), at: text(node.returnedAt), note: text(node.chairNote) || undefined };
+        }
         const outcome = (Array.isArray(node.tags) ? node.tags.map(String) : []).find(tag => DECISIONS.includes(tag));
         const at = text(node.decidedAt) || text(node["jcr:lastModified"]);
         if (outcome && (!decided || Date.parse(at) > Date.parse(decided.at))) {
@@ -428,7 +462,7 @@ export function parseReview(submission: Node, schema: string, me: string, topics
   const shown = notes.filter(note => !isSettled(note)).map(withRaised);
   return { answers, documents, notes: shown, settledAi, partOf, aiSummary,
     assessments, considered, decided, letters: letters.sort((a, b) => Date.parse(a.at) - Date.parse(b.at)),
-    letterRemarks };
+    letterRemarks, withChair, returned };
 }
 
 // The risks each approval lists, by path
