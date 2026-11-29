@@ -16,7 +16,7 @@
  * limitations under the License.
  */
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import EditIcon from "@mui/icons-material/Edit";
 import VisibilityIcon from "@mui/icons-material/Visibility";
@@ -47,7 +47,6 @@ import { carriesTag } from "@iap/tags/carriesTag";
 import TagChip from "@iap/tags/TagChip";
 
 import { type AiFinding, aiPreReview } from "./aiFindings";
-import ApprovalState from "./ApprovalState";
 import PreSendDialog, { FindingFocusContext } from "./PreSendDialog";
 import ReviewScreen from "./review/ReviewScreen";
 import SubmissionEditor from "./SubmissionEditor";
@@ -61,6 +60,7 @@ import {
   toFileUrl
 } from "./submissionForm";
 import { schemaLabel } from "./submissionGrid";
+import SubmissionProgress from "./SubmissionProgress";
 import SubmissionTasks from "./SubmissionTasks";
 
 // The extension that asks for the editor rather than the read-only page
@@ -236,34 +236,16 @@ function Documents({ form, loading, documents }: {
   );
 }
 
-// The approvals this request needs, and where each of them stands.
-function Approvals({ form }: { form: SubmissionForm | undefined }) {
-  if (!form) {
-    return <CircularProgress size={24} aria-label="Loading the approvals" />;
-  }
-  const approvals = form.requirements.filter(isApprovalRequirement);
-  if (approvals.length === 0) {
-    return <Typography variant="placeholder">This request needs no approvals</Typography>;
-  }
-  return (
-    <Stack spacing={2} divider={<Divider />}>
-      {approvals.map(approval => (
-        <Stack key={approval.name} spacing={1}>
-          <RequirementHeading requirement={approval} />
-          <ApprovalState requirement={approval} />
-        </Stack>
-      ))}
-    </Stack>
-  );
-}
-
-// The documents and approvals a request is asked for. Both come from the form the server serves,
-// since a requirement can be conditional and the server resolves the conditions. The form is read
-// again whenever `reloads` changes, which is when the page reads the submission again.
-function DocumentsAndApprovals({ path, documents, reloads }: {
+// What a request is asked for, read from the form the server serves, since a requirement can be conditional and
+// the server resolves the conditions: where a sent request stands with each approval it needs, above its answers,
+// and the documents, below them. The form is read again whenever `reloads` changes, which is when the page reads
+// the submission again.
+function RequestedParts({ path, submission, documents, reloads, children }: {
   path: string;
+  submission: SerializedNode;
   documents: SerializedNode[];
   reloads: number;
+  children: ReactNode;
 }) {
   const { value: form, loading, loadError, reload } = useNode(path, "form", asForm);
   const readFor = useRef(reloads);
@@ -273,19 +255,21 @@ function DocumentsAndApprovals({ path, documents, reloads }: {
       void reload();
     }
   }, [ reloads, reload ]);
+  const approvals = form?.requirements.filter(isApprovalRequirement) ?? [];
 
   return (
     <>
       {loadError
         ? <LoadError title="What this request asks for could not be read" message={loadError} onRetry={reload} />
         : null}
+      {/* PRETOTYPE: the study team's view of the review, once the request was sent */}
+      {submission.submittedAt && approvals.length > 0
+        ? <Panel title="Progress"><SubmissionProgress submission={submission} approvals={approvals} /></Panel>
+        : null}
+      {children}
       <Panel title="Documents">
         <Documents form={form} loading={loading} documents={documents} />
       </Panel>
-      {/* Without the form, nothing is known about the approvals */}
-      {loading || form
-        ? <Panel title="Approvals"><Approvals form={form} /></Panel>
-        : null}
     </>
   );
 }
@@ -562,16 +546,17 @@ function SubmissionPage() {
           {submission["jcr:lastModified"] ? ` • Last modified ${formatDate(submission["jcr:lastModified"])}` : ""}
         </Typography>
       </Box>
-      {forms.map((form, index) => (
-        <Panel
-          key={"form-" + index}
-          title={String(form.label ?? form["@name"])}
-          subtitle={form.description ? formatValue(form.description) : undefined}
-        >
-          <FormItems container={form} answers={answers} level={0} />
-        </Panel>
-      ))}
-      <DocumentsAndApprovals path={path} documents={documents} reloads={reloads} />
+      <RequestedParts path={path} submission={submission} documents={documents} reloads={reloads}>
+        {forms.map((form, index) => (
+          <Panel
+            key={"form-" + index}
+            title={String(form.label ?? form["@name"])}
+            subtitle={form.description ? formatValue(form.description) : undefined}
+          >
+            <FormItems container={form} answers={answers} level={0} />
+          </Panel>
+        ))}
+      </RequestedParts>
       <Panel title="Reviews">
         {reviews.length > 0
           ? <Reviews reviews={reviews} />
