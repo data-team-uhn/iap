@@ -26,6 +26,11 @@ DEADLINE = "P15D"
 FAST_TRACK_DEADLINE = "P5D"
 
 # (requirement, task label, performers, outcomes, guard question or None)
+# PRETOTYPE: the tag each approval leaves on the submission; the groups consulting for the approving ones review
+APPROVAL_TAGS = {"reb": "reb-approved", "digitalReview": "digital-approved", "deptHead": "dept-head-approved",
+                 "cta": "cta-approved", "rqi": "rqi-reviewed", "lmp": "lmp-reviewed", "jdmi": "jdmi-reviewed",
+                 "crdac": "crdac-reviewed", "healthProfessions": "health-professions-reviewed"}
+
 REVIEWS = [
     ("reb", "Research ethics review", "reb-reviewers", "approved,changes-requested,rejected", None),
     ("digitalReview", "Digital review", "digital-reviewers", "approved,changes-requested", None),
@@ -165,15 +170,21 @@ def build():
         nodes.append(f'    <bpmn:exclusiveGateway id="{decision}" name="{label}: decision" default="{ident("approvedArc")}" />')
         d.shape(decision, 990, y + 15, 50, 50, marker=True)
         flow(ident("toDecision") if requirement != "reb" else "toRebDecision", record, decision)
+        # PRETOTYPE: an approval, or a consulting group's finished review, is tagged on the submission with its day
+        recorded = ident("recordApproval")
+        nodes.append(f'    <bpmn:serviceTask id="{recorded}" name="Record the approval" iap:handler="recordApproval"'
+                     f' iap:requirement="{requirement}" iap:tag="{APPROVAL_TAGS[requirement]}" />')
+        d.shape(recorded, 1150, y + 120, 120, 80)
+        flow(ident("approvedArc"), decision, recorded)
         if requirement == "reb":
             # PRETOTYPE: the REB approves documents, each in a version, which its approval records on them
             nodes.append('    <bpmn:serviceTask id="rebApproveDocuments" name="Record the documents approved"'
                          ' iap:handler="approveDocuments" iap:requirement="reb" />')
             d.shape("rebApproveDocuments", 1150, y + 240, 120, 80)
-            flow("rebApproved", decision, "rebApproveDocuments")
+            flow("rebApprovalRecorded", recorded, "rebApproveDocuments")
             flow("rebDocumentsApproved", "rebApproveDocuments", "reviewed")
         else:
-            flow(ident("approvedArc"), decision, "reviewed")
+            flow(ident("approvalRecorded"), recorded, "reviewed")
         nodes.append(f'    <bpmn:serviceTask id="{ident("markChanges")}" name="Send it back for changes" iap:handler="addTag"'
                      ' iap:replaceExisting="true" iap:tag="changes-requested" />')
         d.shape(ident("markChanges"), 1090, y - 20, 100, 60)

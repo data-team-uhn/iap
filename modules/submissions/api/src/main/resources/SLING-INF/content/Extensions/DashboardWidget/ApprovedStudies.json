@@ -1,0 +1,10 @@
+{
+  "jcr:primaryType": "ext:Extension",
+  "ext:pointId": "iap/dashboard/widget",
+  "ext:name": "Approved studies",
+  "ext:subtitle": "What your group approved, those whose approval ends soonest first",
+  "ext:renderURL": "asset:iap-submissions.ApprovedStudiesWidget.js",
+  "defaultOrder": 3,
+  "ext:widgetWidth": "full",
+  "ext:personas": ["reviewer"]
+}

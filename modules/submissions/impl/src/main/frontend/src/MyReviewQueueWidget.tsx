@@ -56,7 +56,7 @@ function withTheStudyTeam(approvals: string[]): DescendantFilter {
 }
 
 // The approvals the reviewer's groups decide, by name, read from the schemas
-function useMyApprovals(groups: string[]): string[] | undefined {
+export function useMyApprovals(groups: string[]): string[] | undefined {
   const doFetch = useAuthenticatedFetch();
   const [ approvals, setApprovals ] = useState<string[]>();
   useEffect(() => {

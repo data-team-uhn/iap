@@ -1,0 +1,14 @@
+{
+  "jcr:primaryType": "tag:Definition",
+  "label": "Dept. head approved",
+  "description": "The department head approved the study.",
+  "category": [
+    "approval"
+  ],
+  "color": "#2e7d32",
+  "icon": "TaskAltOutlined",
+  "order": 30,
+  "targetResourceTypes": [
+    "sub/Submission"
+  ]
+}

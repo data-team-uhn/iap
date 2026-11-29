@@ -1,0 +1,14 @@
+{
+  "jcr:primaryType": "tag:Definition",
+  "label": "Agreements approved",
+  "description": "The agreements review approved the study.",
+  "category": [
+    "approval"
+  ],
+  "color": "#2e7d32",
+  "icon": "TaskAltOutlined",
+  "order": 40,
+  "targetResourceTypes": [
+    "sub/Submission"
+  ]
+}

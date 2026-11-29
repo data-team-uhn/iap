@@ -873,14 +873,20 @@ export default function ReviewScreen({ path }: { path: string }) {
   const comparable = Boolean(sentBack && kept && version && !viewed);
   // search beside them on wide screens
   const header = loaded?.submission;
+  // PRETOTYPE: the clock is the whole submission's, so once the reader's group has approved or turned it down, the time
+  // left is no longer theirs to count, the approval chip saying why
+  const decidedForGood = data?.decided?.outcome === "approved" || data?.decided?.outcome === "rejected";
   usePublishedPageContext(header && {
     title: text(header.title),
     short: text(header.identifier),
     // The version before the person, whose name gives way first where the bar is short
     details: text(header.pi),
     version: versionMenu,
-    badges: <><TagChip tags={header.tags} category="lifecycle" /><TagChip tags={header.tags} category="priority" /></>,
-    end: <Countdown due={header.reviewDue} pausedAt={header.reviewPausedAt} variant="caption" />,
+    // PRETOTYPE: and what each reviewer group has approved, or, consulting, finished reviewing
+    badges: <><TagChip tags={header.tags} category="lifecycle" /><TagChip tags={header.tags} category="priority" />
+      <TagChip tags={header.tags} category="approval" /></>,
+    end: decidedForGood ? undefined
+      : <Countdown due={header.reviewDue} pausedAt={header.reviewPausedAt} variant="caption" />,
     tools: search(true),
     workspace: true,
   });
@@ -1553,7 +1559,7 @@ export default function ReviewScreen({ path }: { path: string }) {
       <Box sx={theme => ({ display: { sm: "none" },
         [`@media (max-height: ${theme.iapShell?.frameTop?.collapseHeight ?? 500}px)`]: { display: "block" } })}>
         <Typography variant="h6" aria-hidden sx={{ lineHeight: 1.3 }}>{text(submission.title)}</Typography>
-        <Countdown due={submission.reviewDue} pausedAt={submission.reviewPausedAt} />
+        {!decidedForGood && <Countdown due={submission.reviewDue} pausedAt={submission.reviewPausedAt} />}
       </Box>
       <Stack direction={{ xs: "column", sm: "row" }} sx={{ gap: 1, alignItems: { sm: "center" }, display: { md: "none" } }}>
         <Box>{search(false)}</Box>
