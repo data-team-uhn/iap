@@ -70,6 +70,8 @@ export interface DraftedLetter {
   salutation: string;
   re: string[];
   opening: string[];
+  // PRETOTYPE: lists under headings after the opening, such as the documents a decision approves
+  lists?: { heading: string; items: string[] }[];
   sections: LetterSection[];
   // PRETOTYPE: the reviewer's own paragraphs after the points
   remarks: string[];
@@ -200,6 +202,7 @@ export function letterText(letter: DraftedLetter): string {
   const blocks = [
     ...letter.letterhead ? [ letter.letterhead.join("\n") ] : [],
     letter.date, letter.salutation, letter.re.join("\n"), ...letter.opening,
+    ...(letter.lists ?? []).map(list => [ list.heading, ...list.items.map(item => `- ${item}`) ].join("\n")),
     ...letter.sections.map(section => [ section.heading, ...section.points.map(point =>
       [ pointText(point), ...point.quote ? [ `   The protocol says: "${point.quote}"` ] : [],
         ...point.citation ? [ `   Reference: ${point.citation}` ] : [] ].join("\n")) ].join("\n\n")),
@@ -208,6 +211,77 @@ export function letterText(letter: DraftedLetter): string {
     ...letter.footer ? [ letter.footer ] : [],
   ];
   return blocks.join("\n\n");
+}
+
+// PRETOTYPE: a document the REB approves, in the version it approves: what the submission calls it, its file, and the
+// version's number and date
+export interface ApprovedDocument {
+  // The version approved, by UUID
+  uuid: string;
+  label: string;
+  file: string;
+  version: number;
+  date: string;
+}
+
+// PRETOTYPE: how long an approval lasts unless the reviewer says otherwise, as a day in the yyyy-mm-dd form a date
+// field takes
+export function oneYearFrom(day: Date): Date {
+  const later = new Date(day);
+  later.setFullYear(day.getFullYear() + 1);
+  return later;
+}
+
+// A day as a date field takes it, yyyy-mm-dd, where the reader is rather than in UTC, which is already tomorrow in the
+// evening
+export const localDay = (date: Date): string => [ date.getFullYear(), date.getMonth() + 1, date.getDate() ]
+  .map((part, index) => String(part).padStart(index === 0 ? 4 : 2, "0")).join("-");
+
+const LONG_DATE = (date: Date) => date.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
+
+// PRETOTYPE: the REB's decision letter, approving the documents it reviewed, each in the version it approves, as the
+// REB approves documents rather than the submission whose questions only help it review them. It says when the
+// approval ends, what it holds the study team to meanwhile, and the reviewer's suggestions, as no conditions of it.
+// Placeholder wording, written for the demo.
+export function decisionLetter(input: LetterInput & { documents: ApprovedDocument[]; validUntil?: string })
+  : DraftedLetter {
+  const { title, identifier, pi, about, issues, reviewer, documents } = input;
+  const today = new Date();
+  const expiry = input.validUntil ? new Date(`${input.validUntil}T12:00:00`) : oneYearFrom(today);
+  const drafted = draftLetter({ ...input, template: UHN_REB, issues: [] });
+  return {
+    ...drafted,
+    re: [ `Re: Submission ID: ${identifier}`, title, "Ethics approval" ],
+    salutation: `Dear ${pi},`,
+    opening: [
+      "Thank you for your submission to the University Health Network Research Ethics Board. The REB has reviewed it "
+        + "via delegated review, and approves the documents listed below, each in the version listed.",
+      "The approval covers these versions only. Any change to them, or to how the study is carried out, must be "
+        + "approved by the REB before it is put in place.",
+    ],
+    lists: [
+      { heading: "Documents approved", items: documents.map(document => `${document.label}, version `
+        + `${document.version} of ${LONG_DATE(new Date(document.date))} (${document.file})`) },
+      { heading: "Approval", items: [ `Approved on ${LONG_DATE(today)}`, `Valid until ${LONG_DATE(expiry)}`,
+        "Review type: delegated", `REB reference: ${identifier}` ] },
+      { heading: "Conditions of approval", items: [
+        "Submit any change to the approved documents, or to how the study is carried out, as an amendment, and wait "
+          + "for the REB's approval before putting it in place.",
+        "Report any privacy breach, unanticipated problem or deviation that affects participants' privacy or the "
+          + "study's integrity to the REB within 7 days of learning of it.",
+        "Apply for renewal before the approval ends. The research may not continue past that date without it.",
+        "Tell the REB when the study ends, with a final report.",
+        "Keep the study's records, and this letter, as UHN's records policy requires.",
+      ] },
+    ],
+    sections: pointsOf([ { heading: "Suggestions, not conditions of approval", issues } ], about),
+    remarks: [],
+    closing: [
+      "If you have any questions regarding this letter please contact me or the Co-Chair at (416) 581-7849.",
+      "The REB wishes you every success with this research.",
+    ],
+    signature: [ "Sincerely,", reviewer, "Reviewer, Research Ethics Board" ],
+  };
 }
 
 // The note that goes with an approval when the reviewer raised suggestions only: the approval stands, and the

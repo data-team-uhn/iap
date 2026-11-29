@@ -57,6 +57,15 @@ export default function LetterPage({ letter, selected, onSelect, onRemarks }: {
         {lines(letter.re)}
       </Box>
       {letter.opening.map(paragraph => <p key={paragraph}>{paragraph}</p>)}
+      {/* PRETOTYPE: lists under headings, such as the documents a decision approves */}
+      {letter.lists?.map(list => (
+        <Box key={list.heading} component="section" sx={{ mb: 2.5 }}>
+          <Box component="p" sx={{ fontWeight: "bold", textDecoration: "underline" }}>{list.heading}</Box>
+          <Box component="ul" sx={{ m: 0, pl: 3, fontSize: "0.95rem", lineHeight: 1.45, "& li": { mb: 0.75 } }}>
+            {list.items.map(item => <li key={item}>{item}</li>)}
+          </Box>
+        </Box>
+      ))}
       {letter.sections.map(section => (
         <Box key={section.heading} component="section" sx={{ mb: 2.5 }}>
           <Box component="p" sx={{ fontWeight: "bold", textDecoration: "underline" }}>{section.heading}</Box>
