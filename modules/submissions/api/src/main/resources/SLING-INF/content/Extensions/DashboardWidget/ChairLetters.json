@@ -1,0 +1,10 @@
+{
+  "jcr:primaryType": "ext:Extension",
+  "ext:pointId": "iap/dashboard/widget",
+  "ext:name": "Letters with the Chair",
+  "ext:subtitle": "Letters of Review the REB Chair checks before they go to the study team",
+  "ext:renderURL": "asset:iap-submissions.ChairLettersWidget.js",
+  "defaultOrder": 2,
+  "ext:widgetWidth": "full",
+  "ext:personas": ["reviewer"]
+}
