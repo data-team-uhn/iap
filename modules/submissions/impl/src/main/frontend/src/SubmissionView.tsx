@@ -551,6 +551,8 @@ function SubmissionPage() {
         <Stack direction="row" spacing={2} sx={{ alignItems: "center" }}>
           <Typography variant="h4">{String(submission.title ?? submission["@name"])}</Typography>
           <TagChip tags={submission.tags} category="lifecycle" />
+          {/* PRETOTYPE: what each reviewer group has approved, or, consulting, finished reviewing */}
+          <TagChip tags={submission.tags} category="approval" />
         </Stack>
         <Typography variant="description">
           {schemaLabel(schemaVersion, submission.schema)}

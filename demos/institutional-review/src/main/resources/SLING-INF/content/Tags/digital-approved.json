@@ -1,0 +1,14 @@
+{
+  "jcr:primaryType": "tag:Definition",
+  "label": "Digital approved",
+  "description": "UHN Digital approved the study.",
+  "category": [
+    "approval"
+  ],
+  "color": "#2e7d32",
+  "icon": "TaskAltOutlined",
+  "order": 20,
+  "targetResourceTypes": [
+    "sub/Submission"
+  ]
+}

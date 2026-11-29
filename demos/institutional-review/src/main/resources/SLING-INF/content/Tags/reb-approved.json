@@ -1,0 +1,14 @@
+{
+  "jcr:primaryType": "tag:Definition",
+  "label": "REB approved",
+  "description": "The Research Ethics Board approved the study's documents.",
+  "category": [
+    "approval"
+  ],
+  "color": "#2e7d32",
+  "icon": "TaskAltOutlined",
+  "order": 10,
+  "targetResourceTypes": [
+    "sub/Submission"
+  ]
+}

@@ -26,7 +26,9 @@ import java.util.GregorianCalendar;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
+import org.apache.sling.api.resource.ModifiableValueMap;
 import org.apache.sling.api.resource.PersistenceException;
 import org.apache.sling.api.resource.Resource;
 import org.osgi.service.component.annotations.Component;
@@ -43,7 +45,8 @@ import io.uhndata.iap.workflows.spi.WorkflowTaskContext;
  * questions only help it review them: each document version the decision names in {@code approvedVersions}, by UUID,
  * gets an {@code approval-<requirement>} node saying which approval, when, by whom, and until when it holds, from
  * {@code validUntil}, a day such as {@code 2027-06-30}. The activity names the approval requirement in its
- * {@code requirement} property. A version approved again by the same approval has its record replaced. Renewal
+ * {@code requirement} property. A version approved again by the same approval has its record replaced. The end is
+ * also kept on the submission, as {@code <requirement>ApprovedUntil}, to list the approved studies by it. Renewal
  * reminders and closing forms can be sent from these records as the end date nears.
  *
  * @version $Id$
@@ -94,6 +97,9 @@ public class ApproveDocumentsHandler implements ServiceTaskHandler
             approval.put(VALID_UNTIL, until);
             submission.getResourceResolver().create(version, name, approval);
         }
+        // On the submission too, so the approved studies can be listed by when their approval ends
+        Objects.requireNonNull(submission.adaptTo(ModifiableValueMap.class), "The engine can write here")
+            .put(requirement + "ApprovedUntil", until);
     }
 
     private static List<String> versions(final WorkflowTaskContext context)
