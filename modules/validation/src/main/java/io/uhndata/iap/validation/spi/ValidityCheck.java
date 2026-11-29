@@ -15,7 +15,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package io.uhndata.iap.workflows.spi;
+package io.uhndata.iap.validation.spi;
 
 import java.util.List;
 

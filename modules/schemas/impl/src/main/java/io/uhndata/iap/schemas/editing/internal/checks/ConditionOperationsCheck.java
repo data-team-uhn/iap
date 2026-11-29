@@ -26,7 +26,7 @@ import org.osgi.service.component.annotations.Component;
 
 import io.uhndata.iap.conditions.api.Aggregator;
 import io.uhndata.iap.conditions.api.Operator;
-import io.uhndata.iap.workflows.spi.ValidityCheck;
+import io.uhndata.iap.validation.spi.ValidityCheck;
 
 /**
  * Checks that every condition uses known comparators and aggregators.

@@ -1,9 +1,8 @@
 {
   "jcr:primaryType": "tag:Definition",
   "label": "Invalid",
-  "description": "The process has problems to fix before the version can be activated.",
+  "description": "Has problems to fix before it can move on.",
   "category": ["validity"],
-  "targetResourceTypes": ["wf/WorkflowVersion"],
   "system": true,
   "color": "#cf222e",
   "icon": "BlockOutlined",

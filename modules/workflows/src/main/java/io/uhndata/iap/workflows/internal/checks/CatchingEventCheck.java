@@ -24,9 +24,9 @@ import java.util.stream.Collectors;
 import org.apache.sling.api.resource.Resource;
 import org.osgi.service.component.annotations.Component;
 
+import io.uhndata.iap.validation.spi.ValidityCheck;
 import io.uhndata.iap.workflows.models.IntermediateCatchingEvent;
 import io.uhndata.iap.workflows.models.WorkflowVersion;
-import io.uhndata.iap.workflows.spi.ValidityCheck;
 
 /**
  * Check that every catching event standing in the flow names the message it waits for. Without one, a token reaching

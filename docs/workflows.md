@@ -3,7 +3,7 @@
 **Module:** `modules/workflows` · **Bundle:** `iap-workflows` · **API:**
 `io.uhndata.iap.workflows.api` (`WorkflowEngine`, `WorkflowEvent`, `WorkflowResult`) ·
 **SPI:** `io.uhndata.iap.workflows.spi` (`ServiceTaskHandler`, `WorkflowTaskContext`,
-`ExecutionHost`, `Payloads`, `AbstractPropertiesHandler`, `ValidityCheck`) · **Models:**
+`ExecutionHost`, `Payloads`, `AbstractPropertiesHandler`) · **Models:**
 `io.uhndata.iap.workflows.models`
 
 A workflow is the process a piece of content is put through: who has to look at a
@@ -670,7 +670,7 @@ The tag tasks make a lifecycle content: a transition is a guarded event followed
 `addTag` with `replaceExisting`. They may place and remove `system` tags, and touch only
 tags placed on the host itself, never inherited or computed ones.
 
-`checkValid` asks every `ValidityCheck` (`io.uhndata.iap.workflows.spi`) that applies to
+`checkValid` asks every `ValidityCheck` (`io.uhndata.iap.validation.spi`) that applies to
 the target what would stop it moving on, and refuses with all of it at once. Activating
 or trialling a workflow version runs it, and so does publishing a schema version. The
 workflow checks require exactly one start event, no parse problems, and of a system

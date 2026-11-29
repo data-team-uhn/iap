@@ -53,6 +53,11 @@
 
   <dependencies>
     <dependency>
+      <groupId>${project.groupId}</groupId>
+      <artifactId>iap-validation</artifactId>
+      <version>${project.version}</version>
+    </dependency>
+    <dependency>
       <groupId>org.jetbrains</groupId>
       <artifactId>annotations</artifactId>
     </dependency>
@@ -61,7 +66,7 @@
       <artifactId>iap-schemas-api</artifactId>
       <version>${project.version}</version>
     </dependency>
-    <!-- The service task and validity check SPIs -->
+    <!-- The service task SPI -->
     <dependency>
       <groupId>${project.groupId}</groupId>
       <artifactId>iap-workflows</artifactId>

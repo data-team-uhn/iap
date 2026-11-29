@@ -22,8 +22,8 @@ import java.util.List;
 import org.apache.sling.api.resource.Resource;
 import org.osgi.service.component.annotations.Component;
 
+import io.uhndata.iap.validation.spi.ValidityCheck;
 import io.uhndata.iap.workflows.models.FlowNode;
-import io.uhndata.iap.workflows.spi.ValidityCheck;
 
 /**
  * Check that no step of a system workflow waits, for a person or for a message, since a system workflow runs to its

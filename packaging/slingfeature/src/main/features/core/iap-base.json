@@ -50,6 +50,12 @@
             // After the tags API (24), whose node types its tag definitions are
             "id":"${project.groupId}:iap-lifecycle:${project.version}",
             "start-order":"25"
+        },
+        {
+            // After the tags API (24), whose node types its tag definitions are, and before workflows (26) and
+            // schemas (27), whose checks implement its SPI
+            "id":"${project.groupId}:iap-validation:${project.version}",
+            "start-order":"25"
         }
     ]
 }

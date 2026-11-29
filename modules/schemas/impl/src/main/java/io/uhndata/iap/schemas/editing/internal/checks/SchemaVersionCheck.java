@@ -20,7 +20,7 @@ package io.uhndata.iap.schemas.editing.internal.checks;
 import org.apache.sling.api.resource.Resource;
 
 import io.uhndata.iap.schemas.models.SchemaVersion;
-import io.uhndata.iap.workflows.spi.ValidityCheck;
+import io.uhndata.iap.validation.spi.ValidityCheck;
 
 /**
  * A rule a schema version must follow before it is published.
