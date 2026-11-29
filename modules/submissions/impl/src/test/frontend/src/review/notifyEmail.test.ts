@@ -17,9 +17,8 @@
  */
 import { describe, expect, it } from "vitest";
 
-import { emailText, issuesEmail } from "./notifyEmail";
-
-import type { ReviewNote } from "./reviewData";
+import { emailText, issuesEmail } from "@iap/submissions/review/notifyEmail";
+import type { ReviewNote } from "@iap/submissions/review/reviewData";
 
 const issue = (id: string, text: string, nature: ReviewNote["nature"], severity?: string): ReviewNote => ({
   id, kind: "issue", text, author: "me", created: "", mine: true, subjects: [], replies: [], nature, severity,

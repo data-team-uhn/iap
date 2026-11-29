@@ -17,7 +17,7 @@
  */
 import { describe, expect, it } from "vitest";
 
-import { citationParts } from "./tcps2";
+import { citationParts } from "@iap/submissions/review/tcps2";
 
 describe("citationParts", () => {
   it("leaves a citation naming no TCPS 2 as it is", () => {

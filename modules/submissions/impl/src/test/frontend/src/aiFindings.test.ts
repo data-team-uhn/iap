@@ -17,7 +17,7 @@
  */
 import { describe, expect, it } from "vitest";
 
-import { aiPreReview, findingCounts } from "./aiFindings";
+import { aiPreReview, findingCounts } from "@iap/submissions/aiFindings";
 
 const VERSION = "/Schemas/study/v1";
 const question = (path: string, text: string) => ({ "jcr:primaryType": "sch:Question", "@path": `${VERSION}/${path}`,
