@@ -42,6 +42,8 @@ import {
 } from "@mui/material";
 
 import { getCutShortStyle } from "@iap/frontend-commons/cutShortStyle";
+import { compareText } from "@iap/frontend-commons/diff/contentDiffModel";
+import TextDiff from "@iap/frontend-commons/diff/TextDiff";
 import { messageOf } from "@iap/frontend-commons/requestFailure";
 import { useNarrowerThan } from "@iap/frontend-commons/useNarrowerThan";
 import { fadeEdges, useScrollEdges } from "@iap/frontend-commons/useScrollEdges";
@@ -55,12 +57,14 @@ import LetterPage from "./LetterPage";
 import LibraryGrid, { libraryRows } from "./LibraryGrid";
 import { SentLock, Thread } from "./NoteCard";
 import NoteKindIcon, { KindCount } from "./noteIcons";
+import { usePersonName } from "./people";
 import PolicyCitation from "./PolicyCitation";
 import PolicyLine from "./PolicyLine";
 import { pulseWhenThere } from "./pulse";
 import { remarksOf } from "./rebLetter";
 import RemoveButton from "./RemoveButton";
-import { severityShown, SEVERITIES, type Nature, type NoteKind, type ReviewNote, type Topic } from "./reviewData";
+import { NATURE_NAMES, severityShown, SEVERITIES, type IssueChange, type Nature, type NoteKind, type ReviewNote,
+  type Topic } from "./reviewData";
 import { FOLD_SIZE, FoldButton, PanelBody } from "./sidePanel";
 
 import type { DraftedLetter } from "./rebLetter";
@@ -371,11 +375,23 @@ export interface LetterWriting {
   draft: DraftedLetter;
   // Shows it as it is sent, to send it
   send: () => void;
+  sendLabel?: string;
+  // PRETOTYPE: the other way it can go, as straight to the study team rather than to the Chair, or back to its
+  // coordinator
+  alternative?: { label: string; onClick: () => void };
   // Why it cannot be sent now, as when the review waits on no decision
   sendBlocked?: string;
-  // PRETOTYPE: what the reviewer adds after the points, as written, and keeping what they write
+  // PRETOTYPE: what the reviewer adds after the points, as written, and keeping what they write; read-only without
+  // a way to keep it, as for the Chair
   remarks: string;
-  onRemarks: (text: string) => Promise<void>;
+  onRemarks?: (text: string) => Promise<void>;
+  // PRETOTYPE: for the Chair, commenting on a point, and what the letter is to them; a word above it, such as the
+  // Chair's note on a letter returned
+  replyLabel?: string;
+  description?: string;
+  notice?: ReactNode;
+  // PRETOTYPE: whether its points can be removed here, which only their author can
+  removable?: boolean;
 }
 
 // The Letter of Review's entry: its name, and how many points it makes
@@ -448,7 +464,7 @@ function LetterView(props: ReviewProps & {
   const keepRemarks = () => {
     if (remarks.trim() !== letter.remarks.trim()) {
       setRemarksFailed(undefined);
-      letter.onRemarks(remarks.trim()).catch((error: unknown) => setRemarksFailed(messageOf(error)));
+      letter.onRemarks?.(remarks.trim()).catch((error: unknown) => setRemarksFailed(messageOf(error)));
     }
   };
   const draft = { ...letter.draft, remarks: remarksOf(remarks) };
@@ -491,7 +507,12 @@ function LetterView(props: ReviewProps & {
   const send = (
     <Button variant="contained" size="small" startIcon={<ForwardToInboxOutlined />}
       disabled={Boolean(letter.sendBlocked)} onClick={letter.send}>
-      Send
+      {letter.sendLabel ?? "Send"}
+    </Button>
+  );
+  const alternative = letter.alternative && (
+    <Button variant="outlined" size="small" disabled={Boolean(letter.sendBlocked)} onClick={letter.alternative.onClick}>
+      {letter.alternative.label}
     </Button>
   );
   return (
@@ -502,14 +523,15 @@ function LetterView(props: ReviewProps & {
           {props.lead}
           <Typography variant="h6" component="h3">Letter of Review</Typography>
         </Stack>
-        {letter.sendBlocked
-          ? <Tooltip disableInteractive title={letter.sendBlocked}><span>{send}</span></Tooltip>
-          : send}
+        {[ alternative, send ].map((button, index) => (button && letter.sendBlocked
+          ? <Tooltip key={index} disableInteractive title={letter.sendBlocked}><span>{button}</span></Tooltip>
+          : button))}
         {props.trail}
       </Stack>
+      {letter.notice}
       <Typography variant="body2" sx={{ color: "text.secondary" }}>
-        Drawn from your open issues; to change what it says, change your issues here. Sending it asks the study team
-        for changes, and keeps your issues as they read them.
+        {letter.description ?? "Drawn from your open issues; to change what it says, change your issues here. Sending "
+          + "it asks the study team for changes, and keeps your issues as they read them."}
       </Typography>
       {props.onCheckLetter && (
         <Box>
@@ -541,15 +563,16 @@ function LetterView(props: ReviewProps & {
                       {point.number}.
                     </Typography>
                     <Box sx={{ flex: 1, minWidth: 0 }}>
-                      <IssueRow issue={issue} dense={false} replyable={false} about={props.about} doing={doing}
-                        onShow={showWhere} />
+                      <IssueRow issue={issue} dense={false} replyable={Boolean(letter.replyLabel)}
+                        removable={letter.removable ?? true}
+                        replyLabel={letter.replyLabel} about={props.about} doing={doing} onShow={showWhere} />
                     </Box>
                   </Stack>
                 );
               })}
             </Box>
           ))}
-          <TextField
+          {letter.onRemarks && <TextField
             inputRef={remarksField} multiline minRows={3} fullWidth size="small"
             label="A paragraph after the points (optional)"
             value={remarks} onChange={event => setRemarks(event.target.value)} onBlur={keepRemarks}
@@ -557,7 +580,7 @@ function LetterView(props: ReviewProps & {
             helperText={remarksFailed ?? "In your own words, printed after the points and before the closing. A blank "
               + "line starts a new paragraph."}
             sx={{ mt: 1, bgcolor: "background.paper" }}
-          />
+          />}
         </Box>
         {/* On the page grey, as the document viewer shows its pages. Side by side, a pointer from the issues into it,
             as the sign-in page has between its panels, says the letter is drawn from them */}
@@ -1449,11 +1472,33 @@ function AiRow({ note, topic, dense, about, doing, onShow }: {
 }
 
 // One of the reviewer's issues: changed or removed in place, or shown where it was raised
-function IssueRow({ issue, dense, replyable = true, about, doing, onShow }: {
+// PRETOTYPE: what the Chair changed in an issue they did not write, as the coordinator wrote it and as it reads now
+function ChairChange({ issue, change }: { issue: ReviewNote; change: IssueChange }) {
+  const by = usePersonName(change.by);
+  const severityWas = change.severityBefore !== issue.severity ? change.severityBefore : undefined;
+  const natureWas = change.natureBefore && change.natureBefore !== issue.nature ? change.natureBefore : undefined;
+  return (
+    <Box>
+      <Typography variant="caption" sx={{ display: "block", color: "text.secondary", mb: 0.5 }}>
+        {`Changed by ${by}${change.at ? ` on ${new Date(change.at).toLocaleDateString(undefined,
+          { month: "short", day: "numeric" })}` : ""}`}
+        {natureWas ? ` · was a ${NATURE_NAMES[natureWas].toLowerCase()}` : ""}
+        {severityWas ? ` · was ${severityWas}` : ""}
+      </Typography>
+      {change.textBefore === issue.text
+        ? <Typography variant="body2" sx={{ whiteSpace: "pre-wrap" }}>{issue.text}</Typography>
+        : <TextDiff lines={compareText(change.textBefore, issue.text)} />}
+    </Box>
+  );
+}
+
+function IssueRow({ issue, dense, replyable = true, replyLabel = "Reply", removable = true, about, doing, onShow }: {
   issue: ReviewNote;
   dense: boolean;
-  // Whether it offers a reply; not beside the letter, which is drawn from what the issues say
+  removable?: boolean;
+  // Whether it offers a reply; not beside the letter, which is drawn from what the issues say, but for the Chair
   replyable?: boolean;
+  replyLabel?: string;
   about: (note: ReviewNote) => string;
   doing: ReviewDoing;
   onShow: (note: ReviewNote) => void;
@@ -1486,10 +1531,12 @@ function IssueRow({ issue, dense, replyable = true, about, doing, onShow }: {
               <EditOutlined fontSize="small" />
             </IconButton>
           </Tooltip>
-          <RemoveButton what="issue" text={issue.text} onRemove={() => doing.removeIssue(issue)} />
+          {removable && <RemoveButton what="issue" text={issue.text} onRemove={() => doing.removeIssue(issue)} />}
         </Box>
       )} />
-      <Typography variant="body2" sx={{ whiteSpace: "pre-wrap", ...dense ? getCutShortStyle(3) : {} }}>{issue.text}</Typography>
+      {issue.change && !issue.sent && !dense
+        ? <ChairChange issue={issue} change={issue.change} />
+        : <Typography variant="body2" sx={{ whiteSpace: "pre-wrap", ...dense ? getCutShortStyle(3) : {} }}>{issue.text}</Typography>}
       <PolicyLine note={issue} dense={dense} />
       {/* In full, its thread under it: the study team's and other reviewers' replies, and the reviewer's own */}
       {!dense && (
@@ -1499,7 +1546,7 @@ function IssueRow({ issue, dense, replyable = true, about, doing, onShow }: {
       {replying && (
         <Box sx={{ mt: 1 }}>
           <Composer
-            kinds={[]} saveLabel="Reply" onCancel={() => setReplying(false)}
+            kinds={[]} saveLabel={replyLabel === "Reply" ? "Reply" : "Comment"} onCancel={() => setReplying(false)}
             onSave={async (_kind, text) => {
               await doing.reply(issue, text);
               setReplying(false);
@@ -1514,7 +1561,7 @@ function IssueRow({ issue, dense, replyable = true, about, doing, onShow }: {
           </Typography>
         )}
         {!dense && replyable && !replying && (
-          <Link component="button" variant="caption" onClick={() => setReplying(true)}>Reply</Link>
+          <Link component="button" variant="caption" onClick={() => setReplying(true)}>{replyLabel}</Link>
         )}
         {anchored(issue) && <Link component="button" variant="caption" onClick={() => onShow(issue)}>Show where</Link>}
       </Links>

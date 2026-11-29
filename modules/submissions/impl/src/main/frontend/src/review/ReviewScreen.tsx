@@ -79,6 +79,8 @@ import {
   isFormRequirement,
   isQuestion,
 } from "../submissionForm";
+import { CHAIR_GROUP, CHAIR_USER, chairEmail, chairLink, firstName, LETTER_ENTRY, LETTER_PARAM, WITH_CHAIR }
+  from "./chairReview";
 import { ReviewerTopics, WRITTEN } from "./Composer";
 import Countdown from "./Countdown";
 import DocumentChangeCount from "./DocumentChangeCount";
@@ -307,6 +309,11 @@ function answerTo(items: FormItem[], question: string): string {
   return asked ? answerText(asked, asked.value) : "";
 }
 
+// PRETOTYPE: the Chair reading a coordinator's review sees no one's notes to self
+function withoutOwnNotes(data: ReviewData, chairing: boolean): ReviewData {
+  return chairing ? { ...data, notes: data.notes.filter(note => note.kind !== "note") } : data;
+}
+
 // PRETOTYPE. A submission as its reviewer works through it: its contents down the side, in the schema's order,
 // each saying which reviewer groups it concerns, the reviewer's own stand out; the requirement they are on in the
 // middle, compact for a form and whole for a document, with everything written about it, of the kinds they
@@ -315,6 +322,17 @@ export default function ReviewScreen({ path }: { path: string }) {
   const doFetch = useAuthenticatedFetch();
   const me = useCurrentUser();
   const myGroups = useMyGroups(me);
+  // PRETOTYPE: a link to the letter, as the Chair's email has, opens the review on it
+  useState(() => {
+    if (new URLSearchParams(window.location.search).get(LETTER_PARAM) === LETTER_ENTRY) {
+      try {
+        window.localStorage.setItem(`iap.review.entry.${path}`, JSON.stringify(LETTER_ENTRY));
+      } catch {
+        // Storage is not allowed: the review opens where it would
+      }
+    }
+    return true;
+  });
   const theme = useTheme();
   const narrow = useMediaQuery(theme.breakpoints.down("md"));
   const [ loaded, setLoaded ] = useState<Loaded>();
@@ -389,7 +407,8 @@ export default function ReviewScreen({ path }: { path: string }) {
     observer.observe(readEntry);
     return () => observer.disconnect();
   }, [ readEntry ]);
-  const [ dialog, setDialog ] = useState<"board" | "approve" | "sentLetter" | "changes">();
+  const [ dialog, setDialog ]
+    = useState<"board" | "approve" | "sentLetter" | "changes" | "toChair" | "chairSend" | "chairReturn">();
   const [ chosenTab, setSideTab ] = useStoredSetting<SideTab>("iap.review.sideTab", "notes", isSideTab);
   // Whether the review is shown over the whole workspace, its contents and page, rather than beside the page
   const [ reviewFull, setReviewFull ] = useState(fullInAddress);
@@ -463,7 +482,17 @@ export default function ReviewScreen({ path }: { path: string }) {
   const sideShown = sideOpen || full || narrow;
   // Whether the reviewer sees only what concerns them, as they start, or the whole submission
   const [ focused = true, setFocused ] = useStoredFlag(FOCUSED_KEY);
-  const myName = usePersonName(me ?? "");
+  // PRETOTYPE: the REB Chair, with a coordinator's letter waiting on them, reads the review as that coordinator's, whose
+  // issues the letter is drawn from
+  const chairing = useMemo(() => (loaded && myGroups.includes(CHAIR_GROUP) ? Object.values(loaded.submission)
+    .filter((node): node is Node => typeof node === "object" && node !== null && !Array.isArray(node))
+    .find(node => node["sling:resourceType"] === "sub/Review" && Array.isArray(node.tags)
+      && node.tags.map(String).includes(WITH_CHAIR)) : undefined), [ loaded, myGroups ]);
+  const chairOf = chairing ? text(chairing.reviewer) : undefined;
+  const subject = chairOf ?? me;
+  const myName = usePersonName(subject ?? "");
+  const chairName = usePersonName(CHAIR_USER);
+  const [ returnNote, setReturnNote ] = useState("");
   const [ query, setQuery ] = useState("");
 
   // Bumped after anything is written, so the page reads the submission again
@@ -506,12 +535,13 @@ export default function ReviewScreen({ path }: { path: string }) {
   // PRETOTYPE: the groups consulting for the approving ones, asking questions rather than requiring changes
   const consultingGroups = useMemo(() => new Set((loaded?.approvals ?? [])
     .filter(approval => approval.consulting === true).map(approval => text(approval.approverGroup))), [ loaded ]);
-  const data: ReviewData | undefined = useMemo(() => loaded && me
+  const data: ReviewData | undefined = useMemo(() => loaded && subject
     ? withAnswerChanges({ ...withNatures(withDone(withSent(withSources(
-      parseReview(loaded.submission, schema, me, topics),
+      withoutOwnNotes(parseReview(loaded.submission, schema, subject, topics), Boolean(chairOf)),
       loaded.form.requirements.filter(isFormRequirement).flatMap(one => questions(one.items))))), consultingGroups),
     before: copy && answersIn(copy, schema), changesShown: showChanges }, sentBackAt)
-    : undefined, [ loaded, schema, me, topics, copy, sentBackAt, showChanges, consultingGroups ]);
+    : undefined, [ loaded, schema, subject, chairOf, topics, copy, sentBackAt, showChanges, consultingGroups ]);
+  const returnedBy = usePersonName(data?.returned?.by ?? "");
   // PRETOTYPE: the questions whose answers changed since the submission was last sent back
   const changed = data ? changedAnswers(data) : new Set<string>();
   // What the pages and their notes show: what is done with only when the reviewer asks
@@ -1126,35 +1156,45 @@ export default function ReviewScreen({ path }: { path: string }) {
   const decision = lettered
     ? decisionLetter({ ...letterInput, issues: suggestions, documents: approvedDocuments, validUntil }) : undefined;
   const wrote = lettered ? "You requested changes" : "You wrote to the study team";
-  const decided = !data.decided ? undefined
-    : data.decided.outcome === "approved"
-      ? `${consulting ? "You finished your review" : "You approved this"} on ${decidedOn}.`
-      : data.decided.outcome === "rejected" ? `You rejected this on ${decidedOn}.`
-        : waiting ? `${wrote} on ${decidedOn}, and the study team has answered.`
-          : `${wrote} on ${decidedOn}. It's with the study team now.`;
+  // PRETOTYPE: a coordinator's letter can wait on the REB Chair, who sends it or returns it
+  const shortDay = (at: string) => new Date(at).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+  const coordinator = firstName(myName);
+  const decided = data.withChair && !chairOf ? `You sent your letter to the Chair on ${shortDay(data.withChair)}. `
+    + "It's with them now."
+    : !data.decided ? undefined
+      : data.decided.outcome === "approved"
+        ? `${consulting ? "You finished your review" : "You approved this"} on ${decidedOn}.`
+        : data.decided.outcome === "rejected" ? `You rejected this on ${decidedOn}.`
+          : waiting ? `${wrote} on ${decidedOn}, and the study team has answered.`
+            : `${wrote} on ${decidedOn}. It's with the study team now.`;
   const email = issuesEmail({ review: myGroupLabel, identifier: text(submission.identifier),
     title: text(submission.title), pi: text(submission.pi), issues: openIssues, about });
   const lastLetter = data.letters.at(-1);
   const reviewActions = {
     waiting,
-    decided: !waiting || data.decided?.outcome === "changes-requested" ? decided : undefined,
+    decided: chairOf ? undefined : !waiting || data.decided?.outcome === "changes-requested" || data.withChair
+      ? decided : undefined,
     outcome: data.decided?.outcome,
     readLetter: lastLetter ? () => setDialog("sentLetter") : undefined,
     // Asking for changes shows what the study team will read before it is sent: the REB's Letter of Review, or the
     // other groups' issues as a letter of their own
-    send: () => setDialog("changes"),
-    sendLabel: lettered ? "Request changes" : "Send to the study team",
+    send: () => setDialog(chairOf ? "chairSend" : lettered ? "toChair" : "changes"),
+    sendLabel: chairOf ? "Send to the study team" : lettered ? "Request changes" : "Send to the study team",
     sendBlocked: openIssues.length === 0 ? "You have no open issues to send" : undefined,
     approveLabel: consulting ? "Finish my review" : "Approve",
     approve: () => setDialog("approve"),
-    approveBlocked: !waiting ? "Your review is not waiting on a decision now"
-      : blocking.length > 0
-        ? `${lettered ? "Request changes for" : "Send the study team"} your ${blocking.length === 1
-          ? "required change" : `${blocking.length} required changes`} first`
-        : undefined,
-    board: myGroups.includes("reb-reviewers") ? () => setDialog("board") : undefined,
-    // PRETOTYPE: decided on the latest version only
-    blocked: viewed ? "Go back to the latest version to decide" : undefined,
+    approveBlocked: chairOf ? "As the Chair, you send this letter or return it"
+      : data.withChair ? "Your letter is with the Chair"
+        : !waiting ? "Your review is not waiting on a decision now"
+          : blocking.length > 0
+            ? `${lettered ? "Request changes for" : "Send the study team"} your ${blocking.length === 1
+              ? "required change" : `${blocking.length} required changes`} first`
+            : undefined,
+    board: myGroups.includes("reb-reviewers") && !chairOf ? () => setDialog("board") : undefined,
+    // PRETOTYPE: decided on the latest version only; the Chair, a reviewer to read the REB's reviews, decides nothing
+    // but the letters sent to them
+    blocked: viewed ? "Go back to the latest version to decide"
+      : myGroups.includes(CHAIR_GROUP) && !chairOf ? "As the Chair, you check the letters sent to you" : undefined,
   };
   // What is still open in the review, said before approving
   const unconsidered = risks.filter(risk => !risk.considered).length;
@@ -1381,10 +1421,34 @@ export default function ReviewScreen({ path }: { path: string }) {
           onCheckLetter={narrow ? undefined : checkLetter}
           doing={{ ...doing, decision: reviewActions }}
           full={reviewFull} onFull={spreadReview} headed={reviewFull || narrow}
-          letter={letterInput.template ? { draft: letter, send: () => setDialog("changes"),
-            sendBlocked: reviewActions.blocked ?? (waiting ? undefined : "Your review is not waiting on a decision now"),
-            remarks: data.letterRemarks ?? "", onRemarks: remarks => actions.write({ letterRemarks: remarks }) }
-            : undefined}
+          letter={letterInput.template ? {
+            draft: letter,
+            // PRETOTYPE: the coordinator's letter goes to the Chair, or straight to the study team; the Chair sends it
+            // there or returns it
+            sendLabel: chairOf ? "Send to the study team" : "Send to the Chair",
+            send: () => setDialog(chairOf ? "chairSend" : "toChair"),
+            alternative: chairOf ? { label: `Return to ${coordinator}`, onClick: () => setDialog("chairReturn") }
+              : { label: "Send without the Chair's review", onClick: () => setDialog("changes") },
+            sendBlocked: reviewActions.blocked ?? (data.withChair && !chairOf ? "Your letter is with the Chair"
+              : waiting ? undefined : "Your review is not waiting on a decision now"),
+            remarks: data.letterRemarks ?? "",
+            onRemarks: chairOf ? undefined : remarks => actions.write({ letterRemarks: remarks }),
+            replyLabel: chairOf ? `Comment for ${coordinator}` : undefined,
+            removable: !chairOf,
+            description: chairOf ? `Drawn from ${coordinator}'s open issues. What you change in a point, ${coordinator} `
+              + "sees as your change. To ask them to change something instead, comment on it, and return the letter."
+              : undefined,
+            notice: chairOf && data.withChair ? (
+              <Alert severity="info">{`${myName} sent you this letter on ${shortDay(data.withChair)}.`}</Alert>
+            ) : data.returned && !chairOf ? (
+              <Alert severity="info">
+                {`${returnedBy} returned your letter on ${shortDay(data.returned.at)}.`}
+                {data.returned.note && (
+                  <Typography variant="body2" sx={{ mt: 0.5, whiteSpace: "pre-wrap" }}>{data.returned.note}</Typography>
+                )}
+              </Alert>
+            ) : undefined,
+          } : undefined}
         />
       </ReviewerTopics.Provider>
     </GroupLabels.Provider>
@@ -1810,6 +1874,50 @@ export default function ReviewScreen({ path }: { path: string }) {
                           + "answer, and your issues in it can't be changed after, only replied to."}
                       </DialogContentText>
                       {lettered ? <LetterPage letter={letter} /> : <EmailPreview email={email} />}
+                    </ConfirmActionDialog>
+                  )}
+                  {dialog === "toChair" && (
+                    <ConfirmActionDialog
+                      title="Send your letter to the Chair?" confirmLabel="Send to the Chair" workingLabel="Sending…"
+                      width="md" onClose={() => setDialog(undefined)} onConfirm={() => decide(WITH_CHAIR)}
+                    >
+                      <DialogContentText sx={{ mb: 2 }}>
+                        The Chair gets this email, then sends your letter to the study team or returns it to you. The
+                        review clock keeps running meanwhile.
+                      </DialogContentText>
+                      <EmailPreview email={chairEmail({ coordinator: myName, chair: chairName,
+                        identifier: text(submission.identifier), title: text(submission.title),
+                        points: letter.sections.flatMap(section => section.points).length,
+                        link: chairLink(window.location.origin, path) })} />
+                    </ConfirmActionDialog>
+                  )}
+                  {dialog === "chairSend" && (
+                    <ConfirmActionDialog
+                      title={`Send ${coordinator}'s letter to the study team?`} confirmLabel="Send"
+                      workingLabel="Sending…" width="md" onClose={() => setDialog(undefined)}
+                      onConfirm={() => decide("send", letterText(letter))}
+                    >
+                      <DialogContentText sx={{ mb: 2 }}>
+                        {`The study team will get this letter from ${myName}. It pauses the clock until they answer, `
+                          + "and the issues in it can't be changed after, only replied to."}
+                      </DialogContentText>
+                      <LetterPage letter={letter} />
+                    </ConfirmActionDialog>
+                  )}
+                  {dialog === "chairReturn" && (
+                    <ConfirmActionDialog
+                      title={`Return the letter to ${coordinator}?`} confirmLabel="Return" workingLabel="Returning…"
+                      onClose={() => setDialog(undefined)}
+                      onConfirm={async () => {
+                        await decide("return", returnNote.trim() || undefined);
+                        setReturnNote("");
+                      }}
+                    >
+                      <DialogContentText sx={{ mb: 2 }}>
+                        {`${coordinator} gets it back with your changes and comments, to send it to you again.`}
+                      </DialogContentText>
+                      <TextField multiline minRows={3} fullWidth label={`A note for ${coordinator} (optional)`}
+                        value={returnNote} onChange={event => setReturnNote(event.target.value)} />
                     </ConfirmActionDialog>
                   )}
                   {dialog === "approve" && (

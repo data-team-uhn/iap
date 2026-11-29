@@ -92,6 +92,9 @@ public class ReviewCommentHandler implements ServiceTaskHandler
 
     private static final String STANDARD_PROPERTY = "standard";
 
+    /** PRETOTYPE: who changed an issue they did not write, the Chair. */
+    private static final String CHANGED_BY = "changedBy";
+
     @Override
     public String getName()
     {
@@ -116,7 +119,7 @@ public class ReviewCommentHandler implements ServiceTaskHandler
         final String edited = Payloads.text(context.getEvent(), "edit");
         final String replyTo = Payloads.text(context.getEvent(), "replyTo");
         if (edited != null) {
-            edit(context, ownComment(submission, edited, actor), text);
+            edit(context, editable(submission, edited, actor), text);
         } else if (replyTo != null) {
             submission.getResourceResolver().create(within(submission, replyTo), name("reply"),
                 Map.of(PRIMARY_TYPE, "sub:Reply", TEXT_PROPERTY, text, AUTHOR_PROPERTY, actor));
@@ -393,6 +396,33 @@ public class ReviewCommentHandler implements ServiceTaskHandler
         if (!actor.equals(comment.getValueMap().get(AUTHOR_PROPERTY, String.class))) {
             throw new NotAuthorizedException("Only its author can change a comment");
         }
+        return comment;
+    }
+
+    // PRETOTYPE: an issue its author may change, and, while its review's letter is with the Chair, the Chair. Who
+    // performs the Chair's task is not checked here: only the Chair's screen offers it
+    private static Resource editable(final Resource submission, final String path, final String actor)
+        throws WorkflowException, PersistenceException
+    {
+        final Resource comment = within(submission, path);
+        final String author = comment.getValueMap().get(AUTHOR_PROPERTY, String.class);
+        if (actor.equals(author)) {
+            return comment;
+        }
+        final Resource review = comment.getParent();
+        final Taggable tags = review == null ? null : review.adaptTo(Taggable.class);
+        if (tags == null || !tags.hasTag(ChairDecisionHandler.WITH_CHAIR)) {
+            throw new NotAuthorizedException("Only its author can change a comment");
+        }
+        // What the coordinator wrote, kept from the Chair's first change on, to show them what the Chair changed
+        final ModifiableValueMap values = writable(comment);
+        if (!actor.equals(values.get(CHANGED_BY, String.class))) {
+            values.put("textBefore", values.get(TEXT_PROPERTY, ""));
+            final Taggable issueTags = Objects.requireNonNull(comment.adaptTo(Taggable.class), "Taggable");
+            values.put("tagsBefore", issueTags.getTags().toArray(String[]::new));
+        }
+        values.put(CHANGED_BY, actor);
+        values.put("changedAt", Calendar.getInstance());
         return comment;
     }
 

@@ -34,7 +34,7 @@
     <bpmn:serviceTask id="startClock" name="Start the review clock" iap:handler="reviewClock" iap:action="start" iap:duration="P15D" iap:fastTrackDuration="P5D" />
     <bpmn:inclusiveGateway id="reviews" name="Who reviews it?" />
     <bpmn:inclusiveGateway id="reviewed" name="Reviewed" />
-    <bpmn:userTask id="rebTask" name="Research ethics review" iap:performers="reb-reviewers" iap:outcomeOptions="approved,changes-requested,rejected" />
+    <bpmn:userTask id="rebTask" name="Research ethics review" iap:performers="reb-reviewers" iap:outcomeOptions="approved,changes-requested,rejected,chair-review" />
     <bpmn:serviceTask id="rebRecorded" name="Write the decision down" iap:handler="recordReview" iap:requirement="reb" />
     <bpmn:exclusiveGateway id="rebDecision" name="Research ethics review: decision" default="rebApproved" />
     <bpmn:serviceTask id="recordApproval" name="Record the approval" iap:handler="recordApproval" iap:requirement="reb" iap:tag="reb-approved" />
@@ -48,6 +48,10 @@
     <bpmn:endEvent id="studyRejected" name="Not authorized" iap:hostTag="rejected">
       <bpmn:terminateEventDefinition />
     </bpmn:endEvent>
+    <bpmn:serviceTask id="rebToChair" name="With the Chair" iap:handler="addTag" iap:tag="chair-review" />
+    <bpmn:userTask id="chairReview" name="Review the Letter of Review" iap:performers="reb-chairs" iap:outcomeOptions="send,return" />
+    <bpmn:serviceTask id="chairRecorded" name="Write the Chair's decision down" iap:handler="chairDecision" />
+    <bpmn:exclusiveGateway id="chairChoice" name="The Chair's decision" default="chairReturned" />
     <bpmn:userTask id="digitalReviewTask" name="Digital review" iap:performers="digital-reviewers" iap:outcomeOptions="approved,changes-requested" />
     <bpmn:serviceTask id="digitalReviewRecorded" name="Write the decision down" iap:handler="recordReview" iap:requirement="digitalReview" />
     <bpmn:exclusiveGateway id="digitalReviewDecision" name="Digital review: decision" default="digitalReviewApprovedArc" />
@@ -180,6 +184,44 @@
         </sv:node>
       </bpmn:extensionElements>
     </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="rebChairArc" sourceRef="rebDecision" targetRef="rebToChair">
+      <bpmn:extensionElements>
+        <sv:node xmlns:sv="http://www.jcp.org/jcr/sv/1.0" sv:name="cond:condition">
+          <sv:property sv:name="jcr:primaryType" sv:type="Name"><sv:value>cond:SingleCondition</sv:value></sv:property>
+          <sv:property sv:name="comparator" sv:type="String"><sv:value>equals</sv:value></sv:property>
+          <sv:node sv:name="operandA">
+            <sv:property sv:name="jcr:primaryType" sv:type="Name"><sv:value>cond:ConditionOperand</sv:value></sv:property>
+            <sv:property sv:name="source" sv:type="String"><sv:value>variable</sv:value></sv:property>
+            <sv:property sv:name="value" sv:type="String" sv:multiple="true"><sv:value>outcome</sv:value></sv:property>
+          </sv:node>
+          <sv:node sv:name="operandB">
+            <sv:property sv:name="jcr:primaryType" sv:type="Name"><sv:value>cond:ConditionOperand</sv:value></sv:property>
+            <sv:property sv:name="value" sv:type="String" sv:multiple="true"><sv:value>chair-review</sv:value></sv:property>
+          </sv:node>
+        </sv:node>
+      </bpmn:extensionElements>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="toChairReview" sourceRef="rebToChair" targetRef="chairReview" />
+    <bpmn:sequenceFlow id="toChairRecorded" sourceRef="chairReview" targetRef="chairRecorded" />
+    <bpmn:sequenceFlow id="toChairChoice" sourceRef="chairRecorded" targetRef="chairChoice" />
+    <bpmn:sequenceFlow id="chairSent" sourceRef="chairChoice" targetRef="markChanges">
+      <bpmn:extensionElements>
+        <sv:node xmlns:sv="http://www.jcp.org/jcr/sv/1.0" sv:name="cond:condition">
+          <sv:property sv:name="jcr:primaryType" sv:type="Name"><sv:value>cond:SingleCondition</sv:value></sv:property>
+          <sv:property sv:name="comparator" sv:type="String"><sv:value>equals</sv:value></sv:property>
+          <sv:node sv:name="operandA">
+            <sv:property sv:name="jcr:primaryType" sv:type="Name"><sv:value>cond:ConditionOperand</sv:value></sv:property>
+            <sv:property sv:name="source" sv:type="String"><sv:value>variable</sv:value></sv:property>
+            <sv:property sv:name="value" sv:type="String" sv:multiple="true"><sv:value>outcome</sv:value></sv:property>
+          </sv:node>
+          <sv:node sv:name="operandB">
+            <sv:property sv:name="jcr:primaryType" sv:type="Name"><sv:value>cond:ConditionOperand</sv:value></sv:property>
+            <sv:property sv:name="value" sv:type="String" sv:multiple="true"><sv:value>send</sv:value></sv:property>
+          </sv:node>
+        </sv:node>
+      </bpmn:extensionElements>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="chairReturned" sourceRef="chairChoice" targetRef="rebTask" />
     <bpmn:sequenceFlow id="toDigitalReviewTask" sourceRef="reviews" targetRef="digitalReviewTask" />
     <bpmn:sequenceFlow id="toDigitalReviewRecorded" sourceRef="digitalReviewTask" targetRef="digitalReviewRecorded" />
     <bpmn:sequenceFlow id="digitalReviewToDecision" sourceRef="digitalReviewRecorded" targetRef="digitalReviewDecision" />
@@ -545,6 +587,18 @@
       <bpmndi:BPMNShape id="studyRejectedShape" bpmnElement="studyRejected">
         <dc:Bounds x="1100" y="110" width="36" height="36" />
       </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="rebToChairShape" bpmnElement="rebToChair">
+        <dc:Bounds x="700" y="170" width="100" height="60" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="chairReviewShape" bpmnElement="chairReview">
+        <dc:Bounds x="840" y="160" width="120" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="chairRecordedShape" bpmnElement="chairRecorded">
+        <dc:Bounds x="840" y="270" width="120" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="chairChoiceShape" bpmnElement="chairChoice" isMarkerVisible="true">
+        <dc:Bounds x="720" y="285" width="50" height="50" />
+      </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="digitalReviewTaskShape" bpmnElement="digitalReviewTask">
         <dc:Bounds x="620" y="160" width="140" height="80" />
       </bpmndi:BPMNShape>
@@ -875,6 +929,38 @@
       <bpmndi:BPMNEdge id="rebRejectedEdge" bpmnElement="rebRejected">
         <di:waypoint x="1040" y="80" />
         <di:waypoint x="1100" y="128" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="rebChairArcEdge" bpmnElement="rebChairArc">
+        <di:waypoint x="1015" y="105" />
+        <di:waypoint x="1015" y="145" />
+        <di:waypoint x="750" y="145" />
+        <di:waypoint x="750" y="230" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="toChairReviewEdge" bpmnElement="toChairReview">
+        <di:waypoint x="800" y="200" />
+        <di:waypoint x="840" y="200" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="toChairRecordedEdge" bpmnElement="toChairRecorded">
+        <di:waypoint x="900" y="240" />
+        <di:waypoint x="900" y="280" />
+        <di:waypoint x="900" y="280" />
+        <di:waypoint x="900" y="350" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="toChairChoiceEdge" bpmnElement="toChairChoice">
+        <di:waypoint x="900" y="350" />
+        <di:waypoint x="900" y="390" />
+        <di:waypoint x="745" y="390" />
+        <di:waypoint x="745" y="335" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="chairSentEdge" bpmnElement="chairSent">
+        <di:waypoint x="770" y="310" />
+        <di:waypoint x="1090" y="50" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="chairReturnedEdge" bpmnElement="chairReturned">
+        <di:waypoint x="745" y="335" />
+        <di:waypoint x="745" y="375" />
+        <di:waypoint x="690" y="375" />
+        <di:waypoint x="690" y="120" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="toDigitalReviewTaskEdge" bpmnElement="toDigitalReviewTask">
         <di:waypoint x="530" y="558" />
