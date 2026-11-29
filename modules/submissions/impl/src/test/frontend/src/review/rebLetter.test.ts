@@ -17,7 +17,7 @@
  */
 import { describe, expect, it } from "vitest";
 
-import { decisionLetter, draftLetter, letterText, remarksOf } from "./rebLetter";
+import { decisionLetter, draftLetter, letterText, remarksOf } from "@iap/submissions/review/rebLetter";
 
 const input = { title: "A study", identifier: "IA-00001", pi: "Dr. Kim", about: () => "", issues: [], risks: [],
   reviewer: "Sam Okafor", group: "research ethics" };
