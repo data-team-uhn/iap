@@ -16,6 +16,9 @@
       "required": true,
       "acceptedFileTypes": [
         "application/pdf"
+      ],
+      "approvedBy": [
+        "reb"
       ]
     },
     "study": {
@@ -2740,7 +2743,10 @@
             true
           ]
         }
-      }
+      },
+      "approvedBy": [
+        "reb"
+      ]
     },
     "reb": {
       "jcr:primaryType": "sch:ApprovalRequirement",

@@ -462,6 +462,12 @@ TEAM_ANSWERS = {
     ],
 }
 
+# PRETOTYPE: studies the REB approves, with how many days its approval holds: one for a year, one for a short time, so
+# the dashboard shows an approval nearing its end
+APPROVED = {"NCT05735561": 365, "NCT05150548": 45}
+# The documents the REB approves, as the schema says
+REB_APPROVES = {"protocol": "Study protocol", "priorConsentForm": "Original consent form"}
+
 # PRETOTYPE: studies also filed as a draft the AI has read, not sent, for the study team's side of the AI pre-review
 DRAFTS = ["NCT06561217"]
 
@@ -485,6 +491,25 @@ def respond_to_ai(researcher, path, study, plan):
         index = next(i for i, c in enumerate(assessment["comments"]) if c["text"].startswith(one["starts"]))
         researcher.post(f"{path}.aiResponse.json",
                         {"comment": f"{path}/screening/{approval}-{topic}/comment{index}", "text": one["response"]})
+
+
+def approve_by_reb(url, admin, path, study, documents, days, now):
+    """The REB's approval, through the real workflow as its reviewer: its decision letter, the documents it approves,
+    each in its latest version, and until when, which the workflow records on them and on the submission."""
+    until = (now + datetime.timedelta(days=days)).date()
+    approved = [name for name in REB_APPROVES if name in documents]
+    letter = "\n\n".join([
+        f"Dear {study['answers'].get('study/pi', 'Investigator')},",
+        f"Re: {study['title']}\nEthics approval",
+        "The REB has reviewed this submission via delegated review, and approves the documents listed below, each in "
+        "the version listed. The approval covers these versions only.",
+        "Documents approved\n" + "\n".join(f"- {REB_APPROVES[name]}, latest version" for name in approved),
+        f"Approval\n- Valid until {until.strftime('%d %B %Y')}\n- Review type: delegated",
+        "Sincerely,\nSam Okafor\nReviewer, Research Ethics Board"])
+    reviewer = Instance(url, "reb-reviewer")
+    reviewer.post(open_task(admin, path, "rebTask") + ".json", form({
+        "outcome": "approved", "outcomeNote": letter, "validUntil": until.isoformat(),
+        "approvedVersions": [documents[name][1] for name in approved]}))
 
 
 def file_draft(researcher, admin, content, schema, nct):
@@ -676,6 +701,8 @@ def main():
         # PRETOTYPE: a group consulting for the approving ones
         open_review(admin, path, schema, "rqi-reviewer", "rqi")
         add_issues(args.url, path, ISSUES.get(nct, []))
+        if nct in APPROVED:
+            approve_by_reb(args.url, admin, path, study, submission_parts(admin, path, schema)[1], APPROVED[nct], now)
         print(nct, path, admin.get(f"{path}.json").get("identifier"))
     for nct in DRAFTS:
         if not args.only or nct in args.only:

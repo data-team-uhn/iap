@@ -259,6 +259,8 @@ interface Loaded {
   copies: Map<string, Node>;
   // PRETOTYPE: the section of a letter template issues on a document go in, by the document's requirement
   letterSections: Map<string, string>;
+  // PRETOTYPE: the approvals that approve each document, by the document's name
+  approvedBy: Map<string, string[]>;
 }
 
 
@@ -290,7 +292,12 @@ async function readAll(doFetch: ReturnType<typeof useAuthenticatedFetch>, path: 
   const letterSections = new Map(Object.entries(version)
     .filter(([ , part ]) => typeof part === "object" && part !== null && text((part as Node).letterSection))
     .map(([ name, part ]) => [ name, text((part as Node).letterSection) ]));
-  return { submission, form: form as unknown as SubmissionForm, approvals, everyone, copies, letterSections };
+  // PRETOTYPE: the approvals that approve each document, by the document's name, as the schema says
+  const approvedBy = new Map(Object.entries(version)
+    .filter(([ , part ]) => typeof part === "object" && part !== null && Array.isArray((part as Node).approvedBy))
+    .map(([ name, part ]) => [ name, ((part as Node).approvedBy as unknown[]).map(String) ]));
+  return { submission, form: form as unknown as SubmissionForm, approvals, everyone, copies, letterSections,
+    approvedBy };
 }
 
 
@@ -1103,10 +1110,13 @@ export default function ReviewScreen({ path }: { path: string }) {
   // questions and changes, in an email from the platform; a group consulting for the approving ones finishes its
   // review rather than approving
   const lettered = letterInput.template !== undefined;
-  // PRETOTYPE: what the REB's approval approves, as it approves documents rather than the submission: the documents its
-  // risks draw on, in the submission's order, each in its latest version, and the letter saying so, with the
-  // reviewer's suggestions
-  const approvedDocuments: ApprovedDocument[] = requirements.filter(one => isMine(one.name, groups, myGroups))
+  // PRETOTYPE: what the REB's approval approves, as it approves documents rather than the submission: the documents the
+  // schema says its approval approves, such as the protocol and the consent form, in the submission's order, each in
+  // its latest version, and the letter saying so, with the reviewer's suggestions
+  const myApprovals = loaded.approvals.filter(one => myGroups.includes(text(one.approverGroup)))
+    .map(one => text(one["@name"]));
+  const approvedDocuments: ApprovedDocument[] = requirements
+    .filter(one => loaded.approvedBy.get(one.name)?.some(approval => myApprovals.includes(approval)))
     .flatMap(requirement => {
       const document = data.documents.get(requirement.name);
       const latest = document?.versions.at(-1);
