@@ -28,6 +28,7 @@ import HistoryOutlined from "@mui/icons-material/HistoryOutlined";
 import OpenInFullOutlined from "@mui/icons-material/OpenInFullOutlined";
 import SearchOutlined from "@mui/icons-material/SearchOutlined";
 import SplitscreenOutlined from "@mui/icons-material/SplitscreenOutlined";
+import TaskAltOutlined from "@mui/icons-material/TaskAltOutlined";
 import {
   Alert,
   Box,
@@ -945,7 +946,7 @@ export default function ReviewScreen({ path }: { path: string }) {
   };
   const myTask = (): string | undefined => text(myTaskNode()?.["@path"]) || undefined;
   // Completes the reviewer's task with a decision, through the workflow
-  const decide = async (outcome: string, note?: string) => {
+  const decide = async (outcome: string, note?: string, fields: Record<string, string | string[]> = {}) => {
     const task = myTask();
     if (!task) {
       throw new Error("Your review is not waiting on a decision now.");
@@ -954,6 +955,9 @@ export default function ReviewScreen({ path }: { path: string }) {
     body.append("outcome", outcome);
     if (note) {
       body.append("outcomeNote", note);
+    }
+    for (const [ name, value ] of Object.entries(fields)) {
+      (Array.isArray(value) ? value : [ value ]).forEach(one => body.append(name, one));
     }
     const response = await doFetch(`${task}.json`, { method: "POST", body });
     if (!response.ok) {
@@ -1330,6 +1334,13 @@ export default function ReviewScreen({ path }: { path: string }) {
     </Typography>
   );
 
+  // PRETOTYPE: the approvals a document's versions carry: who approved, which version, and until when
+  const approvalsOf = (name: string) => (data.documents.get(name)?.versions ?? []).flatMap(version =>
+    (version.approvals ?? []).map(approval => ({ requirement: approval.requirement, version: version.number,
+      by: groupShortName(text(loaded.approvals.find(one => one["@name"] === approval.requirement)?.label)
+        || approval.requirement),
+      until: new Date(approval.validUntil).toLocaleDateString(undefined, { day: "numeric", month: "short",
+        year: "numeric" }) })));
   // PRETOTYPE: the Letter of Review beside the page, to check it against the submission: out of the whole workspace,
   // the contents folded away, the review wide enough for the issues beside the letter, its own contents folded away
   const checkLetter = () => {
@@ -1449,6 +1460,15 @@ export default function ReviewScreen({ path }: { path: string }) {
                 }
                 secondary={<>
                   {requirement.name === current?.name && requirement.description}
+                  {/* PRETOTYPE: what approved this document, which version, and until when */}
+                  {approvalsOf(requirement.name).map(one => (
+                    <Box key={`${one.requirement} ${one.version}`} component="span"
+                      sx={{ display: "flex", alignItems: "flex-start", gap: 0.5, mt: 0.5, typography: "caption",
+                        color: "success.main" }}>
+                      <TaskAltOutlined sx={{ fontSize: "0.9rem", mt: "0.1em" }} />
+                      {`Approved by ${one.by}, version ${one.version}, until ${one.until}`}
+                    </Box>
+                  ))}
                   {/* How many notes of each kind shown, on a line of their own so the name keeps the row's width;
                       PRETOTYPE: led by what changed since the submission was last sent back */}
                   {!terms && (counted.length > 0 || changeOf(requirement)) && (
@@ -1783,8 +1803,12 @@ export default function ReviewScreen({ path }: { path: string }) {
                           : `Approve ${text(submission.identifier)}?`}
                       confirmLabel={consulting ? "Finish" : decision ? "Approve and send" : "Approve"}
                       workingLabel={consulting ? "Finishing…" : "Approving…"} width={decision ? "md" : undefined}
-                      onConfirm={() => decide("approved", decision ? letterText(decision) : suggestions.length > 0
-                        ? approvalLetter({ ...letterInput, issues: suggestions }) : undefined)}
+                      // PRETOTYPE: the REB's approval records itself on each version it approves, with until when
+                      onConfirm={() => (decision
+                        ? decide("approved", letterText(decision),
+                          { approvedVersions: approvedDocuments.map(one => one.uuid), validUntil })
+                        : decide("approved", suggestions.length > 0
+                          ? approvalLetter({ ...letterInput, issues: suggestions }) : undefined))}
                       onClose={() => setDialog(undefined)}
                     >
                       {unconsidered + aiOpen + contradicted + unsentQuestions.length === 0 ? (

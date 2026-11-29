@@ -37,6 +37,7 @@
     <bpmn:userTask id="rebTask" name="Research ethics review" iap:performers="reb-reviewers" iap:outcomeOptions="approved,changes-requested,rejected" />
     <bpmn:serviceTask id="rebRecorded" name="Write the decision down" iap:handler="recordReview" iap:requirement="reb" />
     <bpmn:exclusiveGateway id="rebDecision" name="Research ethics review: decision" default="rebApproved" />
+    <bpmn:serviceTask id="rebApproveDocuments" name="Record the documents approved" iap:handler="approveDocuments" iap:requirement="reb" />
     <bpmn:serviceTask id="markChanges" name="Send it back for changes" iap:handler="addTag" iap:replaceExisting="true" iap:tag="changes-requested" />
     <bpmn:serviceTask id="keepCopy" name="Keep a copy of what was sent back" iap:handler="keepCopy" iap:requirement="reb" />
     <bpmn:serviceTask id="pauseClock" name="Pause the review clock" iap:handler="reviewClock" iap:action="pause" />
@@ -127,7 +128,8 @@
     <bpmn:sequenceFlow id="toRebTask" sourceRef="reviews" targetRef="rebTask" />
     <bpmn:sequenceFlow id="toRebRecorded" sourceRef="rebTask" targetRef="rebRecorded" />
     <bpmn:sequenceFlow id="toRebDecision" sourceRef="rebRecorded" targetRef="rebDecision" />
-    <bpmn:sequenceFlow id="rebApproved" sourceRef="rebDecision" targetRef="reviewed" />
+    <bpmn:sequenceFlow id="rebApproved" sourceRef="rebDecision" targetRef="rebApproveDocuments" />
+    <bpmn:sequenceFlow id="rebDocumentsApproved" sourceRef="rebApproveDocuments" targetRef="reviewed" />
     <bpmn:sequenceFlow id="rebChanges" sourceRef="rebDecision" targetRef="markChanges">
       <bpmn:extensionElements>
         <sv:node xmlns:sv="http://www.jcp.org/jcr/sv/1.0" sv:name="cond:condition">
@@ -498,6 +500,9 @@
       <bpmndi:BPMNShape id="rebDecisionShape" bpmnElement="rebDecision" isMarkerVisible="true">
         <dc:Bounds x="990" y="55" width="50" height="50" />
       </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="rebApproveDocumentsShape" bpmnElement="rebApproveDocuments">
+        <dc:Bounds x="1150" y="280" width="120" height="80" />
+      </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="markChangesShape" bpmnElement="markChanges">
         <dc:Bounds x="1090" y="20" width="100" height="60" />
       </bpmndi:BPMNShape>
@@ -776,6 +781,10 @@
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="rebApprovedEdge" bpmnElement="rebApproved">
         <di:waypoint x="1040" y="80" />
+        <di:waypoint x="1150" y="320" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="rebDocumentsApprovedEdge" bpmnElement="rebDocumentsApproved">
+        <di:waypoint x="1270" y="320" />
         <di:waypoint x="1380" y="558" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="rebChangesEdge" bpmnElement="rebChanges">

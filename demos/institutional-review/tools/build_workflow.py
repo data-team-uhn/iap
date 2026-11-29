@@ -165,7 +165,15 @@ def build():
         nodes.append(f'    <bpmn:exclusiveGateway id="{decision}" name="{label}: decision" default="{ident("approvedArc")}" />')
         d.shape(decision, 990, y + 15, 50, 50, marker=True)
         flow(ident("toDecision") if requirement != "reb" else "toRebDecision", record, decision)
-        flow(ident("approvedArc"), decision, "reviewed")
+        if requirement == "reb":
+            # PRETOTYPE: the REB approves documents, each in a version, which its approval records on them
+            nodes.append('    <bpmn:serviceTask id="rebApproveDocuments" name="Record the documents approved"'
+                         ' iap:handler="approveDocuments" iap:requirement="reb" />')
+            d.shape("rebApproveDocuments", 1150, y + 240, 120, 80)
+            flow("rebApproved", decision, "rebApproveDocuments")
+            flow("rebDocumentsApproved", "rebApproveDocuments", "reviewed")
+        else:
+            flow(ident("approvedArc"), decision, "reviewed")
         nodes.append(f'    <bpmn:serviceTask id="{ident("markChanges")}" name="Send it back for changes" iap:handler="addTag"'
                      ' iap:replaceExisting="true" iap:tag="changes-requested" />')
         d.shape(ident("markChanges"), 1090, y - 20, 100, 60)

@@ -167,6 +167,8 @@ export interface DocumentVersionInfo {
   number: number;
   created: string;
   url: string;
+  // PRETOTYPE: the approvals that approved this version, by the approval requirement's name, when, and until when
+  approvals?: { requirement: string; approvedAt: string; validUntil: string }[];
 }
 
 export interface ReviewGroup {
@@ -359,7 +361,10 @@ export function parseReview(submission: Node, schema: string, me: string, topics
       // PRETOTYPE: each version, a note quoting an older one being about the document all the same
       const versions = childrenOf(node, "sub:DocumentVersion").flatMap((one, index) => isNode(one.file) ? [ {
         uuid: text(one["jcr:uuid"]), number: index + 1, created: createdAt(one),
-        url: `${text(one.file["@path"])}/uploadedFile` } ] : []);
+        url: `${text(one.file["@path"])}/uploadedFile`,
+        approvals: Object.values(one).filter(isNode).filter(child => text(child.validUntil))
+          .map(child => ({ requirement: text(child.requirement), approvedAt: text(child.approvedAt),
+            validUntil: text(child.validUntil) })) } ] : []);
       const latest = versions.at(-1);
       if (latest) {
         const uuid = text(node["jcr:uuid"]);
