@@ -243,7 +243,7 @@ def rounds(setting, now):
 def pdf_from_html(body, title, out):
     page = f"""<!doctype html><html><head><meta charset="utf-8"><title>{html.escape(title)}</title><style>
       body {{ font: 11pt/1.4 "Liberation Sans", Arial, sans-serif; margin: 2cm; color: #111; }}
-      h1 {{ font-size: 16pt; }} table {{ border-collapse: collapse; width: 100%; }}
+      h1 {{ font-size: 16pt; }} h2 {{ font-size: 12pt; margin: 1.2em 0 0.3em; }} table {{ border-collapse: collapse; width: 100%; }}
       th, td {{ border: 1px solid #999; padding: 4pt 6pt; text-align: left; vertical-align: top; }}
       th {{ background: #eee; }} .note {{ color: #555; font-size: 9pt; margin-top: 1.5em; }}
     </style></head><body>{body}</body></html>"""
@@ -263,6 +263,45 @@ def variable_list_pdf(study, out):
             "<table><tr><th>Field</th><th>Source</th><th>Identifying</th><th>Why it is needed</th></tr>"
             f"{rows}</table>")
     pdf_from_html(body, "Variable list", out)
+
+
+def consent_form_pdf(study, out):
+    """A placeholder for the consent form a study relying on prior consent names, when its own is not public."""
+    answers = study["answers"]
+    original = answers.get("consent/priorConsentCapcr", "the original study")
+    sections = [
+        ("Why you are being asked", "You are being asked to take part in a research study at University Health "
+         "Network because you receive care in this clinic. Taking part is voluntary."),
+        ("What happens if you take part", "The study team records information from your health record and from the "
+         "tests you have as part of your usual care. No extra visits are needed."),
+        ("Future use of your information", "With your permission, your information may be kept and used in future "
+         "research about your condition, once a Research Ethics Board approves that research. Information that "
+         "names you directly is removed or replaced with a study code before it is shared."),
+        ("Confidentiality", "Your information is stored on secure University Health Network systems. Only the "
+         "study team and those who oversee research may see it."),
+        ("Your choice", "You may say no, or change your mind at any time, without any effect on your care."),
+    ]
+    body = (f"<h1>Participant information and consent form</h1><p>Study: <b>{html.escape(original)}</b><br>"
+            f"Principal investigator: {html.escape(answers.get('study/pi', ''))}</p>"
+            "<p class=\"note\">Placeholder written for the demonstration. It is not the study's real consent form.</p>"
+            + "".join(f"<h2>{html.escape(title)}</h2><p>{html.escape(text)}</p>" for title, text in sections)
+            + "<h2>Consent</h2><p>I have read this form, my questions were answered, and I agree to take part. "
+            "I agree that my information may be used in future research approved by a Research Ethics Board.</p>"
+            "<table><tr><th>Participant's name</th><th>Signature</th><th>Date</th></tr>"
+            "<tr><td>&nbsp;</td><td></td><td></td></tr></table>")
+    pdf_from_html(body, "Consent form", out)
+
+
+def consent_file(content, study):
+    """The study's own consent form where it is public, beside its protocol; a placeholder made once otherwise."""
+    public = sorted((content / "protocols" / study["nct"]).glob("*ICF*.pdf"))
+    if public:
+        return public[0]
+    placeholder = content / "consent" / f"{study['nct']}.pdf"
+    if not placeholder.exists():
+        placeholder.parent.mkdir(exist_ok=True)
+        consent_form_pdf(study, placeholder)
+    return placeholder
 
 
 def protocol_file(content, nct):
@@ -293,6 +332,10 @@ def file_study(researcher, admin, content, study):
     with open(variables, "rb") as listing:
         researcher.post(f"{path}.attachDocument.json", {"requirement": "variables"},
                         files={"file": ("Variable list.pdf", listing, "application/pdf")})
+    if study["answers"].get("consent/priorConsent"):
+        with open(consent_file(content, study), "rb") as consent:
+            researcher.post(f"{path}.attachDocument.json", {"requirement": "priorConsentForm"},
+                            files={"file": (f"{study['nct']} consent form.pdf", consent, "application/pdf")})
     return path
 
 
