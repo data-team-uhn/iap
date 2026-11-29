@@ -19,7 +19,7 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 
 import AddCommentOutlined from "@mui/icons-material/AddCommentOutlined";
-import { Box, IconButton, Tooltip, Typography } from "@mui/material";
+import { Box, IconButton, Stack, Tooltip, Typography } from "@mui/material";
 import { createPortal } from "react-dom";
 
 import type { Mark, TextAnchor } from "@iap/documents-pdf-viewer/marksModel";
@@ -149,16 +149,22 @@ export default function DocumentReview({ document, data, shown, selected, onSele
   }, [ notes, draft, actions, document, questionLabel, adopting, editing, data.partOf, onShowAnswer ]);
 
   // PRETOTYPE: as each question has, a button to write about the document as a whole, without a passage
+  // PRETOTYPE: led by how to write about a passage, which nothing on the page otherwise says
   const writeButton = draft !== "document" && !actions.readOnly && (
-    <Tooltip title="Write about this document">
-      <IconButton size="small" aria-label={`Write about: ${document.title}`}
-        onClick={() => {
-          setDraft("document");
-          onSelect(DRAFT);
-        }}>
-        <AddCommentOutlined fontSize="small" />
-      </IconButton>
-    </Tooltip>
+    <Stack direction="row" sx={{ alignItems: "center", gap: 1 }}>
+      <Typography variant="caption" sx={{ color: "text.secondary", textAlign: "end" }}>
+        Select text to write about it, or
+      </Typography>
+      <Tooltip title="Write about this document">
+        <IconButton size="small" aria-label={`Write about: ${document.title}`}
+          onClick={() => {
+            setDraft("document");
+            onSelect(DRAFT);
+          }}>
+          <AddCommentOutlined fontSize="small" />
+        </IconButton>
+      </Tooltip>
+    </Stack>
   );
 
   const condensed = useCallback((mark: Mark) => {
