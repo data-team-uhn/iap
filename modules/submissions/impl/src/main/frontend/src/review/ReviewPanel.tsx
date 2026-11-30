@@ -38,7 +38,7 @@ import RateReviewOutlined from "@mui/icons-material/RateReviewOutlined";
 import TaskAltOutlined from "@mui/icons-material/TaskAltOutlined";
 import {
   Box, Button, ButtonBase, Checkbox, Chip, FormControlLabel, IconButton, LinearProgress, Link, Stack,
-  Switch, TextField, Tooltip, Typography, useTheme,
+  Switch, TextField, ToggleButton, ToggleButtonGroup, Tooltip, Typography, useTheme, type Theme,
 } from "@mui/material";
 
 import { chipStyle } from "@iap/frontend-commons/chipStyle";
@@ -212,17 +212,26 @@ export default function ReviewPanel(props: ReviewProps & {
   // The risk opened or, laid out wide, the page chosen, kept from one layout to the other, and from one visit to the
   // next; one no longer there, such as a risk the schema dropped, is forgotten
   const [ stored, setStored ] = useStoredSetting<string | null>(props.storedAs, null, isEntry);
+  // PRETOTYPE: what the review is listed by, who raised what or the risks, kept from one review to the next
+  const [ grouping, setGrouping ] = useStoredSetting<Grouping>("iap.review.grouping", "source", isGrouping);
+  const bySource = grouping === "source";
   const library = hasLibrary(risks);
-  const known = [ AI_TAB, ALL_ISSUES, UNFILED, ...letter ? [ LETTER ] : [], ...library ? [ LIBRARY ] : [],
-    ...risks.map(one => one.topic.path) ];
+  const known = [ ...bySource ? [ AI_TAB, ...library ? [ LIBRARY ] : [], ALL_ISSUES ]
+    : [ ...risks.map(one => one.topic.path), UNFILED ], ...letter ? [ LETTER ] : [] ];
   const chosen = stored !== null && known.includes(stored) ? stored : undefined;
   const setChosen = (entry: string | undefined) => setStored(entry ?? null);
-  // A mark followed opens the risk the review lists it under, or, under none, the issues filed under none or the AI
-  // pre-review; set as the mark is followed, as React adjusts state to a prop
-  // The entry listing a note: the risk it is under, Other for an issue filed under none, or else the AI pre-review
-  const entryHolding = (id: string) => risks.find(risk => [ ...risk.aiOpen, ...risk.aiSettled, ...risk.issues,
-    ...risk.mismatches.map(one => one.evidence) ].some(note => note.id === id))?.topic.path
-    ?? (props.unfiled.some(note => note.id === id) ? UNFILED : AI_TAB);
+  // A mark followed opens the entry listing it, set as the mark is followed, as React adjusts state to a prop. By
+  // source, the reviewer's issues or else the AI pre-review; by risk, the risk it is under, Other for an issue filed
+  // under none, or else the AI pre-review
+  const entryHolding = (id: string) => {
+    if (bySource) {
+      return [ ...risks.flatMap(one => one.issues), ...props.unfiled ].some(note => note.id === id) ? ALL_ISSUES
+        : AI_TAB;
+    }
+    return risks.find(risk => [ ...risk.aiOpen, ...risk.aiSettled, ...risk.issues,
+      ...risk.mismatches.map(one => one.evidence) ].some(note => note.id === id))?.topic.path
+      ?? (props.unfiled.some(note => note.id === id) ? UNFILED : AI_TAB);
+  };
   // A note pointed out where the review lists it, once it is there
   const pulseNote = (id: string) => {
     const escaped = CSS.escape(id);
@@ -292,46 +301,82 @@ export default function ReviewPanel(props: ReviewProps & {
         </Tooltip>
       </Stack>}
       {wide ? <WideReview {...props} chosen={chosen} onChosen={setChosen} row={!compact} roomy={full}
-        onShow={show} letterPick={letterPick} onOpenNote={openNote} /> : (
-      // An open entry's name stays at the top, which the fade would hide
-        <PanelBody fadeTop={chosen === undefined}>
-          {/* The entries the whole review lists, unfolding in place */}
-          <Box sx={openSx(chosen === AI_TAB)}>
-            <PanelEntry open={chosen === AI_TAB} onClick={() => setChosen(chosen === AI_TAB ? undefined : AI_TAB)}
-              icon={<AutoAwesomeOutlined sx={{ fontSize: "1rem", color: "assistant.main" }} />}>
-              <Typography variant="body2" sx={{ color: "assistant.main", fontWeight: "fontWeightMedium" }}>
-                AI pre-review ({openFindingsOf(risks)})
-              </Typography>
-            </PanelEntry>
-            {chosen === AI_TAB && (
-              <Box sx={{ px: 1.5, pb: 1.5 }}><AiPreReview {...props} fitRows onShow={show} /></Box>
-            )}
-          </Box>
-          <Box sx={{ borderTop: 1, borderColor: "divider", ...openSx(chosen === ALL_ISSUES) }}>
-            <PanelEntry open={chosen === ALL_ISSUES}
-              onClick={() => setChosen(chosen === ALL_ISSUES ? undefined : ALL_ISSUES)}
-              icon={<RateReviewOutlined sx={{ fontSize: "1rem", color: "issue.main" }} />}>
-              <Typography variant="body2" sx={{ color: "issue.main", fontWeight: "fontWeightMedium" }}>
-                Your issues ({props.issueCount})
-              </Typography>
-            </PanelEntry>
-            {chosen === ALL_ISSUES && (
-              <Box sx={{ px: 1.5, pb: 1.5 }}><AllIssues {...props} fitRows onShow={show} /></Box>
-            )}
-          </Box>
-          {library && (
-            <Box sx={{ borderTop: 1, borderColor: "divider", ...openSx(chosen === LIBRARY) }}>
-              <PanelEntry open={chosen === LIBRARY} onClick={() => setChosen(chosen === LIBRARY ? undefined : LIBRARY)}
-                icon={<LibraryBooksOutlined sx={{ fontSize: "1rem", color: "primary.main" }} />}>
-                <LibraryName {...props} />
-              </PanelEntry>
-              {chosen === LIBRARY && (
-                <Box sx={{ px: 1.5, pb: 1.5 }}><IssueLibrary {...props} fitRows onOpenNote={openNote} /></Box>
+        onShow={show} letterPick={letterPick} onOpenNote={openNote} grouping={grouping} onGrouping={setGrouping} />
+        : <>
+          <GroupingSwitch grouping={grouping} onGrouping={setGrouping} />
+          {/* An open entry's name stays at the top, which the fade would hide */}
+          <PanelBody fadeTop={chosen === undefined}>
+            {/* The entries the whole review lists, unfolding in place */}
+            {bySource ? <>
+              <Box sx={{ borderTop: 1, borderColor: "divider", ...openSx(chosen === AI_TAB) }}>
+                <PanelEntry open={chosen === AI_TAB} onClick={() => setChosen(chosen === AI_TAB ? undefined : AI_TAB)}
+                  icon={<AutoAwesomeOutlined sx={{ fontSize: "1rem", color: "assistant.main" }} />}>
+                  <Typography variant="body2" sx={{ color: "assistant.main", fontWeight: "fontWeightMedium" }}>
+                    AI pre-review ({openFindingsOf(risks)})
+                  </Typography>
+                </PanelEntry>
+                {chosen === AI_TAB && (
+                  <Box sx={{ px: 1.5, pb: 1.5 }}><AiPreReview {...props} fitRows onShow={show} /></Box>
+                )}
+              </Box>
+              {library && (
+                <Box sx={{ borderTop: 1, borderColor: "divider", ...openSx(chosen === LIBRARY) }}>
+                  <PanelEntry open={chosen === LIBRARY}
+                    onClick={() => setChosen(chosen === LIBRARY ? undefined : LIBRARY)}
+                    icon={<LibraryBooksOutlined sx={{ fontSize: "1rem", color: "primary.main" }} />}>
+                    <LibraryName {...props} />
+                  </PanelEntry>
+                  {chosen === LIBRARY && (
+                    <Box sx={{ px: 1.5, pb: 1.5 }}><IssueLibrary {...props} fitRows onOpenNote={openNote} /></Box>
+                  )}
+                </Box>
               )}
-            </Box>
-          )}
+              <Box sx={{ borderTop: 1, borderColor: "divider", ...openSx(chosen === ALL_ISSUES) }}>
+                <PanelEntry open={chosen === ALL_ISSUES}
+                  onClick={() => setChosen(chosen === ALL_ISSUES ? undefined : ALL_ISSUES)}
+                  icon={<RateReviewOutlined sx={{ fontSize: "1rem", color: "issue.main" }} />}>
+                  <Typography variant="body2" sx={{ color: "issue.main", fontWeight: "fontWeightMedium" }}>
+                    Your issues ({props.issueCount})
+                  </Typography>
+                </PanelEntry>
+                {chosen === ALL_ISSUES && (
+                  <Box sx={{ px: 1.5, pb: 1.5 }}><AllIssues {...props} fitRows onShow={show} /></Box>
+                )}
+              </Box>
+            </> : <>
+              <RisksLabel risks={risks} group={props.group} lettered={Boolean(letter)} dense />
+              {risks.map(risk => (
+                <Box key={risk.topic.path}
+                  sx={{ borderTop: 1, borderColor: "divider", ...openSx(chosen === risk.topic.path) }}>
+                  <RiskHeading
+                    risk={risk} doing={doing} open={chosen === risk.topic.path}
+                    onClick={() => setChosen(chosen === risk.topic.path ? undefined : risk.topic.path)}
+                  />
+                  {chosen === risk.topic.path && (
+                  // Under the risk's name: past its caret and its icon's slot, as PanelEntry lays them out
+                    <Box sx={{ pl: 6.5, pr: 1.5, pb: 1.25 }}>
+                      <RiskDetail risk={risk} dense about={props.about} doing={doing} onShow={show} />
+                    </Box>
+                  )}
+                </Box>
+              ))}
+              <Box sx={{ borderTop: 1, borderColor: "divider", ...openSx(chosen === UNFILED) }}>
+                <PanelEntry open={chosen === UNFILED}
+                  onClick={() => setChosen(chosen === UNFILED ? undefined : UNFILED)}>
+                  <OtherName count={props.unfiled.length} counted={chosen !== UNFILED} />
+                </PanelEntry>
+                {chosen === UNFILED && (
+                  <Box sx={{ px: 1.5, pb: 1.5 }}><OtherIssues {...props} fitRows onShow={show} /></Box>
+                )}
+              </Box>
+            </>}
+            <Others others={props.others} doing={doing} />
+          </PanelBody>
+          {/* What the review comes to, kept in sight under the list whichever way it is listed; open, its summary
+              scrolls on its own rather than pushing the list away */}
           {letter && (
-            <Box sx={{ borderTop: 1, borderColor: "divider", ...openSx(chosen === LETTER) }}>
+            <Box sx={theme => ({ flexShrink: 0, maxHeight: "50%", overflowY: "auto", zIndex: 1, ...pinnedLetterSx(theme),
+              ...openSx(chosen === LETTER) })}>
               <PanelEntry open={chosen === LETTER} onClick={() => setChosen(chosen === LETTER ? undefined : LETTER)}
                 icon={<ForwardToInboxOutlined sx={{ fontSize: "1rem", color: "primary.main" }} />}>
                 <LetterName letter={letter} />
@@ -339,34 +384,7 @@ export default function ReviewPanel(props: ReviewProps & {
               {chosen === LETTER && <LetterSummary letter={letter} onOpen={openLetter} />}
             </Box>
           )}
-          <RisksLabel risks={risks} group={props.group} lettered={Boolean(letter)} dense />
-          {risks.map(risk => (
-            <Box key={risk.topic.path}
-              sx={{ borderTop: 1, borderColor: "divider", ...openSx(chosen === risk.topic.path) }}>
-              <RiskHeading
-                risk={risk} doing={doing} open={chosen === risk.topic.path}
-                onClick={() => setChosen(chosen === risk.topic.path ? undefined : risk.topic.path)}
-              />
-              {chosen === risk.topic.path && (
-              // Under the risk's name: past its caret and its icon's slot, as PanelEntry lays them out
-                <Box sx={{ pl: 6.5, pr: 1.5, pb: 1.25 }}>
-                  <RiskDetail risk={risk} dense about={props.about} doing={doing} onShow={show} />
-                </Box>
-              )}
-            </Box>
-          ))}
-          <Box sx={{ borderTop: 1, borderColor: "divider", ...openSx(chosen === UNFILED) }}>
-            <PanelEntry open={chosen === UNFILED}
-              onClick={() => setChosen(chosen === UNFILED ? undefined : UNFILED)}>
-              <OtherName count={props.unfiled.length} counted={chosen !== UNFILED} />
-            </PanelEntry>
-            {chosen === UNFILED && (
-              <Box sx={{ px: 1.5, pb: 1.5 }}><OtherIssues {...props} fitRows onShow={show} /></Box>
-            )}
-          </Box>
-          <Others others={props.others} doing={doing} />
-        </PanelBody>
-      )}
+        </>}
       <Decision decision={doing.decision} wide={wide} />
     </Box>
   );
@@ -621,8 +639,11 @@ function WideReview(props: ReviewProps & {
   onFull: (full: boolean) => void;
   onCheckLetter?: () => void;
   onOpenNote: (id: string) => void;
+  grouping: Grouping;
+  onGrouping: (grouping: Grouping) => void;
 }) {
   const { risks, doing, row, onShow, letter } = props;
+  const bySource = props.grouping === "source";
   // PRETOTYPE: laid out side by side, the contents can be folded away, to give its page the room, as for the letter
   // beside a document
   const folded = row && props.listFolded;
@@ -632,9 +653,10 @@ function WideReview(props: ReviewProps & {
   // Whether the AI pre-review found anything: it may have failed, or the submission left it nothing to say
   const aiFound = risks.some(one => Boolean(one.assessment) || one.aiOpen.length > 0 || one.mismatches.length > 0
     || one.aiSettled.length > 0);
-  // Until the reviewer has chosen a page: what the AI found while they have raised nothing yet, to triage first; their
-  // issues once they have, or when the AI found nothing
-  const chosen = props.chosen ?? (aiFound && props.issueCount === 0 ? AI_TAB : ALL_ISSUES);
+  // Until the reviewer has chosen a page: by source, what the AI found while they have raised nothing yet, to triage
+  // first, their issues once they have, or when the AI found nothing; by risk, the first risk
+  const chosen = props.chosen ?? (!bySource ? risks[0]?.topic.path ?? UNFILED
+    : aiFound && props.issueCount === 0 ? AI_TAB : ALL_ISSUES);
   const setChosen = props.onChosen;
   const openFindings = openFindingsOf(risks);
   const risk = risks.find(one => one.topic.path === chosen);
@@ -656,12 +678,7 @@ function WideReview(props: ReviewProps & {
   }, [ chosenElement, sideElement ]);
   const chosenRef = (page: string) => (chosen === page ? setChosenElement : undefined);
   // What the pinned copy says: the entry's mark and name, without what it counts
-  const chosenName = chosen === LETTER && letter ? (
-    <>
-      <ForwardToInboxOutlined sx={{ fontSize: "1rem", color: "primary.main" }} />
-      <LetterName letter={letter} />
-    </>
-  ) : chosen === AI_TAB ? (
+  const chosenName = chosen === AI_TAB ? (
     <>
       <AutoAwesomeOutlined sx={{ fontSize: "1rem", color: "assistant.main" }} />
       <Typography variant="body2" sx={{ color: "assistant.main", fontWeight: "fontWeightMedium" }}>
@@ -691,7 +708,7 @@ function WideReview(props: ReviewProps & {
       </Typography>
     </>
   );
-  const pinnedEntry = pinned && (
+  const pinnedEntry = pinned && chosen !== LETTER && (
     <ButtonBase
       aria-label="Scroll the list to the entry shown" onClick={() => chosenElement?.scrollIntoView({ block: "nearest",
         behavior: "smooth" })}
@@ -732,56 +749,61 @@ function WideReview(props: ReviewProps & {
             <FoldButton side="left" label="Fold the review contents away" place={{ right: -FOLD_SIZE / 2 }}
               onClick={() => setListFolded(true)} />
           )}
+          <GroupingSwitch grouping={props.grouping} onGrouping={props.onGrouping} />
           {pinned === "above" && pinnedEntry}
           {/* No scrollbar between the list and the page beside it, as in the contents panel: the fade says there is more */}
           <Box ref={setSideElement} sx={{ flex: 1, minHeight: 0, overflowY: "auto", scrollbarWidth: "none",
             maskImage: fadeEdges(sideEdges) }}>
-            <ButtonBase ref={chosenRef(AI_TAB)} onClick={() => setChosen(AI_TAB)}
-              sx={{ ...entrySx(AI_TAB), borderTop: "none" }}>
-              <AutoAwesomeOutlined sx={{ fontSize: "1rem", color: "assistant.main" }} />
-              <Typography variant="body2" sx={{ color: "assistant.main", fontWeight: "fontWeightMedium" }}>
-                AI pre-review ({openFindings})
-              </Typography>
-            </ButtonBase>
-            <ButtonBase ref={chosenRef(ALL_ISSUES)} onClick={() => setChosen(ALL_ISSUES)} sx={entrySx(ALL_ISSUES)}>
-              <RateReviewOutlined sx={{ fontSize: "1rem", color: "issue.main" }} />
-              <Typography variant="body2" sx={{ color: "issue.main", fontWeight: "fontWeightMedium" }}>
-                Your issues ({props.issueCount})
-              </Typography>
-            </ButtonBase>
-            {hasLibrary(risks) && (
-              <ButtonBase ref={chosenRef(LIBRARY)} onClick={() => setChosen(LIBRARY)} sx={entrySx(LIBRARY)}>
-                <LibraryBooksOutlined sx={{ fontSize: "1rem", color: "primary.main" }} />
-                <LibraryName {...props} />
+            {bySource ? <>
+              <ButtonBase ref={chosenRef(AI_TAB)} onClick={() => setChosen(AI_TAB)} sx={entrySx(AI_TAB)}>
+                <AutoAwesomeOutlined sx={{ fontSize: "1rem", color: "assistant.main" }} />
+                <Typography variant="body2" sx={{ color: "assistant.main", fontWeight: "fontWeightMedium" }}>
+                  AI pre-review ({openFindings})
+                </Typography>
               </ButtonBase>
-            )}
-            {letter && (
-              <ButtonBase ref={chosenRef(LETTER)} onClick={() => setChosen(LETTER)} sx={entrySx(LETTER)}>
-                <ForwardToInboxOutlined sx={{ fontSize: "1rem", color: "primary.main" }} />
-                <LetterName letter={letter} />
-              </ButtonBase>
-            )}
-            <RisksLabel risks={risks} group={props.group} lettered={Boolean(letter)} />
-            {risks.map(one => (
-              <Box key={one.topic.path} ref={chosenRef(one.topic.path)} sx={{ borderTop: 1, borderColor: "divider",
-                bgcolor: chosen === one.topic.path ? "background.paper" : undefined }}>
-                {/* Lined up with the entries over them, a tick where they have an icon, once the risk is considered */}
-                <ButtonBase onClick={() => setChosen(one.topic.path)} sx={{ ...entrySx(one.topic.path), borderTop: "none",
-                  alignItems: "flex-start", bgcolor: undefined }}>
-                  <Box sx={{ width: "1rem", flexShrink: 0, color: "text.secondary", mt: 0.25 }}>
-                    {one.considered && <CheckOutlined titleAccess="Considered" sx={{ fontSize: "1rem", display: "block" }} />}
-                  </Box>
-                  <RiskName risk={one} />
+              {hasLibrary(risks) && (
+                <ButtonBase ref={chosenRef(LIBRARY)} onClick={() => setChosen(LIBRARY)} sx={entrySx(LIBRARY)}>
+                  <LibraryBooksOutlined sx={{ fontSize: "1rem", color: "primary.main" }} />
+                  <LibraryName {...props} />
                 </ButtonBase>
-              </Box>
-            ))}
-            <ButtonBase ref={chosenRef(UNFILED)} onClick={() => setChosen(UNFILED)} sx={entrySx(UNFILED)}>
-              <Box sx={{ width: "1rem", flexShrink: 0 }} />
-              <OtherName count={props.unfiled.length} />
-            </ButtonBase>
+              )}
+              <ButtonBase ref={chosenRef(ALL_ISSUES)} onClick={() => setChosen(ALL_ISSUES)} sx={entrySx(ALL_ISSUES)}>
+                <RateReviewOutlined sx={{ fontSize: "1rem", color: "issue.main" }} />
+                <Typography variant="body2" sx={{ color: "issue.main", fontWeight: "fontWeightMedium" }}>
+                  Your issues ({props.issueCount})
+                </Typography>
+              </ButtonBase>
+            </> : <>
+              <RisksLabel risks={risks} group={props.group} lettered={Boolean(letter)} />
+              {risks.map(one => (
+                <Box key={one.topic.path} ref={chosenRef(one.topic.path)} sx={{ borderTop: 1, borderColor: "divider",
+                  bgcolor: chosen === one.topic.path ? "background.paper" : undefined }}>
+                  {/* Lined up with the entries over them, a tick where they have an icon, once the risk is considered */}
+                  <ButtonBase onClick={() => setChosen(one.topic.path)} sx={{ ...entrySx(one.topic.path),
+                    borderTop: "none", alignItems: "flex-start", bgcolor: undefined }}>
+                    <Box sx={{ width: "1rem", flexShrink: 0, color: "text.secondary", mt: 0.25 }}>
+                      {one.considered && <CheckOutlined titleAccess="Considered" sx={{ fontSize: "1rem", display: "block" }} />}
+                    </Box>
+                    <RiskName risk={one} />
+                  </ButtonBase>
+                </Box>
+              ))}
+              <ButtonBase ref={chosenRef(UNFILED)} onClick={() => setChosen(UNFILED)} sx={entrySx(UNFILED)}>
+                <Box sx={{ width: "1rem", flexShrink: 0 }} />
+                <OtherName count={props.unfiled.length} />
+              </ButtonBase>
+            </>}
             <Others others={props.others} doing={doing} />
           </Box>
           {pinned === "below" && pinnedEntry}
+          {/* Kept in sight under the list, whichever way it is listed */}
+          {letter && (
+            <ButtonBase onClick={() => setChosen(LETTER)}
+              sx={theme => ({ ...entrySx(LETTER), flexShrink: 0, zIndex: 1, ...pinnedLetterSx(theme) })}>
+              <ForwardToInboxOutlined sx={{ fontSize: "1rem", color: "primary.main" }} />
+              <LetterName letter={letter} />
+            </ButtonBase>
+          )}
         </Stack>
       )}
       <Box sx={{ flex: 1, minWidth: 0, overflowY: "auto", px: { xs: 2, md: 3 }, py: 2.5, containerType: "inline-size",
@@ -845,6 +867,32 @@ const isEntry = (value: unknown): value is string | null => typeof value === "st
 const ALL_ISSUES = "all";
 const AI_TAB = "ai";
 const LIBRARY = "library";
+
+// The letter kept under the list, apart from it as what the list scrolls under
+const pinnedLetterSx = (theme: Theme) => ({ borderTop: 1, borderColor: "divider",
+  boxShadow: `0 -4px 10px -2px ${theme.alpha(theme.palette.text.primary, 0.24)}` });
+
+// PRETOTYPE: what the review lists its entries by: who raised what, the AI, the issue library and the reviewer, or the
+// risks, each with what each of them raised under it
+type Grouping = "source" | "risk";
+const isGrouping = (value: unknown): value is Grouping => value === "source" || value === "risk";
+
+function GroupingSwitch({ grouping, onGrouping }: { grouping: Grouping; onGrouping: (grouping: Grouping) => void }) {
+  return (
+    <ToggleButtonGroup
+      exclusive fullWidth size="small" value={grouping} aria-label="List the review"
+      onChange={(_event, value: Grouping | null) => value && onGrouping(value)}
+      sx={{ px: 1.5, py: 1, flexShrink: 0, "& .MuiToggleButton-root": { py: 0.25, textTransform: "none" } }}
+    >
+      <Tooltip describeChild disableInteractive title="The AI pre-review, the issue library and your issues">
+        <ToggleButton value="source">By source</ToggleButton>
+      </Tooltip>
+      <Tooltip describeChild disableInteractive title="Your risks to consider, with what each source raised under them">
+        <ToggleButton value="risk">By risk</ToggleButton>
+      </Tooltip>
+    </ToggleButtonGroup>
+  );
+}
 
 // PRETOTYPE: whether the reviewer's risks have standard questions, as only the REB's do so far
 const hasLibrary = (risks: RiskReview[]) => risks.some(one => (one.topic.standards?.length ?? 0) > 0);
@@ -1159,8 +1207,8 @@ function RiskDetail({ risk, dense = false, about, doing, onShow }: {
     return (
       <Stack spacing={1.25}>
         {guidance}
-        {standards}
         {ai}
+        {standards}
         {yours}
       </Stack>
     );
@@ -1196,15 +1244,19 @@ function StandardQuestions({ risk, dense, doing }: { risk: RiskReview; dense: bo
   }
   return (
     <Box>
+      {/* Named as the whole review's entry for it, folded, as it is what might be raised rather than what was */}
       <ButtonBase onClick={() => setOpen(!open)} aria-expanded={open}
-        sx={{ gap: 0.5, typography: dense ? "body2" : "subtitle2", color: "text.primary", borderRadius: 1 }}>
+        sx={{ gap: 0.75, color: "primary.main", borderRadius: 1 }}>
+        <LibraryBooksOutlined sx={{ fontSize: "1.125rem" }} />
+        <Typography variant="subtitle2" component="h4" sx={{ fontWeight: "fontWeightBold" }}>
+          Issue library ({left.length})
+        </Typography>
         {open ? <ExpandLessOutlined fontSize="small" /> : <ExpandMoreOutlined fontSize="small" />}
-        Commonly raised ({left.length})
       </ButtonBase>
       {open && (
         <Stack sx={{ mt: 0.5 }}>
           <Typography variant={dense ? "caption" : "body2"} sx={{ color: "text.secondary", pb: 1 }}>
-            From the issue library: the board&apos;s standard wording for what reviewers often raise under this risk.
+            The board&apos;s standard wording for what reviewers often raise under this risk, not yet raised here.
             Raise one if it applies to this study.
           </Typography>
           {left.map(entry => (
