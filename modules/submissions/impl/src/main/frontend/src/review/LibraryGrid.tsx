@@ -25,6 +25,7 @@ import AddOutlined from "@mui/icons-material/AddOutlined";
 import { Box, DialogContent, Link, Stack, Typography } from "@mui/material";
 import { DataGridPro, type GridSortModel } from "@mui/x-data-grid-pro";
 
+import "@iap/frontend-commons/muiLicense";
 import ResponsiveDialog from "@iap/frontend-commons/components/ResponsiveDialog";
 import EntityGridToolbar from "@iap/frontend-commons/entityGrid/EntityGridToolbar";
 import useColumnVisibility from "@iap/frontend-commons/entityGrid/useColumnVisibility";

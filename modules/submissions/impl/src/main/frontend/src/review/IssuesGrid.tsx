@@ -30,6 +30,7 @@ import {
   gridColumnPositionsSelector, gridVisibleColumnDefinitionsSelector, useGridApiContext, useGridSelector,
 } from "@mui/x-data-grid-pro";
 
+import "@iap/frontend-commons/muiLicense";
 import EntityGridToolbar from "@iap/frontend-commons/entityGrid/EntityGridToolbar";
 import EntityListItem from "@iap/frontend-commons/entityGrid/EntityListItem";
 import type { EntityGridColumn } from "@iap/frontend-commons/entityGrid/registry";
