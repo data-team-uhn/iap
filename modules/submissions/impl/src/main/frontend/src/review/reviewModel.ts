@@ -41,6 +41,13 @@ function daysText(days: number): string {
   return days === 1 ? "1 day" : `${days} days`;
 }
 
+// PRETOTYPE: one reviewer group's review clock on a submission, as its workflow keeps it, by the approval's name
+export function clockOf(submission: Record<string, unknown>, approval: string | undefined)
+  : { due: unknown; pausedAt: unknown } {
+  return approval ? { due: submission[`${approval}ReviewDue`], pausedAt: submission[`${approval}ReviewPausedAt`] }
+    : { due: undefined, pausedAt: undefined };
+}
+
 // How long the reviewers have left: counted to the deadline, or frozen where the clock was paused while the
 // study is back with its team. A day not yet over still counts as left.
 export function getCountdown(due: unknown, pausedAt: unknown, now: Date = new Date()): Countdown | undefined {

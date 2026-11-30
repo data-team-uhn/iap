@@ -30,7 +30,7 @@ import {
 } from "@iap/submissions/progressModel";
 
 const day = (iso: string) => iso.slice(5, 10);
-const options = { day, long: (iso: string) => iso.slice(0, 10), now: new Date("2026-11-29T12:00:00Z") };
+const options = { day, long: (iso: string) => iso.slice(0, 10) };
 
 const reb: ProgressApproval = { name: "reb", path: "/S/v1/reb", label: "Research ethics", consulting: false,
   lettered: true };
@@ -40,7 +40,7 @@ const digital: ProgressApproval = { name: "digital", path: "/S/v1/digital", labe
   consulting: false, lettered: false };
 
 const study = (more: Partial<ProgressStudy> = {}): ProgressStudy =>
-  ({ approvedAt: {}, approvedUntil: {}, reviewDue: "2026-12-01T12:00:00Z", ...more });
+  ({ approvedAt: {}, approvedUntil: {}, clocks: {}, ...more });
 
 const review = (requirement: string, more: Partial<ProgressReview> = {}): ProgressReview =>
   ({ requirement, tags: [ "in-progress" ], openedAt: "2026-11-17T10:00:00Z", letters: [], issues: [], ...more });
@@ -137,16 +137,13 @@ describe("progressOf", () => {
     expect(done).toBe(1);
   });
 
-  it("tells the team when the reviews are due, nothing while the clock waits for them, and nothing once all are done", () => {
-    const running = progressOf([ reb ], [], study(), options);
-    const paused = progressOf([ reb ], [], study({ reviewPausedAt: "2026-11-25T12:00:00Z" }), options);
-    const overdue = progressOf([ reb ], [], study({ reviewDue: "2026-11-27T12:00:00Z" }), options);
-    const finished = progressOf([ reb ], [], study({ approvedAt: { reb: "2026-11-21T10:00:00Z" } }), options);
+  it("counts each group's own clock down while it runs, not while it is paused, nor once the group decided", () => {
+    const clocks = { reb: { due: "2026-12-01T12:00:00Z" }, digital: { due: "2026-12-03T12:00:00Z",
+      pausedAt: "2026-11-25T12:00:00Z" }, rqi: { due: "2026-12-02T12:00:00Z" } };
+    const { rows } = progressOf([ reb, digital, rqi ], [ review(rqi.path, { tags: [ "approved" ] }) ],
+      study({ clocks }), options);
 
-    expect(running.clock).toBe("The reviews are due 12-01, in 2 days.");
-    expect(paused.clock).toBeUndefined();
-    expect(overdue.clock).toBe("The reviews are 2 days overdue.");
-    expect(finished.clock).toBeUndefined();
+    expect(rows.map(row => row.clock?.due)).toEqual([ "2026-12-01T12:00:00Z", undefined, undefined ]);
   });
 });
 
@@ -163,7 +160,7 @@ describe("reviewsOf and studyOf", () => {
     const submission = {
       "jcr:primaryType": "sub:Submission",
       rebApprovedAt: "2026-11-21T10:00:00Z",
-      reviewDue: "2026-12-01T12:00:00Z",
+      rebReviewDue: "2026-12-01T12:00:00Z",
       "review-reb": {
         "sling:resourceType": "sub/Review",
         requirement: { "@path": "/S/v1/reb" },
@@ -179,8 +176,9 @@ describe("reviewsOf and studyOf", () => {
     expect(reviewsOf(submission)).toEqual([ { requirement: "/S/v1/reb", tags: [ "approved" ],
       openedAt: "2026-11-17T10:00:00Z", letters: [ { outcome: "approved", at: "2026-11-21T10:00:00Z", text: "Approved." } ],
       issues: [ { id: "", text: "", at: "2026-11-18T10:00:00Z", nature: "question", severity: "major", subjects: [] } ] } ]);
-    expect(studyOf(submission, [ reb, rqi ])).toEqual({ resubmittedAt: undefined, reviewDue: "2026-12-01T12:00:00Z",
-      reviewPausedAt: undefined, approvedAt: { reb: "2026-11-21T10:00:00Z" }, approvedUntil: {}, answeredAt: {},
+    expect(studyOf(submission, [ reb, rqi ])).toEqual({ resubmittedAt: undefined,
+      clocks: { reb: { due: "2026-12-01T12:00:00Z", pausedAt: undefined }, rqi: { due: undefined, pausedAt: undefined } },
+      approvedAt: { reb: "2026-11-21T10:00:00Z" }, approvedUntil: {}, answeredAt: {},
       answering: {} });
   });
 });

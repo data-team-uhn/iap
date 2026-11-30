@@ -99,6 +99,7 @@ import { answersIn, changedAnswers, comparisonFor, groupShortName, isMine, kindI
   withAnswerChanges, withNatures,
   withDone, withSent, keptVersions, asOfVersion,
   type NoteKind, type ReviewData, type ReviewedDocument, type ReviewGroup, type ReviewNote, type Topic } from "./reviewData";
+import { clockOf } from "./reviewModel";
 import ReviewPanel, { type Mismatch, type OthersRaised, type ReviewDoing, type RiskReview } from "./ReviewPanel";
 import RowSplit from "./RowSplit";
 import { SearchContext } from "./SearchHighlight";
@@ -911,6 +912,9 @@ export default function ReviewScreen({ path }: { path: string }) {
   // PRETOTYPE: the clock is the whole submission's, so once the reader's group has approved or turned it down, the time
   // left is no longer theirs to count, the approval chip saying why
   const decidedForGood = data?.decided?.outcome === "approved" || data?.decided?.outcome === "rejected";
+  // PRETOTYPE: the reader's group's approval, whose own clock the review counts down
+  const myApproval = loaded?.approvals.find(one => myGroups.includes(text(one.approverGroup)))?.["@name"] as
+    string | undefined;
   usePublishedPageContext(header && {
     title: text(header.title),
     short: text(header.identifier),
@@ -921,7 +925,7 @@ export default function ReviewScreen({ path }: { path: string }) {
     badges: <><TagChip tags={header.tags} category="lifecycle" /><TagChip tags={header.tags} category="priority" />
       <TagChip tags={header.tags} category="approval" /></>,
     end: decidedForGood ? undefined
-      : <Countdown due={header.reviewDue} pausedAt={header.reviewPausedAt} variant="caption" />,
+      : <Countdown {...clockOf(header, myApproval)} variant="caption" />,
     tools: search(true),
     workspace: true,
   });
@@ -1589,7 +1593,7 @@ export default function ReviewScreen({ path }: { path: string }) {
       <Box sx={theme => ({ display: { sm: "none" },
         [`@media (max-height: ${theme.iapShell?.frameTop?.collapseHeight ?? 500}px)`]: { display: "block" } })}>
         <Typography variant="h6" aria-hidden sx={{ lineHeight: 1.3 }}>{text(submission.title)}</Typography>
-        {!decidedForGood && <Countdown due={submission.reviewDue} pausedAt={submission.reviewPausedAt} />}
+        {!decidedForGood && <Countdown {...clockOf(submission, myApproval)} />}
       </Box>
       <Stack direction={{ xs: "column", sm: "row" }} sx={{ gap: 1, alignItems: { sm: "center" }, display: { md: "none" } }}>
         <Box>{search(false)}</Box>

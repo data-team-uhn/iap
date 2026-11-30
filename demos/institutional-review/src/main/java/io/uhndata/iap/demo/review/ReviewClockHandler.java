@@ -39,11 +39,12 @@ import io.uhndata.iap.workflows.spi.ServiceTaskHandler;
 import io.uhndata.iap.workflows.spi.WorkflowTaskContext;
 
 /**
- * PRETOTYPE. Keeps a submission's review deadline, as {@code reviewDue} on the submission, so the review queue can
- * sort and count down on one property. The activity's {@code action} says what happened: {@code start} sets the
- * deadline {@code duration} from now, or {@code fastTrackDuration} when the submission carries the
- * {@code fast-track} tag; {@code pause} stops the clock while the submission is back with its submitter, recording
- * {@code reviewPausedAt}; {@code resume} moves the deadline on by however long it was paused.
+ * PRETOTYPE. Keeps one reviewer group's review deadline on a submission, as {@code <requirement>ReviewDue}, so the
+ * group's review queue can sort and count down on one property. The activity names the approval requirement in its
+ * {@code requirement} property, and its {@code action} says what happened: {@code start} sets the deadline
+ * {@code duration} from now, or {@code fastTrackDuration} when the submission carries the {@code fast-track} tag;
+ * {@code pause} stops the clock while the submission is back with its submitter for the group, recording
+ * {@code <requirement>ReviewPausedAt}; {@code resume} moves the deadline on by however long it was paused.
  *
  * @version $Id$
  * @since 0.1.0
@@ -51,11 +52,11 @@ import io.uhndata.iap.workflows.spi.WorkflowTaskContext;
 @Component(service = ServiceTaskHandler.class)
 public class ReviewClockHandler implements ServiceTaskHandler
 {
-    /** The property holding the deadline. */
-    public static final String DUE_PROPERTY = "reviewDue";
+    /** After the requirement's name, the property holding the deadline. */
+    public static final String DUE_PROPERTY = "ReviewDue";
 
-    /** The property holding when the clock was paused, while it is. */
-    public static final String PAUSED_PROPERTY = "reviewPausedAt";
+    /** After the requirement's name, the property holding when the clock was paused, while it is. */
+    public static final String PAUSED_PROPERTY = "ReviewPausedAt";
 
     private static final String FAST_TRACK_TAG = "fast-track";
 
@@ -72,23 +73,30 @@ public class ReviewClockHandler implements ServiceTaskHandler
         final ModifiableValueMap properties = Objects.requireNonNull(host.adaptTo(ModifiableValueMap.class),
             "A submission's properties can be written by the engine");
         final String action = String.valueOf(context.getActivity().get("action"));
+        final Object requirement = context.getActivity().get("requirement");
+        if (!(requirement instanceof final String named) || named.isBlank()) {
+            throw new WorkflowDefinitionException("The activity " + context.getActivity().getPath()
+                + " does not say whose review clock it keeps");
+        }
+        final String due = named + DUE_PROPERTY;
+        final String pausedAt = named + PAUSED_PROPERTY;
         final ZonedDateTime now = ZonedDateTime.now();
         switch (action) {
             case "start" -> {
                 final Taggable tags = Objects.requireNonNull(host.adaptTo(Taggable.class), "Anything is taggable");
                 final String setting = tags.hasTag(FAST_TRACK_TAG) ? "fastTrackDuration" : "duration";
-                properties.put(DUE_PROPERTY, calendar(add(now, durationOf(context, setting))));
-                properties.remove(PAUSED_PROPERTY);
+                properties.put(due, calendar(add(now, durationOf(context, setting))));
+                properties.remove(pausedAt);
             }
-            case "pause" -> properties.put(PAUSED_PROPERTY, calendar(now));
+            case "pause" -> properties.put(pausedAt, calendar(now));
             case "resume" -> {
-                final Calendar paused = properties.get(PAUSED_PROPERTY, Calendar.class);
-                final Calendar due = properties.get(DUE_PROPERTY, Calendar.class);
-                if (paused != null && due != null) {
+                final Calendar paused = properties.get(pausedAt, Calendar.class);
+                final Calendar deadline = properties.get(due, Calendar.class);
+                if (paused != null && deadline != null) {
                     final Duration away = Duration.between(paused.toInstant(), now.toInstant());
-                    properties.put(DUE_PROPERTY, calendar(zoned(due.toInstant()).plus(away)));
+                    properties.put(due, calendar(zoned(deadline.toInstant()).plus(away)));
                 }
-                properties.remove(PAUSED_PROPERTY);
+                properties.remove(pausedAt);
             }
             case null, default -> throw new WorkflowDefinitionException("The activity "
                 + context.getActivity().getPath() + " names no reviewClock action it knows: " + action);

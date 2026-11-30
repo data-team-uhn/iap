@@ -29,7 +29,7 @@ import { useAuthenticatedFetch } from "@iap/frontend-commons/reLogin";
 
 import DiscussionCell from "./review/DiscussionCell";
 import NotesCell from "./review/NotesCell";
-import { REVIEW_QUEUE_TYPE } from "./review/reviewQueueGrid";
+import { reviewQueueType } from "./review/reviewQueueGrid";
 import { useCurrentUser, useMyGroups } from "./review/useCurrentUser";
 
 const OPEN_TASK = [
@@ -141,13 +141,15 @@ function MyReviewQueueWidget() {
     },
   ] : [], [ me ]);
 
-  if (!mine) {
+  // PRETOTYPE: listed by the clock of the reader's group, the first whose approval it decides
+  const queueType = useMemo(() => approvals?.[0] && reviewQueueType(approvals[0]), [ approvals ]);
+  if (!mine || !queueType) {
     return null;
   }
   return (
     <Stack spacing={2}>
       <EntityDataGrid
-        entityType={REVIEW_QUEUE_TYPE}
+        entityType={queueType}
         childFilter={mine}
         extraColumns={extraColumns}
         pageSize={25}
@@ -169,7 +171,7 @@ function MyReviewQueueWidget() {
           </Typography>
           {waitingOpen && (
             <EntityDataGrid
-              entityType={REVIEW_QUEUE_TYPE}
+              entityType={queueType}
               childFilter={sentBack}
               extraColumns={extraColumns}
               pageSize={10}
