@@ -24,6 +24,7 @@ import {
   type GridRenderCellParams, type GridSortModel,
 } from "@mui/x-data-grid-pro";
 
+import "@iap/frontend-commons/muiLicense";
 import EntityGridToolbar from "@iap/frontend-commons/entityGrid/EntityGridToolbar";
 import useColumnVisibility from "@iap/frontend-commons/entityGrid/useColumnVisibility";
 import { useNarrowerThan } from "@iap/frontend-commons/useNarrowerThan";
