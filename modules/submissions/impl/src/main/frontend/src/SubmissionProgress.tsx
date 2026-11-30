@@ -22,22 +22,28 @@ import CancelOutlined from "@mui/icons-material/CancelOutlined";
 import FactCheckOutlined from "@mui/icons-material/FactCheckOutlined";
 import RadioButtonUncheckedOutlined from "@mui/icons-material/RadioButtonUncheckedOutlined";
 import ReplyOutlined from "@mui/icons-material/ReplyOutlined";
+import SendOutlined from "@mui/icons-material/SendOutlined";
 import TaskAltOutlined from "@mui/icons-material/TaskAltOutlined";
 import VisibilityOutlined from "@mui/icons-material/VisibilityOutlined";
-import { Box, Chip, LinearProgress, Link, Stack, Typography, useTheme } from "@mui/material";
+import { Box, Button, Chip, LinearProgress, Link, Stack, TextField, Tooltip, Typography, useTheme } from "@mui/material";
 
 import { chipStyle } from "@iap/frontend-commons/chipStyle";
 import { type SerializedNode, childrenOfType } from "@iap/frontend-commons/serializedNode";
 
 import {
+  isAnswered,
   progressOf,
   reviewsOf,
   STAGE_NAMES,
   studyOf,
+  TEAM_STATUS_COLOURS,
+  TEAM_STATUS_NAMES,
   type ProgressApproval,
+  type ProgressIssue,
   type ProgressRow,
   type Stage,
 } from "./progressModel";
+import { NATURE_NAMES } from "./review/reviewData";
 import { type ApprovalRequirement } from "./submissionForm";
 
 // Each stage as the tags look, in the colours and with the icons of the lifecycle and approval tags it stands for:
@@ -59,8 +65,142 @@ function StageChip({ stage }: { stage: Stage }) {
     sx={{ ...chipStyle(theme, color), justifySelf: "start", "& .MuiChip-icon": { color: "inherit" } }} />;
 }
 
-// One group's line: its name, its stage, what happened when, and the letter it sent, unfolded under the line
-function Row({ row }: { row: ProgressRow }) {
+
+// What the team can do with the points: answer one, or say what it waits on; and see the part it is about
+export interface Answering {
+  editable: boolean;
+  // Sending a group its answers, when the team has a task answering it
+  canSend: (approval: string) => boolean;
+  onSend: (approval: string) => Promise<void>;
+  onAnswer: (issue: ProgressIssue, fields: { text?: string; status?: string }) => Promise<void>;
+  about: (issue: ProgressIssue) => string | undefined;
+  onShow: (issue: ProgressIssue) => void;
+}
+
+// PRETOTYPE. One point a group sent the study back with: what kind it is, what it says, what it is about, leading
+// there; then the team's answer, kept on leaving the box, and what it waits on, if it waits
+function Point({ issue, number, answering }: { issue: ProgressIssue; number: number; answering: Answering }) {
+  const theme = useTheme();
+  const [ draft, setDraft ] = useState(issue.answer ?? "");
+  const [ kept, setKept ] = useState(issue.answer);
+  if (issue.answer !== kept) {
+    setKept(issue.answer);
+    setDraft(issue.answer ?? "");
+  }
+  const [ failed, setFailed ] = useState<string>();
+  const save = (fields: { text?: string; status?: string }) => answering.onAnswer(issue, fields)
+    .then(() => setFailed(undefined),
+      (error: unknown) => setFailed(error instanceof Error ? error.message : "Not saved"));
+  const waiting = issue.status === "sponsor-pending" || issue.status === "needs-pi" ? issue.status : undefined;
+  const keep = () => {
+    const text = draft.trim();
+    if (text !== (issue.answer ?? "")) {
+      void save({ text, ...waiting ? {} : { status: text ? "answered" : "" } });
+    }
+  };
+  const about = answering.about(issue);
+  const kind = [ issue.nature && NATURE_NAMES[issue.nature], issue.severity && issue.nature === "required-change"
+    ? issue.severity[0].toUpperCase() + issue.severity.slice(1) : undefined ].filter(Boolean).join(" · ");
+  return (
+    <Box component="li" sx={{ display: "flex", gap: 1, py: 1.25, borderTop: 1, borderColor: "divider" }}>
+      <Typography variant="body2" sx={{ fontWeight: "fontWeightBold", minWidth: 20 }}>{number}.</Typography>
+      <Stack spacing={0.75} sx={{ flex: 1, minWidth: 0 }}>
+        <Stack direction="row" sx={{ gap: 1, alignItems: "center", flexWrap: "wrap" }}>
+          {kind && <Typography variant="caption" sx={{ color: "text.secondary" }}>{kind}</Typography>}
+          {isAnswered(issue) && issue.status && (
+            <Chip size="small" label={TEAM_STATUS_NAMES[issue.status]}
+              sx={{ ...chipStyle(theme, TEAM_STATUS_COLOURS[issue.status]) }} />
+          )}
+        </Stack>
+        <Typography variant="body2" sx={{ whiteSpace: "pre-wrap" }}>{issue.text}</Typography>
+        {about && (
+          <Link component="button" variant="caption" sx={{ alignSelf: "flex-start", textAlign: "start" }}
+            onClick={() => answering.onShow(issue)}>
+            {`About “${about}”`}
+          </Link>
+        )}
+        {answering.editable ? (
+          <>
+            <TextField multiline minRows={2} fullWidth size="small" label="Your answer" value={draft}
+              onChange={event => setDraft(event.target.value)} onBlur={keep}
+              error={Boolean(failed)} helperText={failed} sx={{ bgcolor: "background.paper" }} />
+            <Stack direction="row" sx={{ gap: 1, flexWrap: "wrap", alignItems: "center" }}>
+              <Typography variant="caption" sx={{ color: "text.secondary" }}>Waiting on</Typography>
+              {([ "sponsor-pending", "needs-pi" ] as const).map(status => (
+                <Chip key={status} size="small" clickable label={TEAM_STATUS_NAMES[status]}
+                  variant={waiting === status ? "filled" : "outlined"}
+                  sx={waiting === status ? chipStyle(theme, TEAM_STATUS_COLOURS[status]) : undefined}
+                  aria-pressed={waiting === status}
+                  onClick={() => void save({ status: waiting !== status ? status : draft.trim() ? "answered" : "" })}
+                />
+              ))}
+            </Stack>
+          </>
+        ) : issue.answer && (
+          <Typography variant="body2" sx={{ whiteSpace: "pre-wrap", pl: 1.5, borderInlineStart: 2,
+            borderColor: "divider" }}>
+            {issue.answer}
+          </Typography>
+        )}
+      </Stack>
+    </Box>
+  );
+}
+
+// The points of a round, numbered, with how many are answered; while they wait on the team, the way to send the group
+// its answers, once the team has said something about each
+function Points({ row, issues, answering, open }: {
+  row: ProgressRow;
+  issues: ProgressIssue[];
+  answering: Answering;
+  open: boolean;
+}) {
+  const answered = issues.filter(isAnswered).length;
+  const [ shown, setShown ] = useState(open);
+  const [ sending, setSending ] = useState(false);
+  const [ failed, setFailed ] = useState<string>();
+  const sendable = answering.editable && answering.canSend(row.name);
+  const send = () => {
+    setSending(true);
+    answering.onSend(row.name)
+      .then(() => setFailed(undefined), (error: unknown) => setFailed(error instanceof Error ? error.message
+        : "Not sent"))
+      .finally(() => setSending(false));
+  };
+  const button = (
+    <Button variant="contained" size="small" startIcon={<SendOutlined />} onClick={send}
+      disabled={sending || answered < issues.length}>
+      {`Send your answers to ${row.label}`}
+    </Button>
+  );
+  return (
+    <Box sx={{ gridColumn: "1 / -1", alignSelf: "stretch" }}>
+      <Link component="button" variant="body2" aria-expanded={shown} onClick={() => setShown(!shown)}>
+        {shown ? "Hide the points" : `The points (${answered} of ${issues.length} answered)`}
+      </Link>
+      {shown && (
+        <Box component="ol" sx={{ listStyle: "none", m: 0, mt: 1, p: 0 }}>
+          {issues.map((issue, index) => (
+            <Point key={issue.id} issue={issue} number={index + 1} answering={answering} />
+          ))}
+        </Box>
+      )}
+      {sendable && (
+        <Stack spacing={0.5} sx={{ alignItems: "flex-start", pt: 1.25, borderTop: shown ? 1 : 0,
+          borderColor: "divider" }}>
+          {answered < issues.length
+            ? <Tooltip title="Answer each point first" disableInteractive><span>{button}</span></Tooltip>
+            : button}
+          {failed && <Typography variant="caption" sx={{ color: "error.main" }}>{failed}</Typography>}
+        </Stack>
+      )}
+    </Box>
+  );
+}
+
+// One group's line: its name, its stage, what happened when, and the letter it sent, unfolded under the line; while
+// it waits on the team, or on the team's answers, the points it sent back
+function Row({ row, answering }: { row: ProgressRow; answering?: Answering }) {
   const [ open, setOpen ] = useState(false);
   return (
     <>
@@ -80,17 +220,24 @@ function Row({ row }: { row: ProgressRow }) {
           {row.letter.text}
         </Typography>
       )}
+      {answering && row.issues && row.issues.length > 0 && (
+        <Points row={row} issues={row.issues}
+          answering={{ ...answering, editable: answering.editable && row.stage === "back" }}
+          open={row.stage === "back"} />
+      )}
     </>
   );
 }
 
 // PRETOTYPE. Where a sent study stands with each group whose approval it needs: a bar of the groups done, the
 // review clock, and a line per group.
-export default function SubmissionProgress({ submission, approvals, compact = false }: {
+export default function SubmissionProgress({ submission, approvals, compact = false, answering }: {
   submission: SerializedNode;
   approvals: ApprovalRequirement[];
   // Stacked line by line, as on a phone, where it has a narrow column of its own beside the page
   compact?: boolean;
+  // PRETOTYPE: answering the points the groups sent the study back with
+  answering?: Answering;
 }) {
   const schemaVersion = submission.schemaVersion as SerializedNode | undefined;
   const settings = new Map((schemaVersion ? childrenOfType(schemaVersion, "sch/ApprovalRequirement") : [])
@@ -125,7 +272,7 @@ export default function SubmissionProgress({ submission, approvals, compact = fa
           <Fragment key={row.name}>
             {index > 0 && <Box sx={{ display: compact ? "block" : { sm: "none" }, alignSelf: "stretch", borderTop: 1,
               borderColor: "divider", my: 1 }} />}
-            <Row row={row} />
+            <Row row={row} answering={answering} />
           </Fragment>
         ))}
       </Box>

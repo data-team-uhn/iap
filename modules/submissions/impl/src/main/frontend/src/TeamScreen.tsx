@@ -34,11 +34,13 @@ import { type SerializedNode, childrenOfType, isNode } from "@iap/frontend-commo
 import { useNode } from "@iap/frontend-commons/useNode";
 import { useStoredSetting } from "@iap/frontend-commons/useStoredSetting";
 import type { Enqueue } from "@iap/frontend-commons/useWorkQueue";
+import { sendEvent } from "@iap/frontend-commons/workflowEvents";
 import TagChip from "@iap/tags/TagChip";
 
 import { AiNoteCard, AiNoteDetails } from "./AiNotes";
 import { AnswerMarksContext, type AnswerMarks } from "./AnswerMarks";
 import { FormItems } from "./FormItems";
+import { answersDue, studyOf } from "./progressModel";
 import { NoteHeading } from "./review/NoteCard";
 import { pulseWhenThere } from "./review/pulse";
 import { answersIn, kindInfo, parseReview, sentBackCopy, type ReviewNote } from "./review/reviewData";
@@ -54,7 +56,8 @@ import {
   isDocumentRequirement,
   isFormRequirement,
 } from "./submissionForm";
-import SubmissionProgress from "./SubmissionProgress";
+import SubmissionProgress, { type Answering } from "./SubmissionProgress";
+import { COMPLETE_EVENT } from "./taskModel";
 import { changedCounts, firstPart, isIncomplete, partsOf, questionsIn } from "./teamModel";
 
 // The served form, read as a form. A missing list of requirements reads as empty, so that a malformed answer does
@@ -133,6 +136,7 @@ export default function TeamScreen({ path, submission, reloads, queue, onChanged
   queue: Enqueue;
   onChanged: () => void;
   // The study's next step, such as sending it, for the app bar
+  // The study's next step, such as sending it, for the app bar; answering a group is done under its points instead
   tools?: ReactNode;
   // A part to open, as the question of an AI finding the team goes to fix
   focus?: { part: string; at: number };
@@ -149,14 +153,6 @@ export default function TeamScreen({ path, submission, reloads, queue, onChanged
     }
   }, [ reloads, reload ]);
 
-  usePublishedPageContext({
-    title: text(submission.title),
-    short: text(submission.identifier) || "Draft",
-    details: text(submission.pi),
-    badges: <><TagChip tags={submission.tags} category="lifecycle" /><TagChip tags={submission.tags} category="approval" /></>,
-    tools,
-    workspace: true,
-  });
 
   // The answers as the copy kept when the study was last sent back had them, to say what changed since
   const schema = isNode(submission.schemaVersion) ? text(submission.schemaVersion["@path"]) : "";
@@ -207,6 +203,19 @@ export default function TeamScreen({ path, submission, reloads, queue, onChanged
   // The AI's note chosen, its passage marked in the document, and where the document lists them, in the side panel
   const [ selectedNote, setSelectedNote ] = useState<string>();
   const [ notesSlot, setNotesSlot ] = useState<HTMLElement | null>(null);
+  // PRETOTYPE: while groups wait on the team's answers, each is answered under its points, not by the app bar's step
+  const due = useMemo(() => answersDue(submission), [ submission ]);
+  const step = due ? undefined : tools;
+
+  usePublishedPageContext({
+    title: text(submission.title),
+    short: text(submission.identifier) || "Draft",
+    details: text(submission.pi),
+    badges: <><TagChip tags={submission.tags} category="lifecycle" /><TagChip tags={submission.tags} category="approval" /></>,
+    tools: narrow ? undefined : step,
+    workspace: true,
+  });
+
   // A part asked for from outside opens, as React adjusts state to a prop
   const [ focused, setFocused ] = useState<number>();
   if (focus && focus.at !== focused) {
@@ -237,16 +246,43 @@ export default function TeamScreen({ path, submission, reloads, queue, onChanged
     ? note.passage && documentOf(note) === requirement.name
     : note.question?.startsWith(`${requirement.name}/`))).sort(byMismatchFirst);
   const questionOf = (note: ReviewNote) => (note.question ? ai?.questions.get(note.question) : undefined);
-  // The question a note is about, opened and pointed out, editable or not
-  const showQuestion = (note: ReviewNote) => {
-    const question = note.question;
-    if (!question) {
-      return;
-    }
+  // A question, opened and pointed out, editable or not
+  const pointTo = (question: string) => {
     setStored(question.split("/")[0]);
     setTab("submission");
     pulseWhenThere(() => document.querySelector<HTMLElement>(
       `[data-question="${question}"], [data-question$="/${question}"]`), "center");
+  };
+  // The question a note is about
+  const showQuestion = (note: ReviewNote) => {
+    if (note.question) {
+      pointTo(note.question);
+    }
+  };
+  // PRETOTYPE: what a reviewer's point is about, its question or its document, by the first it names
+  const placeOf = (subjects: string[]) => subjects.map(uuid => ai?.data.partOf.get(uuid)).find(Boolean);
+  const groupTasks = studyOf(submission, approvals.map(one => ({ name: one.name, path: one.path, label: one.label,
+    consulting: false, lettered: false }))).answering ?? {};
+  const answering: Answering = {
+    editable,
+    // A group's answers go back to it by completing the team's task answering it, once the saves before it are done
+    canSend: approval => Boolean(groupTasks[approval]),
+    onSend: approval => queue(() => sendEvent(doFetch, groupTasks[approval], COMPLETE_EVENT)).then(onChanged),
+    onAnswer: (issue, fields) => sendEvent(doFetch, path, "teamAnswer", { issue: issue.id, ...fields })
+      .then(onChanged),
+    about: issue => {
+      const place = placeOf(issue.subjects);
+      return place && (ai?.questions.get(place)?.text ?? parts.find(one => one.name === place)?.label);
+    },
+    onShow: issue => {
+      const place = placeOf(issue.subjects);
+      if (place && ai?.questions.has(place)) {
+        pointTo(place);
+      } else if (place) {
+        setStored(place);
+        setTab("submission");
+      }
+    },
   };
   // The passage a note quotes, marked in its document
   const showPassage = (note: ReviewNote) => {
@@ -321,7 +357,9 @@ export default function TeamScreen({ path, submission, reloads, queue, onChanged
     </Box>
   );
 
-  const progress = sent && <SubmissionProgress submission={submission} approvals={approvals} compact={!narrow} />;
+  const progress = sent && (
+    <SubmissionProgress submission={submission} approvals={approvals} compact={!narrow} answering={answering} />
+  );
   // While the team can change the study, or before it has a status, the AI's notes come first
   const side = progress ? sideTab ?? (editable ? "notes" : "progress") : "notes";
   const partNotes = part ? notesOn(part) : [];
@@ -395,7 +433,7 @@ export default function TeamScreen({ path, submission, reloads, queue, onChanged
           above them */}
       <Stack sx={{ gap: 1.5, height: { md: PANEL_HEIGHT } }}>
         {/* The app bar has no room for the next step on a phone, so the page shows it */}
-        {narrow && tools && <Box sx={{ display: "flex", justifyContent: "flex-end" }}>{tools}</Box>}
+        {narrow && step && <Box sx={{ display: "flex", justifyContent: "flex-end" }}>{step}</Box>}
         {narrow && sideTabs}
         {narrow && tab === "progress" && progress && <Paper sx={{ p: 2 }}>{progress}</Paper>}
         {narrow && tab === "notes" && <Paper sx={{ p: 1.5 }}>{cards}</Paper>}

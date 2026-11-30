@@ -20,7 +20,7 @@
 
 import { type SerializedNode, childrenOfType, isNode } from "@iap/frontend-commons/serializedNode";
 
-import { NATURES, type Nature } from "./review/reviewData";
+import { NATURES, resubmittedAt, SEVERITIES, type Nature } from "./review/reviewData";
 import { getCountdown } from "./review/reviewModel";
 
 export type Stage = "not-started" | "in-review" | "back" | "answered" | "approved" | "reviewed" | "rejected";
@@ -53,17 +53,43 @@ export interface SentLetter {
   text: string;
 }
 
+// PRETOTYPE: where the study team says a point stands: answered, waiting on the sponsor, or needing the PI
+export const TEAM_STATUSES = [ "answered", "sponsor-pending", "needs-pi" ] as const;
+export type TeamStatus = typeof TEAM_STATUSES[number];
+export const TEAM_STATUS_NAMES: Record<TeamStatus, string> = { answered: "Answered", "sponsor-pending": "Sponsor pending",
+  "needs-pi": "Needs PI input" };
+// As the tags colour them: answered in the approvals' green, waiting in the brown of changes requested or the purple of
+// being in review
+export const TEAM_STATUS_COLOURS: Record<TeamStatus, string> = { answered: "#2e7d32", "sponsor-pending": "#8a5410",
+  "needs-pi": "#55408f" };
+
+// A point a reviewer raised, with the study team's answer to it, if any
+export interface ProgressIssue {
+  id: string;
+  text: string;
+  nature?: Nature;
+  severity?: string;
+  at: string;
+  // The answers and documents it is about, by UUID
+  subjects: string[];
+  answer?: string;
+  status?: TeamStatus;
+}
+
 // One reviewer's review of an approval
 export interface ProgressReview {
   requirement: string;
   tags: string[];
   openedAt?: string;
   letters: SentLetter[];
-  issues: { nature?: Nature; at: string }[];
+  issues: ProgressIssue[];
 }
 
 export interface ProgressStudy {
   resubmittedAt?: string;
+  // By approval name: when the team last answered the group, and the team's task answering it, open now
+  answeredAt?: Record<string, string>;
+  answering?: Record<string, string>;
   reviewDue?: string;
   reviewPausedAt?: string;
   // By approval name, when the group approved and, for an approval that ends, until when
@@ -77,12 +103,19 @@ export interface ProgressRow {
   stage: Stage;
   detail?: string;
   letter?: { action: string; text: string };
+  // The points of the round the group sent the study back with, while they wait on the team or its answers
+  issues?: ProgressIssue[];
 }
+
+// Whether the team has said something about a point: answered it, or said what it waits on
+export const isAnswered = (issue: ProgressIssue) => Boolean(issue.answer) || issue.status !== undefined;
 
 export interface Progress {
   rows: ProgressRow[];
   done: number;
   clock?: string;
+  // How many points sent back still wait on the team's answer
+  unanswered: number;
 }
 
 type Day = (iso: string) => string;
@@ -109,6 +142,14 @@ export function describeIssues(natures: Nature[]): string {
   return parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts.at(-1) ?? ""}` : parts[0] ?? "";
 }
 
+// As the letters and emails list the points: required changes first, the most severe first, then questions, then
+// suggestions
+const NATURE_ORDER: Nature[] = [ "required-change", "question", "suggestion" ];
+const byLetterOrder = (a: ProgressIssue, b: ProgressIssue) => NATURE_ORDER.indexOf(a.nature ?? "required-change")
+  - NATURE_ORDER.indexOf(b.nature ?? "required-change")
+  || SEVERITIES.indexOf((a.severity ?? "minor") as typeof SEVERITIES[number])
+  - SEVERITIES.indexOf((b.severity ?? "minor") as typeof SEVERITIES[number]);
+
 function rowOf(approval: ProgressApproval, reviews: ProgressReview[], study: ProgressStudy,
   day: Day, long: Day): ProgressRow {
   const { name, label } = approval;
@@ -132,16 +173,18 @@ function rowOf(approval: ProgressApproval, reviews: ProgressReview[], study: Pro
   const sentBack = letters.filter(one => one.outcome === "changes-requested");
   const lastSent = sentBack.at(-1);
   if (lastSent) {
-    if (time(study.resubmittedAt) > time(lastSent.at)) {
-      return { name, label, stage: "answered",
-        detail: `You answered ${day(study.resubmittedAt ?? "")} · sent back ${day(lastSent.at)}`, ...letter(read) };
-    }
     const since = time(sentBack.at(-2)?.at);
-    const sent = reviews.flatMap(review => review.issues)
+    const round = reviews.flatMap(review => review.issues)
       .filter(issue => time(issue.at) <= time(lastSent.at) && !(time(issue.at) <= since))
-      .map(issue => issue.nature ?? (approval.consulting ? "question" : "required-change"));
-    const counts = describeIssues(sent);
-    return { name, label, stage: "back",
+      .map(issue => ({ ...issue, nature: issue.nature ?? (approval.consulting ? "question" : "required-change") }))
+      .sort(byLetterOrder);
+    if (time(study.answeredAt?.[name] ?? study.resubmittedAt) > time(lastSent.at)) {
+      return { name, label, stage: "answered", issues: round,
+        detail: `You answered ${day(study.answeredAt?.[name] ?? study.resubmittedAt ?? "")} · sent back `
+          + day(lastSent.at), ...letter(read) };
+    }
+    const counts = describeIssues(round.map(issue => issue.nature));
+    return { name, label, stage: "back", issues: round,
       detail: [ `Sent back ${day(lastSent.at)}`, counts ].filter(Boolean).join(" · "), ...letter(read) };
   }
   if (reviews.length > 0) {
@@ -157,8 +200,9 @@ function clockOf(study: ProgressStudy, finished: boolean, day: Day, now: Date): 
   if (!countdown) {
     return undefined;
   }
+  // Paused while the study is with its team, which it does not need telling
   if (countdown.paused) {
-    return "The reviewers' clock is paused while the study is with you.";
+    return undefined;
   }
   if (countdown.days < 0) {
     return `The reviews are ${countdown.brief}.`;
@@ -172,7 +216,9 @@ export function progressOf(approvals: ProgressApproval[], reviews: ProgressRevie
   const rows = approvals.map(approval => rowOf(approval,
     reviews.filter(review => review.requirement === approval.path), study, day, long));
   const done = rows.filter(row => FINAL.includes(row.stage)).length;
-  return { rows, done, clock: clockOf(study, done === rows.length, day, now) };
+  const unanswered = rows.filter(row => row.stage === "back")
+    .flatMap(row => row.issues ?? []).filter(issue => !isAnswered(issue)).length;
+  return { rows, done, clock: clockOf(study, done === rows.length, day, now), unanswered };
 }
 
 const text = (value: unknown) => (typeof value === "string" ? value : "");
@@ -190,10 +236,29 @@ export function reviewsOf(submission: SerializedNode): ProgressReview[] {
       openedAt: createdAt(review) || undefined,
       letters: comments.filter(one => text(one.decision))
         .map(one => ({ outcome: text(one.decision), at: createdAt(one), text: text(one.text) })),
-      issues: comments.filter(one => !text(one.decision))
-        .map(one => ({ nature: NATURES.find(nature => tagsOf(one).includes(nature)), at: createdAt(one) })),
+      issues: comments.filter(one => !text(one.decision)).map(one => {
+        const answer = childrenOfType(one, "sub/Reply").find(reply => reply["@name"] === "teamAnswer");
+        const status = TEAM_STATUSES.find(each => each === one.teamStatus);
+        return { id: text(one["@path"]), text: text(one.text), at: createdAt(one),
+          nature: NATURES.find(nature => tagsOf(one).includes(nature)),
+          severity: SEVERITIES.find(severity => tagsOf(one).includes(severity)),
+          subjects: (Array.isArray(one.subjects) ? one.subjects : []).map(subject => text(isNode(subject)
+            ? subject["jcr:uuid"] : subject)).filter(Boolean),
+          ...answer ? { answer: text(answer.text) } : {}, ...status ? { status } : {} };
+      }),
     };
   });
+}
+
+// The team's tasks answering the reviewer groups, by approval name: the REB's is `respond`, another group's
+// `<approval>Respond`, as the demo's workflow names them
+function respondTasks(submission: SerializedNode) {
+  const instances = isNode(submission["wf:instances"]) ? Object.values(submission["wf:instances"]).filter(isNode) : [];
+  return instances.flatMap(instance => Object.values(instance).filter(isNode))
+    .filter(task => task["jcr:primaryType"] === "wf:TaskInstance" && /(^r|R)espond$/.test(text(task.taskDefinitionId)))
+    .map(task => ({ approval: text(task.taskDefinitionId) === "respond" ? "reb"
+      : text(task.taskDefinitionId).replace(/Respond$/, ""), path: text(task["@path"]), status: text(task.status),
+    endTime: text(task.endTime) }));
 }
 
 // What the submission records about its review: the clock, the round, and each approval's dates
@@ -209,10 +274,27 @@ export function studyOf(submission: SerializedNode, approvals: ProgressApproval[
     return found;
   };
   return {
-    resubmittedAt: text(submission.resubmittedAt) || undefined,
+    // As the seed dates it, or else when the team's task answering the reviewers last ended
+    resubmittedAt: resubmittedAt(submission),
     reviewDue: text(submission.reviewDue) || undefined,
     reviewPausedAt: text(submission.reviewPausedAt) || undefined,
     approvedAt: dates("ApprovedAt"),
     approvedUntil: dates("ApprovedUntil"),
+    answeredAt: Object.fromEntries(respondTasks(submission).filter(task => task.status === "completed" && task.endTime)
+      .sort((a, b) => Date.parse(a.endTime) - Date.parse(b.endTime)).map(task => [ task.approval, task.endTime ])),
+    answering: Object.fromEntries(respondTasks(submission).filter(task => [ "created", "active" ].includes(task.status))
+      .map(task => [ task.approval, task.path ])),
   };
+}
+
+// The points the groups that sent the study back wait on the team to answer, read from the submission alone: how many,
+// and how many the team has said something about; nothing while no group waits on it
+export function answersDue(submission: SerializedNode): { total: number; answered: number } | undefined {
+  const reviews = reviewsOf(submission);
+  const requirements = [ ...new Set(reviews.map(review => review.requirement)) ]
+    .map(path => ({ name: path.split("/").at(-1) ?? path, path, label: "", consulting: false, lettered: false }));
+  const back = progressOf(requirements, reviews, studyOf(submission, requirements)).rows
+    .filter(row => row.stage === "back");
+  const points = back.flatMap(row => row.issues ?? []);
+  return back.length > 0 ? { total: points.length, answered: points.filter(isAnswered).length } : undefined;
 }

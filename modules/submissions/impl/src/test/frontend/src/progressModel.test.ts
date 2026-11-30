@@ -24,6 +24,7 @@ import {
   reviewsOf,
   studyOf,
   type ProgressApproval,
+  type ProgressIssue,
   type ProgressReview,
   type ProgressStudy,
 } from "@iap/submissions/progressModel";
@@ -44,6 +45,9 @@ const study = (more: Partial<ProgressStudy> = {}): ProgressStudy =>
 const review = (requirement: string, more: Partial<ProgressReview> = {}): ProgressReview =>
   ({ requirement, tags: [ "in-progress" ], openedAt: "2026-11-17T10:00:00Z", letters: [], issues: [], ...more });
 
+const point = (at: string, nature?: "required-change" | "question", more: Partial<ProgressIssue> = {}): ProgressIssue =>
+  ({ id: `/r/${at}`, text: "A point", at, subjects: [], ...nature ? { nature } : {}, ...more });
+
 const sentBack = (at: string) => ({ outcome: "changes-requested", at, text: "Please change these." });
 
 describe("progressOf", () => {
@@ -58,11 +62,11 @@ describe("progressOf", () => {
 
   it("says the study is back with its team, with what the group asked for in the round it sent back", () => {
     const issues = [
-      { nature: "required-change" as const, at: "2026-11-10T10:00:00Z" },
-      { at: "2026-11-19T09:00:00Z" },
-      { nature: "question" as const, at: "2026-11-19T09:00:00Z" },
-      { nature: "required-change" as const, at: "2026-11-19T09:30:00Z" },
-      { nature: "question" as const, at: "2026-11-25T09:00:00Z" },
+      point("2026-11-10T10:00:00Z", "required-change"),
+      point("2026-11-19T09:00:00Z"),
+      point("2026-11-19T09:00:00Z", "question"),
+      point("2026-11-19T09:30:00Z", "required-change"),
+      point("2026-11-25T09:00:00Z", "question"),
     ];
     const letters = [ sentBack("2026-11-11T10:00:00Z"), sentBack("2026-11-19T10:00:00Z") ];
     const { rows } = progressOf([ reb ], [ review(reb.path, { tags: [ "changes-requested" ], letters, issues }) ],
@@ -72,11 +76,34 @@ describe("progressOf", () => {
       letter: { action: "Read the letter", text: "Please change these." } });
   });
 
+  it("lists the round's points, and counts those the team has said nothing about yet", () => {
+    const issues = [
+      point("2026-11-18T10:00:00Z", "required-change", { answer: "Done, see section 3." }),
+      point("2026-11-18T10:00:00Z", "question", { status: "sponsor-pending" }),
+      point("2026-11-18T10:00:00Z", "question"),
+    ];
+    const { rows, unanswered } = progressOf([ reb ], [ review(reb.path, { tags: [ "changes-requested" ],
+      letters: [ sentBack("2026-11-19T10:00:00Z") ], issues }) ], study(), options);
+
+    expect(rows[0].issues?.map(issue => issue.id)).toEqual(issues.map(issue => issue.id));
+    expect(unanswered).toBe(1);
+  });
+
   it("counts a consulting group's issues as questions when they do not say", () => {
     const { rows } = progressOf([ rqi ], [ review(rqi.path, { tags: [ "changes-requested" ],
-      letters: [ sentBack("2026-11-19T10:00:00Z") ], issues: [ { at: "2026-11-18T10:00:00Z" } ] }) ], study(), options);
+      letters: [ sentBack("2026-11-19T10:00:00Z") ], issues: [ point("2026-11-18T10:00:00Z") ] }) ], study(), options);
 
     expect(rows[0]).toMatchObject({ detail: "Sent back 11-19 · 1 question", letter: { action: "Read the message" } });
+  });
+
+  it("says the team's answers to a group are in review once the team answered that group, whoever else waits", () => {
+    const back = review(reb.path, { tags: [ "changes-requested" ], letters: [ sentBack("2026-11-19T10:00:00Z") ] });
+    const digitalBack = review(digital.path, { tags: [ "changes-requested" ],
+      letters: [ sentBack("2026-11-20T10:00:00Z") ] });
+    const { rows } = progressOf([ reb, digital ], [ back, digitalBack ],
+      study({ answeredAt: { reb: "2026-11-23T10:00:00Z" } }), options);
+
+    expect(rows.map(row => row.stage)).toEqual([ "answered", "back" ]);
   });
 
   it("says the team's answers are in review once it sent the study again after the group asked", () => {
@@ -110,14 +137,14 @@ describe("progressOf", () => {
     expect(done).toBe(1);
   });
 
-  it("tells the team when the reviews are due, that the clock waits for them, and nothing once all are done", () => {
+  it("tells the team when the reviews are due, nothing while the clock waits for them, and nothing once all are done", () => {
     const running = progressOf([ reb ], [], study(), options);
     const paused = progressOf([ reb ], [], study({ reviewPausedAt: "2026-11-25T12:00:00Z" }), options);
     const overdue = progressOf([ reb ], [], study({ reviewDue: "2026-11-27T12:00:00Z" }), options);
     const finished = progressOf([ reb ], [], study({ approvedAt: { reb: "2026-11-21T10:00:00Z" } }), options);
 
     expect(running.clock).toBe("The reviews are due 12-01, in 2 days.");
-    expect(paused.clock).toBe("The reviewers' clock is paused while the study is with you.");
+    expect(paused.clock).toBeUndefined();
     expect(overdue.clock).toBe("The reviews are 2 days overdue.");
     expect(finished.clock).toBeUndefined();
   });
@@ -151,8 +178,9 @@ describe("reviewsOf and studyOf", () => {
 
     expect(reviewsOf(submission)).toEqual([ { requirement: "/S/v1/reb", tags: [ "approved" ],
       openedAt: "2026-11-17T10:00:00Z", letters: [ { outcome: "approved", at: "2026-11-21T10:00:00Z", text: "Approved." } ],
-      issues: [ { nature: "question", at: "2026-11-18T10:00:00Z" } ] } ]);
+      issues: [ { id: "", text: "", at: "2026-11-18T10:00:00Z", nature: "question", severity: "major", subjects: [] } ] } ]);
     expect(studyOf(submission, [ reb, rqi ])).toEqual({ resubmittedAt: undefined, reviewDue: "2026-12-01T12:00:00Z",
-      reviewPausedAt: undefined, approvedAt: { reb: "2026-11-21T10:00:00Z" }, approvedUntil: {} });
+      reviewPausedAt: undefined, approvedAt: { reb: "2026-11-21T10:00:00Z" }, approvedUntil: {}, answeredAt: {},
+      answering: {} });
   });
 });

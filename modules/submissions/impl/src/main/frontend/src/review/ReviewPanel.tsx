@@ -37,10 +37,11 @@ import OpenInFullOutlined from "@mui/icons-material/OpenInFullOutlined";
 import RateReviewOutlined from "@mui/icons-material/RateReviewOutlined";
 import TaskAltOutlined from "@mui/icons-material/TaskAltOutlined";
 import {
-  Box, Button, ButtonBase, Checkbox, FormControlLabel, IconButton, LinearProgress, Link, Stack,
-  Switch, TextField, Tooltip, Typography,
+  Box, Button, ButtonBase, Checkbox, Chip, FormControlLabel, IconButton, LinearProgress, Link, Stack,
+  Switch, TextField, Tooltip, Typography, useTheme,
 } from "@mui/material";
 
+import { chipStyle } from "@iap/frontend-commons/chipStyle";
 import { getCutShortStyle } from "@iap/frontend-commons/cutShortStyle";
 import { compareText } from "@iap/frontend-commons/diff/contentDiffModel";
 import TextDiff from "@iap/frontend-commons/diff/TextDiff";
@@ -50,6 +51,7 @@ import { fadeEdges, useScrollEdges } from "@iap/frontend-commons/useScrollEdges"
 import { useStoredSetting } from "@iap/frontend-commons/useStoredSetting";
 import TagChip from "@iap/tags/TagChip";
 
+import { TEAM_STATUS_COLOURS, TEAM_STATUS_NAMES, TEAM_STATUSES } from "../progressModel";
 import AiGrid from "./AiGrid";
 import Composer from "./Composer";
 import IssuesGrid from "./IssuesGrid";
@@ -1472,6 +1474,18 @@ function AiRow({ note, topic, dense, about, doing, onShow }: {
 }
 
 // One of the reviewer's issues: changed or removed in place, or shown where it was raised
+// PRETOTYPE: where the study team says a point stands, as their review status shows it
+function TeamStatusLine({ status }: { status?: string }) {
+  const theme = useTheme();
+  const known = TEAM_STATUSES.find(one => one === status);
+  return known ? (
+    <Stack direction="row" sx={{ alignItems: "center", gap: 0.75, mt: 0.5 }}>
+      <Typography variant="caption" sx={{ color: "text.secondary" }}>The study team</Typography>
+      <Chip size="small" label={TEAM_STATUS_NAMES[known]} sx={chipStyle(theme, TEAM_STATUS_COLOURS[known])} />
+    </Stack>
+  ) : null;
+}
+
 // PRETOTYPE: what the Chair changed in an issue they did not write, as the coordinator wrote it and as it reads now
 function ChairChange({ issue, change }: { issue: ReviewNote; change: IssueChange }) {
   const by = usePersonName(change.by);
@@ -1538,6 +1552,7 @@ function IssueRow({ issue, dense, replyable = true, replyLabel = "Reply", remova
         ? <ChairChange issue={issue} change={issue.change} />
         : <Typography variant="body2" sx={{ whiteSpace: "pre-wrap", ...dense ? getCutShortStyle(3) : {} }}>{issue.text}</Typography>}
       <PolicyLine note={issue} dense={dense} />
+      <TeamStatusLine status={issue.teamStatus} />
       {/* In full, its thread under it: the study team's and other reviewers' replies, and the reviewer's own */}
       {!dense && (
         <Thread replies={issue.replies} onEdit={(reply, text) => doing.editReply(reply, text)}
