@@ -69,10 +69,12 @@ function RequirementBody(props: RequirementComponentProps) {
 //
 // `onChanged` hears that a save or an attachment went through, so that the page can read the
 // submission again.
-function SubmissionEditor({ path, queueSave, onChanged }: {
+function SubmissionEditor({ path, queueSave, onChanged, only }: {
   path: string;
   queueSave: Enqueue;
   onChanged?: () => void;
+  // PRETOTYPE: one requirement only, by name, as the study team's page shows one part at a time, under its own heading
+  only?: string;
 }) {
   const [ form, setForm ] = useState<SubmissionForm>();
   const [ error, setError ] = useState<string>();
@@ -137,8 +139,19 @@ function SubmissionEditor({ path, queueSave, onChanged }: {
     return <CircularProgress aria-label="Loading the request" />;
   }
 
-  // PRETOTYPE: what the study team fills in; where the approvals stand is the submission page's Progress
+  // PRETOTYPE: what the study team fills in; where the approvals stand is the submission page's review status
   const toFill = form.requirements.filter(requirement => !isApprovalRequirement(requirement));
+  if (only !== undefined) {
+    const requirement = toFill.find(one => one.name === only);
+    return requirement ? (
+      <AskedByProvider approvals={form.requirements.filter(isApprovalRequirement).map(one => one.path)}>
+        <ErrorBoundary fallback={CANNOT_COMPLETE_HERE}>
+          <RequirementBody path={path} requirement={requirement} disabled={!form.editable} states={states}
+            onAnswered={answered} queueSave={queueSave} onChanged={changed} />
+        </ErrorBoundary>
+      </AskedByProvider>
+    ) : null;
+  }
   return (
     <AskedByProvider approvals={form.requirements.filter(isApprovalRequirement).map(one => one.path)}>
       <Stack spacing={2}>
