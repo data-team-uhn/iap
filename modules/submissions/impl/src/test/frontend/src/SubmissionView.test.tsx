@@ -419,12 +419,12 @@ describe("SubmissionView", () => {
       expect(screen.queryByRole("tab", { name: "Review status" })).toBeNull();
     });
 
-    it("folds the review status away, and brings it back", async () => {
+    it("folds the AI notes and review status away, and brings the review status back", async () => {
       bothModes(SENT, { ...READ_ONLY, requirements: [ BASIC, approval() ] });
       const user = userEvent.setup();
       renderAt("/Submissions/demo-1");
 
-      await user.click(await screen.findByRole("button", { name: "Fold the review status away" }));
+      await user.click(await screen.findByRole("button", { name: "Fold the AI notes and review status away" }));
       expect(screen.queryByRole("tab", { name: "Review status" })).toBeNull();
       await user.click(screen.getAllByRole("button", { name: "Show the review status" })[0]);
 

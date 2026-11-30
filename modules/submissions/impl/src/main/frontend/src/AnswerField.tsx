@@ -22,6 +22,7 @@ import AutoAwesomeOutlined from "@mui/icons-material/AutoAwesomeOutlined";
 import { Box, Button, CircularProgress, Stack, Typography } from "@mui/material";
 
 import { getAnswerComponent } from "./answerComponents";
+import { MarkedAnswer } from "./AnswerMarks";
 import { useAnswerComponents } from "./answers";
 import { questionLabel } from "./answers/label";
 import { type FindingFocus, FindingFocusContext, FindingSeverity, FindingText } from "./PreSendDialog";
@@ -113,7 +114,7 @@ function AnswerField({ question, state, error, disabled, onAnswered }: AnswerFie
   }
 
   return (
-    <Box ref={here} sx={{ scrollMarginTop: theme => `calc(var(--iap-frame-top, 0px) + ${theme.spacing(2)})` }}>
+    <Box ref={here} data-question={question.path} sx={{ scrollMarginTop: theme => `calc(var(--iap-frame-top, 0px) + ${theme.spacing(2)})` }}>
       {pointed && <FindingCallout focus={pointed} />}
       <Box
         sx={{ display: "flex", alignItems: "flex-start", gap: 1 }}
@@ -122,13 +123,15 @@ function AnswerField({ question, state, error, disabled, onAnswered }: AnswerFie
       >
         {/* react-hooks/static-components refuses <Answer/> for a component chosen during render */}
         <Box sx={{ flexGrow: 1 }}>
-          {createElement(Answer, {
-            question,
-            values: draft,
-            disabled: Boolean(disabled),
-            onChange: setDraft,
-            onAnswered: submit,
-          })}
+          <MarkedAnswer question={question.path}>
+            {createElement(Answer, {
+              question,
+              values: draft,
+              disabled: Boolean(disabled),
+              onChange: setDraft,
+              onAnswered: submit,
+            })}
+          </MarkedAnswer>
         </Box>
         <Box sx={{ pt: 2 }}><SaveStatus state={state} error={error} /></Box>
       </Box>
