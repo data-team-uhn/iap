@@ -21,7 +21,6 @@
 import { type SerializedNode, childrenOfType, isNode } from "@iap/frontend-commons/serializedNode";
 
 import { NATURES, resubmittedAt, SEVERITIES, type Nature } from "./review/reviewData";
-import { getCountdown } from "./review/reviewModel";
 
 export type Stage = "not-started" | "in-review" | "back" | "answered" | "approved" | "reviewed" | "rejected";
 
@@ -90,8 +89,8 @@ export interface ProgressStudy {
   // By approval name: when the team last answered the group, and the team's task answering it, open now
   answeredAt?: Record<string, string>;
   answering?: Record<string, string>;
-  reviewDue?: string;
-  reviewPausedAt?: string;
+  // By approval name, each group's review clock, as its workflow keeps it
+  clocks: Partial<Record<string, { due?: string; pausedAt?: string }>>;
   // By approval name, when the group approved and, for an approval that ends, until when
   approvedAt: Record<string, string>;
   approvedUntil: Record<string, string>;
@@ -105,6 +104,8 @@ export interface ProgressRow {
   letter?: { action: string; text: string };
   // The points of the round the group sent the study back with, while they wait on the team or its answers
   issues?: ProgressIssue[];
+  // The group's review clock, while it runs, until the group is done
+  clock?: { due: string; pausedAt?: string };
 }
 
 // Whether the team has said something about a point: answered it, or said what it waits on
@@ -113,7 +114,6 @@ export const isAnswered = (issue: ProgressIssue) => Boolean(issue.answer) || iss
 export interface Progress {
   rows: ProgressRow[];
   done: number;
-  clock?: string;
   // How many points sent back still wait on the team's answer
   unanswered: number;
 }
@@ -194,31 +194,19 @@ function rowOf(approval: ProgressApproval, reviews: ProgressReview[], study: Pro
   return { name, label, stage: "not-started" };
 }
 
-// What the review clock says to the study team; nothing once every group is done
-function clockOf(study: ProgressStudy, finished: boolean, day: Day, now: Date): string | undefined {
-  const countdown = finished ? undefined : getCountdown(study.reviewDue, study.reviewPausedAt, now);
-  if (!countdown) {
-    return undefined;
-  }
-  // Paused while the study is with its team, which it does not need telling
-  if (countdown.paused) {
-    return undefined;
-  }
-  if (countdown.days < 0) {
-    return `The reviews are ${countdown.brief}.`;
-  }
-  const due = day(study.reviewDue ?? "");
-  return countdown.days === 0 ? `The reviews are due today, ${due}.` : `The reviews are due ${due}, in ${countdown.brief}.`;
-}
-
 export function progressOf(approvals: ProgressApproval[], reviews: ProgressReview[], study: ProgressStudy,
-  { day = shortDay, long = longDay, now = new Date() }: { day?: Day; long?: Day; now?: Date } = {}): Progress {
-  const rows = approvals.map(approval => rowOf(approval,
-    reviews.filter(review => review.requirement === approval.path), study, day, long));
+  { day = shortDay, long = longDay }: { day?: Day; long?: Day } = {}): Progress {
+  const rows = approvals.map(approval => {
+    const row = rowOf(approval, reviews.filter(review => review.requirement === approval.path), study, day, long);
+    const clock = study.clocks[approval.name];
+    // A group's clock counts down while it reviews; paused while the study is with the team, which it does not need
+    // telling, and done with once the group decided
+    return clock?.due && !clock.pausedAt && !FINAL.includes(row.stage) ? { ...row, clock: { due: clock.due } } : row;
+  });
   const done = rows.filter(row => FINAL.includes(row.stage)).length;
   const unanswered = rows.filter(row => row.stage === "back")
     .flatMap(row => row.issues ?? []).filter(issue => !isAnswered(issue)).length;
-  return { rows, done, clock: clockOf(study, done === rows.length, day, now), unanswered };
+  return { rows, done, unanswered };
 }
 
 const text = (value: unknown) => (typeof value === "string" ? value : "");
@@ -276,8 +264,9 @@ export function studyOf(submission: SerializedNode, approvals: ProgressApproval[
   return {
     // As the seed dates it, or else when the team's task answering the reviewers last ended
     resubmittedAt: resubmittedAt(submission),
-    reviewDue: text(submission.reviewDue) || undefined,
-    reviewPausedAt: text(submission.reviewPausedAt) || undefined,
+    clocks: Object.fromEntries(approvals.map(approval => [ approval.name, {
+      due: text(submission[`${approval.name}ReviewDue`]) || undefined,
+      pausedAt: text(submission[`${approval.name}ReviewPausedAt`]) || undefined } ])),
     approvedAt: dates("ApprovedAt"),
     approvedUntil: dates("ApprovedUntil"),
     answeredAt: Object.fromEntries(respondTasks(submission).filter(task => task.status === "completed" && task.endTime)

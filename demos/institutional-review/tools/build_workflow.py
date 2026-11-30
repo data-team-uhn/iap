@@ -22,10 +22,11 @@ HERE = pathlib.Path(__file__).resolve().parent
 OUT = HERE.parent / "src/main/resources/SLING-INF/content/Workflows/retrospectiveStudy/v1/bpmn.xml"
 
 # How long the reviewers have, and how long for a fast-tracked study. Configured here, in the workflow
+# PRETOTYPE: how long each group has to review, by default, and fast-tracked; REVIEWS can set a group's own
 DEADLINE = "P15D"
 FAST_TRACK_DEADLINE = "P5D"
 
-# (requirement, task label, performers, outcomes, guard question or None)
+# (requirement, task label, performers, outcomes, guard question or None[, (deadline, fast-track deadline)])
 # PRETOTYPE: the tag each approval leaves on the submission; the groups consulting for the approving ones review
 APPROVAL_TAGS = {"reb": "reb-approved", "digitalReview": "digital-approved", "deptHead": "dept-head-approved",
                  "cta": "cta-approved", "rqi": "rqi-reviewed", "lmp": "lmp-reviewed", "jdmi": "jdmi-reviewed",
@@ -136,17 +137,14 @@ def build():
     nodes.append('    <bpmn:serviceTask id="prepare" name="Number it for the queue" iap:handler="prepareForReview" />')
     d.shape("prepare", 340, middle + 90, 100, 60)
     flow("toPrepare", "markSubmitted", "prepare")
-    nodes.append(f'    <bpmn:serviceTask id="startClock" name="Start the review clock" iap:handler="reviewClock"'
-                 f' iap:action="start" iap:duration="{DEADLINE}" iap:fastTrackDuration="{FAST_TRACK_DEADLINE}" />')
-    d.shape("startClock", 340, middle + 190, 100, 60)
-    flow("toStartClock", "prepare", "startClock")
     nodes.append('    <bpmn:inclusiveGateway id="reviews" name="Who reviews it?" />')
     d.shape("reviews", 480, middle - 7, 50, 50, marker=True)
-    flow("toReviews", "startClock", "reviews")
+    flow("toReviews", "prepare", "reviews")
     nodes.append('    <bpmn:inclusiveGateway id="reviewed" name="Reviewed" />')
     d.shape("reviewed", 1380, middle - 7, 50, 50, marker=True)
 
-    for index, (requirement, label, performers, outcomes, guarded) in enumerate(REVIEWS):
+    for index, (requirement, label, performers, outcomes, guarded, *deadlines) in enumerate(REVIEWS):
+        deadline, fast_track = deadlines[0] if deadlines else (DEADLINE, FAST_TRACK_DEADLINE)
         y = 40 + index * row
         task, record = f"{requirement}Task", f"{requirement}Recorded"
         nodes.append(f'    <bpmn:userTask id="{task}" name="{label}" iap:performers="{performers}"'
@@ -155,7 +153,14 @@ def build():
         # A gateway cannot name a question by its path, so the step numbering the study puts the answers routing it
         # into the run, as variables
         extension = guard("variable", guarded, "true") if guarded else ""
-        flow(f"to{task[0].upper()}{task[1:]}", "reviews", task, extension)
+        # PRETOTYPE: each group's own review clock, started as its review is, kept by the steps naming it
+        clock = f"{requirement}StartClock"
+        nodes.append(f'    <bpmn:serviceTask id="{clock}" name="Start the review clock" iap:handler="reviewClock"'
+                     f' iap:action="start" iap:requirement="{requirement}" iap:duration="{deadline}"'
+                     f' iap:fastTrackDuration="{fast_track}" />')
+        d.shape(clock, 545, y + 10, 60, 60)
+        flow(f"to{clock[0].upper()}{clock[1:]}", "reviews", clock, extension)
+        flow(f"to{task[0].upper()}{task[1:]}", clock, task)
         nodes.append(f'    <bpmn:serviceTask id="{record}" name="Write the decision down" iap:handler="recordReview"'
                      f' iap:requirement="{requirement}" />')
         d.shape(record, 820, y, 120, 80)
@@ -195,7 +200,7 @@ def build():
         d.shape(ident("keepCopy"), 1090, y - 110, 100, 60)
         flow(ident("toKeepCopy"), ident("markChanges"), ident("keepCopy"))
         nodes.append(f'    <bpmn:serviceTask id="{ident("pauseClock")}" name="Pause the review clock" iap:handler="reviewClock"'
-                     ' iap:action="pause" />')
+                     f' iap:action="pause" iap:requirement="{requirement}" />')
         d.shape(ident("pauseClock"), 1160, y - 110, 60, 60)
         flow(ident("toPauseClock"), ident("keepCopy"), ident("pauseClock"))
         nodes.append(f'    <bpmn:userTask id="{ident("respond")}" name="Answer the reviewers" iap:performers="@creator" />')
@@ -206,7 +211,7 @@ def build():
         d.shape(ident("markResubmitted"), 1230, y - 110, 120, 60)
         flow(ident("toMarkResubmitted"), ident("respond"), ident("markResubmitted"))
         nodes.append(f'    <bpmn:serviceTask id="{ident("resumeClock")}" name="Resume the review clock" iap:handler="reviewClock"'
-                     ' iap:action="resume" />')
+                     f' iap:action="resume" iap:requirement="{requirement}" />')
         d.shape(ident("resumeClock"), 1380, y - 110, 100, 60)
         flow(ident("toResumeClock"), ident("markResubmitted"), ident("resumeClock"))
         flow(ident("backToTask") if requirement != "reb" else "backToReb", ident("resumeClock"), task)

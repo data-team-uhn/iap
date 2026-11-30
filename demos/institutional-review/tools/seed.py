@@ -669,13 +669,17 @@ def admin_view(url):
 
 
 def stage(admin, path, study, setting, now):
+    """Back-dates when the study was sent, and each reviewer group's clock the workflow started then: due a window
+    after it was sent, paused, for a group that sent it back, some days ago."""
     sent = sent_at(setting, now)
     window = 5 if setting.get("fastTrack") else 15
-    fields = {"submittedAt": iso(sent), "submittedAt@TypeHint": "Date",
-              "reviewDue": iso(sent + datetime.timedelta(days=window)), "reviewDue@TypeHint": "Date"}
-    if setting.get("paused"):
-        fields.update({"reviewPausedAt": iso(now - datetime.timedelta(days=setting["paused"])),
-                       "reviewPausedAt@TypeHint": "Date"})
+    fields = {"submittedAt": iso(sent), "submittedAt@TypeHint": "Date"}
+    clocks = admin.get(f"{path}.json")
+    for key in clocks:
+        if key.endswith("ReviewDue"):
+            fields.update({key: iso(sent + datetime.timedelta(days=window)), f"{key}@TypeHint": "Date"})
+        elif key.endswith("ReviewPausedAt") and setting.get("paused"):
+            fields.update({key: iso(now - datetime.timedelta(days=setting["paused"])), f"{key}@TypeHint": "Date"})
     if setting.get("fastTrack"):
         tags = admin.get(f"{path}.json").get("tags", [])
         fields["tags"] = sorted(set(tags) | {"fast-track"})

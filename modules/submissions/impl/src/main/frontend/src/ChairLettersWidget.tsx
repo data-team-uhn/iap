@@ -24,6 +24,7 @@ import { type EntityGridColumn, registerEntityType } from "@iap/frontend-commons
 
 import { chairLink, WITH_CHAIR } from "./review/chairReview";
 import Countdown from "./review/Countdown";
+import { clockOf } from "./review/reviewModel";
 import { useCurrentUser, useMyGroups } from "./review/useCurrentUser";
 
 const TYPE = "sub/Submission/withChair";
@@ -33,16 +34,16 @@ const columns: EntityGridColumn[] = [
   { field: "title", headerName: "Title", flex: 2, minWidth: 200, cardSlot: "title",
     cardValue: row => (row.title as string | undefined) ?? (row["@name"] as string | undefined) },
   { field: "pi", headerName: "PI", flex: 1, minWidth: 150, cardSlot: "caption" },
-  { field: "reviewDue", headerName: "Time left", width: 150, type: "dateTime", filterable: false,
+  { field: "rebReviewDue", headerName: "Time left", width: 150, type: "dateTime", filterable: false,
     valueGetter: value => (typeof value === "string" ? new Date(value) : null), cardSlot: "badge",
-    renderCell: params => <Countdown due={params.row.reviewDue} pausedAt={params.row.reviewPausedAt} brief />,
-    cardValue: row => <Countdown due={row.reviewDue} pausedAt={row.reviewPausedAt} brief /> },
+    renderCell: params => <Countdown {...clockOf(params.row, "reb")} brief />,
+    cardValue: row => <Countdown {...clockOf(row, "reb")} brief /> },
 ];
 
 registerEntityType(TYPE, {
   homepage: "/Submissions",
   columns,
-  defaultSort: { field: "reviewDue", sort: "asc" },
+  defaultSort: { field: "rebReviewDue", sort: "asc" },
   rowLink: row => (typeof row["@path"] === "string" ? chairLink("", row["@path"]) : undefined),
 });
 

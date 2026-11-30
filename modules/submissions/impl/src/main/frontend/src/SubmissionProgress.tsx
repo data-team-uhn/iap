@@ -43,6 +43,7 @@ import {
   type ProgressRow,
   type Stage,
 } from "./progressModel";
+import Countdown from "./review/Countdown";
 import { NATURE_NAMES } from "./review/reviewData";
 import { type ApprovalRequirement } from "./submissionForm";
 
@@ -206,7 +207,11 @@ function Row({ row, answering }: { row: ProgressRow; answering?: Answering }) {
     <>
       <Typography sx={{ fontWeight: "fontWeightMedium" }}>{row.label}</Typography>
       <StageChip stage={row.stage} />
-      <Typography variant="body2" sx={{ color: "text.secondary" }}>{row.detail}</Typography>
+      {/* What happened when, and, while the group's clock runs, how long it has left */}
+      <Box>
+        {row.detail && <Typography variant="body2" sx={{ color: "text.secondary" }}>{row.detail}</Typography>}
+        {row.clock && <Countdown due={row.clock.due} pausedAt={undefined} variant="caption" />}
+      </Box>
       <Box>
         {row.letter && (
           <Link component="button" variant="body2" aria-expanded={open} onClick={() => setOpen(!open)}>
@@ -229,8 +234,8 @@ function Row({ row, answering }: { row: ProgressRow; answering?: Answering }) {
   );
 }
 
-// PRETOTYPE. Where a sent study stands with each group whose approval it needs: a bar of the groups done, the
-// review clock, and a line per group.
+// PRETOTYPE. Where a sent study stands with each group whose approval it needs: a bar of the groups done, and a line
+// per group, with its own review clock while it runs.
 export default function SubmissionProgress({ submission, approvals, compact = false, answering }: {
   submission: SerializedNode;
   approvals: ApprovalRequirement[];
@@ -249,13 +254,12 @@ export default function SubmissionProgress({ submission, approvals, compact = fa
     consulting: settings.get(approval.name)?.consulting === true,
     lettered: Boolean(settings.get(approval.name)?.letterTemplate),
   }));
-  const { rows, done, clock } = progressOf(groups, reviewsOf(submission), studyOf(submission, groups));
+  const { rows, done } = progressOf(groups, reviewsOf(submission), studyOf(submission, groups));
 
   return (
     <Stack sx={{ gap: 2 }}>
       <Box>
         <Stack direction="row" sx={{ alignItems: "baseline", gap: 1 }}>
-          {clock && <Typography variant="body2">{clock}</Typography>}
           <Typography variant="caption" sx={{ ml: "auto", color: "text.secondary", whiteSpace: "nowrap" }}>
             {done} of {rows.length} complete
           </Typography>

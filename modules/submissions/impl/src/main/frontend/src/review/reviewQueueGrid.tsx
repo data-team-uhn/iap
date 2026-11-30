@@ -23,12 +23,24 @@ import TagChip from "@iap/tags/TagChip";
 import { tagValueOptions } from "@iap/tags/tagDefinitions";
 
 import Countdown from "./Countdown";
+import { clockOf } from "./reviewModel";
 
 // PRETOTYPE. Submissions as a reviewer's queue lists them: what they need to know at a glance, the most urgent
-// first. Fast-tracked studies have a shorter deadline, so ordering by deadline puts them where they belong.
-export const REVIEW_QUEUE_TYPE = "sub/Submission/reviewQueue";
+// first, by the reviewer group's own clock. Fast-tracked studies have a shorter deadline, so ordering by deadline puts
+// them where they belong. One listing per group, registered the first time it is asked for.
+export function reviewQueueType(approval: string): string {
+  const type = `sub/Submission/reviewQueue/${approval}`;
+  const due = `${approval}ReviewDue`;
+  registerEntityType(type, {
+    homepage: "/Submissions",
+    columns: columnsFor(approval, due),
+    defaultSort: { field: due, sort: "asc" },
+    rowLink: row => typeof row["@path"] === "string" ? `${row["@path"]}.review` : undefined,
+  });
+  return type;
+}
 
-const COLUMNS: EntityGridColumn[] = [
+const columnsFor = (approval: string, due: string): EntityGridColumn[] => [
   { field: "identifier", headerName: "ID", width: 110, cardSlot: "caption" },
   {
     field: "title",
@@ -56,7 +68,7 @@ const COLUMNS: EntityGridColumn[] = [
     cardSlot: "badge",
   },
   {
-    field: "reviewDue",
+    field: due,
     headerName: "Time left",
     width: 170,
     type: "dateTime",
@@ -64,16 +76,9 @@ const COLUMNS: EntityGridColumn[] = [
     valueGetter: value => typeof value === "string" ? new Date(value) : null,
     renderCell: params => (
       <Stack sx={{ justifyContent: "center", height: "100%" }}>
-        <Countdown due={params.row.reviewDue} pausedAt={params.row.reviewPausedAt} brief />
+        <Countdown {...clockOf(params.row, approval)} brief />
       </Stack>
     ),
     cardSlot: "row",
   },
 ];
-
-registerEntityType(REVIEW_QUEUE_TYPE, {
-  homepage: "/Submissions",
-  columns: COLUMNS,
-  defaultSort: { field: "reviewDue", sort: "asc" },
-  rowLink: row => typeof row["@path"] === "string" ? `${row["@path"]}.review` : undefined,
-});
