@@ -137,6 +137,8 @@ export interface ReviewNote {
   standard?: string;
   // PRETOTYPE: the Chair's change to an issue they did not write: who, when, and what it said and was tagged before
   change?: IssueChange;
+  // PRETOTYPE: where the study team says the point stands: answered, waiting on the sponsor, or needing the PI
+  teamStatus?: string;
 }
 
 export interface IssueChange {
@@ -331,6 +333,7 @@ function comment(node: Node, kind: NoteKind, me: string, topic?: Node, topics?: 
     citation: text(node.citation) || undefined,
     standard: text(node.standard) || undefined,
     change: changeOf(node),
+    teamStatus: text(node.teamStatus) || undefined,
   };
 }
 
