@@ -24,6 +24,7 @@ import {
   Box, List, ListItemButton, ListItemText, MenuItem, Paper, Stack, TextField, Typography, useMediaQuery, useTheme,
 } from "@mui/material";
 
+import type { Mark } from "@iap/documents-pdf-viewer/marksModel";
 import PdfViewer from "@iap/documents-pdf-viewer/PdfViewer";
 import LoadError from "@iap/frontend-commons/components/LoadError";
 import LoadingOverlay from "@iap/frontend-commons/components/LoadingOverlay";
@@ -35,9 +36,14 @@ import { useStoredSetting } from "@iap/frontend-commons/useStoredSetting";
 import type { Enqueue } from "@iap/frontend-commons/useWorkQueue";
 import TagChip from "@iap/tags/TagChip";
 
+import { AiNoteCard, AiNoteDetails } from "./AiNotes";
+import { AnswerMarksContext, type AnswerMarks } from "./AnswerMarks";
 import { FormItems } from "./FormItems";
-import { answersIn, sentBackCopy } from "./review/reviewData";
+import { NoteHeading } from "./review/NoteCard";
+import { pulseWhenThere } from "./review/pulse";
+import { answersIn, kindInfo, parseReview, sentBackCopy, type ReviewNote } from "./review/reviewData";
 import { PANEL_HEIGHT, PanelBody } from "./review/sidePanel";
+import { withSources } from "./review/sources";
 import { ContentsRail, contentsEntrySx, FoldedContents, FoldedSide, FolderTabs, SidePanel, WorkspacePage }
   from "./review/workspace";
 import SubmissionEditor from "./SubmissionEditor";
@@ -46,9 +52,10 @@ import {
   type SubmissionForm,
   isApprovalRequirement,
   isDocumentRequirement,
+  isFormRequirement,
 } from "./submissionForm";
 import SubmissionProgress from "./SubmissionProgress";
-import { changedCounts, firstPart, isIncomplete, partsOf } from "./teamModel";
+import { changedCounts, firstPart, isIncomplete, partsOf, questionsIn } from "./teamModel";
 
 // The served form, read as a form. A missing list of requirements reads as empty, so that a malformed answer does
 // not take the page down.
@@ -76,17 +83,43 @@ function fileFor(submission: SerializedNode, requirement: Requirement): { url: s
     ? { url: `${text(file["@path"])}/uploadedFile`, title: text(document.title) } : undefined;
 }
 
-// A document, filling the rest of the part's height on a wide screen
-function DocumentShown({ file }: { file: { url: string; title: string } }) {
+// A document, filling the rest of the part's height on a wide screen, the AI's passages marked in it and listed in the
+// column given, each with what the AI noted
+function DocumentShown({ file, notes, selected, onSelect, listContainer, details }: {
+  file: { url: string; title: string };
+  notes: ReviewNote[];
+  selected?: string;
+  onSelect: (id: string) => void;
+  listContainer?: HTMLElement | null;
+  details: (note: ReviewNote) => ReactNode;
+}) {
   const [ place, setPlace ] = useState<HTMLElement | null>(null);
+  const marks: Mark[] = useMemo(() => notes.map(note => ({ id: note.id, kind: kindInfo(note.kind).mark,
+    quote: note.passage?.quote ?? "", page: note.passage?.page })), [ notes ]);
   return (
     <>
       <Box ref={setPlace} sx={{ height: { xs: "75vh", md: "auto" }, flex: { md: 1 }, minHeight: { xs: 420, md: 0 },
         mt: 2 }} />
-      <PdfViewer url={file.url} title={file.title} marks={[]} container={place} plain onClose={() => undefined} />
+      <PdfViewer url={file.url} title={file.title} marks={marks} container={place} plain onClose={() => undefined}
+        markName={{ one: "AI linked answer", many: "AI linked answers" }}
+        selectedMarkId={selected} onSelectMark={onSelect}
+        page={notes.find(note => note.id === selected)?.passage?.page}
+        listContainer={listContainer}
+        markHeading={mark => {
+          const note = notes.find(one => one.id === mark.id);
+          return note && <NoteHeading note={note} />;
+        }}
+        renderMarkDetails={mark => {
+          const note = notes.find(one => one.id === mark.id);
+          return note && <Box sx={{ px: 1.5, pb: 1 }}>{details(note)}</Box>;
+        }} />
     </>
   );
 }
+
+// The AI's notes first where it found the protocol saying otherwise
+const byMismatchFirst = (a: ReviewNote, b: ReviewNote) => Number(b.kind === "contradiction")
+  - Number(a.kind === "contradiction");
 
 // PRETOTYPE. A submission as its study team works on it, laid out as its reviewers' screen is: who and what it is in
 // the app bar, with its next step; its parts down the side, each saying what it still lacks and what changed since it
@@ -151,12 +184,29 @@ export default function TeamScreen({ path, submission, reloads, queue, onChanged
     ? changedCounts(form, answersIn(submission, schema), before.answers) : new Map<string, number>()),
   [ form, before, copy, submission, schema ]);
 
+  // PRETOTYPE: what the AI read in the protocol for the answers, as the reviewers are shown it: the passages it linked
+  // answers to, and where the protocol says otherwise
+  const ai = useMemo(() => {
+    if (!form) {
+      return undefined;
+    }
+    const questions = form.requirements.filter(isFormRequirement).flatMap(one => questionsIn(one.items));
+    const data = withSources(parseReview(submission, schema, ""), questions);
+    return { data, questions: new Map(questions.map(question => [ question.path, question ])),
+      notes: data.notes.filter(note => note.kind === "evidence" || note.kind === "contradiction") };
+  }, [ form, submission, schema ]);
+
   const [ stored, setStored ] = useStoredSetting<string | null>(`iap.team.part.${path}`, null, isPart);
   const [ progressOpen, setProgressOpen ] = useStoredSetting("iap.team.progressOpen", true, isFlag);
   const [ railOpen, setRailOpen ] = useStoredSetting("iap.team.railOpen", true, isFlag);
   const [ sideWidth, setSideWidth ] = useStoredSetting("iap.team.sideWidth", SIDE_WIDTH, isWidth);
   const [ workArea, setWorkArea ] = useState<HTMLElement | null>(null);
-  const [ tab, setTab ] = useState<"submission" | "progress">("submission");
+  // On a phone, the submission, the AI's notes or the review status; beside the page, the notes or the status
+  const [ tab, setTab ] = useState<"submission" | "notes" | "progress">("submission");
+  const [ sideTab, setSideTab ] = useState<"notes" | "progress">();
+  // The AI's note chosen, its passage marked in the document, and where the document lists them, in the side panel
+  const [ selectedNote, setSelectedNote ] = useState<string>();
+  const [ notesSlot, setNotesSlot ] = useState<HTMLElement | null>(null);
   // A part asked for from outside opens, as React adjusts state to a prop
   const [ focused, setFocused ] = useState<number>();
   if (focus && focus.at !== focused) {
@@ -177,6 +227,40 @@ export default function TeamScreen({ path, submission, reloads, queue, onChanged
   const part = parts.find(one => one.name === chosen);
   const approvals = form.requirements.filter(isApprovalRequirement);
   const sent = Boolean(submission.submittedAt) && approvals.length > 0;
+
+  // The document a passage is in, by its part's name
+  const documentOf = (note: ReviewNote) => [ ...ai?.data.documents.entries() ?? [] ]
+    .find(([ , document ]) => [ document.uuid, document.version, ...document.versions.map(one => one.uuid) ]
+      .includes(note.passage?.source ?? ""))?.[0];
+  // The AI's notes on a part: on a form, about its questions; on a document, the passages quoted from it
+  const notesOn = (requirement: Requirement) => (ai?.notes ?? []).filter(note => (isDocumentRequirement(requirement)
+    ? note.passage && documentOf(note) === requirement.name
+    : note.question?.startsWith(`${requirement.name}/`))).sort(byMismatchFirst);
+  const questionOf = (note: ReviewNote) => (note.question ? ai?.questions.get(note.question) : undefined);
+  // The question a note is about, opened and pointed out, editable or not
+  const showQuestion = (note: ReviewNote) => {
+    const question = note.question;
+    if (!question) {
+      return;
+    }
+    setStored(question.split("/")[0]);
+    setTab("submission");
+    pulseWhenThere(() => document.querySelector<HTMLElement>(
+      `[data-question="${question}"], [data-question$="/${question}"]`), "center");
+  };
+  // The passage a note quotes, marked in its document
+  const showPassage = (note: ReviewNote) => {
+    const where = documentOf(note);
+    if (where) {
+      setStored(where);
+      setSelectedNote(note.id);
+      setTab("submission");
+      setSideTab("notes");
+    }
+  };
+  const details = (note: ReviewNote) => (
+    <AiNoteDetails note={note} question={questionOf(note)} onShowQuestion={() => showQuestion(note)} />
+  );
 
   // What an entry says under its name: what it still lacks, while the team can give it, and what changed
   const marks = (requirement: Requirement) => {
@@ -230,51 +314,124 @@ export default function TeamScreen({ path, submission, reloads, queue, onChanged
       {editable
         ? <SubmissionEditor key={part.name} path={path} queueSave={queue} onChanged={onChanged} only={part.name} />
         : container && <FormItems container={container} answers={childrenOfType(submission, "sub/Answer")} level={0} />}
-      {file && <DocumentShown key={file.url} file={file} />}
+      {file && (
+        <DocumentShown key={file.url} file={file} notes={notesOn(part)} selected={selectedNote}
+          onSelect={setSelectedNote} listContainer={narrow ? undefined : notesSlot} details={details} />
+      )}
     </Box>
   );
 
   const progress = sent && <SubmissionProgress submission={submission} approvals={approvals} compact={!narrow} />;
-  const statusTabs = (
-    <FolderTabs value={narrow ? tab : "progress"} onChange={setTab} narrow={narrow} label="What to show"
-      tabs={narrow ? [ { value: "submission", label: "Submission" }, { value: "progress", label: "Review status" } ]
-        : [ { value: "progress", label: "Review status" } ]} />
+  // While the team can change the study, or before it has a status, the AI's notes come first
+  const side = progress ? sideTab ?? (editable ? "notes" : "progress") : "notes";
+  const partNotes = part ? notesOn(part) : [];
+  const notesLabel = <span>AI notes<Box component="span" sx={{ ml: 0.75, color: "text.secondary" }}>
+    {partNotes.length}</Box></span>;
+  const sideTabs = narrow ? (
+    <FolderTabs value={tab} onChange={setTab} narrow label="What to show"
+      tabs={[ { value: "submission", label: "Submission" }, { value: "notes", label: notesLabel },
+        ...progress ? [ { value: "progress" as const, label: "Review status" } ] : [] ]} />
+  ) : (
+    <FolderTabs value={side} onChange={setSideTab} narrow={false} label="What to show beside the page"
+      tabs={[ { value: "notes", label: notesLabel },
+        ...progress ? [ { value: "progress" as const, label: "Review status" } ] : [] ]} />
   );
+  // The answers the AI noted something about, marked as the reviewers' form marks them, each leading to its notes in
+  // turn, and the notes to them
+  const notesAbout = (question: string) => partNotes.filter(note => note.question
+    && (question === note.question || question.endsWith(`/${note.question}`)));
+  const answerMarks: AnswerMarks = {
+    markOf: question => {
+      const about = notesAbout(question);
+      return about.length > 0 ? { kind: kindInfo(about[0].kind).mark,
+        selected: about.some(note => note.id === selectedNote) } : undefined;
+    },
+    select: question => {
+      const about = notesAbout(question);
+      if (about.length === 0) {
+        return;
+      }
+      const next = about[(about.findIndex(note => note.id === selectedNote) + 1) % about.length];
+      setSelectedNote(next.id);
+      setSideTab("notes");
+      setProgressOpen(true);
+      if (narrow) {
+        setTab("notes");
+      }
+      pulseWhenThere(() => document.querySelector<HTMLElement>(`[data-note="${CSS.escape(next.id)}"]`), "nearest");
+    },
+  };
+  const selectNote = (note: ReviewNote) => {
+    setSelectedNote(note.id);
+    const question = note.question;
+    if (question && !narrow) {
+      document.querySelector(`[data-question="${question}"], [data-question$="/${question}"]`)
+        ?.scrollIntoView({ block: "center", behavior: "smooth" });
+    }
+  };
+
+  // The AI's notes on the part being read: on a wide screen, a document lists its passages here itself
+  const cards = partNotes.length > 0 ? (
+    <Stack spacing={1.5}>
+      {partNotes.map(note => (
+        <AiNoteCard key={note.id} note={note} question={questionOf(note)} selected={note.id === selectedNote}
+          onSelect={() => selectNote(note)} onShowQuestion={() => showQuestion(note)}
+          onShowPassage={part && isDocumentRequirement(part) ? undefined : () => showPassage(note)} />
+      ))}
+    </Stack>
+  ) : <Typography variant="body2" sx={{ color: "text.secondary", textAlign: "center", py: 2 }}>
+    The AI linked nothing here
+  </Typography>;
+  const notesPanel = file && !narrow ? (
+    <Box ref={setNotesSlot} sx={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column",
+      "&:empty::before": { content: "\"The AI linked nothing here\"", color: "text.secondary", typography: "body2",
+        textAlign: "center", py: 2 } }} />
+  ) : <PanelBody><Box sx={{ p: 1.5 }}>{cards}</Box></PanelBody>;
 
   return (
-    // On a wide screen, the workspace fills the window under the app bar, the panels side by side, each as tall as
-    // the others, scrolling on its own; on a phone, the submission or its review status, chosen above them
-    <Stack sx={{ gap: 1.5, height: { md: PANEL_HEIGHT } }}>
-      {/* The app bar has no room for the next step on a phone, so the page shows it */}
-      {narrow && tools && <Box sx={{ display: "flex", justifyContent: "flex-end" }}>{tools}</Box>}
-      {narrow && progress && statusTabs}
-      {narrow && tab === "progress" && progress && <Paper sx={{ p: 2 }}>{progress}</Paper>}
-      <Stack direction={{ xs: "column", md: "row" }}
-        sx={{ gap: 1.5, alignItems: { xs: "stretch", md: "stretch" }, flex: { md: 1 }, minHeight: { md: 0 },
-          ...narrow && tab === "progress" && progress ? { display: "none" } : {} }}>
-        {railOpen || narrow
-          ? <ContentsRail title="Submission contents" narrow={narrow}>{list}</ContentsRail>
-          : <FoldedContents label="Submission contents" onOpen={() => setRailOpen(true)} />}
-        <WorkspacePage narrow={narrow} joined={railOpen} onFoldContents={() => setRailOpen(false)}>
-          {narrow ? page : (
-            <Box ref={setWorkArea} sx={{ display: "flex", height: "100%", minHeight: 0 }}>
-              {page}
-              {progress && (
+    <AnswerMarksContext value={answerMarks}>
+      {/* On a wide screen, the workspace fills the window under the app bar, the panels side by side, each as tall
+          as the others, scrolling on its own; on a phone, the submission, the AI's notes or the review status, chosen
+          above them */}
+      <Stack sx={{ gap: 1.5, height: { md: PANEL_HEIGHT } }}>
+        {/* The app bar has no room for the next step on a phone, so the page shows it */}
+        {narrow && tools && <Box sx={{ display: "flex", justifyContent: "flex-end" }}>{tools}</Box>}
+        {narrow && sideTabs}
+        {narrow && tab === "progress" && progress && <Paper sx={{ p: 2 }}>{progress}</Paper>}
+        {narrow && tab === "notes" && <Paper sx={{ p: 1.5 }}>{cards}</Paper>}
+        <Stack direction={{ xs: "column", md: "row" }}
+          sx={{ gap: 1.5, alignItems: { xs: "stretch", md: "stretch" }, flex: { md: 1 }, minHeight: { md: 0 },
+            ...narrow && tab !== "submission" ? { display: "none" } : {} }}>
+          {railOpen || narrow
+            ? <ContentsRail title="Submission contents" narrow={narrow}>{list}</ContentsRail>
+            : <FoldedContents label="Submission contents" onOpen={() => setRailOpen(true)} />}
+          <WorkspacePage narrow={narrow} joined={railOpen} onFoldContents={() => setRailOpen(false)}>
+            {narrow ? page : (
+              <Box ref={setWorkArea} sx={{ display: "flex", height: "100%", minHeight: 0 }}>
+                {page}
                 <SidePanel width={sideWidth} shown={progressOpen} onWidth={setSideWidth} container={() => workArea}
                   least={SIDE_LEAST} pageLeast={PAGE_LEAST} onReset={() => setSideWidth(SIDE_WIDTH)}
-                  resizeLabel="Resize the review status" header={statusTabs}
-                  onFold={() => setProgressOpen(false)} foldLabel="Fold the review status away">
-                  <PanelBody><Box sx={{ p: 2 }}>{progress}</Box></PanelBody>
+                  resizeLabel="Resize the panel beside the page" header={sideTabs}
+                  onFold={() => setProgressOpen(false)} foldLabel="Fold the AI notes and review status away">
+                  {/* Both kept, the inactive one hidden, so the document's list of passages stays in step */}
+                  <Box sx={{ flex: 1, minHeight: 0, flexDirection: "column", display: side === "notes" ? "flex" : "none" }}>
+                    {notesPanel}
+                  </Box>
+                  {progress && side === "progress" && <PanelBody><Box sx={{ p: 2 }}>{progress}</Box></PanelBody>}
                 </SidePanel>
-              )}
-            </Box>
+              </Box>
+            )}
+          </WorkspacePage>
+          {!narrow && !progressOpen && (
+            <FoldedSide label="Show the AI notes and review status" current={side}
+              tabs={[ [ "notes", "AI notes" ], ...progress ? [ [ "progress", "Review status" ] as const ] : [] ]}
+              onOpen={tab => {
+                setSideTab(tab);
+                setProgressOpen(true);
+              }} />
           )}
-        </WorkspacePage>
-        {!narrow && progress && !progressOpen && (
-          <FoldedSide label="Show the review status" tabs={[ [ "progress", "Review status" ] ]} current="progress"
-            onOpen={() => setProgressOpen(true)} />
-        )}
+        </Stack>
       </Stack>
-    </Stack>
+    </AnswerMarksContext>
   );
 }

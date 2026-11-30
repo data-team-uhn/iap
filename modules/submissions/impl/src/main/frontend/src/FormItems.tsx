@@ -22,6 +22,8 @@ import { Box, Stack, Typography } from "@mui/material";
 
 import { type SerializedNode, childrenOfType, isNode } from "@iap/frontend-commons/serializedNode";
 
+import { MarkedAnswer } from "./AnswerMarks";
+
 export function formatValue(value: unknown): string {
   if (Array.isArray(value)) {
     return value.map(entry => formatValue(entry)).join(", ");
@@ -48,11 +50,14 @@ function QuestionRow({ question, answers }: { question: SerializedNode; answers:
     isNode(candidate.question) && candidate.question["@path"] === question["@path"]);
   const value = answer && formatValue(labelled(question, answer.value));
   return (
-    <Box>
+    // Found by its path, for a note about it to point it out
+    <Box data-question={String(question["@path"])}>
       <Typography variant="subtitle2">{String(question.text ?? question["@name"])}</Typography>
-      {value
-        ? <Typography>{value}</Typography>
-        : <Typography variant="placeholder">Not answered yet</Typography>}
+      <MarkedAnswer question={String(question["@path"])}>
+        {value
+          ? <Typography>{value}</Typography>
+          : <Typography variant="placeholder">Not answered yet</Typography>}
+      </MarkedAnswer>
     </Box>
   );
 }
