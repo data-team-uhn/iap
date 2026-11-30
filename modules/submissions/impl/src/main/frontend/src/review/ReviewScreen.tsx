@@ -20,7 +20,6 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 
 import ArrowDownwardOutlined from "@mui/icons-material/ArrowDownwardOutlined";
 import ArrowUpwardOutlined from "@mui/icons-material/ArrowUpwardOutlined";
-import ChevronLeftOutlined from "@mui/icons-material/ChevronLeftOutlined";
 import ChevronRightOutlined from "@mui/icons-material/ChevronRightOutlined";
 import CloseOutlined from "@mui/icons-material/CloseOutlined";
 import DifferenceOutlined from "@mui/icons-material/DifferenceOutlined";
@@ -45,8 +44,6 @@ import {
   Paper,
   Stack,
   Switch,
-  Tab,
-  Tabs,
   Tooltip,
   TextField,
   ToggleButton,
@@ -63,7 +60,6 @@ import type { DocumentSearch } from "@iap/documents-pdf-viewer/pdfViewerModel";
 import ConfirmActionDialog from "@iap/frontend-commons/components/ConfirmActionDialog";
 import LoadError from "@iap/frontend-commons/components/LoadError";
 import LoadingOverlay from "@iap/frontend-commons/components/LoadingOverlay";
-import SplitHandle from "@iap/frontend-commons/components/SplitHandle";
 import { usePublishedPageContext } from "@iap/frontend-commons/pageContext";
 import { useAuthenticatedFetch } from "@iap/frontend-commons/reLogin";
 import { useStoredSetting } from "@iap/frontend-commons/useStoredSetting";
@@ -107,12 +103,14 @@ import ReviewPanel, { type Mismatch, type OthersRaised, type ReviewDoing, type R
 import RowSplit from "./RowSplit";
 import { SearchContext } from "./SearchHighlight";
 import { documentText, formMatches, pageCounts } from "./searchSubmission";
-import { FOLD_SIZE, FOLDED_WIDTH, FoldButton, PANEL_HEIGHT, PanelBody } from "./sidePanel";
+import { FOLDED_WIDTH, PANEL_HEIGHT, PanelBody } from "./sidePanel";
 import { withSources } from "./sources";
 import SubmissionSearch from "./SubmissionSearch";
 import { useCurrentUser, useMyGroups } from "./useCurrentUser";
 import VersionMenu, { type SubmissionVersion } from "./VersionMenu";
 import WholeNotes from "./WholeNotes";
+import { ContentsRail, contentsEntrySx, FoldedContents, FoldedSide, FolderTabs, SidePanel, WorkspacePage }
+  from "./workspace";
 
 type Node = Record<string, unknown>;
 
@@ -1313,23 +1311,7 @@ export default function ReviewScreen({ path }: { path: string }) {
     <Typography variant="h6" component="h2" sx={{ mb: 0.5 }}>{current.label}</Typography>);
   const shownDocument = current ? seen?.documents.get(current.name) : undefined;
 
-  // A contents entry: navigation, so it looks it, names in the link colour, a tint under the pointer, and the one
-  // being read marked by a bar down its side, on the white of the page it is the tab of
-  const entrySx = (dimmed: boolean) => (theme: Theme) => ({
-    borderRadius: 0, alignItems: "flex-start",
-    // Each entry set apart from the next by a rule under it
-    py: 1, mb: 0, boxShadow: `inset 0 -1px 0 ${(theme.vars ?? theme).palette.divider}`,
-    borderInlineStart: "3px solid", borderColor: "transparent",
-    "& .requirement-name": { color: "primary.main", fontWeight: "fontWeightMedium" },
-    ...dimmed ? { opacity: 0.5 } : {},
-    "&:hover": { bgcolor: theme.alpha(theme.palette.background.paper, 0.5) },
-    "& .requirement-go": { opacity: 0, transition: theme.transitions.create("opacity") },
-    "&:hover .requirement-go, &:focus-visible .requirement-go": { opacity: 1 },
-    "&&.Mui-selected, &&.Mui-selected:hover": {
-      bgcolor: "background.paper", borderColor: "primary.main",
-    },
-    "&.Mui-selected .requirement-name": { fontWeight: "fontWeightBold" },
-  });
+  const entrySx = contentsEntrySx;
   // The entry being read, pinned to the edge of the list it scrolled out by, apart from the list by a shadow and an
   // arrow pointing where it is, which a click scrolls back to; it stays the tab of the page
   const pinnedEntry = current && pinned && (
@@ -1456,37 +1438,11 @@ export default function ReviewScreen({ path }: { path: string }) {
   // The panel beside the page: the notes on what is read, saying how many, or the review. On a narrow
   // screen, where the notes go along the page, the choice is between the page and the review
   const tabCount = (count: string) => <Box component="span" sx={{ ml: 0.75, color: "text.secondary" }}>{count}</Box>;
-  const foldButton = (side: "left" | "right", onClick: () => void, label: string,
-    place: Record<string, number | string>) => <FoldButton side={side} label={label} place={place} onClick={onClick} />;
-  // Halfway between the panel's tint and the page's grey, for the tab not shown
-  const halfwayTint = (theme: Theme) => {
-    const { background } = (theme.vars ?? theme).palette;
-    return `color-mix(in srgb, ${background.tinted}, ${background.default})`;
-  };
   const sideTabs = (
-    <Tabs
-      value={sideTab} onChange={(_event, value: SideTab) => setSideTab(value)} variant="fullWidth"
-      aria-label="What to show beside the page"
-      // As folder tabs: the one shown on the tint of what it heads, running into it, its name bold under a bar along
-      // its top; the other halfway between that tint and the page's grey, set back, ruled off from what is under it
-      sx={{ minHeight: 40, flexShrink: 0, bgcolor: halfwayTint,
-        "& .MuiTabs-indicator": { top: 0, bottom: "auto", height: 3 },
-        "& .MuiTab-root": { minHeight: 40, py: 0.5, textTransform: "none", typography: "subtitle2",
-          color: "text.secondary", borderBottom: 1, borderColor: "divider" },
-        // Set back: shaded where the panel and the tab shown meet it, as if they lay over it
-        "& .MuiTab-root:not(.Mui-selected)": { "--tab-shade": theme => theme.alpha(theme.palette.common.black, 0.16) },
-        "& .MuiTab-root:not(.Mui-selected):first-of-type": {
-          boxShadow: "inset 0 -5px 5px -5px var(--tab-shade), inset -5px 0 5px -5px var(--tab-shade)" },
-        "& .MuiTab-root:not(.Mui-selected):last-of-type": {
-          boxShadow: "inset 0 -5px 5px -5px var(--tab-shade), inset 5px 0 5px -5px var(--tab-shade)" },
-        "& .MuiTab-root.Mui-selected": { bgcolor: narrow ? "background.paper" : "background.tinted",
-          color: "primary.main", fontWeight: "fontWeightBold", borderBottomColor: "transparent" } }}
-    >
-      <Tab value="notes" label={narrow ? "Submission" : <span>
+    <FolderTabs<SideTab> value={sideTab} onChange={setSideTab} narrow={narrow} label="What to show beside the page"
+      tabs={[ { value: "notes", label: narrow ? "Submission" : <span>
         Notes{current && tabCount(String(notesOf(current).filter(note => showing.has(note.kind)).length))}
-      </span>} />
-      <Tab value="review" label="Review" />
-    </Tabs>
+      </span> }, { value: "review", label: "Review" } ]} />
   );
 
   // PRETOTYPE: what changed in a part since the submission was sent back, as its contents entry says it
@@ -1689,17 +1645,7 @@ export default function ReviewScreen({ path }: { path: string }) {
             </Box>
           )}
           {railOpen || narrow ? (
-          // Part of the frame, tinted like the app bar; the requirement being read is a tab of the white page beside it
-            <Paper sx={{ py: 0.5, width: { xs: "100%", md: 240 }, flexShrink: 0,
-              ...narrow ? {} : { display: "flex", flexDirection: "column" },
-              overflow: "hidden", bgcolor: { md: "background.tinted" }, boxShadow: { md: "none" },
-              mr: { md: -1.5 }, borderTopRightRadius: { md: 0 }, borderBottomRightRadius: { md: 0 },
-              borderRight: { md: "none" } }}>
-              {/* As tall as when it held a button, its title level with the page's */}
-              <Stack direction="row" sx={{ alignItems: "center", minHeight: 34, pl: 1.5, pr: 0.5, pt: 0.75, pb: 0.5,
-                boxSizing: "content-box" }}>
-                <Typography variant="panelTitle" sx={{ flex: 1 }}>Submission contents</Typography>
-              </Stack>
+            <ContentsRail title="Submission contents" narrow={narrow} controls={
               <ToggleButtonGroup
                 exclusive fullWidth size="small" value={focused ? "focused" : "all"} aria-label="What to show"
                 onChange={(_event, value: string | null) => value && setFocused(value === "focused")}
@@ -1713,26 +1659,13 @@ export default function ReviewScreen({ path }: { path: string }) {
                   <ToggleButton value="all">All</ToggleButton>
                 </Tooltip>
               </ToggleButtonGroup>
+            }>
               {!narrow && pinned === "above" && pinnedEntry}
               {narrow ? rail : <PanelBody follow={current?.name} noScrollbar>{rail}</PanelBody>}
               {!narrow && pinned === "below" && pinnedEntry}
-            </Paper>
+            </ContentsRail>
           ) : (
-          // Folded, it still says what it is
-            <Paper sx={{ width: FOLDED_WIDTH, py: 1, flexShrink: 0, display: "flex",
-              flexDirection: "column", alignItems: "center", gap: 1 }}>
-              <Tooltip title="Show the contents" placement="right" disableInteractive>
-                <IconButton size="small" aria-label="Show the submission contents" onClick={() => setRailOpen(true)}>
-                  <ChevronRightOutlined />
-                </IconButton>
-              </Tooltip>
-              <Typography
-                variant="caption"
-                sx={{ writingMode: "vertical-rl", transform: "rotate(180deg)", color: "text.secondary", whiteSpace: "nowrap" }}
-              >
-                Submission contents
-              </Typography>
-            </Paper>
+            <FoldedContents label="Submission contents" onOpen={() => setRailOpen(true)} />
           )}
           {/* As tall as the panels, so the contents' tab always meets it; its notes go down its right edge, so it keeps no
             room there or under them. A form gets more room around its questions than a document, whose viewer brings
@@ -1741,283 +1674,248 @@ export default function ReviewScreen({ path }: { path: string }) {
             <ReviewerTopics.Provider value={topicsWritten}>
               {/* The page, with tags on its edges folding the panels beside it away, or bringing them back */}
               {/* Not where the review spread over the whole workspace is laid, which covers the contents too */}
-              <Box sx={{ position: full ? "static" : "relative", flex: 1, minWidth: 0, width: "100%", display: "flex" }}>
-                {!narrow && railOpen && !full && foldButton("left", () => setRailOpen(false), "Fold the submission contents away",
-                  { left: -FOLD_SIZE / 2 })}
-                <Paper sx={{ px: 2, py: 1.5, flex: 1, minWidth: 0, width: "100%",
-                  ...narrow ? {} : { p: 0, height: "100%", display: "flex", flexDirection: "column",
-                    overflow: "hidden" },
-                  ...railOpen && !narrow ? { borderTopLeftRadius: 0, borderBottomLeftRadius: 0, borderLeft: "none" } : {} }}>
-                  {narrow ? current && (
-                    <>
-                      {isFormRequirement(current) && (
-                        <Box sx={{ flex: { md: 1 }, minHeight: { md: 0 } }}>
-                          <SearchContext.Provider value={searchContext}>
-                            <FormReview
-                              items={answered(current.items)} data={viewData ?? data}
-                              groups={focused ? othersGroups : groups}
-                              myGroups={myGroups} shown={phoneShown}
-                              onEvidence={openEvidence} actions={pageActions}
-                              notesWidth={notesWidth} onNotesWidth={setNotesWidth}
-                              selected={mark.id} onSelect={id => setMark(currentMark => ({ ...currentMark, id }))}
-                              heading={title}
-                              formLabel={current.label}
-                            />
-                          </SearchContext.Provider>
-                        </Box>
-                      )}
-                      {isDocumentRequirement(current) && shownDocument && (
-                        <Box sx={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column" }}>
-                          {/* Drawn again on coming back from the review, as it cannot lay out its pages while hidden */}
-                          <DocumentReview
-                            key={`${current.name} ${sideTab}`}
-                            document={shownDocument} data={viewData ?? data} shown={phoneShown} selected={mark.id}
-                            compareWith={comparing(shownDocument)} hideChanges={!showChanges}
-                            onHideChanges={hidden => setShowChanges(!hidden)}
-                            onChangeCount={count => countChanges(shownDocument.uuid, count)}
-                            onSelect={id => setMark(currentMark => ({ ...currentMark, id }))} page={mark.page}
-                            actions={pageActions} questionLabel={questionLabel}
-                            search={{ query: terms, ...documentStep }} onSearch={setDocumentFound}
+              <WorkspacePage narrow={narrow} joined={railOpen} positioned={!full}
+                onFoldContents={full ? undefined : () => setRailOpen(false)}>
+                {narrow ? current && (
+                  <>
+                    {isFormRequirement(current) && (
+                      <Box sx={{ flex: { md: 1 }, minHeight: { md: 0 } }}>
+                        <SearchContext.Provider value={searchContext}>
+                          <FormReview
+                            items={answered(current.items)} data={viewData ?? data}
+                            groups={focused ? othersGroups : groups}
+                            myGroups={myGroups} shown={phoneShown}
+                            onEvidence={openEvidence} actions={pageActions}
                             notesWidth={notesWidth} onNotesWidth={setNotesWidth}
+                            selected={mark.id} onSelect={id => setMark(currentMark => ({ ...currentMark, id }))}
                             heading={title}
-                            onShowAnswer={openAnswer}
-                            onClose={() => go(listed.find(isFormRequirement)?.name ?? current.name)}
+                            formLabel={current.label}
                           />
-                        </Box>
-                      )}
-                    </>
-                  ) : (
+                        </SearchContext.Provider>
+                      </Box>
+                    )}
+                    {isDocumentRequirement(current) && shownDocument && (
+                      <Box sx={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column" }}>
+                        {/* Drawn again on coming back from the review, as it cannot lay out its pages while hidden */}
+                        <DocumentReview
+                          key={`${current.name} ${sideTab}`}
+                          document={shownDocument} data={viewData ?? data} shown={phoneShown} selected={mark.id}
+                          compareWith={comparing(shownDocument)} hideChanges={!showChanges}
+                          onHideChanges={hidden => setShowChanges(!hidden)}
+                          onChangeCount={count => countChanges(shownDocument.uuid, count)}
+                          onSelect={id => setMark(currentMark => ({ ...currentMark, id }))} page={mark.page}
+                          actions={pageActions} questionLabel={questionLabel}
+                          search={{ query: terms, ...documentStep }} onSearch={setDocumentFound}
+                          notesWidth={notesWidth} onNotesWidth={setNotesWidth}
+                          heading={title}
+                          onShowAnswer={openAnswer}
+                          onClose={() => go(listed.find(isFormRequirement)?.name ?? current.name)}
+                        />
+                      </Box>
+                    )}
+                  </>
+                ) : (
                   // One part, or two one above the other, beside the notes of the one being worked in, listed down the
                   // right as tall as the panel
-                    <Box ref={setWorkArea} sx={{ display: "flex", height: "100%", minHeight: 0 }}>
-                      <Box ref={setPaneColumn} sx={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column" }}>
-                        {top && part("top", top)}
-                        {bottom && (
-                          <RowSplit at={splitAt} onAt={setSplitAt} container={() => paneColumn} label="Resize the parts" />
-                        )}
-                        {bottom && part("bottom", bottom)}
-                      </Box>
-                      {sideShown && (
-                        <SplitHandle
-                          width={notesShown} onWidth={setNotesWidth} container={() => workArea} min={NOTES_LEAST}
-                          reserve={PAGE_LEAST} label="Resize the notes" onReset={() => setNotesWidth(NOTES_WIDTH)}
-                        />
+                  <Box ref={setWorkArea} sx={{ display: "flex", height: "100%", minHeight: 0 }}>
+                    <Box ref={setPaneColumn} sx={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column" }}>
+                      {top && part("top", top)}
+                      {bottom && (
+                        <RowSplit at={splitAt} onAt={setSplitAt} container={() => paneColumn} label="Resize the parts" />
                       )}
-                      {/* Over the whole workspace, the review covers the contents and the page, which stay as they were
-                        under it, to come back to */}
-                      {/* Folded away, it stays, hidden, the notes listed into it by the page staying in step */}
-                      <Box sx={{ width: notesShown, flexShrink: 0, height: "100%", display: sideShown ? "flex" : "none",
-                        flexDirection: "column", bgcolor: "background.tinted", position: "relative", ...full ? { position: "absolute",
-                          top: 0, right: 0, bottom: 0, left: theme => `calc(${FOLDED_WIDTH}px + ${theme.spacing(1.5)})`,
-                          width: "auto", zIndex: 2, borderRadius: 1, border: 1, borderColor: "divider",
-                          overflow: "hidden" } : {} }}>
-                        {/* Its tabs, after the tag folding it away, on its inner edge; none while the review's
-                            contents are folded away, its page saying where it is */}
-                        {!full && !(focusing && sideTab === "review") && (
-                          // With the review shown, the way to spread it over the whole workspace sits at the end of its
-                          // tab, laid over it rather than in it, so the tab keeps its tint and its bar
-                          <Box sx={{ pl: 0.5, bgcolor: halfwayTint, flexShrink: 0, position: "relative" }}>
-                            {sideTabs}
-                            {sideTab === "review" && (
-                              <Box sx={{ position: "absolute", right: 4, top: 3, bottom: 0, display: "flex",
-                                alignItems: "center" }}>
-                                <Tooltip disableInteractive title="Open over the whole workspace" placement="left">
-                                  <IconButton size="small" aria-label="Show the review over the whole workspace"
-                                    onClick={() => spreadReview(true)}>
-                                    <OpenInFullOutlined fontSize="small" />
-                                  </IconButton>
-                                </Tooltip>
-                              </Box>
-                            )}
-                          </Box>
-                        )}
-                        {/* On the line of the handle beside it, half the handle's width before the panel */}
-                        {!full && foldButton("right", () => setSideOpen(false), "Fold the notes and review away",
-                          { left: -8 - FOLD_SIZE / 2 })}
-                        {/* Kept while the review is shown, the notes listed into it by the page staying in step */}
-                        <Box sx={{ flex: 1, minHeight: 0, flexDirection: "column",
-                          display: sideTab === "notes" ? "flex" : "none" }}>
-                          {noteFilters}
-                          {/* Of two parts, which one's notes these are */}
-                          {bottom && current && (
-                            <Typography variant="body2" sx={{ px: 1.5, pt: 1.25, color: "text.secondary" }}>
-                              Notes on <Box component="b" sx={{ color: "primary.main" }}>{current.label}</Box>
-                            </Typography>
-                          )}
-                          <Box
-                            ref={setNotesSlot}
-                            sx={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column",
-                              "&:empty::before": { content: "\"No notes here yet\"", color: "text.secondary",
-                                typography: "body2", textAlign: "center", py: 2 } }}
-                          />
-                          {resolvedLine}
-                          {wholeKinds.length > 0 && (
-                            <WholeNotes notes={wholeNotes} kinds={wholeKinds} actions={pageActions} />
-                          )}
-                        </Box>
-                        {sideTab === "review" && reviewPanel}
-                      </Box>
+                      {bottom && part("bottom", bottom)}
                     </Box>
-                  )}
-                  {dialog === "sentLetter" && lastLetter && (
-                    <SentLetter letter={lastLetter} onClose={() => setDialog(undefined)} />
-                  )}
-                  {dialog === "changes" && (
-                    // What is sent, as the study team will read it, before it is
-                    <ConfirmActionDialog
-                      title={lettered ? "Request changes?" : "Send to the study team?"} confirmLabel="Send"
-                      workingLabel="Sending…" width="md" onClose={() => setDialog(undefined)}
-                      onConfirm={() => sendLetter(lettered ? letterText(letter) : emailText(email))}
-                    >
-                      <DialogContentText sx={{ mb: 2 }}>
-                        {`The study team will get this ${lettered ? "letter" : "email"}. It pauses the clock until they `
-                          + "answer, and your issues in it can't be changed after, only replied to."}
-                      </DialogContentText>
-                      {lettered ? <LetterPage letter={letter} /> : <EmailPreview email={email} />}
-                    </ConfirmActionDialog>
-                  )}
-                  {dialog === "toChair" && (
-                    <ConfirmActionDialog
-                      title="Send your letter to the Chair?" confirmLabel="Send to the Chair" workingLabel="Sending…"
-                      width="md" onClose={() => setDialog(undefined)} onConfirm={() => decide(WITH_CHAIR)}
-                    >
-                      <DialogContentText sx={{ mb: 2 }}>
-                        The Chair gets this email, then sends your letter to the study team or returns it to you. The
-                        review clock keeps running meanwhile.
-                      </DialogContentText>
-                      <EmailPreview email={chairEmail({ coordinator: myName, chair: chairName,
-                        identifier: text(submission.identifier), title: text(submission.title),
-                        points: letter.sections.flatMap(section => section.points).length,
-                        link: chairLink(window.location.origin, path) })} />
-                    </ConfirmActionDialog>
-                  )}
-                  {dialog === "chairSend" && (
-                    <ConfirmActionDialog
-                      title={`Send ${coordinator}'s letter to the study team?`} confirmLabel="Send"
-                      workingLabel="Sending…" width="md" onClose={() => setDialog(undefined)}
-                      onConfirm={() => decide("send", letterText(letter))}
-                    >
-                      <DialogContentText sx={{ mb: 2 }}>
-                        {`The study team will get this letter from ${myName}. It pauses the clock until they answer, `
-                          + "and the issues in it can't be changed after, only replied to."}
-                      </DialogContentText>
-                      <LetterPage letter={letter} />
-                    </ConfirmActionDialog>
-                  )}
-                  {dialog === "chairReturn" && (
-                    <ConfirmActionDialog
-                      title={`Return the letter to ${coordinator}?`} confirmLabel="Return" workingLabel="Returning…"
-                      onClose={() => setDialog(undefined)}
-                      onConfirm={async () => {
-                        await decide("return", returnNote.trim() || undefined);
-                        setReturnNote("");
-                      }}
-                    >
-                      <DialogContentText sx={{ mb: 2 }}>
-                        {`${coordinator} gets it back with your changes and comments, to send it to you again.`}
-                      </DialogContentText>
-                      <TextField multiline minRows={3} fullWidth label={`A note for ${coordinator} (optional)`}
-                        value={returnNote} onChange={event => setReturnNote(event.target.value)} />
-                    </ConfirmActionDialog>
-                  )}
-                  {dialog === "approve" && (
-                    <ConfirmActionDialog
-                      title={consulting ? `Finish your review of ${text(submission.identifier)}?`
-                        : decision ? `Approve ${text(submission.identifier)} and send the decision letter?`
-                          : `Approve ${text(submission.identifier)}?`}
-                      confirmLabel={consulting ? "Finish" : decision ? "Approve and send" : "Approve"}
-                      workingLabel={consulting ? "Finishing…" : "Approving…"} width={decision ? "md" : undefined}
-                      // PRETOTYPE: the REB's approval records itself on each version it approves, with until when
-                      onConfirm={() => (decision
-                        ? decide("approved", letterText(decision),
-                          { approvedVersions: approvedDocuments.map(one => one.uuid), validUntil })
-                        : decide("approved", suggestions.length > 0
-                          ? approvalLetter({ ...letterInput, issues: suggestions }) : undefined))}
-                      onClose={() => setDialog(undefined)}
-                    >
-                      {unconsidered + aiOpen + contradicted + unsentQuestions.length === 0 ? (
-                        <DialogContentText sx={{ mb: 1 }}>
-                          Every risk is marked as considered, and nothing the AI raised is still open.
-                        </DialogContentText>
-                      ) : (
+                    <SidePanel
+                      width={notesShown} shown={sideShown} onWidth={setNotesWidth} container={() => workArea}
+                      least={NOTES_LEAST} pageLeast={PAGE_LEAST} onReset={() => setNotesWidth(NOTES_WIDTH)}
+                      resizeLabel="Resize the notes" over={full}
+                      // Its tabs on its inner edge; none while the review's contents are folded away, its page saying
+                      // where it is. With the review shown, the way to spread it over the whole workspace sits at the
+                      // end of its tab, laid over it rather than in it, so the tab keeps its tint and its bar
+                      header={!full && !(focusing && sideTab === "review") && (
                         <>
-                          <DialogContentText>Still open in your review</DialogContentText>
-                          <Box component="ul" sx={{ mt: 0.5, mb: 1, pl: 3, color: "text.secondary" }}>
-                            {unconsidered > 0 && (
-                              <li>{risks.length === 1 ? "Your risk isn't marked as considered."
-                                : `${unconsidered} of your ${risks.length} risks ${unconsidered === 1 ? "isn't" : "aren't"} `
-                                  + "marked as considered."}</li>
-                            )}
-                            {aiOpen > 0 && <li>{aiOpen === 1 ? "1 concern" : `${aiOpen} concerns`} the AI raised, not
-                              made into issues or dismissed.</li>}
-                            {contradicted > 0 && <li>{contradicted === 1 ? "1 AI-found mismatch"
-                              : `${contradicted} AI-found mismatches`} between the answers and the protocol.</li>}
-                            {unsentQuestions.length > 0 && <li>{unsentQuestions.length === 1 ? "1 question"
-                              : `${unsentQuestions.length} questions`} you haven&apos;t sent to the study team.</li>}
-                          </Box>
+                          {sideTabs}
+                          {sideTab === "review" && (
+                            <Box sx={{ position: "absolute", right: 4, top: 3, bottom: 0, display: "flex",
+                              alignItems: "center" }}>
+                              <Tooltip disableInteractive title="Open over the whole workspace" placement="left">
+                                <IconButton size="small" aria-label="Show the review over the whole workspace"
+                                  onClick={() => spreadReview(true)}>
+                                  <OpenInFullOutlined fontSize="small" />
+                                </IconButton>
+                              </Tooltip>
+                            </Box>
+                          )}
                         </>
                       )}
-                      {!decision && suggestions.length > 0 && (
-                        <DialogContentText sx={{ mb: 1 }}>
-                          Your {suggestions.length === 1 ? "suggestion goes" : `${suggestions.length} suggestions go`} to
-                          the study team with the approval.
-                        </DialogContentText>
-                      )}
-                      <DialogContentText sx={decision ? { mb: 2 } : undefined}>
-                        {consulting ? "Finishing your review cannot be taken back." : "An approval cannot be taken back."}
-                        {decision && " The study team receives this letter, which approves these documents in these "
-                          + "versions."}
-                      </DialogContentText>
-                      {decision && (
-                        <TextField
-                          type="date" size="small" label="Approval valid until" value={validUntil}
-                          onChange={event => event.target.value && setValidUntil(event.target.value)}
-                          slotProps={{ inputLabel: { shrink: true },
-                            htmlInput: { min: localDay(new Date()) } }}
-                          helperText="Set for this submission; the letter says it."
-                          sx={{ mb: 2 }}
+                      onFold={full ? undefined : () => setSideOpen(false)} foldLabel="Fold the notes and review away"
+                    >
+                      {/* Kept while the review is shown, the notes listed into it by the page staying in step */}
+                      <Box sx={{ flex: 1, minHeight: 0, flexDirection: "column",
+                        display: sideTab === "notes" ? "flex" : "none" }}>
+                        {noteFilters}
+                        {/* Of two parts, which one's notes these are */}
+                        {bottom && current && (
+                          <Typography variant="body2" sx={{ px: 1.5, pt: 1.25, color: "text.secondary" }}>
+                            Notes on <Box component="b" sx={{ color: "primary.main" }}>{current.label}</Box>
+                          </Typography>
+                        )}
+                        <Box
+                          ref={setNotesSlot}
+                          sx={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column",
+                            "&:empty::before": { content: "\"No notes here yet\"", color: "text.secondary",
+                              typography: "body2", textAlign: "center", py: 2 } }}
                         />
-                      )}
-                      {decision && <LetterPage letter={decision} />}
-                    </ConfirmActionDialog>
-                  )}
-                  {dialog === "board" && (
-                    <EscalateDialog
-                      open title={text(submission.title)} identifier={text(submission.identifier)}
-                      pi={text(submission.pi)}
-                      summary={data.answers.get("study/summary")?.values.at(0) ?? ""}
-                      parts={listed.map(one => ({ name: one.name, label: one.label }))}
-                      issues={openIssues} about={about}
-                      onClose={() => setDialog(undefined)}
-                    />
-                  )}
+                        {resolvedLine}
+                        {wholeKinds.length > 0 && (
+                          <WholeNotes notes={wholeNotes} kinds={wholeKinds} actions={pageActions} />
+                        )}
+                      </Box>
+                      {sideTab === "review" && reviewPanel}
+                    </SidePanel>
+                  </Box>
+                )}
+                {dialog === "sentLetter" && lastLetter && (
+                  <SentLetter letter={lastLetter} onClose={() => setDialog(undefined)} />
+                )}
+                {dialog === "changes" && (
+                // What is sent, as the study team will read it, before it is
+                  <ConfirmActionDialog
+                    title={lettered ? "Request changes?" : "Send to the study team?"} confirmLabel="Send"
+                    workingLabel="Sending…" width="md" onClose={() => setDialog(undefined)}
+                    onConfirm={() => sendLetter(lettered ? letterText(letter) : emailText(email))}
+                  >
+                    <DialogContentText sx={{ mb: 2 }}>
+                      {`The study team will get this ${lettered ? "letter" : "email"}. It pauses the clock until they `
+                          + "answer, and your issues in it can't be changed after, only replied to."}
+                    </DialogContentText>
+                    {lettered ? <LetterPage letter={letter} /> : <EmailPreview email={email} />}
+                  </ConfirmActionDialog>
+                )}
+                {dialog === "toChair" && (
+                  <ConfirmActionDialog
+                    title="Send your letter to the Chair?" confirmLabel="Send to the Chair" workingLabel="Sending…"
+                    width="md" onClose={() => setDialog(undefined)} onConfirm={() => decide(WITH_CHAIR)}
+                  >
+                    <DialogContentText sx={{ mb: 2 }}>
+                      The Chair gets this email, then sends your letter to the study team or returns it to you. The
+                      review clock keeps running meanwhile.
+                    </DialogContentText>
+                    <EmailPreview email={chairEmail({ coordinator: myName, chair: chairName,
+                      identifier: text(submission.identifier), title: text(submission.title),
+                      points: letter.sections.flatMap(section => section.points).length,
+                      link: chairLink(window.location.origin, path) })} />
+                  </ConfirmActionDialog>
+                )}
+                {dialog === "chairSend" && (
+                  <ConfirmActionDialog
+                    title={`Send ${coordinator}'s letter to the study team?`} confirmLabel="Send"
+                    workingLabel="Sending…" width="md" onClose={() => setDialog(undefined)}
+                    onConfirm={() => decide("send", letterText(letter))}
+                  >
+                    <DialogContentText sx={{ mb: 2 }}>
+                      {`The study team will get this letter from ${myName}. It pauses the clock until they answer, `
+                          + "and the issues in it can't be changed after, only replied to."}
+                    </DialogContentText>
+                    <LetterPage letter={letter} />
+                  </ConfirmActionDialog>
+                )}
+                {dialog === "chairReturn" && (
+                  <ConfirmActionDialog
+                    title={`Return the letter to ${coordinator}?`} confirmLabel="Return" workingLabel="Returning…"
+                    onClose={() => setDialog(undefined)}
+                    onConfirm={async () => {
+                      await decide("return", returnNote.trim() || undefined);
+                      setReturnNote("");
+                    }}
+                  >
+                    <DialogContentText sx={{ mb: 2 }}>
+                      {`${coordinator} gets it back with your changes and comments, to send it to you again.`}
+                    </DialogContentText>
+                    <TextField multiline minRows={3} fullWidth label={`A note for ${coordinator} (optional)`}
+                      value={returnNote} onChange={event => setReturnNote(event.target.value)} />
+                  </ConfirmActionDialog>
+                )}
+                {dialog === "approve" && (
+                  <ConfirmActionDialog
+                    title={consulting ? `Finish your review of ${text(submission.identifier)}?`
+                      : decision ? `Approve ${text(submission.identifier)} and send the decision letter?`
+                        : `Approve ${text(submission.identifier)}?`}
+                    confirmLabel={consulting ? "Finish" : decision ? "Approve and send" : "Approve"}
+                    workingLabel={consulting ? "Finishing…" : "Approving…"} width={decision ? "md" : undefined}
+                    // PRETOTYPE: the REB's approval records itself on each version it approves, with until when
+                    onConfirm={() => (decision
+                      ? decide("approved", letterText(decision),
+                        { approvedVersions: approvedDocuments.map(one => one.uuid), validUntil })
+                      : decide("approved", suggestions.length > 0
+                        ? approvalLetter({ ...letterInput, issues: suggestions }) : undefined))}
+                    onClose={() => setDialog(undefined)}
+                  >
+                    {unconsidered + aiOpen + contradicted + unsentQuestions.length === 0 ? (
+                      <DialogContentText sx={{ mb: 1 }}>
+                        Every risk is marked as considered, and nothing the AI raised is still open.
+                      </DialogContentText>
+                    ) : (
+                      <>
+                        <DialogContentText>Still open in your review</DialogContentText>
+                        <Box component="ul" sx={{ mt: 0.5, mb: 1, pl: 3, color: "text.secondary" }}>
+                          {unconsidered > 0 && (
+                            <li>{risks.length === 1 ? "Your risk isn't marked as considered."
+                              : `${unconsidered} of your ${risks.length} risks ${unconsidered === 1 ? "isn't" : "aren't"} `
+                                  + "marked as considered."}</li>
+                          )}
+                          {aiOpen > 0 && <li>{aiOpen === 1 ? "1 concern" : `${aiOpen} concerns`} the AI raised, not
+                            made into issues or dismissed.</li>}
+                          {contradicted > 0 && <li>{contradicted === 1 ? "1 AI-found mismatch"
+                            : `${contradicted} AI-found mismatches`} between the answers and the protocol.</li>}
+                          {unsentQuestions.length > 0 && <li>{unsentQuestions.length === 1 ? "1 question"
+                            : `${unsentQuestions.length} questions`} you haven&apos;t sent to the study team.</li>}
+                        </Box>
+                      </>
+                    )}
+                    {!decision && suggestions.length > 0 && (
+                      <DialogContentText sx={{ mb: 1 }}>
+                        Your {suggestions.length === 1 ? "suggestion goes" : `${suggestions.length} suggestions go`} to
+                        the study team with the approval.
+                      </DialogContentText>
+                    )}
+                    <DialogContentText sx={decision ? { mb: 2 } : undefined}>
+                      {consulting ? "Finishing your review cannot be taken back." : "An approval cannot be taken back."}
+                      {decision && " The study team receives this letter, which approves these documents in these "
+                          + "versions."}
+                    </DialogContentText>
+                    {decision && (
+                      <TextField
+                        type="date" size="small" label="Approval valid until" value={validUntil}
+                        onChange={event => event.target.value && setValidUntil(event.target.value)}
+                        slotProps={{ inputLabel: { shrink: true },
+                          htmlInput: { min: localDay(new Date()) } }}
+                        helperText="Set for this submission; the letter says it."
+                        sx={{ mb: 2 }}
+                      />
+                    )}
+                    {decision && <LetterPage letter={decision} />}
+                  </ConfirmActionDialog>
+                )}
+                {dialog === "board" && (
+                  <EscalateDialog
+                    open title={text(submission.title)} identifier={text(submission.identifier)}
+                    pi={text(submission.pi)}
+                    summary={data.answers.get("study/summary")?.values.at(0) ?? ""}
+                    parts={listed.map(one => ({ name: one.name, label: one.label }))}
+                    issues={openIssues} about={about}
+                    onClose={() => setDialog(undefined)}
+                  />
+                )}
 
-                </Paper>
-              </Box>
+              </WorkspacePage>
               {!sideShown && (
-                // Folded, it still says what it holds, mirroring the contents on the other side: a button bringing it
-                // back, and its tabs, read downwards, each opening it on that tab
-                <Paper sx={{ width: FOLDED_WIDTH, py: 1, flexShrink: 0, display: "flex", flexDirection: "column",
-                  alignItems: "center", gap: 1 }}>
-                  <Tooltip title="Show the notes and the review" placement="left" disableInteractive>
-                    <IconButton size="small" aria-label="Show the notes and the review" onClick={() => setSideOpen(true)}>
-                      <ChevronLeftOutlined />
-                    </IconButton>
-                  </Tooltip>
-                  {([ [ "notes", "Notes" ], [ "review", "Review" ] ] as const).map(([ tab, name ]) => (
-                    <ButtonBase key={tab} aria-label={`Show the ${name.toLowerCase()}`}
-                      onClick={() => {
-                        setSideTab(tab);
-                        setSideOpen(true);
-                      }}
-                      sx={{ writingMode: "vertical-rl", typography: "caption", whiteSpace: "nowrap", py: 1, px: 0.5,
-                        borderRadius: 1, color: sideTab === tab ? "primary.main" : "text.secondary",
-                        fontWeight: sideTab === tab ? "fontWeightBold" : "fontWeightRegular",
-                        "&:hover": { bgcolor: "action.hover" } }}>
-                      {name}
-                    </ButtonBase>
-                  ))}
-                </Paper>
+                <FoldedSide<SideTab> label="Show the notes and the review" current={sideTab}
+                  tabs={[ [ "notes", "Notes" ], [ "review", "Review" ] ]}
+                  onOpen={tab => {
+                    setSideTab(tab);
+                    setSideOpen(true);
+                  }} />
               )}
             </ReviewerTopics.Provider>
           </GroupLabels.Provider>
