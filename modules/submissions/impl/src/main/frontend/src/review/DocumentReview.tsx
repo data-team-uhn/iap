@@ -151,7 +151,7 @@ export default function DocumentReview({ document, data, shown, selected, onSele
   // PRETOTYPE: as each question has, a button to write about the document as a whole, without a passage
   // PRETOTYPE: led by how to write about a passage, which nothing on the page otherwise says
   const writeButton = draft !== "document" && !actions.readOnly && (
-    <Stack direction="row" sx={{ alignItems: "center", gap: 1 }}>
+    <Stack direction="row" sx={{ alignItems: "center" }}>
       <Typography variant="caption" sx={{ color: "text.secondary", textAlign: "end" }}>
         Select text to write about it, or
       </Typography>
