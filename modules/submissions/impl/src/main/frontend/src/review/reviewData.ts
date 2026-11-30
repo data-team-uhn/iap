@@ -212,8 +212,10 @@ export interface ReviewData {
   letters: Letter[];
   // PRETOTYPE: what the reviewer adds to their letter after its points
   letterRemarks?: string;
-  // PRETOTYPE: the reviewer's letter waits on the Chair, since when; or the Chair returned it, when, who, saying what
+  // PRETOTYPE: the reviewer's review waits on the Chair, since when, recommending changes or approval; or the Chair
+  // returned it, when, who, saying what
   withChair?: string;
+  recommends?: "changes-requested" | "approved";
   returned?: { by: string; at: string; note?: string };
 }
 
@@ -365,6 +367,7 @@ export function parseReview(submission: Node, schema: string, me: string, topics
   const letters: Letter[] = [];
   let letterRemarks: string | undefined;
   let withChair: string | undefined;
+  let recommends: ReviewData["recommends"];
   let returned: ReviewData["returned"];
   for (const node of Object.values(submission).filter(isNode)) {
     const type = node["sling:resourceType"];
@@ -429,6 +432,7 @@ export function parseReview(submission: Node, schema: string, me: string, topics
         const tags = Array.isArray(node.tags) ? node.tags.map(String) : [];
         if (tags.includes("chair-review")) {
           withChair = text(node.decidedAt) || text(node["jcr:lastModified"]);
+          recommends = text(node.recommends) === "approved" ? "approved" : "changes-requested";
         }
         if (text(node.returnedAt) && tags.includes("in-progress")) {
           returned = { by: text(node.chairNoteBy), at: text(node.returnedAt), note: text(node.chairNote) || undefined };
@@ -465,7 +469,7 @@ export function parseReview(submission: Node, schema: string, me: string, topics
   const shown = notes.filter(note => !isSettled(note)).map(withRaised);
   return { answers, documents, notes: shown, settledAi, partOf, aiSummary,
     assessments, considered, decided, letters: letters.sort((a, b) => Date.parse(a.at) - Date.parse(b.at)),
-    letterRemarks, withChair, returned };
+    letterRemarks, withChair, recommends, returned };
 }
 
 // The risks each approval lists, by path

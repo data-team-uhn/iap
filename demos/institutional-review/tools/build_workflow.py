@@ -33,7 +33,7 @@ APPROVAL_TAGS = {"reb": "reb-approved", "digitalReview": "digital-approved", "de
                  "crdac": "crdac-reviewed", "healthProfessions": "health-professions-reviewed"}
 
 REVIEWS = [
-    ("reb", "Research ethics review", "reb-reviewers", "approved,changes-requested,rejected,chair-review", None),
+    ("reb", "Research ethics review", "reb-reviewers", "chair-review", None),
     ("digitalReview", "Digital review", "digital-reviewers", "approved,changes-requested", None),
     ("deptHead", "Department head review", "department-heads", "approved,changes-requested", None),
     ("rqi", "Research quality review", "rqi-reviewers", "approved,changes-requested", None),
@@ -171,16 +171,20 @@ def build():
             if requirement == "reb":
                 return {"approvedArc": "rebApproved", "changesArc": "rebChanges"}.get(name, name)
             return f"{requirement}{name[0].upper()}{name[1:]}"
-        decision = "rebDecision" if requirement == "reb" else f"{requirement}Decision"
-        nodes.append(f'    <bpmn:exclusiveGateway id="{decision}" name="{label}: decision" default="{ident("approvedArc")}" />')
-        d.shape(decision, 990, y + 15, 50, 50, marker=True)
-        flow(ident("toDecision") if requirement != "reb" else "toRebDecision", record, decision)
+        # PRETOTYPE: only the REB Chair decides the REB's review, which its coordinator sends them, below
+        decision = "chairChoice" if requirement == "reb" else f"{requirement}Decision"
+        if requirement != "reb":
+            nodes.append(f'    <bpmn:exclusiveGateway id="{decision}" name="{label}: decision"'
+                         f' default="{ident("approvedArc")}" />')
+            d.shape(decision, 990, y + 15, 50, 50, marker=True)
+            flow(ident("toDecision"), record, decision)
         # PRETOTYPE: an approval, or a consulting group's finished review, is tagged on the submission with its day
         recorded = ident("recordApproval")
         nodes.append(f'    <bpmn:serviceTask id="{recorded}" name="Record the approval" iap:handler="recordApproval"'
                      f' iap:requirement="{requirement}" iap:tag="{APPROVAL_TAGS[requirement]}" />')
         d.shape(recorded, 1150, y + 120, 120, 80)
-        flow(ident("approvedArc"), decision, recorded)
+        flow(ident("approvedArc"), decision, recorded,
+             guard("variable", "outcome", "approved") if requirement == "reb" else "")
         if requirement == "reb":
             # PRETOTYPE: the REB approves documents, each in a version, which its approval records on them
             nodes.append('    <bpmn:serviceTask id="rebApproveDocuments" name="Record the documents approved"'
@@ -193,7 +197,8 @@ def build():
         nodes.append(f'    <bpmn:serviceTask id="{ident("markChanges")}" name="Send it back for changes" iap:handler="addTag"'
                      ' iap:replaceExisting="true" iap:tag="changes-requested" />')
         d.shape(ident("markChanges"), 1090, y - 20, 100, 60)
-        flow(ident("changesArc"), decision, ident("markChanges"), guard("variable", "outcome", "changes-requested"))
+        flow(ident("changesArc"), decision, ident("markChanges"),
+             guard("variable", "outcome", "send" if requirement == "reb" else "changes-requested"))
         # PRETOTYPE: a copy of the study as it was sent back, for the reviewers to compare its answer with
         nodes.append(f'    <bpmn:serviceTask id="{ident("keepCopy")}" name="Keep a copy of what was sent back"'
                      f' iap:handler="keepCopy" iap:requirement="{requirement}" />')
@@ -217,19 +222,14 @@ def build():
         flow(ident("backToTask") if requirement != "reb" else "backToReb", ident("resumeClock"), task)
         if requirement != "reb":
             continue
-        nodes.append('    <bpmn:endEvent id="studyRejected" name="Not authorized" iap:hostTag="rejected">\n'
-                     '      <bpmn:terminateEventDefinition />\n'
-                     '    </bpmn:endEvent>')
-        d.shape("studyRejected", 1100, y + 70, 36, 36)
-        flow("rebRejected", decision, "studyRejected", guard("variable", "outcome", "rejected"))
-        # PRETOTYPE: the coordinator's Letter of Review can go to the Chair first, who sends it to the study team as a
-        # request for changes, or returns it to the coordinator; the clock keeps running meanwhile
-        nodes.append('    <bpmn:serviceTask id="rebToChair" name="With the Chair" iap:handler="addTag"'
-                     ' iap:tag="chair-review" />')
+        # PRETOTYPE: the coordinator sends their review to the Chair, recommending changes, with their Letter of
+        # Review, or approval; the Chair sends the letter to the study team as a request for changes, approves, or
+        # returns it to the coordinator; the clock keeps running meanwhile
+        nodes.append('    <bpmn:serviceTask id="rebToChair" name="With the Chair" iap:handler="toChair" />')
         d.shape("rebToChair", 700, y + 130, 100, 60)
-        flow("rebChairArc", decision, "rebToChair", guard("variable", "outcome", "chair-review"))
-        nodes.append('    <bpmn:userTask id="chairReview" name="Review the Letter of Review" iap:performers="reb-chairs"'
-                     ' iap:outcomeOptions="send,return" />')
+        flow("rebChairArc", record, "rebToChair")
+        nodes.append('    <bpmn:userTask id="chairReview" name="Decide the REB review" iap:performers="reb-chairs"'
+                     ' iap:outcomeOptions="send,approved,return" />')
         d.shape("chairReview", 840, y + 120, 120, 80)
         flow("toChairReview", "rebToChair", "chairReview")
         nodes.append('    <bpmn:serviceTask id="chairRecorded" name="Write the Chair\'s decision down"'
@@ -239,7 +239,6 @@ def build():
         nodes.append('    <bpmn:exclusiveGateway id="chairChoice" name="The Chair\'s decision" default="chairReturned" />')
         d.shape("chairChoice", 720, y + 245, 50, 50, marker=True)
         flow("toChairChoice", "chairRecorded", "chairChoice")
-        flow("chairSent", "chairChoice", "markChanges", guard("variable", "outcome", "send"))
         flow("chairReturned", "chairChoice", task)
 
     nodes.append('    <bpmn:endEvent id="studyApproved" name="Authorized" iap:hostTag="approved" />')

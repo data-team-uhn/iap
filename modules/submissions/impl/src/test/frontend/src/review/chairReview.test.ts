@@ -40,5 +40,15 @@ describe("chairReview", () => {
     expect(email.opening).toBe("Sam Okafor drafted the Letter of Review for IA-00004, A study, with 3 points, and "
       + "asks you to check it before it goes to the study team.");
     expect(email.closing).toContain("comment on it for Sam");
+    expect(email.closing).toContain("send the study to the full board");
+  });
+
+  it("tells the Chair when the coordinator recommends approval, which only the Chair gives", () => {
+    const email = chairEmail({ coordinator: "Sam Okafor", chair: "Dr. Elena Varga", identifier: "IA-00004",
+      title: "A study", points: 0, link: "http://x/letter", recommends: "approved" });
+
+    expect(email).toMatchObject({ subject: "IA-00004: recommended for approval",
+      opening: "Sam Okafor reviewed IA-00004, A study, and recommends approving it.",
+      closing: "You can approve it, send it to the full board, or return it to Sam." });
   });
 });

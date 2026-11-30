@@ -16,7 +16,7 @@
  * limitations under the License.
  */
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 
 import AddOutlined from "@mui/icons-material/AddOutlined";
 import ArrowDownwardOutlined from "@mui/icons-material/ArrowDownwardOutlined";
@@ -396,9 +396,9 @@ export interface LetterWriting {
   // Shows it as it is sent, to send it
   send: () => void;
   sendLabel?: string;
-  // PRETOTYPE: the other way it can go, as straight to the study team rather than to the Chair, or back to its
-  // coordinator
-  alternative?: { label: string; onClick: () => void };
+  // PRETOTYPE: the other ways it can go, as the Chair returning it to its coordinator or sending the study to the
+  // board, each with why it cannot now
+  alternatives?: { label: string; onClick: () => void; blocked?: string }[];
   // Why it cannot be sent now, as when the review waits on no decision
   sendBlocked?: string;
   // PRETOTYPE: what the reviewer adds after the points, as written, and keeping what they write; read-only without
@@ -530,11 +530,9 @@ function LetterView(props: ReviewProps & {
       {letter.sendLabel ?? "Send"}
     </Button>
   );
-  const alternative = letter.alternative && (
-    <Button variant="outlined" size="small" disabled={Boolean(letter.sendBlocked)} onClick={letter.alternative.onClick}>
-      {letter.alternative.label}
-    </Button>
-  );
+  const buttons = [ ...(letter.alternatives ?? []).map(one => ({ blocked: one.blocked, button: (
+    <Button variant="outlined" size="small" disabled={Boolean(one.blocked)} onClick={one.onClick}>{one.label}</Button>
+  ) })), { blocked: letter.sendBlocked, button: send } ];
   return (
     // Side by side, the issues and the letter scroll each on their own, filling the pane
     <Stack ref={setRoot} spacing={2} sx={row ? { height: "100%", minHeight: 0 } : undefined}>
@@ -543,15 +541,15 @@ function LetterView(props: ReviewProps & {
           {props.lead}
           <Typography variant="h6" component="h3">Letter of Review</Typography>
         </Stack>
-        {[ alternative, send ].map((button, index) => (button && letter.sendBlocked
-          ? <Tooltip key={index} disableInteractive title={letter.sendBlocked}><span>{button}</span></Tooltip>
-          : button))}
+        {buttons.map(({ blocked, button }, index) => (blocked
+          ? <Tooltip key={index} disableInteractive title={blocked}><span>{button}</span></Tooltip>
+          : <Fragment key={index}>{button}</Fragment>))}
         {props.trail}
       </Stack>
       {letter.notice}
       <Typography variant="body2" sx={{ color: "text.secondary" }}>
-        {letter.description ?? "Drawn from your open issues; to change what it says, change your issues here. Sending "
-          + "it asks the study team for changes, and keeps your issues as they read them."}
+        {letter.description ?? "Drawn from your open issues; to change what it says, change your issues here. The "
+          + "Chair checks it, then sends it to the study team, sends the study to the full board, or returns it to you."}
       </Typography>
       {props.onCheckLetter && (
         <Box>

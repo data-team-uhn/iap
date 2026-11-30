@@ -536,9 +536,16 @@ def respond_to_ai(researcher, path, study, plan):
                         {"comment": f"{path}/screening/{approval}-{topic}/comment{index}", "text": one["response"]})
 
 
+def to_chair(url, admin, path, recommends):
+    """The REB coordinator's review sent to the Chair, who alone decides it, recommending changes or approval."""
+    Instance(url, "reb-reviewer").post(open_task(admin, path, "rebTask") + ".json",
+                                       {"outcome": "chair-review", "recommends": recommends})
+
+
 def approve_by_reb(url, admin, path, study, documents, days, now):
-    """The REB's approval, through the real workflow as its reviewer: its decision letter, the documents it approves,
-    each in its latest version, and until when, which the workflow records on them and on the submission."""
+    """The REB's approval, through the real workflow: its coordinator recommends it, and the Chair approves, with the
+    decision letter, the documents it approves, each in its latest version, and until when, which the workflow
+    records on them and on the submission."""
     until = (now + datetime.timedelta(days=days)).date()
     approved = [name for name in REB_APPROVES if name in documents]
     letter = "\n\n".join([
@@ -548,9 +555,9 @@ def approve_by_reb(url, admin, path, study, documents, days, now):
         "the version listed. The approval covers these versions only.",
         "Documents approved\n" + "\n".join(f"- {REB_APPROVES[name]}, latest version" for name in approved),
         f"Approval\n- Valid until {until.strftime('%d %B %Y')}\n- Review type: delegated",
-        "Sincerely,\nSam Okafor\nReviewer, Research Ethics Board"])
-    reviewer = Instance(url, "reb-reviewer")
-    reviewer.post(open_task(admin, path, "rebTask") + ".json", form({
+        "Sincerely,\nDr. Elena Varga\nChair, Research Ethics Board"])
+    to_chair(url, admin, path, "approved")
+    Instance(url, "reb-chair").post(open_task(admin, path, "chairReview") + ".json", form({
         "outcome": "approved", "outcomeNote": letter, "validUntil": until.isoformat(),
         "approvedVersions": [documents[name][1] for name in approved]}))
 
@@ -586,15 +593,15 @@ def letter(issues):
 
 
 def send_back(admin, path, answers, documents, issues, url, when=None):
-    """The REB's issues, then its request for changes with its letter, through its reviewer's task; dated, when given,
-    as when it was sent back, the issues a little before."""
+    """The REB's issues, then its request for changes with its letter, which its coordinator sends the Chair and the
+    Chair sends the study team; dated, when given, as when it was sent back, the issues a little before."""
     review = f"{path}/review-reb-reviewer"
     for index, issue in enumerate(issues):
         add_comment(admin, f"{review}/issue{index}", issue, "reb-reviewer", answers, documents,
                     when=when and when - datetime.timedelta(hours=2))
-    reviewer = Instance(url, "reb-reviewer")
-    reviewer.post(open_task(admin, path, "rebTask") + ".json",
-                  {"outcome": "changes-requested", "outcomeNote": letter(issues)})
+    to_chair(url, admin, path, "changes-requested")
+    Instance(url, "reb-chair").post(open_task(admin, path, "chairReview") + ".json",
+                                    {"outcome": "send", "outcomeNote": letter(issues)})
     if when:
         # As an administrator, past the workflow, as the stage is set
         admin.post(f"{review}.import", form({"decidedAt": iso(when), "decidedAt@TypeHint": "Date"}))
