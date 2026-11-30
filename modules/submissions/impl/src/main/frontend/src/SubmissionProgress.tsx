@@ -18,14 +18,15 @@
 
 import { Fragment, useState, type ReactElement } from "react";
 
-import DoNotDisturbOnOutlined from "@mui/icons-material/DoNotDisturbOnOutlined";
+import CancelOutlined from "@mui/icons-material/CancelOutlined";
 import FactCheckOutlined from "@mui/icons-material/FactCheckOutlined";
-import HourglassBottomOutlined from "@mui/icons-material/HourglassBottomOutlined";
 import RadioButtonUncheckedOutlined from "@mui/icons-material/RadioButtonUncheckedOutlined";
 import ReplyOutlined from "@mui/icons-material/ReplyOutlined";
 import TaskAltOutlined from "@mui/icons-material/TaskAltOutlined";
-import { Box, Chip, LinearProgress, Link, Stack, Typography, type ChipProps } from "@mui/material";
+import VisibilityOutlined from "@mui/icons-material/VisibilityOutlined";
+import { Box, Chip, LinearProgress, Link, Stack, Typography, useTheme } from "@mui/material";
 
+import { chipStyle } from "@iap/frontend-commons/chipStyle";
 import { type SerializedNode, childrenOfType } from "@iap/frontend-commons/serializedNode";
 
 import {
@@ -39,20 +40,23 @@ import {
 } from "./progressModel";
 import { type ApprovalRequirement } from "./submissionForm";
 
-const STAGE_LOOKS: Record<Stage, { color: ChipProps["color"]; icon: ReactElement }> = {
-  "not-started": { color: "default", icon: <RadioButtonUncheckedOutlined /> },
-  "in-review": { color: "info", icon: <HourglassBottomOutlined /> },
-  back: { color: "warning", icon: <ReplyOutlined /> },
-  answered: { color: "info", icon: <HourglassBottomOutlined /> },
-  approved: { color: "success", icon: <TaskAltOutlined /> },
-  reviewed: { color: "success", icon: <FactCheckOutlined /> },
-  rejected: { color: "error", icon: <DoNotDisturbOnOutlined /> },
+// Each stage as the tags look, in the colours and with the icons of the lifecycle and approval tags it stands for:
+// not started as a draft, in review, sent back as changes requested, approved, rejected
+const STAGE_LOOKS: Record<Stage, { color: string; icon: ReactElement }> = {
+  "not-started": { color: "#4c5670", icon: <RadioButtonUncheckedOutlined /> },
+  "in-review": { color: "#55408f", icon: <VisibilityOutlined /> },
+  back: { color: "#8a5410", icon: <ReplyOutlined /> },
+  answered: { color: "#55408f", icon: <VisibilityOutlined /> },
+  approved: { color: "#2e7d32", icon: <TaskAltOutlined /> },
+  reviewed: { color: "#2e7d32", icon: <FactCheckOutlined /> },
+  rejected: { color: "#8e1b29", icon: <CancelOutlined /> },
 };
 
 function StageChip({ stage }: { stage: Stage }) {
+  const theme = useTheme();
   const { color, icon } = STAGE_LOOKS[stage];
-  return <Chip size="small" variant="outlined" color={color} icon={icon} label={STAGE_NAMES[stage]}
-    sx={{ justifySelf: "start" }} />;
+  return <Chip size="small" icon={icon} label={STAGE_NAMES[stage]}
+    sx={{ ...chipStyle(theme, color), justifySelf: "start", "& .MuiChip-icon": { color: "inherit" } }} />;
 }
 
 // One group's line: its name, its stage, what happened when, and the letter it sent, unfolded under the line
