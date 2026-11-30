@@ -44,6 +44,9 @@ vi.mock("@iap/ui-extension/extensionManager", () => ({
   loadExtensions: vi.fn(() => Promise.resolve([])),
 }));
 
+// jsdom lays nothing out, and has no scrollIntoView, which keeps the part chosen in view in the contents
+Element.prototype.scrollIntoView = vi.fn();
+
 // The viewer draws PDFs, which a test has none of: it says which file it shows
 vi.mock("@iap/documents-pdf-viewer/PdfViewer", () => ({
   default: ({ url }: { url: string }) => <p>{`Showing ${url}`}</p>,
@@ -324,14 +327,14 @@ describe("SubmissionView", () => {
     expect(fetchMock.mock.calls.map(call => call[0])).toContain("/Submissions/demo-1.deep.json");
   });
 
-  it("lists its forms and documents, and reads the first one's answers per the schema's structure", async () => {
+  it("lists its forms and documents, saying what the chosen one is, and reads its answers per the schema's structure", async () => {
     bothModes(DEEP_SUBMISSION, READ_ONLY);
 
     renderAt("/Submissions/demo-1");
 
     const contents = await screen.findByRole("list", { name: "Parts of the submission" });
     expect(within(contents).getAllByRole("button").map(entry => entry.textContent))
-      .toEqual([ "Basic information", "Study protocol" ]);
+      .toEqual([ "Basic informationGeneral information about the study", "Study protocol" ]);
     expect(screen.getByRole("heading", { name: "Basic information" })).toBeInTheDocument();
     expect(screen.getByText("Contact details")).toBeInTheDocument();
     expect(screen.getByText("A wonder drug against everything")).toBeInTheDocument();
@@ -401,7 +404,7 @@ describe("SubmissionView", () => {
 
       renderAt("/Submissions/demo-1");
 
-      expect(await screen.findByRole("heading", { name: "Review status" })).toBeInTheDocument();
+      expect(await screen.findByRole("tab", { name: "Review status" })).toBeInTheDocument();
       expect(screen.getByText("Approval")).toBeInTheDocument();
       expect(screen.getByText("Not started yet")).toBeInTheDocument();
       expect(screen.getByRole("progressbar", { name: "Reviews complete" })).toBeInTheDocument();
@@ -413,7 +416,7 @@ describe("SubmissionView", () => {
       renderAt("/Submissions/demo-1");
 
       expect(await screen.findByRole("heading", { name: "Basic information" })).toBeInTheDocument();
-      expect(screen.queryByRole("heading", { name: "Review status" })).toBeNull();
+      expect(screen.queryByRole("tab", { name: "Review status" })).toBeNull();
     });
 
     it("folds the review status away, and brings it back", async () => {
@@ -422,10 +425,10 @@ describe("SubmissionView", () => {
       renderAt("/Submissions/demo-1");
 
       await user.click(await screen.findByRole("button", { name: "Fold the review status away" }));
-      expect(screen.queryByRole("heading", { name: "Review status" })).toBeNull();
+      expect(screen.queryByRole("tab", { name: "Review status" })).toBeNull();
       await user.click(screen.getAllByRole("button", { name: "Show the review status" })[0]);
 
-      expect(screen.getByRole("heading", { name: "Review status" })).toBeInTheDocument();
+      expect(screen.getByRole("tab", { name: "Review status" })).toBeInTheDocument();
     });
   });
 
