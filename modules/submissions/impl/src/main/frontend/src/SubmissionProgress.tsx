@@ -82,9 +82,11 @@ function Row({ row }: { row: ProgressRow }) {
 
 // PRETOTYPE. Where a sent study stands with each group whose approval it needs: a bar of the groups done, the
 // review clock, and a line per group.
-export default function SubmissionProgress({ submission, approvals }: {
+export default function SubmissionProgress({ submission, approvals, compact = false }: {
   submission: SerializedNode;
   approvals: ApprovalRequirement[];
+  // Stacked line by line, as on a phone, where it has a narrow column of its own beside the page
+  compact?: boolean;
 }) {
   const schemaVersion = submission.schemaVersion as SerializedNode | undefined;
   const settings = new Map((schemaVersion ? childrenOfType(schemaVersion, "sch/ApprovalRequirement") : [])
@@ -111,12 +113,14 @@ export default function SubmissionProgress({ submission, approvals }: {
           aria-label="Reviews complete" sx={{ mt: 0.75, borderRadius: 1 }} />
       </Box>
       {/* One grid for all the lines, so that names, stages and dates line up; a phone stacks each line */}
-      <Box sx={{ display: { xs: "flex", sm: "grid" }, flexDirection: "column", gap: { xs: 0.5, sm: 1.5 },
+      <Box sx={compact ? { display: "flex", flexDirection: "column", gap: 0.5, alignItems: "flex-start" } : {
+        display: { xs: "flex", sm: "grid" }, flexDirection: "column", gap: { xs: 0.5, sm: 1.5 },
         columnGap: { sm: 3 }, gridTemplateColumns: { sm: "max-content max-content max-content 1fr" },
         alignItems: { xs: "flex-start", sm: "center" } }}>
         {rows.map((row, index) => (
           <Fragment key={row.name}>
-            {index > 0 && <Box sx={{ display: { sm: "none" }, borderTop: 1, borderColor: "divider", my: 1 }} />}
+            {index > 0 && <Box sx={{ display: compact ? "block" : { sm: "none" }, alignSelf: "stretch", borderTop: 1,
+              borderColor: "divider", my: 1 }} />}
             <Row row={row} />
           </Fragment>
         ))}
