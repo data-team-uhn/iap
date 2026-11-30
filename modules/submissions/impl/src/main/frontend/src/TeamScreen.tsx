@@ -18,12 +18,10 @@
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
-import ChevronLeftOutlined from "@mui/icons-material/ChevronLeftOutlined";
 import DifferenceOutlined from "@mui/icons-material/DifferenceOutlined";
 import ErrorOutlineOutlined from "@mui/icons-material/ErrorOutlineOutlined";
 import {
-  Box, ButtonBase, IconButton, List, ListItemButton, ListItemText, MenuItem, Paper, Stack, Tab, Tabs, TextField,
-  Tooltip, Typography, useMediaQuery, useTheme,
+  Box, List, ListItemButton, ListItemText, MenuItem, Paper, Stack, TextField, Typography, useMediaQuery, useTheme,
 } from "@mui/material";
 
 import PdfViewer from "@iap/documents-pdf-viewer/PdfViewer";
@@ -39,7 +37,9 @@ import TagChip from "@iap/tags/TagChip";
 
 import { FormItems } from "./FormItems";
 import { answersIn, sentBackCopy } from "./review/reviewData";
-import { FOLD_SIZE, FOLDED_WIDTH, FoldButton, PANEL_HEIGHT } from "./review/sidePanel";
+import { PANEL_HEIGHT, PanelBody } from "./review/sidePanel";
+import { ContentsRail, contentsEntrySx, FoldedContents, FoldedSide, FolderTabs, SidePanel, WorkspacePage }
+  from "./review/workspace";
 import SubmissionEditor from "./SubmissionEditor";
 import {
   type Requirement,
@@ -57,6 +57,12 @@ function asForm(node: Record<string, unknown>): SubmissionForm {
   return { ...node, requirements } as SubmissionForm;
 }
 
+// How wide the review status beside the page starts, and how narrow it and the page may be made
+const SIDE_WIDTH = 400;
+const SIDE_LEAST = 280;
+const PAGE_LEAST = 376;
+
+const isWidth = (value: unknown): value is number => typeof value === "number" && value > 0;
 const isPart = (value: unknown): value is string | null => value === null || typeof value === "string";
 const isFlag = (value: unknown): value is boolean => typeof value === "boolean";
 const text = (value: unknown) => (typeof value === "string" ? value : "");
@@ -147,6 +153,9 @@ export default function TeamScreen({ path, submission, reloads, queue, onChanged
 
   const [ stored, setStored ] = useStoredSetting<string | null>(`iap.team.part.${path}`, null, isPart);
   const [ progressOpen, setProgressOpen ] = useStoredSetting("iap.team.progressOpen", true, isFlag);
+  const [ railOpen, setRailOpen ] = useStoredSetting("iap.team.railOpen", true, isFlag);
+  const [ sideWidth, setSideWidth ] = useStoredSetting("iap.team.sideWidth", SIDE_WIDTH, isWidth);
+  const [ workArea, setWorkArea ] = useState<HTMLElement | null>(null);
   const [ tab, setTab ] = useState<"submission" | "progress">("submission");
   // A part asked for from outside opens, as React adjusts state to a prop
   const [ focused, setFocused ] = useState<number>();
@@ -174,7 +183,7 @@ export default function TeamScreen({ path, submission, reloads, queue, onChanged
     const count = changed.get(requirement.name);
     const lacking = editable && isIncomplete(requirement);
     return lacking || count ? (
-      <Box component="span" sx={{ display: "flex", flexWrap: "wrap", gap: 1, mt: 0.25 }}>
+      <Box component="span" sx={{ display: "flex", flexWrap: "wrap", gap: 1, mt: 0.5, typography: "caption" }}>
         {lacking && (
           <Box component="span" sx={{ display: "inline-flex", alignItems: "center", gap: 0.25, color: "warning.main" }}>
             <ErrorOutlineOutlined sx={{ fontSize: "0.9rem" }} />
@@ -182,7 +191,7 @@ export default function TeamScreen({ path, submission, reloads, queue, onChanged
           </Box>
         )}
         {count ? (
-          <Box component="span" sx={{ display: "inline-flex", alignItems: "center", gap: 0.25 }}>
+          <Box component="span" sx={{ display: "inline-flex", alignItems: "center", gap: 0.25, color: "text.secondary" }}>
             <DifferenceOutlined sx={{ fontSize: "0.9rem" }} />
             {`${count} changed since sent back`}
           </Box>
@@ -191,28 +200,23 @@ export default function TeamScreen({ path, submission, reloads, queue, onChanged
     ) : undefined;
   };
 
-  const contents = narrow ? (
-    <TextField select fullWidth size="small" label="Part" value={chosen ?? ""}
+  const list = narrow ? (
+    <TextField select fullWidth size="small" label="Part" value={chosen ?? ""} sx={{ px: 1.5, pb: 1 }}
       onChange={event => setStored(event.target.value)}>
       {parts.map(one => <MenuItem key={one.name} value={one.name}>{one.label}</MenuItem>)}
     </TextField>
   ) : (
-    // Part of the frame, tinted like the app bar, as the reviewers' contents are
-    <Paper sx={{ width: 240, flexShrink: 0, py: 0.5, overflowY: "auto", bgcolor: "background.tinted",
-      boxShadow: "none" }}>
-      <Typography variant="overline" component="h2" sx={{ display: "block", px: 1.5, pt: 0.5, color: "text.secondary" }}>
-        Contents
-      </Typography>
+    <PanelBody follow={chosen} noScrollbar>
       <List dense disablePadding aria-label="Parts of the submission">
         {parts.map(one => (
           <ListItemButton key={one.name} selected={one.name === chosen} onClick={() => setStored(one.name)}
-            sx={{ alignItems: "flex-start", "&.Mui-selected": { bgcolor: "background.paper" } }}>
-            <ListItemText primary={one.label} secondary={marks(one)}
-              slotProps={{ secondary: { component: "span", variant: "caption" } }} />
+            sx={contentsEntrySx(false)}>
+            <ListItemText primary={<span className="requirement-name">{one.label}</span>}
+              secondary={<>{one.name === chosen && one.description}{marks(one)}</>} />
           </ListItemButton>
         ))}
       </List>
-    </Paper>
+    </PanelBody>
   );
 
   const file = part && isDocumentRequirement(part) ? fileFor(submission, part) : undefined;
@@ -220,66 +224,57 @@ export default function TeamScreen({ path, submission, reloads, queue, onChanged
     ? childrenOfType(submission.schemaVersion, "sch/FormRequirement").find(one => one["@path"] === part.path)
     : undefined;
   const page = part && (
-    <Paper sx={{ flex: 1, minWidth: 0, p: 2, display: "flex", flexDirection: "column", overflowY: { md: "auto" } }}>
-      <Typography variant="h5" component="h2">{part.label}</Typography>
-      {part.description && <Typography variant="description" sx={{ mb: 2 }}>{part.description}</Typography>}
+    <Box sx={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", ...narrow ? {}
+      : { px: 2, py: 1.5, overflowY: "auto" } }}>
+      <Typography variant="h6" component="h2" sx={{ mb: 0.5 }}>{part.label}</Typography>
       {editable
         ? <SubmissionEditor key={part.name} path={path} queueSave={queue} onChanged={onChanged} only={part.name} />
         : container && <FormItems container={container} answers={childrenOfType(submission, "sub/Answer")} level={0} />}
       {file && <DocumentShown key={file.url} file={file} />}
-    </Paper>
+    </Box>
   );
 
   const progress = sent && <SubmissionProgress submission={submission} approvals={approvals} compact={!narrow} />;
-  const progressPanel = progress && !narrow && (progressOpen ? (
-    // The fold button on the panel's edge, outside what scrolls, which would clip it
-    <Box sx={{ position: "relative", width: 400, flexShrink: 0, display: "flex" }}>
-      <FoldButton side="right" label="Fold the review status away" place={{ left: -FOLD_SIZE / 2 }}
-        onClick={() => setProgressOpen(false)} />
-      <Paper sx={{ flex: 1, minWidth: 0, p: 2, overflowY: "auto" }}>
-        <Typography variant="h6" component="h2" sx={{ mb: 1.5 }}>Review status</Typography>
-        {progress}
-      </Paper>
-    </Box>
-  ) : (
-    <Paper sx={{ width: FOLDED_WIDTH, py: 1, flexShrink: 0, display: "flex", flexDirection: "column",
-      alignItems: "center", gap: 1 }}>
-      <Tooltip title="Show the review status" placement="left" disableInteractive>
-        <IconButton size="small" aria-label="Show the review status" onClick={() => setProgressOpen(true)}>
-          <ChevronLeftOutlined />
-        </IconButton>
-      </Tooltip>
-      <ButtonBase aria-label="Show the review status" onClick={() => setProgressOpen(true)}
-        sx={{ writingMode: "vertical-rl", typography: "caption", py: 1, px: 0.5, borderRadius: 1,
-          color: "text.secondary" }}>
-        Review status
-      </ButtonBase>
-    </Paper>
-  ));
+  const statusTabs = (
+    <FolderTabs value={narrow ? tab : "progress"} onChange={setTab} narrow={narrow} label="What to show"
+      tabs={narrow ? [ { value: "submission", label: "Submission" }, { value: "progress", label: "Review status" } ]
+        : [ { value: "progress", label: "Review status" } ]} />
+  );
 
   return (
-    // On a wide screen, the workspace fills the window under the app bar, the panels side by side, each scrolling on
-    // its own
+    // On a wide screen, the workspace fills the window under the app bar, the panels side by side, each as tall as
+    // the others, scrolling on its own; on a phone, the submission or its review status, chosen above them
     <Stack sx={{ gap: 1.5, height: { md: PANEL_HEIGHT } }}>
       {/* The app bar has no room for the next step on a phone, so the page shows it */}
       {narrow && tools && <Box sx={{ display: "flex", justifyContent: "flex-end" }}>{tools}</Box>}
-      {narrow && progress && (
-        <Tabs value={tab} onChange={(_event, value: "submission" | "progress") => setTab(value)} variant="fullWidth"
-          aria-label="What to show">
-          <Tab value="submission" label="Submission" />
-          <Tab value="progress" label="Review status" />
-        </Tabs>
-      )}
-      {narrow && tab === "progress" && progress
-        ? <Paper sx={{ p: 2 }}>{progress}</Paper>
-        : (
-          <Stack direction={{ xs: "column", md: "row" }}
-            sx={{ gap: 1.5, flex: { md: 1 }, minHeight: { md: 0 }, alignItems: "stretch" }}>
-            {contents}
-            {page}
-            {progressPanel}
-          </Stack>
+      {narrow && progress && statusTabs}
+      {narrow && tab === "progress" && progress && <Paper sx={{ p: 2 }}>{progress}</Paper>}
+      <Stack direction={{ xs: "column", md: "row" }}
+        sx={{ gap: 1.5, alignItems: { xs: "stretch", md: "stretch" }, flex: { md: 1 }, minHeight: { md: 0 },
+          ...narrow && tab === "progress" && progress ? { display: "none" } : {} }}>
+        {railOpen || narrow
+          ? <ContentsRail title="Submission contents" narrow={narrow}>{list}</ContentsRail>
+          : <FoldedContents label="Submission contents" onOpen={() => setRailOpen(true)} />}
+        <WorkspacePage narrow={narrow} joined={railOpen} onFoldContents={() => setRailOpen(false)}>
+          {narrow ? page : (
+            <Box ref={setWorkArea} sx={{ display: "flex", height: "100%", minHeight: 0 }}>
+              {page}
+              {progress && (
+                <SidePanel width={sideWidth} shown={progressOpen} onWidth={setSideWidth} container={() => workArea}
+                  least={SIDE_LEAST} pageLeast={PAGE_LEAST} onReset={() => setSideWidth(SIDE_WIDTH)}
+                  resizeLabel="Resize the review status" header={statusTabs}
+                  onFold={() => setProgressOpen(false)} foldLabel="Fold the review status away">
+                  <PanelBody><Box sx={{ p: 2 }}>{progress}</Box></PanelBody>
+                </SidePanel>
+              )}
+            </Box>
+          )}
+        </WorkspacePage>
+        {!narrow && progress && !progressOpen && (
+          <FoldedSide label="Show the review status" tabs={[ [ "progress", "Review status" ] ]} current="progress"
+            onOpen={() => setProgressOpen(true)} />
         )}
+      </Stack>
     </Stack>
   );
 }
