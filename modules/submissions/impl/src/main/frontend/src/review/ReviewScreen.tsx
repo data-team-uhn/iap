@@ -407,7 +407,7 @@ export default function ReviewScreen({ path }: { path: string }) {
     return () => observer.disconnect();
   }, [ readEntry ]);
   const [ dialog, setDialog ]
-    = useState<"board" | "approve" | "sentLetter" | "changes" | "toChair" | "chairSend" | "chairReturn">();
+    = useState<"board" | "approve" | "recommend" | "sentLetter" | "changes" | "toChair" | "chairSend" | "chairReturn">();
   const [ chosenTab, setSideTab ] = useStoredSetting<SideTab>("iap.review.sideTab", "notes", isSideTab);
   // Whether the review is shown over the whole workspace, its contents and page, rather than beside the page
   const [ reviewFull, setReviewFull ] = useState(fullInAddress);
@@ -490,6 +490,8 @@ export default function ReviewScreen({ path }: { path: string }) {
   const chairOf = chairing ? text(chairing.reviewer) : undefined;
   const subject = chairOf ?? me;
   const myName = usePersonName(subject ?? "");
+  // PRETOTYPE: the Chair's own name, as the approval they give is signed by them
+  const ownName = usePersonName(me ?? "");
   const chairName = usePersonName(CHAIR_USER);
   const [ returnNote, setReturnNote ] = useState("");
   const [ query, setQuery ] = useState("");
@@ -1156,16 +1158,21 @@ export default function ReviewScreen({ path }: { path: string }) {
         version: latest.number, date: latest.created } ] : [];
     });
   const decision = lettered
-    ? decisionLetter({ ...letterInput, issues: suggestions, documents: approvedDocuments, validUntil }) : undefined;
+    ? decisionLetter({ ...letterInput, ...chairOf ? { reviewer: ownName, signedAs: "Chair, Research Ethics Board" } : {},
+      issues: suggestions, documents: approvedDocuments, validUntil }) : undefined;
   const wrote = lettered ? "You requested changes" : "You wrote to the study team";
-  // PRETOTYPE: a coordinator's letter can wait on the REB Chair, who sends it or returns it
+  // PRETOTYPE: the REB coordinator sends their review to the REB Chair, who alone decides it: sends their letter,
+  // approves, or returns it to them
+  const viaChair = lettered && !chairOf;
+  const recommendsApproval = data.recommends === "approved";
   const shortDay = (at: string) => new Date(at).toLocaleDateString(undefined, { month: "short", day: "numeric" });
   const coordinator = firstName(myName);
-  const decided = data.withChair && !chairOf ? `You sent your letter to the Chair on ${shortDay(data.withChair)}. `
-    + "It's with them now."
+  const decided = data.withChair && !chairOf ? `${recommendsApproval ? "You recommended approval to the Chair"
+    : "You sent your letter to the Chair"} on ${shortDay(data.withChair)}. It's with them now.`
     : !data.decided ? undefined
       : data.decided.outcome === "approved"
-        ? `${consulting ? "You finished your review" : "You approved this"} on ${decidedOn}.`
+        ? `${consulting ? "You finished your review" : lettered ? "The Chair approved this" : "You approved this"} on `
+          + `${decidedOn}.`
         : data.decided.outcome === "rejected" ? `You rejected this on ${decidedOn}.`
           : waiting ? `${wrote} on ${decidedOn}, and the study team has answered.`
             : `${wrote} on ${decidedOn}. It's with the study team now.`;
@@ -1183,16 +1190,17 @@ export default function ReviewScreen({ path }: { path: string }) {
     send: () => setDialog(chairOf ? "chairSend" : lettered ? "toChair" : "changes"),
     sendLabel: chairOf ? "Send to the study team" : lettered ? "Request changes" : "Send to the study team",
     sendBlocked: openIssues.length === 0 ? "You have no open issues to send" : undefined,
-    approveLabel: consulting ? "Finish my review" : "Approve",
-    approve: () => setDialog("approve"),
-    approveBlocked: chairOf ? "As the Chair, you send this letter or return it"
-      : data.withChair ? "Your letter is with the Chair"
+    approveLabel: consulting ? "Finish my review" : viaChair ? "Recommend approval" : "Approve",
+    approve: () => setDialog(viaChair ? "recommend" : "approve"),
+    approveBlocked: chairOf ? (blocking.length > 0 ? `${blocking.length === 1 ? "A required change is"
+      : `${blocking.length} required changes are`} still open in ${coordinator}'s review` : undefined)
+      : data.withChair ? "Your review is with the Chair"
         : !waiting ? "Your review is not waiting on a decision now"
           : blocking.length > 0
             ? `${lettered ? "Request changes for" : "Send the study team"} your ${blocking.length === 1
               ? "required change" : `${blocking.length} required changes`} first`
             : undefined,
-    board: myGroups.includes("reb-reviewers") && !chairOf ? () => setDialog("board") : undefined,
+    board: chairOf ? () => setDialog("board") : undefined,
     // PRETOTYPE: decided on the latest version only; the Chair, a reviewer to read the REB's reviews, decides nothing
     // but the letters sent to them
     blocked: viewed ? "Go back to the latest version to decide"
@@ -1397,6 +1405,33 @@ export default function ReviewScreen({ path }: { path: string }) {
     setListFolded(true);
   };
 
+  // What a decision leaves open in the review, said before it is made
+  const stillOpen = (
+    unconsidered + aiOpen + contradicted + unsentQuestions.length === 0 ? (
+      <DialogContentText sx={{ mb: 1 }}>
+        Every risk is marked as considered, and nothing the AI raised is still open.
+      </DialogContentText>
+    ) : (
+      <>
+        <DialogContentText>
+          {chairOf ? `Still open in ${coordinator}'s review` : "Still open in your review"}
+        </DialogContentText>
+        <Box component="ul" sx={{ mt: 0.5, mb: 1, pl: 3, color: "text.secondary" }}>
+          {unconsidered > 0 && (
+            <li>{risks.length === 1 ? "Your risk isn't marked as considered."
+              : `${unconsidered} of your ${risks.length} risks ${unconsidered === 1 ? "isn't" : "aren't"} `
+                  + "marked as considered."}</li>
+          )}
+          {aiOpen > 0 && <li>{aiOpen === 1 ? "1 concern" : `${aiOpen} concerns`} the AI raised, not
+            made into issues or dismissed.</li>}
+          {contradicted > 0 && <li>{contradicted === 1 ? "1 AI-found mismatch"
+            : `${contradicted} AI-found mismatches`} between the answers and the protocol.</li>}
+          {unsentQuestions.length > 0 && <li>{unsentQuestions.length === 1 ? "1 question"
+            : `${unsentQuestions.length} questions`} you haven&apos;t sent to the study team.</li>}
+        </Box>
+      </>
+    )
+  );
   const reviewPanel = (
     <GroupLabels.Provider value={groupLabels}>
       <ReviewerTopics.Provider value={topicsWritten}>
@@ -1409,14 +1444,18 @@ export default function ReviewScreen({ path }: { path: string }) {
           full={reviewFull} onFull={spreadReview} headed={reviewFull || narrow}
           letter={letterInput.template ? {
             draft: letter,
-            // PRETOTYPE: the coordinator's letter goes to the Chair, or straight to the study team; the Chair sends it
-            // there or returns it
-            sendLabel: chairOf ? "Send to the study team" : "Send to the Chair",
-            send: () => setDialog(chairOf ? "chairSend" : "toChair"),
-            alternative: chairOf ? { label: `Return to ${coordinator}`, onClick: () => setDialog("chairReturn") }
-              : { label: "Send without the Chair's review", onClick: () => setDialog("changes") },
-            sendBlocked: reviewActions.blocked ?? (data.withChair && !chairOf ? "Your letter is with the Chair"
-              : waiting ? undefined : "Your review is not waiting on a decision now"),
+            // PRETOTYPE: the coordinator's letter goes to the Chair, who sends it to the study team, or approves what
+            // was recommended for approval, sends the study to the board, or returns it
+            sendLabel: !chairOf ? "Send to the Chair" : recommendsApproval ? "Approve" : "Send to the study team",
+            send: () => setDialog(!chairOf ? "toChair" : recommendsApproval ? "approve" : "chairSend"),
+            alternatives: chairOf ? [
+              { label: `Return to ${coordinator}`, onClick: () => setDialog("chairReturn"),
+                blocked: reviewActions.blocked },
+              { label: "Send to the board", onClick: () => setDialog("board"), blocked: reviewActions.blocked },
+            ] : undefined,
+            sendBlocked: reviewActions.blocked ?? (data.withChair && !chairOf ? "Your review is with the Chair"
+              : !waiting ? "Your review is not waiting on a decision now"
+                : chairOf && recommendsApproval ? reviewActions.approveBlocked : reviewActions.sendBlocked),
             remarks: data.letterRemarks ?? "",
             onRemarks: chairOf ? undefined : remarks => actions.write({ letterRemarks: remarks }),
             replyLabel: chairOf ? `Comment for ${coordinator}` : undefined,
@@ -1425,7 +1464,9 @@ export default function ReviewScreen({ path }: { path: string }) {
               + "sees as your change. To ask them to change something instead, comment on it, and return the letter."
               : undefined,
             notice: chairOf && data.withChair ? (
-              <Alert severity="info">{`${myName} sent you this letter on ${shortDay(data.withChair)}.`}</Alert>
+              <Alert severity="info">{recommendsApproval
+                ? `${myName} recommends approving this study, and sent it to you on ${shortDay(data.withChair)}.`
+                : `${myName} sent you this letter on ${shortDay(data.withChair)}.`}</Alert>
             ) : data.returned && !chairOf ? (
               <Alert severity="info">
                 {`${returnedBy} returned your letter on ${shortDay(data.returned.at)}.`}
@@ -1799,11 +1840,12 @@ export default function ReviewScreen({ path }: { path: string }) {
                 {dialog === "toChair" && (
                   <ConfirmActionDialog
                     title="Send your letter to the Chair?" confirmLabel="Send to the Chair" workingLabel="Sending…"
-                    width="md" onClose={() => setDialog(undefined)} onConfirm={() => decide(WITH_CHAIR)}
+                    width="md" onClose={() => setDialog(undefined)}
+                    onConfirm={() => decide(WITH_CHAIR, undefined, { recommends: "changes-requested" })}
                   >
                     <DialogContentText sx={{ mb: 2 }}>
-                      The Chair gets this email, then sends your letter to the study team or returns it to you. The
-                      review clock keeps running meanwhile.
+                      The Chair gets this email, then sends your letter to the study team, sends the study to the full
+                      board, or returns your letter to you. The review clock keeps running meanwhile.
                     </DialogContentText>
                     <EmailPreview email={chairEmail({ coordinator: myName, chair: chairName,
                       identifier: text(submission.identifier), title: text(submission.title),
@@ -1840,6 +1882,22 @@ export default function ReviewScreen({ path }: { path: string }) {
                       value={returnNote} onChange={event => setReturnNote(event.target.value)} />
                   </ConfirmActionDialog>
                 )}
+                {dialog === "recommend" && (
+                  <ConfirmActionDialog
+                    title={`Recommend approving ${text(submission.identifier)}?`} confirmLabel="Send to the Chair"
+                    workingLabel="Sending…" width="md" onClose={() => setDialog(undefined)}
+                    onConfirm={() => decide(WITH_CHAIR, undefined, { recommends: "approved" })}
+                  >
+                    {stillOpen}
+                    <DialogContentText sx={{ mb: 2 }}>
+                      Only the Chair approves. They get this email, then approve the study, send it to the full board,
+                      or return it to you. The review clock keeps running meanwhile.
+                    </DialogContentText>
+                    <EmailPreview email={chairEmail({ coordinator: myName, chair: chairName,
+                      identifier: text(submission.identifier), title: text(submission.title), points: 0,
+                      link: chairLink(window.location.origin, path), recommends: "approved" })} />
+                  </ConfirmActionDialog>
+                )}
                 {dialog === "approve" && (
                   <ConfirmActionDialog
                     title={consulting ? `Finish your review of ${text(submission.identifier)}?`
@@ -1855,28 +1913,7 @@ export default function ReviewScreen({ path }: { path: string }) {
                         ? approvalLetter({ ...letterInput, issues: suggestions }) : undefined))}
                     onClose={() => setDialog(undefined)}
                   >
-                    {unconsidered + aiOpen + contradicted + unsentQuestions.length === 0 ? (
-                      <DialogContentText sx={{ mb: 1 }}>
-                        Every risk is marked as considered, and nothing the AI raised is still open.
-                      </DialogContentText>
-                    ) : (
-                      <>
-                        <DialogContentText>Still open in your review</DialogContentText>
-                        <Box component="ul" sx={{ mt: 0.5, mb: 1, pl: 3, color: "text.secondary" }}>
-                          {unconsidered > 0 && (
-                            <li>{risks.length === 1 ? "Your risk isn't marked as considered."
-                              : `${unconsidered} of your ${risks.length} risks ${unconsidered === 1 ? "isn't" : "aren't"} `
-                                  + "marked as considered."}</li>
-                          )}
-                          {aiOpen > 0 && <li>{aiOpen === 1 ? "1 concern" : `${aiOpen} concerns`} the AI raised, not
-                            made into issues or dismissed.</li>}
-                          {contradicted > 0 && <li>{contradicted === 1 ? "1 AI-found mismatch"
-                            : `${contradicted} AI-found mismatches`} between the answers and the protocol.</li>}
-                          {unsentQuestions.length > 0 && <li>{unsentQuestions.length === 1 ? "1 question"
-                            : `${unsentQuestions.length} questions`} you haven&apos;t sent to the study team.</li>}
-                        </Box>
-                      </>
-                    )}
+                    {stillOpen}
                     {!decision && suggestions.length > 0 && (
                       <DialogContentText sx={{ mb: 1 }}>
                         Your {suggestions.length === 1 ? "suggestion goes" : `${suggestions.length} suggestions go`} to

@@ -36,9 +36,10 @@ import io.uhndata.iap.workflows.spi.ServiceTaskHandler;
 import io.uhndata.iap.workflows.spi.WorkflowTaskContext;
 
 /**
- * PRETOTYPE. The service task after the REB Chair reviewed a Letter of Review: on {@code send}, the letter goes to the
- * study team as the coordinator's request for changes, saying the Chair reviewed it; on {@code return}, the review
- * goes back to its coordinator, with the Chair's note, to make the changes the Chair asked for.
+ * PRETOTYPE. The service task after the REB Chair decided a review its coordinator sent them: on {@code send}, the
+ * Letter of Review goes to the study team as the coordinator's request for changes, saying the Chair reviewed it; on
+ * {@code approved}, the Chair approves the study, with the decision letter, signed by them; on {@code return}, the
+ * review goes back to its coordinator, with the Chair's note, to make the changes the Chair asked for.
  *
  * @version $Id$
  * @since 0.1.0
@@ -54,6 +55,8 @@ public class ChairDecisionHandler implements ServiceTaskHandler
     private static final String NOTE_BY_PROPERTY = "chairNoteBy";
 
     private static final String RETURNED_AT_PROPERTY = "returnedAt";
+
+    private static final String APPROVED_OUTCOME = "approved";
 
     @Override
     public String getName()
@@ -77,20 +80,25 @@ public class ChairDecisionHandler implements ServiceTaskHandler
         reviewTags.untag(WITH_CHAIR, true);
         Objects.requireNonNull(submission.adaptTo(Taggable.class), "A submission can be tagged")
             .untag(WITH_CHAIR, true);
-        if ("send".equals(outcome)) {
+        values.remove(ToChairHandler.RECOMMENDS_PROPERTY);
+        if ("send".equals(outcome) || APPROVED_OUTCOME.equals(outcome)) {
             if (note == null) {
                 throw new WorkflowDefinitionException("The Chair sends the letter itself");
             }
-            reviewTags.tag("changes-requested", true);
+            final boolean approved = APPROVED_OUTCOME.equals(outcome);
+            reviewTags.tag(approved ? APPROVED_OUTCOME : "changes-requested", true);
             values.put("decidedAt", Calendar.getInstance());
             values.remove(NOTE_PROPERTY);
             values.remove(NOTE_BY_PROPERTY);
             values.remove(RETURNED_AT_PROPERTY);
             // The coordinator's own paragraph went with this letter; the next round's starts without it
             values.remove("letterRemarks");
-            context.getResourceResolver().create(review, "decision-" + UUID.randomUUID(), Map.of(
-                "jcr:primaryType", "sub:Comment", "author", values.get("reviewer", String.class), "text", note,
-                "decision", "changes-requested", "reviewedBy", context.getActor()));
+            // A request for changes is the coordinator's letter, reviewed by the Chair; an approval, the Chair's own
+            context.getResourceResolver().create(review, "decision-" + UUID.randomUUID(), approved
+                ? Map.of("jcr:primaryType", "sub:Comment", "author", context.getActor(), "text", note,
+                    "decision", APPROVED_OUTCOME)
+                : Map.of("jcr:primaryType", "sub:Comment", "author", values.get("reviewer", String.class), "text", note,
+                    "decision", "changes-requested", "reviewedBy", context.getActor()));
         } else {
             reviewTags.tag("in-progress", true);
             values.put(RETURNED_AT_PROPERTY, Calendar.getInstance());
@@ -103,7 +111,7 @@ public class ChairDecisionHandler implements ServiceTaskHandler
         }
     }
 
-    private static Resource withChair(final Resource submission)
+    static Resource withChair(final Resource submission)
     {
         for (final Resource child : submission.getChildren()) {
             final Taggable tags = child.adaptTo(Taggable.class);

@@ -39,22 +39,29 @@ export function firstName(name: string): string {
   return /^(Dr|Prof)\.?\s/.test(name) ? name : name.split(/\s+/)[0] ?? name;
 }
 
-export function chairEmail({ coordinator, chair, identifier, title, points, link }: {
+// PRETOTYPE: the coordinator recommends changes, with their Letter of Review, or approval; the Chair alone decides
+export function chairEmail({ coordinator, chair, identifier, title, points, link, recommends = "changes-requested" }: {
   coordinator: string;
   chair: string;
   identifier: string;
   title: string;
   points: number;
   link: string;
+  recommends?: "changes-requested" | "approved";
 }): IssuesEmail {
+  const approval = recommends === "approved";
   return {
     from: "Research review notifications",
     to: chair,
-    subject: `${identifier}: a Letter of Review to check`,
-    opening: `${coordinator} drafted the Letter of Review for ${identifier}, ${title}, with `
-      + `${points === 1 ? "1 point" : `${points} points`}, and asks you to check it before it goes to the study team.`,
-    sections: [ { heading: "Check the letter", points: [ link ] } ],
-    closing: `You can change any point or comment on it for ${firstName(coordinator)}, then send the letter to the `
-      + "study team or return it.",
+    subject: approval ? `${identifier}: recommended for approval` : `${identifier}: a Letter of Review to check`,
+    opening: approval
+      ? `${coordinator} reviewed ${identifier}, ${title}, and recommends approving it.`
+      : `${coordinator} drafted the Letter of Review for ${identifier}, ${title}, with `
+        + `${points === 1 ? "1 point" : `${points} points`}, and asks you to check it before it goes to the study team.`,
+    sections: [ { heading: approval ? "Check the review" : "Check the letter", points: [ link ] } ],
+    closing: approval
+      ? `You can approve it, send it to the full board, or return it to ${firstName(coordinator)}.`
+      : `You can change any point or comment on it for ${firstName(coordinator)}, then send the letter to the `
+        + "study team, send the study to the full board, or return the letter.",
   };
 }

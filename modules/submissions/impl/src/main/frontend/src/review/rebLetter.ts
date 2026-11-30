@@ -243,8 +243,9 @@ const LONG_DATE = (date: Date) => date.toLocaleDateString("en-GB", { day: "numer
 // REB approves documents rather than the submission whose questions only help it review them. It says when the
 // approval ends, what it holds the study team to meanwhile, and the reviewer's suggestions, as no conditions of it.
 // Placeholder wording, written for the demo.
-export function decisionLetter(input: LetterInput & { documents: ApprovedDocument[]; validUntil?: string })
-  : DraftedLetter {
+export function decisionLetter(input: LetterInput & { documents: ApprovedDocument[]; validUntil?: string;
+  // PRETOTYPE: the role signed under the name, as the REB Chair approves
+  signedAs?: string; }): DraftedLetter {
   const { title, identifier, pi, about, issues, reviewer, documents } = input;
   const today = new Date();
   const expiry = input.validUntil ? new Date(`${input.validUntil}T12:00:00`) : oneYearFrom(today);
@@ -280,7 +281,7 @@ export function decisionLetter(input: LetterInput & { documents: ApprovedDocumen
       "If you have any questions regarding this letter please contact me or the Co-Chair at (416) 581-7849.",
       "The REB wishes you every success with this research.",
     ],
-    signature: [ "Sincerely,", reviewer, "Reviewer, Research Ethics Board" ],
+    signature: [ "Sincerely,", reviewer, input.signedAs ?? "Reviewer, Research Ethics Board" ],
   };
 }
 

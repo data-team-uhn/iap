@@ -33,10 +33,9 @@
     <bpmn:serviceTask id="prepare" name="Number it for the queue" iap:handler="prepareForReview" />
     <bpmn:inclusiveGateway id="reviews" name="Who reviews it?" />
     <bpmn:inclusiveGateway id="reviewed" name="Reviewed" />
-    <bpmn:userTask id="rebTask" name="Research ethics review" iap:performers="reb-reviewers" iap:outcomeOptions="approved,changes-requested,rejected,chair-review" />
+    <bpmn:userTask id="rebTask" name="Research ethics review" iap:performers="reb-reviewers" iap:outcomeOptions="chair-review" />
     <bpmn:serviceTask id="rebStartClock" name="Start the review clock" iap:handler="reviewClock" iap:action="start" iap:requirement="reb" iap:duration="P15D" iap:fastTrackDuration="P5D" />
     <bpmn:serviceTask id="rebRecorded" name="Write the decision down" iap:handler="recordReview" iap:requirement="reb" />
-    <bpmn:exclusiveGateway id="rebDecision" name="Research ethics review: decision" default="rebApproved" />
     <bpmn:serviceTask id="recordApproval" name="Record the approval" iap:handler="recordApproval" iap:requirement="reb" iap:tag="reb-approved" />
     <bpmn:serviceTask id="rebApproveDocuments" name="Record the documents approved" iap:handler="approveDocuments" iap:requirement="reb" />
     <bpmn:serviceTask id="markChanges" name="Send it back for changes" iap:handler="addTag" iap:replaceExisting="true" iap:tag="changes-requested" />
@@ -45,11 +44,8 @@
     <bpmn:userTask id="respond" name="Answer the reviewers" iap:performers="@creator" />
     <bpmn:serviceTask id="markResubmitted" name="Back in review" iap:handler="addTag" iap:replaceExisting="true" iap:tag="in-review" />
     <bpmn:serviceTask id="resumeClock" name="Resume the review clock" iap:handler="reviewClock" iap:action="resume" iap:requirement="reb" />
-    <bpmn:endEvent id="studyRejected" name="Not authorized" iap:hostTag="rejected">
-      <bpmn:terminateEventDefinition />
-    </bpmn:endEvent>
-    <bpmn:serviceTask id="rebToChair" name="With the Chair" iap:handler="addTag" iap:tag="chair-review" />
-    <bpmn:userTask id="chairReview" name="Review the Letter of Review" iap:performers="reb-chairs" iap:outcomeOptions="send,return" />
+    <bpmn:serviceTask id="rebToChair" name="With the Chair" iap:handler="toChair" />
+    <bpmn:userTask id="chairReview" name="Decide the REB review" iap:performers="reb-chairs" iap:outcomeOptions="send,approved,return" />
     <bpmn:serviceTask id="chairRecorded" name="Write the Chair's decision down" iap:handler="chairDecision" />
     <bpmn:exclusiveGateway id="chairChoice" name="The Chair's decision" default="chairReturned" />
     <bpmn:userTask id="digitalReviewTask" name="Digital review" iap:performers="digital-reviewers" iap:outcomeOptions="approved,changes-requested" />
@@ -148,71 +144,26 @@
     <bpmn:sequenceFlow id="toRebStartClock" sourceRef="reviews" targetRef="rebStartClock" />
     <bpmn:sequenceFlow id="toRebTask" sourceRef="rebStartClock" targetRef="rebTask" />
     <bpmn:sequenceFlow id="toRebRecorded" sourceRef="rebTask" targetRef="rebRecorded" />
-    <bpmn:sequenceFlow id="toRebDecision" sourceRef="rebRecorded" targetRef="rebDecision" />
-    <bpmn:sequenceFlow id="rebApproved" sourceRef="rebDecision" targetRef="recordApproval" />
+    <bpmn:sequenceFlow id="rebApproved" sourceRef="chairChoice" targetRef="recordApproval">
+      <bpmn:extensionElements>
+        <sv:node xmlns:sv="http://www.jcp.org/jcr/sv/1.0" sv:name="cond:condition">
+          <sv:property sv:name="jcr:primaryType" sv:type="Name"><sv:value>cond:SingleCondition</sv:value></sv:property>
+          <sv:property sv:name="comparator" sv:type="String"><sv:value>equals</sv:value></sv:property>
+          <sv:node sv:name="operandA">
+            <sv:property sv:name="jcr:primaryType" sv:type="Name"><sv:value>cond:ConditionOperand</sv:value></sv:property>
+            <sv:property sv:name="source" sv:type="String"><sv:value>variable</sv:value></sv:property>
+            <sv:property sv:name="value" sv:type="String" sv:multiple="true"><sv:value>outcome</sv:value></sv:property>
+          </sv:node>
+          <sv:node sv:name="operandB">
+            <sv:property sv:name="jcr:primaryType" sv:type="Name"><sv:value>cond:ConditionOperand</sv:value></sv:property>
+            <sv:property sv:name="value" sv:type="String" sv:multiple="true"><sv:value>approved</sv:value></sv:property>
+          </sv:node>
+        </sv:node>
+      </bpmn:extensionElements>
+    </bpmn:sequenceFlow>
     <bpmn:sequenceFlow id="rebApprovalRecorded" sourceRef="recordApproval" targetRef="rebApproveDocuments" />
     <bpmn:sequenceFlow id="rebDocumentsApproved" sourceRef="rebApproveDocuments" targetRef="reviewed" />
-    <bpmn:sequenceFlow id="rebChanges" sourceRef="rebDecision" targetRef="markChanges">
-      <bpmn:extensionElements>
-        <sv:node xmlns:sv="http://www.jcp.org/jcr/sv/1.0" sv:name="cond:condition">
-          <sv:property sv:name="jcr:primaryType" sv:type="Name"><sv:value>cond:SingleCondition</sv:value></sv:property>
-          <sv:property sv:name="comparator" sv:type="String"><sv:value>equals</sv:value></sv:property>
-          <sv:node sv:name="operandA">
-            <sv:property sv:name="jcr:primaryType" sv:type="Name"><sv:value>cond:ConditionOperand</sv:value></sv:property>
-            <sv:property sv:name="source" sv:type="String"><sv:value>variable</sv:value></sv:property>
-            <sv:property sv:name="value" sv:type="String" sv:multiple="true"><sv:value>outcome</sv:value></sv:property>
-          </sv:node>
-          <sv:node sv:name="operandB">
-            <sv:property sv:name="jcr:primaryType" sv:type="Name"><sv:value>cond:ConditionOperand</sv:value></sv:property>
-            <sv:property sv:name="value" sv:type="String" sv:multiple="true"><sv:value>changes-requested</sv:value></sv:property>
-          </sv:node>
-        </sv:node>
-      </bpmn:extensionElements>
-    </bpmn:sequenceFlow>
-    <bpmn:sequenceFlow id="toKeepCopy" sourceRef="markChanges" targetRef="keepCopy" />
-    <bpmn:sequenceFlow id="toPauseClock" sourceRef="keepCopy" targetRef="pauseClock" />
-    <bpmn:sequenceFlow id="toRespond" sourceRef="pauseClock" targetRef="respond" />
-    <bpmn:sequenceFlow id="toMarkResubmitted" sourceRef="respond" targetRef="markResubmitted" />
-    <bpmn:sequenceFlow id="toResumeClock" sourceRef="markResubmitted" targetRef="resumeClock" />
-    <bpmn:sequenceFlow id="backToReb" sourceRef="resumeClock" targetRef="rebTask" />
-    <bpmn:sequenceFlow id="rebRejected" sourceRef="rebDecision" targetRef="studyRejected">
-      <bpmn:extensionElements>
-        <sv:node xmlns:sv="http://www.jcp.org/jcr/sv/1.0" sv:name="cond:condition">
-          <sv:property sv:name="jcr:primaryType" sv:type="Name"><sv:value>cond:SingleCondition</sv:value></sv:property>
-          <sv:property sv:name="comparator" sv:type="String"><sv:value>equals</sv:value></sv:property>
-          <sv:node sv:name="operandA">
-            <sv:property sv:name="jcr:primaryType" sv:type="Name"><sv:value>cond:ConditionOperand</sv:value></sv:property>
-            <sv:property sv:name="source" sv:type="String"><sv:value>variable</sv:value></sv:property>
-            <sv:property sv:name="value" sv:type="String" sv:multiple="true"><sv:value>outcome</sv:value></sv:property>
-          </sv:node>
-          <sv:node sv:name="operandB">
-            <sv:property sv:name="jcr:primaryType" sv:type="Name"><sv:value>cond:ConditionOperand</sv:value></sv:property>
-            <sv:property sv:name="value" sv:type="String" sv:multiple="true"><sv:value>rejected</sv:value></sv:property>
-          </sv:node>
-        </sv:node>
-      </bpmn:extensionElements>
-    </bpmn:sequenceFlow>
-    <bpmn:sequenceFlow id="rebChairArc" sourceRef="rebDecision" targetRef="rebToChair">
-      <bpmn:extensionElements>
-        <sv:node xmlns:sv="http://www.jcp.org/jcr/sv/1.0" sv:name="cond:condition">
-          <sv:property sv:name="jcr:primaryType" sv:type="Name"><sv:value>cond:SingleCondition</sv:value></sv:property>
-          <sv:property sv:name="comparator" sv:type="String"><sv:value>equals</sv:value></sv:property>
-          <sv:node sv:name="operandA">
-            <sv:property sv:name="jcr:primaryType" sv:type="Name"><sv:value>cond:ConditionOperand</sv:value></sv:property>
-            <sv:property sv:name="source" sv:type="String"><sv:value>variable</sv:value></sv:property>
-            <sv:property sv:name="value" sv:type="String" sv:multiple="true"><sv:value>outcome</sv:value></sv:property>
-          </sv:node>
-          <sv:node sv:name="operandB">
-            <sv:property sv:name="jcr:primaryType" sv:type="Name"><sv:value>cond:ConditionOperand</sv:value></sv:property>
-            <sv:property sv:name="value" sv:type="String" sv:multiple="true"><sv:value>chair-review</sv:value></sv:property>
-          </sv:node>
-        </sv:node>
-      </bpmn:extensionElements>
-    </bpmn:sequenceFlow>
-    <bpmn:sequenceFlow id="toChairReview" sourceRef="rebToChair" targetRef="chairReview" />
-    <bpmn:sequenceFlow id="toChairRecorded" sourceRef="chairReview" targetRef="chairRecorded" />
-    <bpmn:sequenceFlow id="toChairChoice" sourceRef="chairRecorded" targetRef="chairChoice" />
-    <bpmn:sequenceFlow id="chairSent" sourceRef="chairChoice" targetRef="markChanges">
+    <bpmn:sequenceFlow id="rebChanges" sourceRef="chairChoice" targetRef="markChanges">
       <bpmn:extensionElements>
         <sv:node xmlns:sv="http://www.jcp.org/jcr/sv/1.0" sv:name="cond:condition">
           <sv:property sv:name="jcr:primaryType" sv:type="Name"><sv:value>cond:SingleCondition</sv:value></sv:property>
@@ -229,6 +180,16 @@
         </sv:node>
       </bpmn:extensionElements>
     </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="toKeepCopy" sourceRef="markChanges" targetRef="keepCopy" />
+    <bpmn:sequenceFlow id="toPauseClock" sourceRef="keepCopy" targetRef="pauseClock" />
+    <bpmn:sequenceFlow id="toRespond" sourceRef="pauseClock" targetRef="respond" />
+    <bpmn:sequenceFlow id="toMarkResubmitted" sourceRef="respond" targetRef="markResubmitted" />
+    <bpmn:sequenceFlow id="toResumeClock" sourceRef="markResubmitted" targetRef="resumeClock" />
+    <bpmn:sequenceFlow id="backToReb" sourceRef="resumeClock" targetRef="rebTask" />
+    <bpmn:sequenceFlow id="rebChairArc" sourceRef="rebRecorded" targetRef="rebToChair" />
+    <bpmn:sequenceFlow id="toChairReview" sourceRef="rebToChair" targetRef="chairReview" />
+    <bpmn:sequenceFlow id="toChairRecorded" sourceRef="chairReview" targetRef="chairRecorded" />
+    <bpmn:sequenceFlow id="toChairChoice" sourceRef="chairRecorded" targetRef="chairChoice" />
     <bpmn:sequenceFlow id="chairReturned" sourceRef="chairChoice" targetRef="rebTask" />
     <bpmn:sequenceFlow id="toDigitalReviewStartClock" sourceRef="reviews" targetRef="digitalReviewStartClock" />
     <bpmn:sequenceFlow id="toDigitalReviewTask" sourceRef="digitalReviewStartClock" targetRef="digitalReviewTask" />
@@ -573,9 +534,6 @@
       <bpmndi:BPMNShape id="rebRecordedShape" bpmnElement="rebRecorded">
         <dc:Bounds x="820" y="40" width="120" height="80" />
       </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="rebDecisionShape" bpmnElement="rebDecision" isMarkerVisible="true">
-        <dc:Bounds x="990" y="55" width="50" height="50" />
-      </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="recordApprovalShape" bpmnElement="recordApproval">
         <dc:Bounds x="1150" y="160" width="120" height="80" />
       </bpmndi:BPMNShape>
@@ -599,9 +557,6 @@
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="resumeClockShape" bpmnElement="resumeClock">
         <dc:Bounds x="1380" y="-70" width="100" height="60" />
-      </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="studyRejectedShape" bpmnElement="studyRejected">
-        <dc:Bounds x="1100" y="110" width="36" height="36" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="rebToChairShape" bpmnElement="rebToChair">
         <dc:Bounds x="700" y="170" width="100" height="60" />
@@ -912,12 +867,8 @@
         <di:waypoint x="760" y="80" />
         <di:waypoint x="820" y="80" />
       </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="toRebDecisionEdge" bpmnElement="toRebDecision">
-        <di:waypoint x="940" y="80" />
-        <di:waypoint x="990" y="80" />
-      </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="rebApprovedEdge" bpmnElement="rebApproved">
-        <di:waypoint x="1040" y="80" />
+        <di:waypoint x="770" y="310" />
         <di:waypoint x="1150" y="200" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="rebApprovalRecordedEdge" bpmnElement="rebApprovalRecorded">
@@ -931,7 +882,7 @@
         <di:waypoint x="1380" y="558" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="rebChangesEdge" bpmnElement="rebChanges">
-        <di:waypoint x="1040" y="80" />
+        <di:waypoint x="770" y="310" />
         <di:waypoint x="1090" y="50" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="toKeepCopyEdge" bpmnElement="toKeepCopy">
@@ -964,14 +915,10 @@
         <di:waypoint x="690" y="30" />
         <di:waypoint x="690" y="120" />
       </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="rebRejectedEdge" bpmnElement="rebRejected">
-        <di:waypoint x="1040" y="80" />
-        <di:waypoint x="1100" y="128" />
-      </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="rebChairArcEdge" bpmnElement="rebChairArc">
-        <di:waypoint x="1015" y="105" />
-        <di:waypoint x="1015" y="145" />
-        <di:waypoint x="750" y="145" />
+        <di:waypoint x="880" y="120" />
+        <di:waypoint x="880" y="160" />
+        <di:waypoint x="750" y="160" />
         <di:waypoint x="750" y="230" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="toChairReviewEdge" bpmnElement="toChairReview">
@@ -989,10 +936,6 @@
         <di:waypoint x="900" y="390" />
         <di:waypoint x="745" y="390" />
         <di:waypoint x="745" y="335" />
-      </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="chairSentEdge" bpmnElement="chairSent">
-        <di:waypoint x="770" y="310" />
-        <di:waypoint x="1090" y="50" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="chairReturnedEdge" bpmnElement="chairReturned">
         <di:waypoint x="745" y="335" />
