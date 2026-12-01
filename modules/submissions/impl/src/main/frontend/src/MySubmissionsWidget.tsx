@@ -25,6 +25,7 @@ import { useNavigate } from "react-router";
 import EntityDataGrid from "@iap/frontend-commons/entityGrid/EntityDataGrid";
 import type { PropertyFilter } from "@iap/frontend-commons/entityGrid/pagination";
 import type { EntityGridColumn } from "@iap/frontend-commons/entityGrid/registry";
+import TagChip from "@iap/tags/TagChip";
 
 import NewSubmissionDialog from "./NewSubmissionDialog";
 import SubmissionActions from "./SubmissionActions";
@@ -56,6 +57,21 @@ function MySubmissionsWidget({ extension }: MySubmissionsWidgetProps) {
   const navigate = useNavigate();
 
   const extraColumns: EntityGridColumn[] = useMemo(() => [ {
+    // PRETOTYPE: what each reviewer group has approved so far, or, consulting, finished reviewing
+    field: "__approvals__",
+    headerName: "Approvals",
+    flex: 1,
+    minWidth: 180,
+    sortable: false,
+    filterable: false,
+    cardSlot: "row",
+    renderCell: params => (
+      <Stack direction="row" sx={{ alignItems: "center", height: "100%" }}>
+        <TagChip tags={params.row.tags} category="approval" />
+      </Stack>
+    ),
+    cardValue: row => <TagChip tags={row.tags} category="approval" />,
+  }, {
     field: "__actions__",
     headerName: "Actions",
     width: 130,

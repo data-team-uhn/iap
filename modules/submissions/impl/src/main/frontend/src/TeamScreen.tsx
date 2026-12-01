@@ -1,0 +1,475 @@
+/*
+ * Copyright 2026 DATA @ UHN. See the NOTICE file
+ * distributed with this work for additional information
+ * regarding copyright ownership.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+
+import DifferenceOutlined from "@mui/icons-material/DifferenceOutlined";
+import ErrorOutlineOutlined from "@mui/icons-material/ErrorOutlineOutlined";
+import {
+  Box, List, ListItemButton, ListItemText, MenuItem, Paper, Stack, TextField, Typography, useMediaQuery, useTheme,
+} from "@mui/material";
+
+import type { Mark } from "@iap/documents-pdf-viewer/marksModel";
+import PdfViewer from "@iap/documents-pdf-viewer/PdfViewer";
+import LoadError from "@iap/frontend-commons/components/LoadError";
+import LoadingOverlay from "@iap/frontend-commons/components/LoadingOverlay";
+import { usePublishedPageContext } from "@iap/frontend-commons/pageContext";
+import { useAuthenticatedFetch } from "@iap/frontend-commons/reLogin";
+import { type SerializedNode, childrenOfType, isNode } from "@iap/frontend-commons/serializedNode";
+import { useNode } from "@iap/frontend-commons/useNode";
+import { useStoredSetting } from "@iap/frontend-commons/useStoredSetting";
+import type { Enqueue } from "@iap/frontend-commons/useWorkQueue";
+import { sendEvent } from "@iap/frontend-commons/workflowEvents";
+import TagChip from "@iap/tags/TagChip";
+
+import { AiNoteCard, AiNoteDetails } from "./AiNotes";
+import { AnswerMarksContext, type AnswerMarks } from "./AnswerMarks";
+import { FormItems } from "./FormItems";
+import { answersDue, studyOf } from "./progressModel";
+import { NoteHeading } from "./review/NoteCard";
+import { pulseWhenThere } from "./review/pulse";
+import { answersIn, kindInfo, parseReview, sentBackCopy, type ReviewNote } from "./review/reviewData";
+import { PANEL_HEIGHT, PanelBody } from "./review/sidePanel";
+import { withSources } from "./review/sources";
+import { ContentsRail, contentsEntrySx, FoldedContents, FoldedSide, FolderTabs, SidePanel, WorkspacePage }
+  from "./review/workspace";
+import SubmissionEditor from "./SubmissionEditor";
+import {
+  type Requirement,
+  type SubmissionForm,
+  isApprovalRequirement,
+  isDocumentRequirement,
+  isFormRequirement,
+} from "./submissionForm";
+import SubmissionProgress, { type Answering } from "./SubmissionProgress";
+import { COMPLETE_EVENT } from "./taskModel";
+import { changedCounts, firstPart, isIncomplete, partsOf, questionsIn } from "./teamModel";
+
+// The served form, read as a form. A missing list of requirements reads as empty, so that a malformed answer does
+// not take the page down.
+function asForm(node: Record<string, unknown>): SubmissionForm {
+  const requirements = Array.isArray(node.requirements) ? node.requirements as Requirement[] : [];
+  return { ...node, requirements } as SubmissionForm;
+}
+
+// How wide the review status beside the page starts, and how narrow it and the page may be made
+const SIDE_WIDTH = 400;
+const SIDE_LEAST = 280;
+const PAGE_LEAST = 376;
+
+const isWidth = (value: unknown): value is number => typeof value === "number" && value > 0;
+const isPart = (value: unknown): value is string | null => value === null || typeof value === "string";
+const isFlag = (value: unknown): value is boolean => typeof value === "boolean";
+const text = (value: unknown) => (typeof value === "string" ? value : "");
+
+// The newest file of the document attached for a requirement, to show it; none until one is uploaded
+function fileFor(submission: SerializedNode, requirement: Requirement): { url: string; title: string } | undefined {
+  const document = childrenOfType(submission, "sub/Document").find(one => isNode(one.fulfills)
+    && one.fulfills["@path"] === requirement.path);
+  const file = document && childrenOfType(document, "sub/DocumentVersion").at(-1)?.file;
+  return document && isNode(file) && isNode(file.uploadedFile)
+    ? { url: `${text(file["@path"])}/uploadedFile`, title: text(document.title) } : undefined;
+}
+
+// A document, filling the rest of the part's height on a wide screen, the AI's passages marked in it and listed in the
+// column given, each with what the AI noted
+function DocumentShown({ file, notes, selected, onSelect, listContainer, details }: {
+  file: { url: string; title: string };
+  notes: ReviewNote[];
+  selected?: string;
+  onSelect: (id: string) => void;
+  listContainer?: HTMLElement | null;
+  details: (note: ReviewNote) => ReactNode;
+}) {
+  const [ place, setPlace ] = useState<HTMLElement | null>(null);
+  const marks: Mark[] = useMemo(() => notes.map(note => ({ id: note.id, kind: kindInfo(note.kind).mark,
+    quote: note.passage?.quote ?? "", page: note.passage?.page })), [ notes ]);
+  return (
+    <>
+      <Box ref={setPlace} sx={{ height: { xs: "75vh", md: "auto" }, flex: { md: 1 }, minHeight: { xs: 420, md: 0 },
+        mt: 2 }} />
+      <PdfViewer url={file.url} title={file.title} marks={marks} container={place} plain onClose={() => undefined}
+        markName={{ one: "AI linked answer", many: "AI linked answers" }}
+        selectedMarkId={selected} onSelectMark={onSelect}
+        page={notes.find(note => note.id === selected)?.passage?.page}
+        listContainer={listContainer}
+        markHeading={mark => {
+          const note = notes.find(one => one.id === mark.id);
+          return note && <NoteHeading note={note} />;
+        }}
+        renderMarkDetails={mark => {
+          const note = notes.find(one => one.id === mark.id);
+          return note && <Box sx={{ px: 1.5, pb: 1 }}>{details(note)}</Box>;
+        }} />
+    </>
+  );
+}
+
+// The AI's notes first where it found the protocol saying otherwise
+const byMismatchFirst = (a: ReviewNote, b: ReviewNote) => Number(b.kind === "contradiction")
+  - Number(a.kind === "contradiction");
+
+// PRETOTYPE. A submission as its study team works on it, laid out as its reviewers' screen is: who and what it is in
+// the app bar, with its next step; its parts down the side, each saying what it still lacks and what changed since it
+// was sent back; the part chosen in the middle, editable while the study is theirs to change; and, once sent, where it
+// stands with each reviewer group beside it. A phone shows the submission or its progress, chosen above them.
+export default function TeamScreen({ path, submission, reloads, queue, onChanged, tools, focus }: {
+  path: string;
+  submission: SerializedNode;
+  // Bumped when the page reads the submission again, for the form to be read again with it
+  reloads: number;
+  queue: Enqueue;
+  onChanged: () => void;
+  // The study's next step, such as sending it, for the app bar
+  // The study's next step, such as sending it, for the app bar; answering a group is done under its points instead
+  tools?: ReactNode;
+  // A part to open, as the question of an AI finding the team goes to fix
+  focus?: { part: string; at: number };
+}) {
+  const theme = useTheme();
+  const narrow = useMediaQuery(theme.breakpoints.down("md"));
+  const doFetch = useAuthenticatedFetch();
+  const { value: form, loadError, reload } = useNode(path, "form", asForm);
+  const readFor = useRef(reloads);
+  useEffect(() => {
+    if (readFor.current !== reloads) {
+      readFor.current = reloads;
+      void reload();
+    }
+  }, [ reloads, reload ]);
+
+
+  // The answers as the copy kept when the study was last sent back had them, to say what changed since
+  const schema = isNode(submission.schemaVersion) ? text(submission.schemaVersion["@path"]) : "";
+  const copy = useMemo(() => sentBackCopy(submission, []), [ submission ]);
+  const [ before, setBefore ] = useState<{ path: string; answers: Map<string, string[]> }>();
+  useEffect(() => {
+    if (!copy) {
+      return;
+    }
+    let cancelled = false;
+    doFetch(`${copy.path}/jcr:frozenNode.deep.json`)
+      .then(response => (response.ok ? response.json() as Promise<SerializedNode> : undefined))
+      .then(node => {
+        if (!cancelled && node) {
+          setBefore({ path: copy.path, answers: answersIn(node, schema) });
+        }
+      })
+      // A copy that cannot be read only leaves what changed unsaid
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [ copy, doFetch, schema ]);
+  const changed = useMemo(() => (form && before && before.path === copy?.path
+    ? changedCounts(form, answersIn(submission, schema), before.answers) : new Map<string, number>()),
+  [ form, before, copy, submission, schema ]);
+
+  // PRETOTYPE: what the AI read in the protocol for the answers, as the reviewers are shown it: the passages it linked
+  // answers to, and where the protocol says otherwise
+  const ai = useMemo(() => {
+    if (!form) {
+      return undefined;
+    }
+    const questions = form.requirements.filter(isFormRequirement).flatMap(one => questionsIn(one.items));
+    const data = withSources(parseReview(submission, schema, ""), questions);
+    return { data, questions: new Map(questions.map(question => [ question.path, question ])),
+      notes: data.notes.filter(note => note.kind === "evidence" || note.kind === "contradiction") };
+  }, [ form, submission, schema ]);
+
+  const [ stored, setStored ] = useStoredSetting<string | null>(`iap.team.part.${path}`, null, isPart);
+  const [ progressOpen, setProgressOpen ] = useStoredSetting("iap.team.progressOpen", true, isFlag);
+  const [ railOpen, setRailOpen ] = useStoredSetting("iap.team.railOpen", true, isFlag);
+  const [ sideWidth, setSideWidth ] = useStoredSetting("iap.team.sideWidth", SIDE_WIDTH, isWidth);
+  const [ workArea, setWorkArea ] = useState<HTMLElement | null>(null);
+  // On a phone, the submission, the AI's notes or the review status; beside the page, the notes or the status
+  const [ tab, setTab ] = useState<"submission" | "notes" | "progress">("submission");
+  const [ sideTab, setSideTab ] = useState<"notes" | "progress">();
+  // The AI's note chosen, its passage marked in the document, and where the document lists them, in the side panel
+  const [ selectedNote, setSelectedNote ] = useState<string>();
+  const [ notesSlot, setNotesSlot ] = useState<HTMLElement | null>(null);
+  // PRETOTYPE: while groups wait on the team's answers, each is answered under its points, not by the app bar's step
+  const due = useMemo(() => answersDue(submission), [ submission ]);
+  const step = due ? undefined : tools;
+
+  usePublishedPageContext({
+    title: text(submission.title),
+    short: text(submission.identifier) || "Draft",
+    details: text(submission.pi),
+    badges: <><TagChip tags={submission.tags} category="lifecycle" /><TagChip tags={submission.tags} category="approval" /></>,
+    tools: narrow ? undefined : step,
+    workspace: true,
+  });
+
+  // A part asked for from outside opens, as React adjusts state to a prop
+  const [ focused, setFocused ] = useState<number>();
+  if (focus && focus.at !== focused) {
+    setFocused(focus.at);
+    setStored(focus.part);
+    setTab("submission");
+  }
+
+  if (loadError) {
+    return <LoadError title="What this request asks for could not be read" message={loadError} onRetry={reload} />;
+  }
+  if (!form) {
+    return <LoadingOverlay open message="Loading the submission" />;
+  }
+  const editable = form.editable;
+  const parts = partsOf(form);
+  const chosen = parts.find(part => part.name === stored)?.name ?? firstPart(parts, editable);
+  const part = parts.find(one => one.name === chosen);
+  const approvals = form.requirements.filter(isApprovalRequirement);
+  const sent = Boolean(submission.submittedAt) && approvals.length > 0;
+
+  // The document a passage is in, by its part's name
+  const documentOf = (note: ReviewNote) => [ ...ai?.data.documents.entries() ?? [] ]
+    .find(([ , document ]) => [ document.uuid, document.version, ...document.versions.map(one => one.uuid) ]
+      .includes(note.passage?.source ?? ""))?.[0];
+  // The AI's notes on a part: on a form, about its questions; on a document, the passages quoted from it
+  const notesOn = (requirement: Requirement) => (ai?.notes ?? []).filter(note => (isDocumentRequirement(requirement)
+    ? note.passage && documentOf(note) === requirement.name
+    : note.question?.startsWith(`${requirement.name}/`))).sort(byMismatchFirst);
+  const questionOf = (note: ReviewNote) => (note.question ? ai?.questions.get(note.question) : undefined);
+  // A question, opened and pointed out, editable or not
+  const pointTo = (question: string) => {
+    setStored(question.split("/")[0]);
+    setTab("submission");
+    pulseWhenThere(() => document.querySelector<HTMLElement>(
+      `[data-question="${question}"], [data-question$="/${question}"]`), "center");
+  };
+  // The question a note is about
+  const showQuestion = (note: ReviewNote) => {
+    if (note.question) {
+      pointTo(note.question);
+    }
+  };
+  // PRETOTYPE: what a reviewer's point is about, its question or its document, by the first it names
+  const placeOf = (subjects: string[]) => subjects.map(uuid => ai?.data.partOf.get(uuid)).find(Boolean);
+  const groupTasks = studyOf(submission, approvals.map(one => ({ name: one.name, path: one.path, label: one.label,
+    consulting: false, lettered: false }))).answering ?? {};
+  const answering: Answering = {
+    editable,
+    // A group's answers go back to it by completing the team's task answering it, once the saves before it are done
+    canSend: approval => Boolean(groupTasks[approval]),
+    onSend: approval => queue(() => sendEvent(doFetch, groupTasks[approval], COMPLETE_EVENT)).then(onChanged),
+    onAnswer: (issue, fields) => sendEvent(doFetch, path, "teamAnswer", { issue: issue.id, ...fields })
+      .then(onChanged),
+    about: issue => {
+      const place = placeOf(issue.subjects);
+      return place && (ai?.questions.get(place)?.text ?? parts.find(one => one.name === place)?.label);
+    },
+    onShow: issue => {
+      const place = placeOf(issue.subjects);
+      if (place && ai?.questions.has(place)) {
+        pointTo(place);
+      } else if (place) {
+        setStored(place);
+        setTab("submission");
+      }
+    },
+  };
+  // The passage a note quotes, marked in its document
+  const showPassage = (note: ReviewNote) => {
+    const where = documentOf(note);
+    if (where) {
+      setStored(where);
+      setSelectedNote(note.id);
+      setTab("submission");
+      setSideTab("notes");
+    }
+  };
+  const details = (note: ReviewNote) => (
+    <AiNoteDetails note={note} question={questionOf(note)} onShowQuestion={() => showQuestion(note)} />
+  );
+
+  // What an entry says under its name: what it still lacks, while the team can give it, and what changed
+  const marks = (requirement: Requirement) => {
+    const count = changed.get(requirement.name);
+    const lacking = editable && isIncomplete(requirement);
+    return lacking || count ? (
+      <Box component="span" sx={{ display: "flex", flexWrap: "wrap", gap: 1, mt: 0.5, typography: "caption" }}>
+        {lacking && (
+          <Box component="span" sx={{ display: "inline-flex", alignItems: "center", gap: 0.25, color: "warning.main" }}>
+            <ErrorOutlineOutlined sx={{ fontSize: "0.9rem" }} />
+            {isDocumentRequirement(requirement) ? "Not uploaded yet" : "Still to answer"}
+          </Box>
+        )}
+        {count ? (
+          <Box component="span" sx={{ display: "inline-flex", alignItems: "center", gap: 0.25, color: "text.secondary" }}>
+            <DifferenceOutlined sx={{ fontSize: "0.9rem" }} />
+            {`${count} changed since sent back`}
+          </Box>
+        ) : null}
+      </Box>
+    ) : undefined;
+  };
+
+  const list = narrow ? (
+    <TextField select fullWidth size="small" label="Part" value={chosen ?? ""} sx={{ px: 1.5, pb: 1 }}
+      onChange={event => setStored(event.target.value)}>
+      {parts.map(one => <MenuItem key={one.name} value={one.name}>{one.label}</MenuItem>)}
+    </TextField>
+  ) : (
+    <PanelBody follow={chosen} noScrollbar>
+      <List dense disablePadding aria-label="Parts of the submission">
+        {parts.map(one => (
+          <ListItemButton key={one.name} selected={one.name === chosen} onClick={() => setStored(one.name)}
+            sx={contentsEntrySx(false)}>
+            <ListItemText primary={<span className="requirement-name">{one.label}</span>}
+              secondary={<>{one.name === chosen && one.description}{marks(one)}</>} />
+          </ListItemButton>
+        ))}
+      </List>
+    </PanelBody>
+  );
+
+  const file = part && isDocumentRequirement(part) ? fileFor(submission, part) : undefined;
+  const container = part && !isDocumentRequirement(part) && isNode(submission.schemaVersion)
+    ? childrenOfType(submission.schemaVersion, "sch/FormRequirement").find(one => one["@path"] === part.path)
+    : undefined;
+  const page = part && (
+    <Box sx={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", ...narrow ? {}
+      : { px: 2, py: 1.5, overflowY: "auto" } }}>
+      <Typography variant="h6" component="h2" sx={{ mb: 0.5 }}>{part.label}</Typography>
+      {editable
+        ? <SubmissionEditor key={part.name} path={path} queueSave={queue} onChanged={onChanged} only={part.name} />
+        : container && <FormItems container={container} answers={childrenOfType(submission, "sub/Answer")} level={0} />}
+      {file && (
+        <DocumentShown key={file.url} file={file} notes={notesOn(part)} selected={selectedNote}
+          onSelect={setSelectedNote} listContainer={narrow ? undefined : notesSlot} details={details} />
+      )}
+    </Box>
+  );
+
+  const progress = sent && (
+    <SubmissionProgress submission={submission} approvals={approvals} compact={!narrow} answering={answering} />
+  );
+  // While the team can change the study, or before it has a status, the AI's notes come first
+  const side = progress ? sideTab ?? (editable ? "notes" : "progress") : "notes";
+  const partNotes = part ? notesOn(part) : [];
+  const notesLabel = <span>AI notes<Box component="span" sx={{ ml: 0.75, color: "text.secondary" }}>
+    {partNotes.length}</Box></span>;
+  const sideTabs = narrow ? (
+    <FolderTabs value={tab} onChange={setTab} narrow label="What to show"
+      tabs={[ { value: "submission", label: "Submission" }, { value: "notes", label: notesLabel },
+        ...progress ? [ { value: "progress" as const, label: "Review status" } ] : [] ]} />
+  ) : (
+    <FolderTabs value={side} onChange={setSideTab} narrow={false} label="What to show beside the page"
+      tabs={[ { value: "notes", label: notesLabel },
+        ...progress ? [ { value: "progress" as const, label: "Review status" } ] : [] ]} />
+  );
+  // The answers the AI noted something about, marked as the reviewers' form marks them, each leading to its notes in
+  // turn, and the notes to them
+  const notesAbout = (question: string) => partNotes.filter(note => note.question
+    && (question === note.question || question.endsWith(`/${note.question}`)));
+  const answerMarks: AnswerMarks = {
+    markOf: question => {
+      const about = notesAbout(question);
+      return about.length > 0 ? { kind: kindInfo(about[0].kind).mark,
+        selected: about.some(note => note.id === selectedNote) } : undefined;
+    },
+    select: question => {
+      const about = notesAbout(question);
+      if (about.length === 0) {
+        return;
+      }
+      const next = about[(about.findIndex(note => note.id === selectedNote) + 1) % about.length];
+      setSelectedNote(next.id);
+      setSideTab("notes");
+      setProgressOpen(true);
+      if (narrow) {
+        setTab("notes");
+      }
+      pulseWhenThere(() => document.querySelector<HTMLElement>(`[data-note="${CSS.escape(next.id)}"]`), "nearest");
+    },
+  };
+  const selectNote = (note: ReviewNote) => {
+    setSelectedNote(note.id);
+    const question = note.question;
+    if (question && !narrow) {
+      document.querySelector(`[data-question="${question}"], [data-question$="/${question}"]`)
+        ?.scrollIntoView({ block: "center", behavior: "smooth" });
+    }
+  };
+
+  // The AI's notes on the part being read: on a wide screen, a document lists its passages here itself
+  const cards = partNotes.length > 0 ? (
+    <Stack spacing={1.5}>
+      {partNotes.map(note => (
+        <AiNoteCard key={note.id} note={note} question={questionOf(note)} selected={note.id === selectedNote}
+          onSelect={() => selectNote(note)} onShowQuestion={() => showQuestion(note)}
+          onShowPassage={part && isDocumentRequirement(part) ? undefined : () => showPassage(note)} />
+      ))}
+    </Stack>
+  ) : <Typography variant="body2" sx={{ color: "text.secondary", textAlign: "center", py: 2 }}>
+    The AI linked nothing here
+  </Typography>;
+  const notesPanel = file && !narrow ? (
+    <Box ref={setNotesSlot} sx={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column",
+      "&:empty::before": { content: "\"The AI linked nothing here\"", color: "text.secondary", typography: "body2",
+        textAlign: "center", py: 2 } }} />
+  ) : <PanelBody><Box sx={{ p: 1.5 }}>{cards}</Box></PanelBody>;
+
+  return (
+    <AnswerMarksContext value={answerMarks}>
+      {/* On a wide screen, the workspace fills the window under the app bar, the panels side by side, each as tall
+          as the others, scrolling on its own; on a phone, the submission, the AI's notes or the review status, chosen
+          above them */}
+      <Stack sx={{ gap: 1.5, height: { md: PANEL_HEIGHT } }}>
+        {/* The app bar has no room for the next step on a phone, so the page shows it */}
+        {narrow && step && <Box sx={{ display: "flex", justifyContent: "flex-end" }}>{step}</Box>}
+        {narrow && sideTabs}
+        {narrow && tab === "progress" && progress && <Paper sx={{ p: 2 }}>{progress}</Paper>}
+        {narrow && tab === "notes" && <Paper sx={{ p: 1.5 }}>{cards}</Paper>}
+        <Stack direction={{ xs: "column", md: "row" }}
+          sx={{ gap: 1.5, alignItems: { xs: "stretch", md: "stretch" }, flex: { md: 1 }, minHeight: { md: 0 },
+            ...narrow && tab !== "submission" ? { display: "none" } : {} }}>
+          {railOpen || narrow
+            ? <ContentsRail title="Submission contents" narrow={narrow}>{list}</ContentsRail>
+            : <FoldedContents label="Submission contents" onOpen={() => setRailOpen(true)} />}
+          <WorkspacePage narrow={narrow} joined={railOpen} onFoldContents={() => setRailOpen(false)}>
+            {narrow ? page : (
+              <Box ref={setWorkArea} sx={{ display: "flex", height: "100%", minHeight: 0 }}>
+                {page}
+                <SidePanel width={sideWidth} shown={progressOpen} onWidth={setSideWidth} container={() => workArea}
+                  least={SIDE_LEAST} pageLeast={PAGE_LEAST} onReset={() => setSideWidth(SIDE_WIDTH)}
+                  resizeLabel="Resize the panel beside the page" header={sideTabs}
+                  onFold={() => setProgressOpen(false)} foldLabel="Fold the AI notes and review status away">
+                  {/* Both kept, the inactive one hidden, so the document's list of passages stays in step */}
+                  <Box sx={{ flex: 1, minHeight: 0, flexDirection: "column", display: side === "notes" ? "flex" : "none" }}>
+                    {notesPanel}
+                  </Box>
+                  {progress && side === "progress" && <PanelBody><Box sx={{ p: 2 }}>{progress}</Box></PanelBody>}
+                </SidePanel>
+              </Box>
+            )}
+          </WorkspacePage>
+          {!narrow && !progressOpen && (
+            <FoldedSide label="Show the AI notes and review status" current={side}
+              tabs={[ [ "notes", "AI notes" ], ...progress ? [ [ "progress", "Review status" ] as const ] : [] ]}
+              onOpen={tab => {
+                setSideTab(tab);
+                setProgressOpen(true);
+              }} />
+          )}
+        </Stack>
+      </Stack>
+    </AnswerMarksContext>
+  );
+}

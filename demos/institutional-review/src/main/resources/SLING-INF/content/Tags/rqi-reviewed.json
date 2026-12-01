@@ -1,0 +1,14 @@
+{
+  "jcr:primaryType": "tag:Definition",
+  "label": "RQI reviewed",
+  "description": "Research quality finished its review, consulting for the approving groups.",
+  "category": [
+    "approval"
+  ],
+  "color": "#2e7d32",
+  "icon": "FactCheckOutlined",
+  "order": 50,
+  "targetResourceTypes": [
+    "sub/Submission"
+  ]
+}

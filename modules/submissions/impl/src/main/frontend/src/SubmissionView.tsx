@@ -16,309 +16,29 @@
  * limitations under the License.
  */
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import EditIcon from "@mui/icons-material/Edit";
-import VisibilityIcon from "@mui/icons-material/Visibility";
-import {
-  Alert,
-  Box,
-  CircularProgress,
-  Divider,
-  Link,
-  Stack,
-  ToggleButton,
-  ToggleButtonGroup,
-  Typography
-} from "@mui/material";
-import { Link as RouterLink, useLocation, useNavigate } from "react-router";
+import { Alert, Link, Stack } from "@mui/material";
+import { Link as RouterLink, useLocation } from "react-router";
 
-import LoadError from "@iap/frontend-commons/components/LoadError";
 import LoadingOverlay from "@iap/frontend-commons/components/LoadingOverlay";
-import Panel from "@iap/frontend-commons/components/Panel";
-import { formatDate } from "@iap/frontend-commons/dates";
 import { useAuthenticatedFetch } from "@iap/frontend-commons/reLogin";
 import { describeRequestFailure, readJson, RequestError } from "@iap/frontend-commons/requestFailure";
-import { type SerializedNode, childrenOfType, isNode } from "@iap/frontend-commons/serializedNode";
-import { useNode } from "@iap/frontend-commons/useNode";
+import { type SerializedNode } from "@iap/frontend-commons/serializedNode";
 import { useWorkQueue } from "@iap/frontend-commons/useWorkQueue";
+import { sendEvent } from "@iap/frontend-commons/workflowEvents";
 import { carriesTag } from "@iap/tags/carriesTag";
-import TagChip from "@iap/tags/TagChip";
 
-import ApprovalState from "./ApprovalState";
-import SubmissionEditor from "./SubmissionEditor";
-import {
-  type DocumentRequirement,
-  type Requirement,
-  type SubmissionForm,
-  describeNothingAttached,
-  isApprovalRequirement,
-  isDocumentRequirement,
-  toFileUrl
-} from "./submissionForm";
-import { schemaLabel } from "./submissionGrid";
+import { type AiFinding, aiPreReview } from "./aiFindings";
+import PreSendDialog, { FindingFocusContext } from "./PreSendDialog";
+import ReviewScreen from "./review/ReviewScreen";
 import SubmissionTasks from "./SubmissionTasks";
+import TeamScreen from "./TeamScreen";
 
-// The extension that asks for the editor rather than the read-only page
+// The extension that once asked for the editor; the page now edits in place
 const EDIT = ".edit";
-
-function formatValue(value: unknown): string {
-  if (Array.isArray(value)) {
-    return value.map(entry => formatValue(entry)).join(", ");
-  }
-  if (typeof value === "boolean") {
-    return value ? "Yes" : "No";
-  }
-  // Anything else, such as a nested node or a missing value, reads as no answer
-  return ["string", "number"].includes(typeof value) ? String(value) : "";
-}
-
-// Who raised the submission, as the engine recorded it. Content the engine did not create has no
-// `createdBy`, and its writer is named instead.
-function createdBy(submission: SerializedNode): unknown {
-  return submission.createdBy ?? submission["jcr:createdBy"];
-}
-
-// What a stored value reads as: the label of the option it picks, when the question offers one.
-function labelled(question: SerializedNode, value: unknown): unknown {
-  if (Array.isArray(value)) {
-    return value.map(entry => labelled(question, entry));
-  }
-  const option = childrenOfType(question, "sch/AnswerOption").find(child => child.value === value);
-  return option === undefined ? value : option.label ?? option.value;
-}
-
-// One question with its answer, or with a placeholder when it is unanswered.
-function QuestionRow({ question, answers }: { question: SerializedNode; answers: SerializedNode[] }) {
-  const answer = answers.find(candidate =>
-    isNode(candidate.question) && candidate.question["@path"] === question["@path"]);
-  const value = answer && formatValue(labelled(question, answer.value));
-  return (
-    <Box>
-      <Typography variant="subtitle2">{String(question.text ?? question["@name"])}</Typography>
-      {value
-        ? <Typography>{value}</Typography>
-        : <Typography variant="placeholder">Not answered yet</Typography>}
-    </Box>
-  );
-}
-
-// The items of a form or section: questions, and nested sections with their own headings.
-function FormItems(
-  { container, answers, level }: { container: SerializedNode; answers: SerializedNode[]; level: number },
-) {
-  const items = Object.values(container).filter(isNode);
-  return (
-    <Stack spacing={2}>
-      {items.map((item, index) => {
-        if (item["sling:resourceType"] === "sch/Question") {
-          return <QuestionRow key={"item-" + index} question={item} answers={answers} />;
-        }
-        if (item["sling:resourceType"] === "sch/Section") {
-          return (
-            <Box key={"item-" + index}>
-              <Typography variant={level === 0 ? "subtitle1" : "subtitle2"} sx={{ fontWeight: "bold", mb: 1 }}>
-                {String(item.title ?? item["@name"])}
-              </Typography>
-              {item.description
-                ? <Typography variant="description">{formatValue(item.description)}</Typography>
-                : null}
-              <FormItems container={item} answers={answers} level={level + 1} />
-            </Box>
-          );
-        }
-        return null;
-      })}
-    </Stack>
-  );
-}
-
-// The `sub:File` of a document's newest version, which is its last; undefined until a file is
-// uploaded. The older versions are not shown.
-function currentFile(document: SerializedNode): SerializedNode | undefined {
-  const file = childrenOfType(document, "sub/DocumentVersion").at(-1)?.file;
-  return isNode(file) && isNode(file.uploadedFile) ? file : undefined;
-}
-
-// One attached document: its title, as a link to download its current file. When `named`, it also
-// says which requirement it fulfills.
-function Attachment({ document, named }: { document: SerializedNode; named: boolean }) {
-  const requirement = isNode(document.fulfills) ? document.fulfills : undefined;
-  const title = String(document.title ?? document["@name"]);
-  const file = currentFile(document);
-  // A requirement need not carry a label
-  const fulfills = named && typeof requirement?.label === "string" ? requirement.label : undefined;
-  return (
-    <Box>
-      <Typography variant="subtitle2">
-        {/* The stored file is always called `uploadedFile`, so the download is named after the title */}
-        {file
-          ? <Link href={toFileUrl(`${String(file["@path"])}/uploadedFile`)} download={title}>{title}</Link>
-          : title}
-        {fulfills ? ` — fulfills "${fulfills}"` : ""}
-      </Typography>
-      {document.description
-        ? <Typography variant="description">{formatValue(document.description)}</Typography>
-        : null}
-    </Box>
-  );
-}
-
-// The served form, read as a form. A missing list of requirements reads as empty, so that a malformed
-// answer does not take the page down.
-function asForm(node: Record<string, unknown>): SubmissionForm {
-  const requirements = Array.isArray(node.requirements) ? node.requirements as Requirement[] : [];
-  return { ...node, requirements } as SubmissionForm;
-}
-
-// A requirement's name and what it says about itself, above whatever answers it
-function RequirementHeading({ requirement }: { requirement: Requirement }) {
-  return (
-    <>
-      <Typography variant="subtitle1">{requirement.label || requirement.name}</Typography>
-      {requirement.description
-        ? <Typography variant="description">{requirement.description}</Typography>
-        : null}
-    </>
-  );
-}
-
-// The documents the request asks for, and what has been attached for each. Without the form, the
-// attached documents are still shown, since they come from the submission itself.
-function Documents({ form, loading, documents }: {
-  form: SubmissionForm | undefined;
-  loading: boolean;
-  documents: SerializedNode[];
-}) {
-  if (loading) {
-    return <CircularProgress size={24} aria-label="Loading the documents" />;
-  }
-  const requirements = (form?.requirements ?? []).filter(isDocumentRequirement);
-  const fulfilling = (requirement: DocumentRequirement) => documents.filter(document =>
-    isNode(document.fulfills) && document.fulfills["@path"] === requirement.path);
-  // A document fulfilling no requirement listed here, such as one that does not apply now, is still
-  // shown, after the requirements
-  const claimed = new Set(requirements.flatMap(requirement =>
-    fulfilling(requirement).map(document => document["@path"])));
-  const unattributed = documents.filter(document => !claimed.has(document["@path"]));
-
-  if (requirements.length === 0 && documents.length === 0) {
-    return (
-      <Typography variant="placeholder">
-        {form ? "This request asks for no documents" : "No documents attached"}
-      </Typography>
-    );
-  }
-
-  return (
-    <Stack spacing={2} divider={<Divider />}>
-      {requirements.map(requirement => {
-        const attached = fulfilling(requirement);
-        return (
-          <Stack key={requirement.name} spacing={1}>
-            <RequirementHeading requirement={requirement} />
-            {attached.length > 0
-              ? attached.map((document, position) =>
-                <Attachment key={"attached-" + position} document={document} named={false} />)
-              : <Typography variant="placeholder">{describeNothingAttached(requirement)}</Typography>}
-          </Stack>
-        );
-      })}
-      {unattributed.map((document, index) =>
-        <Attachment key={"other-" + index} document={document} named />)}
-    </Stack>
-  );
-}
-
-// The approvals this request needs, and where each of them stands.
-function Approvals({ form }: { form: SubmissionForm | undefined }) {
-  if (!form) {
-    return <CircularProgress size={24} aria-label="Loading the approvals" />;
-  }
-  const approvals = form.requirements.filter(isApprovalRequirement);
-  if (approvals.length === 0) {
-    return <Typography variant="placeholder">This request needs no approvals</Typography>;
-  }
-  return (
-    <Stack spacing={2} divider={<Divider />}>
-      {approvals.map(approval => (
-        <Stack key={approval.name} spacing={1}>
-          <RequirementHeading requirement={approval} />
-          <ApprovalState requirement={approval} />
-        </Stack>
-      ))}
-    </Stack>
-  );
-}
-
-// The documents and approvals a request is asked for. Both come from the form the server serves,
-// since a requirement can be conditional and the server resolves the conditions. The form is read
-// again whenever `reloads` changes, which is when the page reads the submission again.
-function DocumentsAndApprovals({ path, documents, reloads }: {
-  path: string;
-  documents: SerializedNode[];
-  reloads: number;
-}) {
-  const { value: form, loading, loadError, reload } = useNode(path, "form", asForm);
-  const readFor = useRef(reloads);
-  useEffect(() => {
-    if (readFor.current !== reloads) {
-      readFor.current = reloads;
-      void reload();
-    }
-  }, [ reloads, reload ]);
-
-  return (
-    <>
-      {loadError
-        ? <LoadError title="What this request asks for could not be read" message={loadError} onRetry={reload} />
-        : null}
-      <Panel title="Documents">
-        <Documents form={form} loading={loading} documents={documents} />
-      </Panel>
-      {/* Without the form, nothing is known about the approvals */}
-      {loading || form
-        ? <Panel title="Approvals"><Approvals form={form} /></Panel>
-        : null}
-    </>
-  );
-}
-
-// The reviews added to the submission, each with its threaded comments.
-function Reviews({ reviews }: { reviews: SerializedNode[] }) {
-  return (
-    <Stack spacing={2} divider={<Divider />}>
-      {reviews.map((review, index) => {
-        const requirement = isNode(review.requirement) ? review.requirement : undefined;
-        const comments = childrenOfType(review, "sub/Comment");
-        return (
-          <Box key={"review-" + index}>
-            <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
-              <Typography variant="subtitle2">{String(review.reviewer)}</Typography>
-              {requirement ? <Typography variant="description">on {String(requirement.label)}</Typography> : null}
-              <TagChip tags={review.tags} category="review" />
-            </Stack>
-            <Stack spacing={1} sx={{ mt: 1 }}>
-              {comments.map((comment, commentIndex) => (
-                <Box key={"comment-" + commentIndex} sx={{ pl: 2, borderInlineStart: 2, borderColor: "divider" }}>
-                  <Typography>
-                    <b>{String(comment.author)}</b>: {String(comment.text)}
-                    {comment.resolved ? " ✓" : ""}
-                  </Typography>
-                  {childrenOfType(comment, "sub/Reply").map((reply, replyIndex) => (
-                    <Typography key={"reply-" + replyIndex} sx={{ pl: 2 }}>
-                      <b>{String(reply.author)}</b>: {String(reply.text)}
-                    </Typography>
-                  ))}
-                </Box>
-              ))}
-            </Stack>
-          </Box>
-        );
-      })}
-    </Stack>
-  );
-}
+// PRETOTYPE: a reviewer works through a submission on a page of its own
+const REVIEW = ".review";
 
 // The system tag on a part of a submission that still lacks something. It is aggregated, so the
 // submission carries it while any of its parts does.
@@ -331,18 +51,20 @@ function whyNotReady(submission: SerializedNode | undefined): string | undefined
   return carriesTag(submission, INCOMPLETE_TAG) ? INCOMPLETE_REASON : undefined;
 }
 
-// The page of one submission: read-only, or the editor at `<path>.edit`. The read-only page groups
-// the answers by the schema's forms and sections, and shows the documents, the approvals and the
-// reviews. The submission is read with the `deep` serialization, which also expands the schema
-// version it answers.
+// The page of one submission, as its study team works on it, or, at `<path>.review`, as its reviewers do. The
+// submission is read with the `deep` serialization, which also expands the schema version it answers.
 function SubmissionView() {
   const location = useLocation();
-  const navigate = useNavigate();
-  // The page URL is the submission's repository path, with an optional `.html`. A trailing `.edit`
-  // asks for the editor, and the server serves the same page for it.
   const address = location.pathname.replace(/\.html$/, "");
-  const editing = address.endsWith(EDIT);
-  const path = editing ? address.slice(0, -EDIT.length) : address;
+  return address.endsWith(REVIEW) ? <ReviewScreen path={address.slice(0, -REVIEW.length)} /> : <SubmissionPage />;
+}
+
+function SubmissionPage() {
+  const location = useLocation();
+  // The page URL is the submission's repository path, with an optional `.html`. A trailing `.edit`, which once asked
+  // for the editor, shows the same page, which edits in place
+  const address = location.pathname.replace(/\.html$/, "");
+  const path = address.endsWith(EDIT) ? address.slice(0, -EDIT.length) : address;
   const [submission, setSubmission] = useState<SerializedNode>();
   const [error, setError] = useState<string>();
   // The page is loading until the read of the current path settles, one way or the other
@@ -414,120 +136,73 @@ function SubmissionView() {
     };
   }, [path, fetchUtil, reloads]);
 
-  // The way back, the steps the request is waiting for, and the switch between the two modes. It is
-  // shown in every state of the page. Loading and failure are where somebody most needs a way out.
-  const header = (
-    <Stack direction="row" spacing={2} sx={{ alignItems: "center", justifyContent: "space-between" }}>
-      <Link component={RouterLink} to="/">← Back to the dashboard</Link>
-      <Stack direction="row" spacing={2} sx={{ alignItems: "center" }}>
-        <SubmissionTasks
-          path={path}
-          readinessNote={whyNotReady(submission)}
-          queue={queue}
-          checkReady={checkReady}
-          onCompleted={() => {
-            if (shownPath.current !== path) {
-              return;
-            }
-            // Back to the read-only page, read again
-            readAgain();
-            void navigate(path);
-          }}
-        />
-        <ToggleButtonGroup
-          exclusive
-          value={editing ? "edit" : "view"}
-          // An exclusive group reports null when the selected button is pressed again, and the page
-          // then stays as it is
-          onChange={(_event, next: string | null) => {
-            if (next) {
-              // Read again, so that leaving the editor shows what it changed
-              readAgain();
-              void navigate(next === "edit" ? `${path}${EDIT}` : path);
-            }
-          }}
-          aria-label="How to show this submission"
-        >
-          <ToggleButton value="view">
-            <VisibilityIcon fontSize="small" sx={{ mr: 0.5 }} />
-            View
-          </ToggleButton>
-          {/* Offered to every reader. The form the server serves says whether this reader may edit,
-              and the editor says so when they may not. */}
-          <ToggleButton value="edit">
-            <EditIcon fontSize="small" sx={{ mr: 0.5 }} />
-            Edit
-          </ToggleButton>
-        </ToggleButtonGroup>
-      </Stack>
-    </Stack>
+  // PRETOTYPE: before a submission is first sent, the AI's findings, if it read it, come up on sending, for the team to
+  // fix, answer or leave each; one they go to fix is shown by the question it is about
+  const preReview = useMemo(() => (submission && !submission.identifier ? aiPreReview(submission) : undefined),
+    [ submission ]);
+  const [ sending, setSending ] = useState<() => void>();
+  const [ findingsOpen, setFindingsOpen ] = useState(false);
+  const [ fixing, setFixing ] = useState<string>();
+  const fixed = preReview?.findings.find(finding => finding.id === fixing);
+  const focus = useMemo(() => fixed && { finding: fixed, question: fixed.subjects.find(one => one.question)?.question,
+    onBack: () => setFindingsOpen(true) }, [ fixed ]);
+  // The part a finding to fix is about opens, its question pointed out
+  const [ focusPart, setFocusPart ] = useState<{ part: string; at: number }>();
+  const fix = (finding: AiFinding) => {
+    setFixing(finding.id);
+    setFindingsOpen(false);
+    const question = finding.subjects.find(one => one.question)?.question;
+    if (question) {
+      setFocusPart({ part: question.split("/")[0], at: Date.now() });
+    }
+  };
+  const respond = (finding: AiFinding, text: string) => sendEvent(fetchUtil, path, "aiResponse",
+    { comment: finding.id, text }).then(readAgain);
+
+  // The steps the request is waiting for, in the app bar, and the AI's findings before it is first sent
+  const tasks = (
+    <SubmissionTasks
+      path={path}
+      readinessNote={whyNotReady(submission)}
+      queue={queue}
+      checkReady={checkReady}
+      intercept={preReview?.findings.length ? (_task, complete) => {
+        setSending(() => complete);
+        setFindingsOpen(true);
+      } : undefined}
+      onCompleted={() => {
+        if (shownPath.current === path) {
+          readAgain();
+        }
+      }}
+    />
   );
 
-  if (editing) {
-    return (
-      <Stack spacing={2}>
-        {header}
-        {/* Keyed by path, so that another submission gets a new editor rather than showing the
-            previous one's answers until its form arrives */}
-        <SubmissionEditor key={path} path={path} queueSave={queue} onChanged={readAgain} />
-      </Stack>
-    );
-  }
-  if (loading) {
-    return (
-      <Stack spacing={2}>
-        {header}
-        <LoadingOverlay open />
-      </Stack>
-    );
+  if (loading && !submission) {
+    return <LoadingOverlay open />;
   }
   if (error || !submission) {
     return (
       <Stack spacing={2}>
-        {header}
+        <Link component={RouterLink} to="/">← Back to the dashboard</Link>
         <Alert severity="error">{error ?? "This submission cannot be displayed"}</Alert>
       </Stack>
     );
   }
-
-  const schemaVersion = isNode(submission.schemaVersion) ? submission.schemaVersion : undefined;
-  const answers = childrenOfType(submission, "sub/Answer");
-  const documents = childrenOfType(submission, "sub/Document");
-  const reviews = childrenOfType(submission, "sub/Review");
-  const forms = schemaVersion ? childrenOfType(schemaVersion, "sch/FormRequirement") : [];
-
   return (
-    <Stack spacing={2}>
-      {header}
-      <Box>
-        <Stack direction="row" spacing={2} sx={{ alignItems: "center" }}>
-          <Typography variant="h4">{String(submission.title ?? submission["@name"])}</Typography>
-          <TagChip tags={submission.tags} category="lifecycle" />
-        </Stack>
-        <Typography variant="description">
-          {schemaLabel(schemaVersion, submission.schema)}
-          {submission["jcr:created"]
-            ? ` • Created ${formatDate(submission["jcr:created"])} by ${formatValue(createdBy(submission))}`
-            : ""}
-          {submission["jcr:lastModified"] ? ` • Last modified ${formatDate(submission["jcr:lastModified"])}` : ""}
-        </Typography>
-      </Box>
-      {forms.map((form, index) => (
-        <Panel
-          key={"form-" + index}
-          title={String(form.label ?? form["@name"])}
-          subtitle={form.description ? formatValue(form.description) : undefined}
-        >
-          <FormItems container={form} answers={answers} level={0} />
-        </Panel>
-      ))}
-      <DocumentsAndApprovals path={path} documents={documents} reloads={reloads} />
-      <Panel title="Reviews">
-        {reviews.length > 0
-          ? <Reviews reviews={reviews} />
-          : <Typography variant="placeholder">No reviews yet</Typography>}
-      </Panel>
-    </Stack>
+    <FindingFocusContext value={focus}>
+      <TeamScreen path={path} submission={submission} reloads={reloads} queue={queue} onChanged={readAgain}
+        tools={tasks} focus={focusPart} />
+      {preReview && sending && (
+        <PreSendDialog review={preReview} open={findingsOpen} onFix={fix}
+          onRespond={respond} onClose={() => setFindingsOpen(false)}
+          onSend={() => {
+            setFindingsOpen(false);
+            setFixing(undefined);
+            sending();
+          }} />
+      )}
+    </FindingFocusContext>
   );
 }
 

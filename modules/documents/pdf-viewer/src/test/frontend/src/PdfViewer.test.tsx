@@ -802,11 +802,20 @@ describe("PdfViewer", () => {
       expect(screen.queryByRole("button", { name: "Pop back in" })).not.toBeInTheDocument();
     });
 
-    it("fits the page to the frame with room on either side, where the frame shows around it", async () => {
+    it("fits the page to the frame's width less a margin on either side, room for its shadow", async () => {
       show({ container: createPlace() });
       await screen.findByText("Page 2 of 3");
       expect(getViewer().currentScaleValue).toBe("page-width");
-      expect(getViewer().removePageBorders).toBe(false);
+      const frame = screen.getByRole("region", { name: "Document" });
+      const native = Object.getOwnPropertyDescriptor(Element.prototype, "clientWidth");
+      Object.defineProperty(Element.prototype, "clientWidth", { configurable: true, get: () => 500 });
+      try {
+        expect(frame.clientWidth).toBe(484);
+      } finally {
+        if (native) {
+          Object.defineProperty(Element.prototype, "clientWidth", native);
+        }
+      }
     });
 
     it("waits for a container that is not there yet, without a dialog in the meantime", async () => {

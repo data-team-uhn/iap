@@ -1,0 +1,14 @@
+{
+  "jcr:primaryType": "tag:Definition",
+  "label": "Lab Medicine reviewed",
+  "description": "Laboratory Medicine finished its review, consulting for the approving groups.",
+  "category": [
+    "approval"
+  ],
+  "color": "#2e7d32",
+  "icon": "FactCheckOutlined",
+  "order": 60,
+  "targetResourceTypes": [
+    "sub/Submission"
+  ]
+}
