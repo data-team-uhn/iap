@@ -19,6 +19,7 @@
 import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 
 import AddCommentOutlined from "@mui/icons-material/AddCommentOutlined";
+import AddOutlined from "@mui/icons-material/AddOutlined";
 import CloseOutlined from "@mui/icons-material/CloseOutlined";
 import EditOutlined from "@mui/icons-material/EditOutlined";
 import ForwardToInboxOutlined from "@mui/icons-material/ForwardToInboxOutlined";
@@ -136,8 +137,25 @@ export function LetterPane({ letter, issues, doing, pick, onShowIssue }: {
       onShowIssue(issue);
     }
   };
-  const points = letter.draft.sections.flatMap(section => section.points).length;
+  const pointIds = letter.draft.sections.flatMap(section => section.points.map(point => point.id));
+  const points = pointIds.length;
   const removable = letter.removable ?? true;
+  // PRETOTYPE: an issue being added from the letter, written in place; once saved, its point is chosen and brought
+  // into view, wherever its section put it, the points before it known meanwhile
+  const [ adding, setAdding ] = useState(false);
+  const [ before, setBefore ] = useState<Set<string>>();
+  const [ shownAdded, setShownAdded ] = useState<string>();
+  const added = before && pointIds.find(id => !before.has(id));
+  if (added) {
+    setBefore(undefined);
+    setSelected(added);
+    setShownAdded(added);
+  }
+  useEffect(() => {
+    if (shownAdded) {
+      document.getElementById(`letter-point-${shownAdded}`)?.scrollIntoView({ block: "center", behavior: "smooth" });
+    }
+  }, [ shownAdded ]);
 
   const tools = (id: string) => {
     const issue = issues.get(id);
@@ -238,7 +256,28 @@ export function LetterPane({ letter, issues, doing, pick, onShowIssue }: {
         <LetterPage
           letter={letter.draft} selected={selected} onSelect={choose}
           pointTools={tools} pointNotes={notes} pointEditor={editor}
-          remarks={<Remarks letter={letter} />}
+          remarks={<>
+            {/* PRETOTYPE: an issue added from the letter, for whoever writes it, goes where its section is */}
+            {letter.onRemarks && (adding ? (
+              // Written where it is asked for, as an issue is changed in place
+              <Box sx={{ fontFamily: "fontFamily", mb: 2 }}>
+                <Composer
+                  kinds={[ "issue" ]} saveLabel="Add issue" onCancel={() => setAdding(false)}
+                  onSave={async (_kind, text, severity, topic, nature, citation) => {
+                    setBefore(new Set(pointIds));
+                    await doing.addIssue(topic === "" ? undefined : topic, text, severity, nature, { citation });
+                    setAdding(false);
+                  }}
+                />
+              </Box>
+            ) : (
+              <Button size="small" variant="outlined" startIcon={<AddOutlined />} onClick={() => setAdding(true)}
+                sx={{ fontFamily: "fontFamily", mb: 2 }}>
+                Add an issue
+              </Button>
+            ))}
+            <Remarks letter={letter} />
+          </>}
         />
       </Box>
     </Box>
