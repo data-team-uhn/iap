@@ -170,42 +170,73 @@ class SetTemplateHandlerTest
     }
 
     @Test
-    void refusesAFileTooLargeToBeATemplate() throws PersistenceException
+    void refusesAGeneratedRequirementATemplateTooLargeToBeFilledIn() throws PersistenceException
     {
-        final Resource consent = requirement("consent", false);
-        final EventAttachment huge = new Upload("huge.docx", DOCX, CONTENT)
-        {
-            @Override
-            public long getSize()
-            {
-                return DocumentGenerator.DEFAULT_MAX_TEMPLATE_BYTES + 1;
-            }
-        };
+        final Resource letter = requirement("letter", true);
 
         final InvalidPayloadException refusal = assertThrows(InvalidPayloadException.class,
-            () -> this.handler.execute(task(consent, huge)));
+            () -> this.handler.execute(task(letter, sized("huge.docx", DocumentGenerator.DEFAULT_MAX_TEMPLATE_BYTES
+                + 1))));
 
         assertEquals("That file is 10.1 MB, and a template can be at most 10 MB", refusal.getMessage());
     }
 
     @Test
-    void holdsATemplateToTheLimitTheGeneratorIsGiven() throws PersistenceException
+    void holdsAGeneratedRequirementsTemplateToTheLimitTheGeneratorIsGiven() throws PersistenceException
     {
         Mockito.when(this.generator.getMaxTemplateBytes()).thenReturn(5 * 1024 * 1024 / 2);
+        final Resource letter = requirement("letter", true);
+
+        final InvalidPayloadException refusal = assertThrows(InvalidPayloadException.class,
+            () -> this.handler.execute(task(letter, sized("large.docx", 3 * 1024 * 1024))));
+
+        assertEquals("That file is 3 MB, and a template can be at most 2.5 MB", refusal.getMessage());
+    }
+
+    @Test
+    void takesABlankLargerThanTheGeneratorWouldFillIn() throws WorkflowException, PersistenceException
+    {
+        // A scanned blank, never sent to the generator
         final Resource consent = requirement("consent", false);
-        final EventAttachment large = new Upload("large.docx", DOCX, CONTENT)
+
+        this.handler.execute(task(consent, sized("scan.pdf", 12L * 1024 * 1024)));
+
+        Mockito.verifyNoInteractions(this.generator);
+    }
+
+    @Test
+    void holdsABlankToWhatASubmitterMayUpload() throws PersistenceException
+    {
+        final Resource consent = requirement("consent", false);
+
+        final InvalidPayloadException refusal = assertThrows(InvalidPayloadException.class,
+            () -> this.handler.execute(task(consent, sized("scan.pdf", SetTemplateHandler.MAX_BLANK_BYTES + 1))));
+
+        assertEquals("That file is 50.1 MB, and a template can be at most 50 MB", refusal.getMessage());
+    }
+
+    @Test
+    void worksWhereNothingGeneratesDocuments() throws WorkflowException, PersistenceException, IOException
+    {
+        final SetTemplateHandler alone = new SetTemplateHandler(null);
+        final Resource letter = requirement("letter", true);
+
+        alone.execute(task(letter, upload("letter.docx", DOCX, CONTENT)));
+
+        assertArrayEquals(CONTENT, templateOf("letter"));
+    }
+
+    // An upload of the given size, whose content is not read
+    private static EventAttachment sized(final String fileName, final long size)
+    {
+        return new Upload(fileName, fileName.endsWith(".pdf") ? "application/pdf" : DOCX, CONTENT)
         {
             @Override
             public long getSize()
             {
-                return 3 * 1024 * 1024;
+                return size;
             }
         };
-
-        final InvalidPayloadException refusal = assertThrows(InvalidPayloadException.class,
-            () -> this.handler.execute(task(consent, large)));
-
-        assertEquals("That file is 3 MB, and a template can be at most 2.5 MB", refusal.getMessage());
     }
 
     @Test

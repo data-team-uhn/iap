@@ -20,6 +20,7 @@ package io.uhndata.iap.schemas.editing.internal.checks;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -37,7 +38,9 @@ import org.apache.sling.testing.mock.sling.junit5.SlingContextExtension;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mockito;
 
+import io.uhndata.iap.documents.generation.api.DocumentGenerator;
 import io.uhndata.iap.documents.generation.api.GeneratedDocument;
 import io.uhndata.iap.schemas.editing.internal.SchemaFixture;
 import io.uhndata.iap.workflows.spi.ValidityCheck;
@@ -239,6 +242,36 @@ class SchemaVersionChecksTest
         assertEquals("\"Memo\" is generated, but its template is not a .docx file; "
             + "\"Note\" is generated, but its template is not a .docx file; "
             + "\"Cut\" is generated, but its template is not a .docx file", problems(draft));
+    }
+
+    @Test
+    void aGeneratedDocumentsTemplateFitsWhatTheGeneratorTakes() throws PersistenceException
+    {
+        // Uploaded as a larger blank, and only then made generated
+        final DocumentGenerator generator = Mockito.mock(DocumentGenerator.class);
+        Mockito.when(generator.getMaxTemplateBytes()).thenReturn(3);
+        final Resource draft = this.fixture.version(this.schema, "v1", "draft");
+        final Resource letter = this.fixture.create(draft.getPath(), "letter", "sch:DocumentRequirement",
+            Map.of("label", "Decision letter", "generated", true));
+        template(letter, GeneratedDocument.DOCX_MIME_TYPE, new byte[] { 1, 2, 3, 4 });
+        final Resource consent = this.fixture.create(draft.getPath(), "consent", "sch:DocumentRequirement",
+            Map.of("label", "Consent"));
+        template(consent, "application/pdf", new byte[] { 1, 2, 3, 4 });
+
+        assertEquals(List.of("\"Decision letter\" is generated, but its template is over the 3-byte limit of what "
+            + "can be filled in"), new GeneratedDocumentCheck(generator).check(draft));
+    }
+
+    @Test
+    void aTemplateThatCannotBeReadCountsAsEmptyHavingBeenRefusedAlready() throws IOException
+    {
+        final Resource unread = Mockito.mock(Resource.class);
+        assertEquals(0, GeneratedDocumentCheck.sizeOf(unread));
+
+        final InputStream failing = Mockito.mock(InputStream.class);
+        Mockito.when(failing.transferTo(Mockito.any())).thenThrow(new IOException("the binary is gone"));
+        Mockito.when(unread.adaptTo(InputStream.class)).thenReturn(failing);
+        assertEquals(0, GeneratedDocumentCheck.sizeOf(unread));
     }
 
     @Test
