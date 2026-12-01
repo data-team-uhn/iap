@@ -1,0 +1,8 @@
+{
+  "jcr:primaryType": "ext:Extension",
+  "ext:pointId": "iap/appBar/entry",
+  "ext:name": "Page heading",
+  "ext:renderURL": "asset:iap-homepage.PageHeading.js",
+  "ext:appBarSection": "start",
+  "defaultOrder": 20
+}
