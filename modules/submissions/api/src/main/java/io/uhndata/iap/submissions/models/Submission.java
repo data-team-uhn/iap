@@ -60,6 +60,9 @@ public class Submission extends Entity
     /** The {@code lifecycle} tag a submission carries until it is submitted. */
     public static final String DRAFT_TAG = "draft";
 
+    /** The {@code lifecycle} tag a submission carries while it is back with its team for changes. */
+    public static final String CHANGES_REQUESTED_TAG = "changes-requested";
+
     /** The {@code lifecycle} tag a submission carries once the reviewers have accepted it. */
     public static final String APPROVED_TAG = "approved";
 
@@ -202,8 +205,8 @@ public class Submission extends Entity
     }
 
     /**
-     * Whether this submission is still being written: it carries the {@code draft} lifecycle tag itself. Only a
-     * draft can be changed by its submitter.
+     * Whether this submission is still being written: it carries the {@code draft} lifecycle tag itself. Whether its
+     * submitter may change it is for {@link #isOpenToChanges()} to say.
      *
      * @return {@code true} while it is a draft; {@code false} also when the tags service is unavailable
      */
@@ -211,6 +214,26 @@ public class Submission extends Entity
     {
         final Taggable tags = this.as(Taggable.class);
         return tags != null && tags.hasOwnTag(DRAFT_TAG);
+    }
+
+    /**
+     * Whether its submitter may change this submission now. This is the one place that decides which states of
+     * the lifecycle allow changes; every check guarding a change asks it rather than reading the tags. A
+     * submission is open to changes while it carries one of these {@code lifecycle} tags:
+     * <ul>
+     * <li>{@value #DRAFT_TAG}, from its creation until its team first submits it;</li>
+     * <li>{@value #CHANGES_REQUESTED_TAG}, while the reviewers have sent it back for changes, until its team
+     * sends it back to them.</li>
+     * </ul>
+     * A new state in which the team may edit again belongs in this list.
+     *
+     * @return {@code true} in any of those states; {@code false} in every other, and when the tags service is
+     *         unavailable
+     */
+    public boolean isOpenToChanges()
+    {
+        final Taggable tags = this.as(Taggable.class);
+        return tags != null && (tags.hasOwnTag(DRAFT_TAG) || tags.hasOwnTag(CHANGES_REQUESTED_TAG));
     }
 
     /**

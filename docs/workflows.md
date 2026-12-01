@@ -892,7 +892,7 @@ its buckets.
 
 `/SystemWorkflows/saveAnswers` targets `sub/Submission` itself, so filling a request in
 — a `POST` to `<submission>.save.json` — is a workflow event like any other. Its handler
-decides whose request it is and whether it is still a draft, and refuses a value for a
+decides whose request it is and whether it is open to changes, and refuses a value for a
 question the submitter is not shown, judged after the save's own answers are written: a
 question the same save reveals is accepted, and clearing an answer always is.
 
