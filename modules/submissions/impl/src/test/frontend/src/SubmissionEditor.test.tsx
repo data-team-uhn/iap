@@ -129,7 +129,7 @@ describe("SubmissionEditor", () => {
   it("shows what the request asks and what it already answers", async () => {
     serving(form());
 
-    render(<SubmissionEditor path={PATH} queueSave={aQueue()} />);
+    render(<SubmissionEditor path={PATH} queue={aQueue()} />);
 
     expect(await screen.findByText("A long weekend")).toBeInTheDocument();
     expect(screen.getByText("Request details")).toBeInTheDocument();
@@ -143,7 +143,7 @@ describe("SubmissionEditor", () => {
     });
     const fetchMock = serving(form(), withEndDate);
 
-    render(<SubmissionEditor path={PATH} queueSave={aQueue()} />);
+    render(<SubmissionEditor path={PATH} queue={aQueue()} />);
     await userEvent.type(await screen.findByLabelText(/several days/), "multiple days");
     await userEvent.tab();
 
@@ -156,7 +156,7 @@ describe("SubmissionEditor", () => {
     const changed = vi.fn();
     serving(form());
 
-    render(<SubmissionEditor path={PATH} queueSave={aQueue()} onChanged={changed} />);
+    render(<SubmissionEditor path={PATH} queue={aQueue()} onChanged={changed} />);
     await userEvent.type(await screen.findByLabelText(/several days/), "multiple days");
     await userEvent.tab();
 
@@ -166,7 +166,7 @@ describe("SubmissionEditor", () => {
   it("reports a refused save on the field it belongs to", async () => {
     refusingSaves();
 
-    render(<SubmissionEditor path={PATH} queueSave={aQueue()} />);
+    render(<SubmissionEditor path={PATH} queue={aQueue()} />);
     await userEvent.type(await screen.findByLabelText(/several days/), "half day");
     await userEvent.tab();
 
@@ -177,7 +177,7 @@ describe("SubmissionEditor", () => {
     const changed = vi.fn();
     refusingSaves();
 
-    render(<SubmissionEditor path={PATH} queueSave={aQueue()} onChanged={changed} />);
+    render(<SubmissionEditor path={PATH} queue={aQueue()} onChanged={changed} />);
     await userEvent.type(await screen.findByLabelText(/several days/), "half day");
     await userEvent.tab();
 
@@ -188,7 +188,7 @@ describe("SubmissionEditor", () => {
   it("cannot be answered once the request is no longer the submitter's to change", async () => {
     serving(form({ editable: false }));
 
-    render(<SubmissionEditor path={PATH} queueSave={aQueue()} />);
+    render(<SubmissionEditor path={PATH} queue={aQueue()} />);
 
     expect(await screen.findByText(/can no longer be changed/)).toBeInTheDocument();
     expect(screen.getByLabelText(/several days/)).toBeDisabled();
@@ -201,7 +201,7 @@ describe("SubmissionEditor", () => {
       } ],
     }));
 
-    render(<SubmissionEditor path={PATH} queueSave={aQueue()} />);
+    render(<SubmissionEditor path={PATH} queue={aQueue()} />);
 
     expect(await screen.findByText("Ethics")).toBeInTheDocument();
     expect(screen.getByText(/cannot be completed here yet/)).toBeInTheDocument();
@@ -247,7 +247,8 @@ describe("SubmissionEditor", () => {
       const changed = vi.fn();
       const fetchMock = serving(form({ requirements: [ contributed("test/Thing") ] }));
 
-      render(<SubmissionEditor path={PATH} queueSave={queueSave} onChanged={changed} />);
+      render(<SubmissionEditor path={PATH} queue={{ enqueue: queueSave, afterQueued: start => start() }}
+        onChanged={changed} />);
       await userEvent.click(await screen.findByRole("button", { name: PATH }));
 
       expect(queued).toHaveLength(1);
@@ -257,12 +258,41 @@ describe("SubmissionEditor", () => {
       await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
     });
 
+    it("reads the form after a component's change only once the saves queued before it have landed", async () => {
+      registerRequirementComponent(candidateFor("test/Thing", Thing));
+      const requirements = [ details([ duration() ]), contributed("test/Thing") ];
+      const saves: ((response: Response) => void)[] = [];
+      let reads = 0;
+      stubFetch(({ method }) => {
+        if (method === "POST") {
+          return new Promise<Response>(respond => {
+            saves.push(respond);
+          });
+        }
+        reads += 1;
+        return jsonResponse(form({ title: reads === 1 ? "Before" : "After the answer", requirements }));
+      });
+
+      render(<SubmissionEditor path={PATH} queue={aQueue()} />);
+      await userEvent.type(await screen.findByLabelText(/several days/), "half day");
+      await userEvent.tab();
+      await waitFor(() => expect(saves).toHaveLength(1));
+      await userEvent.click(screen.getByRole("button", { name: PATH }));
+      await settle();
+
+      // The answer is still on its way, so a read now could miss it
+      expect(reads).toBe(1);
+      saves[0](jsonResponse({}));
+
+      expect(await screen.findByText("After the answer")).toBeInTheDocument();
+    });
+
     it("shows a component that fails to draw as a part it cannot complete, and draws the rest", async () => {
       vi.spyOn(console, "error").mockImplementation(() => undefined);
       registerRequirementComponent(candidateFor("test/Broken", Broken));
       serving(form({ requirements: [ contributed("test/Broken"), details([ duration() ]) ] }));
 
-      render(<SubmissionEditor path={PATH} queueSave={aQueue()} />);
+      render(<SubmissionEditor path={PATH} queue={aQueue()} />);
 
       expect(await screen.findByText("A test/Broken")).toBeInTheDocument();
       expect(screen.getByText(/cannot be completed here yet/)).toBeInTheDocument();
@@ -273,7 +303,7 @@ describe("SubmissionEditor", () => {
   it("says who an approval needs, since somebody else grants it", async () => {
     serving(form({ requirements: [ approval() ] }));
 
-    render(<SubmissionEditor path={PATH} queueSave={aQueue()} />);
+    render(<SubmissionEditor path={PATH} queue={aQueue()} />);
 
     expect(await screen.findByText("Approval")).toBeInTheDocument();
     expect(screen.getByText(NEEDS_APPROVAL)).toBeInTheDocument();
@@ -306,7 +336,7 @@ describe("SubmissionEditor", () => {
     it("offers to attach a file, with the types it takes and nothing else", async () => {
       serving(asked());
 
-      render(<SubmissionEditor path={PATH} queueSave={aQueue()} />);
+      render(<SubmissionEditor path={PATH} queue={aQueue()} />);
 
       const input = await screen.findByLabelText(/Attach a file for "Doctor's note"/);
       expect(input).toHaveAttribute("accept", "application/pdf,image/png");
@@ -317,7 +347,7 @@ describe("SubmissionEditor", () => {
     it("says nothing about types where the requirement names none", async () => {
       serving(asked({ acceptedFileTypes: [] }));
 
-      render(<SubmissionEditor path={PATH} queueSave={aQueue()} />);
+      render(<SubmissionEditor path={PATH} queue={aQueue()} />);
 
       expect(await screen.findByLabelText(/Attach a file/)).not.toHaveAttribute("accept");
     });
@@ -325,7 +355,7 @@ describe("SubmissionEditor", () => {
     it("names what is already there, so a form reopened later does not look untouched", async () => {
       serving(asked({ attached: [ NOTE_FILE ] }));
 
-      render(<SubmissionEditor path={PATH} queueSave={aQueue()} />);
+      render(<SubmissionEditor path={PATH} queue={aQueue()} />);
 
       const link = await screen.findByRole("link", { name: "note.pdf" });
       expect(link).toHaveAttribute("href", NOTE_FILE.path);
@@ -336,7 +366,7 @@ describe("SubmissionEditor", () => {
     it("names an attachment with no file yet without linking it", async () => {
       serving(asked({ attached: [ { title: "note.pdf" } ] }));
 
-      render(<SubmissionEditor path={PATH} queueSave={aQueue()} />);
+      render(<SubmissionEditor path={PATH} queue={aQueue()} />);
 
       expect(await screen.findByText(/note\.pdf/)).toBeInTheDocument();
       expect(screen.queryByRole("link", { name: "note.pdf" })).toBeNull();
@@ -345,7 +375,7 @@ describe("SubmissionEditor", () => {
     it("offers a new version, not removal, while a file is attached", async () => {
       serving(asked({ attached: [ NOTE_FILE ] }));
 
-      render(<SubmissionEditor path={PATH} queueSave={aQueue()} />);
+      render(<SubmissionEditor path={PATH} queue={aQueue()} />);
 
       const input = await screen.findByLabelText(/Upload a new version for "Doctor's note"/);
       expect(input).toHaveAttribute("accept", "application/pdf,image/png");
@@ -357,7 +387,7 @@ describe("SubmissionEditor", () => {
       const changed = vi.fn();
       serving(asked(), asked({ attached: [ NOTE_FILE ] }));
 
-      render(<SubmissionEditor path={PATH} queueSave={aQueue()} onChanged={changed} />);
+      render(<SubmissionEditor path={PATH} queue={aQueue()} onChanged={changed} />);
       await userEvent.upload(await screen.findByLabelText(/Attach a file/), pick());
 
       await waitFor(() => expect(changed).toHaveBeenCalledTimes(1));
@@ -367,7 +397,7 @@ describe("SubmissionEditor", () => {
       vi.mocked(validateUpload).mockResolvedValueOnce("note.txt is not a file of an accepted type: .pdf.");
       const fetchMock = serving(asked());
 
-      render(<SubmissionEditor path={PATH} queueSave={aQueue()} />);
+      render(<SubmissionEditor path={PATH} queue={aQueue()} />);
       fireEvent.change(await screen.findByLabelText(/Attach a file/), { target: { files: [ pick("note.txt") ] } });
 
       expect(await screen.findByRole("alert")).toHaveTextContent("note.txt is not a file of an accepted type: .pdf.");
@@ -379,7 +409,7 @@ describe("SubmissionEditor", () => {
     it("posts the file as an event on the submission, then reads the form again", async () => {
       const fetchMock = serving(asked(), asked({ attached: [ NOTE_FILE ] }));
 
-      render(<SubmissionEditor path={PATH} queueSave={aQueue()} />);
+      render(<SubmissionEditor path={PATH} queue={aQueue()} />);
       await userEvent.upload(await screen.findByLabelText(/Attach a file/), pick());
 
       const upload = fetchMock.mock.calls.find(call => call[0] === `${PATH}.attachDocument.json`);
@@ -398,7 +428,7 @@ describe("SubmissionEditor", () => {
       const newer = { title: "note-v2.pdf", path: "/Submissions/x/d1/v2/file/uploadedFile" };
       const fetchMock = serving(asked({ attached: [ NOTE_FILE ] }), asked({ attached: [ newer ] }));
 
-      render(<SubmissionEditor path={PATH} queueSave={aQueue()} />);
+      render(<SubmissionEditor path={PATH} queue={aQueue()} />);
       await userEvent.upload(await screen.findByLabelText(/Upload a new version/), pick("note-v2.pdf"));
 
       const upload = fetchMock.mock.calls.find(call => call[0] === `${PATH}.attachDocument.json`);
@@ -413,7 +443,7 @@ describe("SubmissionEditor", () => {
     it("does not offer a new version for a request that can no longer be changed", async () => {
       serving(asked({ attached: [ NOTE_FILE ] }, { editable: false }));
 
-      render(<SubmissionEditor path={PATH} queueSave={aQueue()} />);
+      render(<SubmissionEditor path={PATH} queue={aQueue()} />);
 
       expect(await screen.findByLabelText(/Upload a new version/)).toBeDisabled();
     });
@@ -426,7 +456,7 @@ describe("SubmissionEditor", () => {
           ? jsonResponse({ error: "A image/gif is not accepted here" }, 400)
           : jsonResponse(asked({ acceptedFileTypes: [] })));
 
-      render(<SubmissionEditor path={PATH} queueSave={aQueue()} />);
+      render(<SubmissionEditor path={PATH} queue={aQueue()} />);
       await userEvent.upload(await screen.findByLabelText(/Attach a file/), pick("scan.gif", "image/gif"));
 
       expect(await screen.findByText("A image/gif is not accepted here")).toBeInTheDocument();
@@ -438,7 +468,7 @@ describe("SubmissionEditor", () => {
           ? new Response("<html>Bad gateway</html>", { status: 502 })
           : jsonResponse(asked()));
 
-      render(<SubmissionEditor path={PATH} queueSave={aQueue()} />);
+      render(<SubmissionEditor path={PATH} queue={aQueue()} />);
       await userEvent.upload(await screen.findByLabelText(/Attach a file/), pick());
 
       expect(await screen.findByText(/ran into a problem.*\(HTTP 502\)/)).toBeInTheDocument();
@@ -450,7 +480,7 @@ describe("SubmissionEditor", () => {
           ? Promise.reject("the network went away")
           : jsonResponse(asked()));
 
-      render(<SubmissionEditor path={PATH} queueSave={aQueue()} />);
+      render(<SubmissionEditor path={PATH} queue={aQueue()} />);
       await userEvent.upload(await screen.findByLabelText(/Attach a file/), pick());
 
       expect(await screen.findByText("Something went wrong: the network went away")).toBeInTheDocument();
@@ -469,7 +499,7 @@ describe("SubmissionEditor", () => {
         return jsonResponse(asked());
       });
 
-      render(<SubmissionEditor path={PATH} queueSave={aQueue()} />);
+      render(<SubmissionEditor path={PATH} queue={aQueue()} />);
       const input = await screen.findByLabelText(/Attach a file/);
       await userEvent.upload(input, pick());
       await screen.findByText("The server was busy");
@@ -497,7 +527,7 @@ describe("SubmissionEditor", () => {
         return event.defaultPrevented;
       };
 
-      render(<SubmissionEditor path={PATH} queueSave={aQueue()} />);
+      render(<SubmissionEditor path={PATH} queue={aQueue()} />);
       const input = await screen.findByLabelText(/Attach a file/);
       expect(leave()).toBe(false);
 
@@ -523,7 +553,7 @@ describe("SubmissionEditor", () => {
           : jsonResponse({});
       });
 
-      render(<SubmissionEditor path={PATH} queueSave={aQueue()} />);
+      render(<SubmissionEditor path={PATH} queue={aQueue()} />);
       await userEvent.type(await screen.findByLabelText(/several days/), "half day");
       await userEvent.tab();
       await userEvent.upload(screen.getByLabelText(/Attach a file/), pick());
@@ -538,7 +568,7 @@ describe("SubmissionEditor", () => {
     it("does nothing when the file dialog was dismissed without a choice", async () => {
       const fetchMock = serving(asked());
 
-      render(<SubmissionEditor path={PATH} queueSave={aQueue()} />);
+      render(<SubmissionEditor path={PATH} queue={aQueue()} />);
       // A dismissed dialog, which `userEvent.upload` cannot express, since it always gives a file
       fireEvent.change(await screen.findByLabelText(/Attach a file/), { target: { files: [] } });
 
@@ -548,7 +578,7 @@ describe("SubmissionEditor", () => {
     it("cannot be attached to once the request is no longer the submitter's to change", async () => {
       serving(asked({}, { editable: false }));
 
-      render(<SubmissionEditor path={PATH} queueSave={aQueue()} />);
+      render(<SubmissionEditor path={PATH} queue={aQueue()} />);
 
       expect(await screen.findByLabelText(/Attach a file/)).toBeDisabled();
     });
@@ -560,7 +590,7 @@ describe("SubmissionEditor", () => {
         description: "When you are away", items: [ endDate() ] } ]) ],
     }));
 
-    render(<SubmissionEditor path={PATH} queueSave={aQueue()} />);
+    render(<SubmissionEditor path={PATH} queue={aQueue()} />);
 
     expect(await screen.findByText("Dates")).toBeInTheDocument();
     expect(screen.getByText("When you are away")).toBeInTheDocument();
@@ -574,7 +604,7 @@ describe("SubmissionEditor", () => {
         [ { name: "when", type: SECTION, label: "", items: [ endDate() ] } ], { label: "" }) ],
     }));
 
-    render(<SubmissionEditor path={PATH} queueSave={aQueue()} />);
+    render(<SubmissionEditor path={PATH} queue={aQueue()} />);
 
     expect(await screen.findByText("details")).toBeInTheDocument();
     expect(screen.getByText("when")).toBeInTheDocument();
@@ -585,7 +615,7 @@ describe("SubmissionEditor", () => {
       ? Promise.reject("the request went nowhere")
       : jsonResponse(form()));
 
-    render(<SubmissionEditor path={PATH} queueSave={aQueue()} />);
+    render(<SubmissionEditor path={PATH} queue={aQueue()} />);
     await userEvent.type(await screen.findByLabelText(/several days/), "half day");
     await userEvent.tab();
 
@@ -597,7 +627,7 @@ describe("SubmissionEditor", () => {
   it("says so when the request asks nothing", async () => {
     serving(form({ requirements: [] }));
 
-    render(<SubmissionEditor path={PATH} queueSave={aQueue()} />);
+    render(<SubmissionEditor path={PATH} queue={aQueue()} />);
 
     expect(await screen.findByText(/asks nothing yet/)).toBeInTheDocument();
   });
@@ -605,7 +635,7 @@ describe("SubmissionEditor", () => {
   it("reports a form that would not load", async () => {
     stubFetch(() => jsonResponse({}, 404));
 
-    render(<SubmissionEditor path={PATH} queueSave={aQueue()} />);
+    render(<SubmissionEditor path={PATH} queue={aQueue()} />);
 
     expect(await screen.findByText(/could not be loaded \(404\)/)).toBeInTheDocument();
   });
@@ -624,7 +654,7 @@ describe("SubmissionEditor", () => {
       });
     });
 
-    render(<SubmissionEditor path={PATH} queueSave={aQueue()} />);
+    render(<SubmissionEditor path={PATH} queue={aQueue()} />);
     await userEvent.type(await screen.findByLabelText(/several days/), "half day");
     await userEvent.type(screen.getByLabelText(/Why do you need it/), "a wedding");
     await userEvent.tab();
@@ -656,7 +686,7 @@ describe("SubmissionEditor", () => {
       return reads === 2 ? first : jsonResponse(form({ title: "Newest" }));
     });
 
-    render(<SubmissionEditor path={PATH} queueSave={aQueue()} />);
+    render(<SubmissionEditor path={PATH} queue={aQueue()} />);
     await userEvent.type(await screen.findByLabelText(/several days/), "half day");
     await userEvent.tab();
     await userEvent.type(screen.getByLabelText(/several days/), " really");

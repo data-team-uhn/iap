@@ -65,7 +65,7 @@ describe("drawing a requirement whose component another module contributes", () 
     }));
     const fetchMock = stubFetch(() => jsonResponse(FORM));
 
-    render(<SubmissionEditor path={PATH} queueSave={aQueue()} />);
+    render(<SubmissionEditor path={PATH} queue={aQueue()} />);
     // Every pending read settles, leaving only the components on their way
     await act(() => new Promise(resolve => setTimeout(resolve, 0)));
 
