@@ -88,7 +88,7 @@ export function LetterBar({ letter, onClose }: { letter: LetterWriting; onClose:
       <ForwardToInboxOutlined sx={{ color: "primary.main" }} />
       <Typography variant="h6" component="h2" sx={{ lineHeight: 1.2 }}>Letter of Review</Typography>
       <Typography variant="body2" sx={{ color: "text.secondary", flex: 1, minWidth: 0 }}>
-        {points === 1 ? "1 point" : `${points} points`}
+        {points === 1 ? "1 issue" : `${points} issues`}
       </Typography>
       {buttons.map(({ blocked, button }, index) => (blocked
         ? <Tooltip key={index} disableInteractive title={blocked}><span>{button}</span></Tooltip>
