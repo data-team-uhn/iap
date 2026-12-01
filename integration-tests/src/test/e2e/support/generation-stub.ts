@@ -67,9 +67,13 @@ export async function startGenerationStub(): Promise<Server | undefined> {
 /**
  * How many documents the stub has been asked for so far, across every test.
  *
- * @returns the count
+ * @returns the count, or nothing when there is no stub to ask, and generation went to a real worker if anywhere
  */
-export async function generationCalls(): Promise<number> {
-  const response = await fetch(`http://127.0.0.1:${process.env[PORT_VARIABLE]}/calls`);
+export async function generationCalls(): Promise<number | undefined> {
+  const port = Number(process.env[PORT_VARIABLE]);
+  if (!port) {
+    return undefined;
+  }
+  const response = await fetch(`http://127.0.0.1:${port}/calls`);
   return ((await response.json()) as { calls: number }).calls;
 }

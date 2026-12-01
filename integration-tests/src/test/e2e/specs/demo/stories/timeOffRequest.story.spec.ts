@@ -145,7 +145,9 @@ test.describe('a story: asking for time off, and getting it', () => {
       const viewer = page.getByRole('dialog', { name: 'Time off request form.pdf' });
       await expect(viewer.getByText('Page 1 of 1', { exact: true })).toBeVisible();
       // Other tests may generate at the same time, so the count only has to have moved
-      expect(await generationCalls()).toBeGreaterThan(generatedBefore);
+      if (generatedBefore !== undefined) {
+        expect(await generationCalls()).toBeGreaterThan(generatedBefore);
+      }
       await viewer.getByRole('button', { name: 'Close', exact: true }).click();
       await expect(viewer).toHaveCount(0);
     });
