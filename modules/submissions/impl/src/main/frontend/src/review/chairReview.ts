@@ -56,7 +56,7 @@ export function chairEmail({ coordinator, chair, identifier, title, points, link
     opening: approval
       ? `${coordinator} reviewed ${identifier}, ${title}, and recommends approving it.`
       : `${coordinator} drafted the Letter of Review for ${identifier}, ${title}, with `
-        + `${points === 1 ? "1 point" : `${points} points`}, and asks you to check it before it goes to the study team.`,
+        + `${points === 1 ? "1 issue" : `${points} issues`}, and asks you to check it before it goes to the study team.`,
     sections: [ { heading: approval ? "Check the review" : "Check the letter", points: [ link ] } ],
     closing: approval
       ? `You can approve it, send it to the full board, or return it to ${firstName(coordinator)}.`

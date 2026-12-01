@@ -37,7 +37,7 @@ describe("chairReview", () => {
 
     expect(email).toMatchObject({ to: "Dr. Elena Varga", subject: "IA-00004: a Letter of Review to check",
       sections: [ { heading: "Check the letter", points: [ "http://x/letter" ] } ] });
-    expect(email.opening).toBe("Sam Okafor drafted the Letter of Review for IA-00004, A study, with 3 points, and "
+    expect(email.opening).toBe("Sam Okafor drafted the Letter of Review for IA-00004, A study, with 3 issues, and "
       + "asks you to check it before it goes to the study team.");
     expect(email.closing).toContain("comment on it for Sam");
     expect(email.closing).toContain("send the study to the full board");
