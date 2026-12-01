@@ -77,12 +77,20 @@ export function ContentsRail({ title, narrow, controls, children }: {
 }
 
 // The contents, folded: a button bringing them back, and what they are, read upwards
-export function FoldedContents({ label, onOpen }: { label: string; onOpen: () => void }) {
+export function FoldedContents({ label, onOpen, openLabel = "Show the submission contents", inset = false }: {
+  label: string;
+  onOpen: () => void;
+  // What bringing them back says, for those who do not see the strip
+  openLabel?: string;
+  // PRETOTYPE: inside a panel, as the review's own contents fold, a strip of it rather than a card of its own
+  inset?: boolean;
+}) {
   return (
-    <Paper sx={{ width: FOLDED_WIDTH, py: 1, flexShrink: 0, display: "flex",
-      flexDirection: "column", alignItems: "center", gap: 1 }}>
+    <Paper elevation={inset ? 0 : 1} square={inset} sx={{ width: FOLDED_WIDTH, py: 1, flexShrink: 0, display: "flex",
+      flexDirection: "column", alignItems: "center", gap: 1,
+      ...inset ? { bgcolor: "transparent", borderInlineEnd: 1, borderColor: "divider" } : {} }}>
       <Tooltip title="Show the contents" placement="right" disableInteractive>
-        <IconButton size="small" aria-label="Show the submission contents" onClick={onOpen}>
+        <IconButton size="small" aria-label={openLabel} onClick={onOpen}>
           <ChevronRightOutlined />
         </IconButton>
       </Tooltip>

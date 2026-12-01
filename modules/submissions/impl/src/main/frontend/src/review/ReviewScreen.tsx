@@ -347,7 +347,6 @@ export default function ReviewScreen({ path }: { path: string }) {
   // PRETOTYPE: the review's contents folded away, to give its page the room; beside the page, its tabs go too, its page
   // saying where it is
   const [ listFolded, setListFolded ] = useStoredSetting("iap.review.listFolded", false, isFlag);
-  const [ focusing, setFocusing ] = useState(false);
   const [ shown, setShown ] = useState(storedKinds);
   // Whether notes dismissed, resolved or addressed by an issue are shown, faded, rather than left out
   const [ showDone, setShowDone ] = useStoredSetting("iap.review.showDone", false, isFlag);
@@ -1572,7 +1571,7 @@ export default function ReviewScreen({ path }: { path: string }) {
         <ReviewPanel
           risks={risks} unfiled={unfiled} issueCount={myIssues.length} group={myGroupName}
           others={othersRaised} about={about} reveal={revealed} storedAs={`iap.review.entry.${path}`}
-          listFolded={listFolded} onListFolded={setListFolded} onFocusing={setFocusing}
+          listFolded={listFolded} onListFolded={setListFolded}
           doing={{ ...doing, decision: reviewActions }}
           full={reviewFull} onFull={spreadReview} headed={reviewFull || narrow}
           letter={letterWriting}
@@ -1886,10 +1885,10 @@ export default function ReviewScreen({ path }: { path: string }) {
                         width={notesShown} shown={sideShown} onWidth={setNotesWidth} container={() => workArea}
                         least={NOTES_LEAST} pageLeast={PAGE_LEAST} onReset={() => setNotesWidth(NOTES_WIDTH)}
                         resizeLabel="Resize the notes" over={full}
-                        // Its tabs on its inner edge; none while the review's contents are folded away, its page saying
-                        // where it is. With the review shown, the way to spread it over the whole workspace sits at the
-                        // end of its tab, laid over it rather than in it, so the tab keeps its tint and its bar
-                        header={!full && !(focusing && sideTab === "review") && (
+                        // Its tabs on its inner edge. With the review shown, the way to spread it over the whole
+                        // workspace sits at the end of its tab, laid over it rather than in it, so the tab keeps its
+                        // tint and its bar
+                        header={!full && (
                           <>
                             {sideTabs}
                             {sideTab === "review" && (

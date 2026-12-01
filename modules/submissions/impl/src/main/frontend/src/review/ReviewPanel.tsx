@@ -58,6 +58,7 @@ import { pulseWhenThere } from "./pulse";
 import { severityShown, SEVERITIES, type Nature, type NoteKind, type ReviewNote,
   type Topic } from "./reviewData";
 import { FOLD_SIZE, FoldButton, PanelBody } from "./sidePanel";
+import { FoldedContents } from "./workspace";
 
 import type { LetterWriting } from "./LetterMode";
 
@@ -199,13 +200,11 @@ export default function ReviewPanel(props: ReviewProps & {
   reveal?: { id: string; at: number };
   // Where the entry opened is kept in the browser, for the review to open on it again, such as one per submission
   storedAs: string;
-  // PRETOTYPE: whether the contents are folded away, laid out side by side; and whether that leaves the review beside the
-  // page saying where it is itself, for its tabs to go
+  // PRETOTYPE: whether the contents are folded away, laid out side by side, to a strip down the review's side
   listFolded: boolean;
   onListFolded: (folded: boolean) => void;
-  onFocusing?: (focusing: boolean) => void;
 }) {
-  const { risks, doing, full, onFull, letter, reveal, onFocusing } = props;
+  const { risks, doing, full, onFull, letter, reveal } = props;
   // The risk opened or, laid out wide, the page chosen, kept from one layout to the other, and from one visit to the
   // next; one no longer there, such as a risk the schema dropped, is forgotten
   const [ stored, setStored ] = useStoredSetting<string | null>(props.storedAs, null, isEntry);
@@ -258,8 +257,6 @@ export default function ReviewPanel(props: ReviewProps & {
   const [ root, setRoot ] = useState<HTMLDivElement | null>(null);
   const compact = useNarrowerThan(root, WIDE);
   const wide = full || !compact;
-  const focusing = !full && !compact && props.listFolded;
-  useEffect(() => onFocusing?.(focusing), [ focusing, onFocusing ]);
   // Showing where something was raised brings the page back beside the review
   const show = (note: ReviewNote) => {
     onFull(false);
@@ -458,26 +455,13 @@ function WideReview(props: ReviewProps & {
         : <ArrowDownwardOutlined fontSize="small" sx={{ color: "text.secondary" }} />}
     </ButtonBase>
   );
-  // Folded, each page's title says where it is in the review, which leads back to the contents; beside the page, where
-  // the tabs go, the way over the whole workspace ends the title's line
-  const crumb = folded && (
-    <>
-      <Link component="button" variant="h6" underline="always" onClick={() => setListFolded(false)}
-        sx={{ fontWeight: "fontWeightRegular" }}>
-        Review
-      </Link>
-      <ChevronRightOutlined sx={{ color: "text.secondary" }} />
-    </>
-  );
-  const trail = folded && !props.roomy && (
-    <Tooltip disableInteractive title="Open over the whole workspace" placement="left">
-      <IconButton size="small" aria-label="Show the review over the whole workspace" onClick={() => props.onFull(true)}>
-        <OpenInFullOutlined fontSize="small" />
-      </IconButton>
-    </Tooltip>
-  );
   return (
     <Stack direction={row ? "row" : "column"} sx={{ flex: 1, minHeight: 0 }}>
+      {/* Folded, a strip down its side brings the contents back, as the submission's own contents fold */}
+      {folded && (
+        <FoldedContents label="Review contents" openLabel="Show the review contents" inset
+          onOpen={() => setListFolded(false)} />
+      )}
       {!folded && (
         <Stack sx={{ width: row ? (props.roomy ? 340 : 280) : undefined, flexShrink: 0, minHeight: 0,
           maxHeight: row ? undefined : 240, position: "relative" }}>
@@ -539,31 +523,26 @@ function WideReview(props: ReviewProps & {
         {risk && (
           <Stack spacing={2}>
             <Stack direction="row" sx={{ alignItems: "center", gap: 1 }}>
-              {crumb}
               <Typography variant="h6" component="h3" sx={{ flex: 1 }}>{risk.topic.label}</Typography>
               <ConsideredCheck labelled risk={risk} doing={doing} />
-              {trail}
             </Stack>
             <RiskDetail risk={risk} about={props.about} doing={doing} onShow={onShow} />
           </Stack>
         )}
         {chosen === AI_TAB && (
-          <AiPreReview {...props} onShow={onShow} trailing={trail} heading={<>
-            {crumb}
+          <AiPreReview {...props} onShow={onShow} heading={<>
             <AutoAwesomeOutlined sx={{ color: "assistant.main" }} />
             <Typography variant="h6" component="h3" sx={{ flex: 1, color: "assistant.main" }}>AI pre-review</Typography>
           </>} />
         )}
         {chosen === ALL_ISSUES && (
-          <AllIssues {...props} onShow={onShow} trailing={trail} heading={<>
-            {crumb}
+          <AllIssues {...props} onShow={onShow} heading={<>
             <RateReviewOutlined sx={{ color: "issue.main" }} />
             <Typography variant="h6" component="h3" sx={{ flex: 1, color: "issue.main" }}>Your issues</Typography>
           </>} />
         )}
         {chosen === LIBRARY && (
-          <IssueLibrary {...props} trailing={trail} onOpenNote={props.onOpenNote} heading={<>
-            {crumb}
+          <IssueLibrary {...props} onOpenNote={props.onOpenNote} heading={<>
             <LibraryBooksOutlined sx={{ color: "primary.main" }} />
             <Typography variant="h6" component="h3" sx={{ flex: 1 }}>Issue library</Typography>
           </>} />
@@ -572,9 +551,7 @@ function WideReview(props: ReviewProps & {
           // As a risk's page is: its name over its issues
           <Stack spacing={2}>
             <Stack direction="row" sx={{ alignItems: "center", gap: 1 }}>
-              {crumb}
               <Typography variant="h6" component="h3" sx={{ flex: 1 }}>Other</Typography>
-              {trail}
             </Stack>
             <OtherIssues {...props} onShow={onShow} />
           </Stack>
