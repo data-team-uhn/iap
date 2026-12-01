@@ -82,14 +82,35 @@ On start you get:
 
 ### Manual HTTP daemon start (optional)
 
-```
-# Optional: only if the shared root is not /shared-docs
-# set IAP_SHARED_DOCS=C:\path\to\shared-docs
+From the repository root. The daemon imports helpers from the utils module too, as the image
+has them side by side, so that goes on `PYTHONPATH`. `IAP_SHARED_DOCS` is only needed when the
+shared root is not `/shared-docs`.
 
-# The daemon imports helpers from the utils module too, as the image has them side by side
+bash:
+
+```
+export IAP_SHARED_DOCS=/path/to/shared-docs
 PYTHONPATH=modules/documents/utils/src/main/python \
   python modules/documents/processing/src/main/python/docling_daemon.py
 ```
+
+cmd:
+
+```
+set IAP_SHARED_DOCS=C:\path\to\shared-docs
+set PYTHONPATH=modules\documents\utils\src\main\python
+python modules\documents\processing\src\main\python\docling_daemon.py
+```
+
+PowerShell:
+
+```
+$env:IAP_SHARED_DOCS = "C:\path\to\shared-docs"
+$env:PYTHONPATH = "modules\documents\utils\src\main\python"
+python modules\documents\processing\src\main\python\docling_daemon.py
+```
+
+The `docling_parser.py` CLI beside it needs the same `PYTHONPATH`.
 
 ### Test endpoints
 
