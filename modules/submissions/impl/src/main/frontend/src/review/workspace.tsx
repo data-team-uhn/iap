@@ -86,9 +86,11 @@ export function FoldedContents({ label, onOpen, openLabel = "Show the submission
   inset?: boolean;
 }) {
   return (
-    <Paper elevation={inset ? 0 : 1} square={inset} sx={{ width: FOLDED_WIDTH, py: 1, flexShrink: 0, display: "flex",
+    // Tinted, as the contents are open
+    <Paper elevation={0} square={inset} sx={{ width: FOLDED_WIDTH, py: 1, flexShrink: 0, display: "flex",
       flexDirection: "column", alignItems: "center", gap: 1,
-      ...inset ? { bgcolor: "transparent", borderInlineEnd: 1, borderColor: "divider" } : {} }}>
+      ...inset ? { bgcolor: "transparent", borderInlineEnd: 1, borderColor: "divider" }
+        : { bgcolor: "background.tinted" } }}>
       <Tooltip title="Show the contents" placement="right" disableInteractive>
         <IconButton size="small" aria-label={openLabel} onClick={onOpen}>
           <ChevronRightOutlined />
@@ -114,8 +116,9 @@ export function FoldedSide<T extends string>({ label, tabs, current, onOpen }: {
   onOpen: (tab: T) => void;
 }) {
   return (
-    <Paper sx={{ width: FOLDED_WIDTH, py: 1, flexShrink: 0, display: "flex", flexDirection: "column",
-      alignItems: "center", gap: 1 }}>
+    // Tinted, as the panel is open
+    <Paper elevation={0} sx={{ width: FOLDED_WIDTH, py: 1, flexShrink: 0, bgcolor: "background.tinted", display: "flex",
+      flexDirection: "column", alignItems: "center", gap: 1 }}>
       <Tooltip title={label} placement="left" disableInteractive>
         <IconButton size="small" aria-label={label} onClick={() => onOpen(current)}>
           <ChevronLeftOutlined />
