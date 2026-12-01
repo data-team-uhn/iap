@@ -96,8 +96,7 @@ export interface FormRequirement extends Requirement {
 export interface DocumentRequirement extends Requirement {
   // Whether the submission is incomplete without a file for it
   required: boolean;
-  // Whether the platform fills it in from the answers. The submitter may still upload a version of their
-  // own. No template is offered: its template is what the platform fills in.
+  // Whether the platform fills it in from the answers. The submitter may still upload a version of their own.
   generated: boolean;
   // The MIME types a file may have, such as `application/pdf`; empty when any type is accepted
   acceptedFileTypes: string[];
