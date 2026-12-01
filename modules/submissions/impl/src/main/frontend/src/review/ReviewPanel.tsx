@@ -1326,7 +1326,7 @@ function Decision({ decision, wide = false }: {
   }
   if (!decision.waiting) {
     return (
-      <Box sx={{ p: 1.5, borderTop: 1, borderColor: "divider" }}>
+      <Box data-tour="decision" sx={{ p: 1.5, borderTop: 1, borderColor: "divider" }}>
         <Decided decision={decision} wide={wide} />
       </Box>
     );
@@ -1341,7 +1341,7 @@ function Decision({ decision, wide = false }: {
     </Button>,
   );
   return (
-    <Stack direction={wide ? { xs: "column", sm: "row" } : "column"} spacing={1}
+    <Stack data-tour="decision" direction={wide ? { xs: "column", sm: "row" } : "column"} spacing={1}
       sx={{ p: 1.5, borderTop: 1, borderColor: "divider", alignItems: wide ? { sm: "center" } : undefined }}>
       {decision.decided ? <Decided decision={decision} wide={wide} /> : wide && <Box sx={{ flex: 1 }} />}
       {wide && board}

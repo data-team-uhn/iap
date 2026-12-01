@@ -59,6 +59,7 @@ import type { MarkKind } from "@iap/documents-pdf-viewer/marksModel";
 import { getPassageCardStyle } from "@iap/documents-pdf-viewer/passageStyles";
 import type { DocumentSearch } from "@iap/documents-pdf-viewer/pdfViewerModel";
 import ConfirmActionDialog from "@iap/frontend-commons/components/ConfirmActionDialog";
+import { GuidedTour, TourButton, useTour, type TourStep } from "@iap/frontend-commons/components/GuidedTour";
 import LoadError from "@iap/frontend-commons/components/LoadError";
 import LoadingOverlay from "@iap/frontend-commons/components/LoadingOverlay";
 import { usePublishedPageContext } from "@iap/frontend-commons/pageContext";
@@ -427,6 +428,10 @@ export default function ReviewScreen({ path }: { path: string }) {
   // PRETOTYPE: the Letter of Review in its own mode, as the address says: a reload comes back to it, another
   // submission does not open on it, and Back leaves it
   const [ letterMode, setLetterMode ] = useState(letterInAddress);
+  // PRETOTYPE: a guided tour of the review, and one of the letter's mode, each shown the first time, and again on asking
+  const reviewTour = useTour("review");
+  const letterTour = useTour("letter");
+  const startTour = () => (letterMode ? letterTour : reviewTour).start();
   // PRETOTYPE: the submission's contents in the letter's mode, folded each time it opens, apart from the usual ones;
   // and whether the page there shows the notes issues can be made of, or only the letter's issues
   const [ letterRail, setLetterRail ] = useState(false);
@@ -990,7 +995,9 @@ export default function ReviewScreen({ path }: { path: string }) {
       <TagChip tags={header.tags} category="approval" /></>,
     end: decidedForGood ? undefined
       : <Countdown {...clockOf(header, myApproval)} variant="caption" />,
-    tools: search(true),
+    tools: <Stack direction="row" sx={{ alignItems: "center", gap: 1 }}>
+      {search(true)}<TourButton onClick={startTour} />
+    </Stack>,
     workspace: true,
   });
 
@@ -1749,8 +1756,64 @@ export default function ReviewScreen({ path }: { path: string }) {
     </List>
   );
 
+  // PRETOTYPE: the tours' steps, as the reader's role and the screen's width have them
+  const tourEnd: TourStep = { target: "[data-tour='tour']", placement: "bottom-end", title: "Take the tour again",
+    text: "Come back to this tour any time from here." };
+  const showSide = (tab: SideTab) => () => {
+    setSideTab(tab);
+    setSideOpen(true);
+  };
+  const reviewSteps: TourStep[] = [
+    { target: "[data-tour='contents']", placement: "right-start", title: "The submission",
+      text: `Its forms and documents, each with how many notes it has. Choose one to read it.${railOpen || narrow
+        ? " Focused keeps to what your review covers." : ""}` },
+    { target: "[data-tour='page']", placement: narrow ? "bottom" : "left-end", title: "Read and annotate",
+      text: "Select text to write a note or raise an issue about it. Highlights show where the notes are, the AI's "
+        + "findings among them." },
+    ...narrow ? [] : [ { target: "[data-tour='side']", placement: "left-start" as const, title: "Notes",
+      text: "The notes on the part you're reading, from you, the AI and other reviewers. Choose which kinds to show "
+        + "along the top.", before: showSide("notes") } ],
+    { target: "[data-tour='side'], [data-tour='review']", placement: "left-start",
+      title: chairOf ? `${coordinator}'s review` : "Your review",
+      text: "Everything to weigh, from the AI pre-review, the issue library and the issues raised. See it by source "
+        + "or by risk.", before: showSide("review") },
+    { target: "[data-tour='decision']", placement: "top-end", title: chairOf ? "Deciding" : "Asking and deciding",
+      text: chairOf ? "Open the Letter of Review to read it, change it and decide."
+        : lettered ? "Ask the study team your questions while you keep reviewing. When your issues are ready, draft "
+          + "the Letter of Review, which goes to the Chair. If nothing needs changing, recommend approval instead."
+          : <>Ask the study team your questions while you keep reviewing. <b>Request changes</b> sends them all your
+            issues and pauses the clock until they answer. <b>{reviewActions.approveLabel}</b> when nothing&apos;s
+            left.</> },
+    tourEnd,
+  ];
+  const letterSteps: TourStep[] = [
+    { target: "[data-tour='letter']", placement: "left-start", title: "The Letter of Review",
+      text: chairOf ? `As it will print, drawn from ${coordinator}'s issues. Choose an issue to change it, or comment `
+        + `on it for ${coordinator}, and to see where it was raised.`
+        : "As it will print, drawn from the issues you raised for the study team. Choose an issue to change or "
+          + "remove it, and to see where you raised it." },
+    ...letterWriting?.onRemarks ? [ { target: "[data-tour='letter-add']", placement: "top-start" as const,
+      title: "Adding to it", text: "Add an issue here and it goes into its section. Supporting text under the issues "
+        + "is optional." } ] : [],
+    { target: "[data-tour='letter-notes']", placement: "bottom", title: "The submission beside it",
+      text: "It marks only the letter's issues. Select text there to raise another. Show notes to see the other "
+        + "notes and the AI's findings too." },
+    { target: "[data-tour='letter-send']", placement: "bottom-end", title: "Sending it",
+      text: !chairOf ? "When it's ready, send it to the Chair, who sends it to the study team or returns it to you."
+        : recommendsApproval ? `${coordinator} recommends approval. Approve here, return it to ${coordinator}, or `
+          + "send the study to the full board."
+          : `Send it to the study team when it's ready, return it to ${coordinator}, or send the study to the full `
+            + "board." },
+    { target: "[data-tour='letter-close']", placement: "bottom-end", title: "Back to the review",
+      text: "What you change here is kept as you go. Close the letter, or press Esc, to go back to the review." },
+    tourEnd,
+  ];
+  const tour = inLetter ? letterTour : reviewTour;
+
   return (
     <Stack spacing={1.5}>
+      <GuidedTour key={inLetter ? "letter" : "review"} steps={inLetter ? letterSteps : reviewSteps}
+        open={tour.open(inLetter || Boolean(current))} onClose={tour.finish} />
       {/* The app bar names the submission, but a phone's has room for its identifier only, and a short screen folds
           the bar away: those repeat the title and the time left */}
       <Box sx={theme => ({ display: { sm: "none" },
@@ -1759,7 +1822,9 @@ export default function ReviewScreen({ path }: { path: string }) {
         {!decidedForGood && <Countdown {...clockOf(submission, myApproval)} />}
       </Box>
       <Stack direction={{ xs: "column", sm: "row" }} sx={{ gap: 1, alignItems: { sm: "center" }, display: { md: "none" } }}>
-        <Box>{search(false)}</Box>
+        <Stack direction="row" sx={{ alignItems: "center", gap: 1 }}>
+          <Box sx={{ flex: 1 }}>{search(false)}</Box><TourButton onClick={startTour} />
+        </Stack>
       </Stack>
       {/* On a wide screen, the workspace fills the window under the app bar, the panels side by side, each as tall as
           the others, scrolling on its own; on a narrow one, the page or the review, chosen above them, with which notes
@@ -1789,10 +1854,12 @@ export default function ReviewScreen({ path }: { path: string }) {
           <LetterBar letter={letterWriting} onClose={closeLetter} notesShown={letterNotes}
             onNotesShown={setLetterNotes} />
         )}
-        {narrow && inLetter && <Paper sx={{ display: "flex", flexDirection: "column" }}>{letterPane}</Paper>}
+        {narrow && inLetter && (
+          <Paper data-tour="letter" sx={{ display: "flex", flexDirection: "column" }}>{letterPane}</Paper>
+        )}
         {narrow && !inLetter && sideTabs}
         {narrow && !inLetter && sideTab === "review" && (
-          <Paper sx={{ display: "flex", flexDirection: "column" }}>{reviewPanel}</Paper>
+          <Paper data-tour="review" sx={{ display: "flex", flexDirection: "column" }}>{reviewPanel}</Paper>
         )}
         {narrow && !inLetter && sideTab === "notes" && noteFilters}
         {narrow && !inLetter && sideTab === "notes" && resolvedLine}
@@ -1820,7 +1887,7 @@ export default function ReviewScreen({ path }: { path: string }) {
             </Box>
           )}
           {(inLetter ? letterRail : railOpen) || narrow ? (
-            <ContentsRail title="Submission contents" narrow={narrow} controls={
+            <ContentsRail title="Submission contents" narrow={narrow} tour="contents" controls={
               <ToggleButtonGroup
                 exclusive fullWidth size="small" value={focused ? "focused" : "all"} aria-label="What to show"
                 onChange={(_event, value: string | null) => value && setFocused(value === "focused")}
@@ -1840,7 +1907,7 @@ export default function ReviewScreen({ path }: { path: string }) {
               {!narrow && pinned === "below" && pinnedEntry}
             </ContentsRail>
           ) : (
-            <FoldedContents label="Submission contents"
+            <FoldedContents label="Submission contents" tour="contents"
               onOpen={() => (inLetter ? setLetterRail(true) : setRailOpen(true))} />
           )}
           {/* As tall as the panels, so the contents' tab always meets it; its notes go down its right edge, so it keeps no
@@ -1850,7 +1917,7 @@ export default function ReviewScreen({ path }: { path: string }) {
             <ReviewerTopics.Provider value={topicsWritten}>
               {/* The page, with tags on its edges folding the panels beside it away, or bringing them back */}
               {/* Not where the review spread over the whole workspace is laid, which covers the contents too */}
-              <WorkspacePage narrow={narrow} joined={inLetter ? letterRail : railOpen} positioned={!full}
+              <WorkspacePage narrow={narrow} tour="page" joined={inLetter ? letterRail : railOpen} positioned={!full}
                 onFoldContents={full ? undefined : () => (inLetter ? setLetterRail(false) : setRailOpen(false))}>
                 {narrow ? current && (
                   <>
@@ -1904,14 +1971,14 @@ export default function ReviewScreen({ path }: { path: string }) {
                     {inLetter ? (
                       <SidePanel width={letterShown} shown onWidth={setLetterWidth} container={() => workArea}
                         least={LETTER_LEAST} pageLeast={PAGE_LEAST} onReset={() => setLetterWidth(LETTER_WIDTH)}
-                        resizeLabel="Resize the letter" plain>
+                        resizeLabel="Resize the letter" plain tour="letter">
                         {letterPane}
                       </SidePanel>
                     ) : (
                       <SidePanel
                         width={notesShown} shown={sideShown} onWidth={setNotesWidth} container={() => workArea}
                         least={NOTES_LEAST} pageLeast={PAGE_LEAST} onReset={() => setNotesWidth(NOTES_WIDTH)}
-                        resizeLabel="Resize the notes" over={full}
+                        resizeLabel="Resize the notes" over={full} tour="side"
                         // Its tabs on its inner edge. With the review shown, the way to spread it over the whole
                         // workspace sits at the end of its tab, laid over it rather than in it, so the tab keeps its
                         // tint and its bar
