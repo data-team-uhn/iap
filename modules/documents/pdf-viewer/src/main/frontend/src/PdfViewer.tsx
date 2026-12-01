@@ -105,6 +105,12 @@ export interface PdfViewerProps {
   // PRETOTYPE: a column of the page's own to list the passages in, however wide the viewer; null while it lists
   // another's, when the viewer lists none
   listContainer?: HTMLElement | null;
+  // PRETOTYPE: the passages shown one at a time above the document, as on a phone, however wide the viewer; or, not
+  // listed, only marked on it
+  stackMarks?: boolean;
+  marksListed?: boolean;
+  // PRETOTYPE: which marks are listed, all the others only marked on the document, as a note being written alone
+  listMark?: (mark: Mark) => boolean;
   // PRETOTYPE: searched from outside, by a search covering more than this document, instead of its own search
   // field. A new query is looked for from the page shown; each new step goes to the next match, or the previous
   // one. What the search finds is told back.
@@ -332,7 +338,8 @@ function PdfViewerSession(props: PdfViewerProps) {
           markHeadingActions={props.markHeadingActions}
           lead={props.lead}
           leadEnd={props.leadEnd}
-          listContainer={props.listContainer}
+          listContainer={props.listContainer} stackMarks={props.stackMarks} marksListed={props.marksListed}
+          listMark={props.listMark}
           describeUnfound={props.describeUnfound}
           changesMenu={hiddenMenu}
           onChangesOff={onHideChanges && (() => onHideChanges(true))}

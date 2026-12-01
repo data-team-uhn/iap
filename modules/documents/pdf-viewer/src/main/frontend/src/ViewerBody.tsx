@@ -112,6 +112,9 @@ interface ViewerBodyProps {
   lead?: ReactNode;
   leadEnd?: ReactNode;
   listContainer?: HTMLElement | null;
+  stackMarks?: boolean;
+  marksListed?: boolean;
+  listMark?: (mark: Mark) => boolean;
   describeUnfound?: (mark: Mark) => ReactNode;
   // PRETOTYPE: in a plain viewer, the changes menu while the caller hides the changes, and turning them off from it
   changesMenu?: ReactNode;
@@ -128,7 +131,8 @@ export default function ViewerBody(props: ViewerBodyProps) {
   const { renderMarkDetails, selectedText, onAnnotate, comparison, placeButton, edgeToEdge, onClose } = props;
   const plain = useContext(PlainViewer);
   const { changeIds, searchedOutside = false, annotateLabel, condensedMarks, listWidth, onListWidth } = props;
-  const { markHeading, markHeadingActions, lead, leadEnd, listContainer, describeUnfound, onChangesOff } = props;
+  const { markHeading, markHeadingActions, lead, leadEnd, listContainer, describeUnfound, onChangesOff, stackMarks,
+    marksListed = true, listMark } = props;
   const { page, pageCount, setFrame, showPage, showMark, zoomIn, zoomOut, fitWidth } = view;
   // The document has opened once its pages are counted.
   const opened = pageCount !== undefined;
@@ -153,8 +157,10 @@ export default function ViewerBody(props: ViewerBodyProps) {
   const noRoomForList = useNarrowerThan(body, SPLIT_WITH_LIST_WIDTH);
   const compared = useComparisonDisplay(comparison, { narrow, selectedId, openError });
   const { split, renderBody, describeBody } = compared;
+  // PRETOTYPE: the marks listed, as only a note being written while the others are only marked
+  const listedMarks = useMemo(() => (listMark ? marks.filter(listMark) : marks), [ marks, listMark ]);
   const passages = usePassages({
-    marks, places, changeIds, changesListed: !split, markName, selectedId, onSelect, showMark,
+    marks: listedMarks, places, changeIds, changesListed: !split, markName, selectedId, onSelect, showMark,
     // PRETOTYPE: a plain viewer's notes about the whole document lead its list
     placelessFirst: plain,
   });
@@ -175,8 +181,8 @@ export default function ViewerBody(props: ViewerBodyProps) {
   };
   // PRETOTYPE: a plain viewer lists even a single passage beside the document, as its page does with notes, and
   // lists them in the page's own column when given one
-  const listBeside = listContainer !== undefined ? listed.length > 0
-    : (several || (plain && listed.length === 1)) && !(split ? noRoomForList : narrow);
+  const listBeside = marksListed && !stackMarks && (listContainer !== undefined ? listed.length > 0
+    : (several || (plain && listed.length === 1)) && !(split ? noRoomForList : narrow));
   // The same object while the error and the page stay the same.
   const status = useMemo(() => ({ openError, page }), [openError, page]);
 
@@ -199,9 +205,18 @@ export default function ViewerBody(props: ViewerBodyProps) {
 
   const cardBody = onCard === undefined ? undefined : renderBody(onCard);
   const cardNaming = onCard === undefined ? undefined : naming.get(onCard.id);
-  const card = onCard === undefined || listBeside
+  const card = onCard === undefined || listBeside || !marksListed
     ? null
-    : (
+    // PRETOTYPE: a plain viewer's one at a time is the card its list beside the document would show, headed and with
+    // its details, among the others to step through
+    : plain ? (
+      <MarkList
+        only marks={listed} naming={naming} places={places} status={status} selectedId={onCard.id}
+        renderBody={renderBody} describeBody={describeBody} renderDetails={renderMarkDetails}
+        condensed={condensedMarks} width="100%" heading={markHeading} headingActions={markHeadingActions}
+        describeUnfound={describeUnfound} onSelect={showSelected}
+      />
+    ) : (
       <PassageCard
         key={onCard.id}
         ref={several ? passages.swipeRef : undefined}
