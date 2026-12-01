@@ -193,7 +193,7 @@ export function FolderTabs<T extends string>({ value, onChange, tabs, narrow, la
 // such as its folder tabs, on its inner edge after the tag folding it away. Folded away, it stays, hidden, so what
 // the page lists into it stays in step. `over` lays it over the whole workspace, from beside the folded contents
 export function SidePanel({ width, shown, onWidth, container, least, pageLeast, onReset, resizeLabel, header,
-  onFold, foldLabel, over = false, children }: {
+  onFold, foldLabel, over = false, plain = false, children }: {
   width: number;
   shown: boolean;
   onWidth: (width: number) => void;
@@ -206,6 +206,8 @@ export function SidePanel({ width, shown, onWidth, container, least, pageLeast, 
   onFold?: () => void;
   foldLabel?: string;
   over?: boolean;
+  // On the page's white rather than the panels' tint, as a letter is shown
+  plain?: boolean;
   children: ReactNode;
 }) {
   return (
@@ -215,7 +217,8 @@ export function SidePanel({ width, shown, onWidth, container, least, pageLeast, 
           label={resizeLabel} onReset={onReset} />
       )}
       <Box sx={{ width, flexShrink: 0, height: "100%", display: shown ? "flex" : "none",
-        flexDirection: "column", bgcolor: "background.tinted", position: "relative", ...over ? { position: "absolute",
+        flexDirection: "column", bgcolor: plain ? "background.paper" : "background.tinted", position: "relative",
+        ...over ? { position: "absolute",
           top: 0, right: 0, bottom: 0, left: (theme: Theme) => `calc(${FOLDED_WIDTH}px + ${theme.spacing(1.5)})`,
           width: "auto", zIndex: 2, borderRadius: 1, border: 1, borderColor: "divider",
           overflow: "hidden" } : {} }}>

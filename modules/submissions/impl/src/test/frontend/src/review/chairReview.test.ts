@@ -21,9 +21,9 @@ import { describe, expect, it } from "vitest";
 import { chairEmail, chairLink, firstName } from "@iap/submissions/review/chairReview";
 
 describe("chairReview", () => {
-  it("links the Chair to the review over the workspace, opened on the letter", () => {
+  it("links the Chair to the review in the Letter of Review's own mode", () => {
     expect(chairLink("http://localhost:8083", "/Submissions/a/b")).toBe(
-      "http://localhost:8083/Submissions/a/b.review?view=review&entry=letter");
+      "http://localhost:8083/Submissions/a/b.review?view=letter");
   });
 
   it("calls the coordinator by their first name, and keeps a titled name whole", () => {

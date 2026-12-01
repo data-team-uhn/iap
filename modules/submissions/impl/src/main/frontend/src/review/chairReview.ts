@@ -27,11 +27,10 @@ export const CHAIR_USER = "reb-chair";
 // The tag on a review, and its submission, while its letter waits on the Chair
 export const WITH_CHAIR = "chair-review";
 
-// Where the Chair checks a letter: the review over the whole workspace, opened on the letter
-export const LETTER_PARAM = "entry";
-export const LETTER_ENTRY = "letter";
+// Where the Chair checks a letter: the review in the Letter of Review's own mode, as its address names it
+export const LETTER_VIEW = "letter";
 export function chairLink(origin: string, path: string): string {
-  return `${origin}${path}.review?view=review&${LETTER_PARAM}=${LETTER_ENTRY}`;
+  return `${origin}${path}.review?view=${LETTER_VIEW}`;
 }
 
 // "Sam" for "Sam Okafor"; a title and a family name stay whole, as "Dr. Elena Varga"

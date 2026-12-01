@@ -75,7 +75,7 @@ import {
   isFormRequirement,
   isQuestion,
 } from "../submissionForm";
-import { CHAIR_GROUP, CHAIR_USER, chairEmail, chairLink, firstName, LETTER_ENTRY, LETTER_PARAM, WITH_CHAIR }
+import { CHAIR_GROUP, CHAIR_USER, chairEmail, chairLink, firstName, LETTER_VIEW, WITH_CHAIR }
   from "./chairReview";
 import { ReviewerTopics, WRITTEN } from "./Composer";
 import Countdown from "./Countdown";
@@ -85,6 +85,7 @@ import EmailPreview from "./EmailPreview";
 import EscalateDialog from "./EscalateDialog";
 import FormReview, { answerText, GroupChips, type ReviewActions } from "./FormReview";
 import { SentLetter } from "./LetterDialog";
+import { LetterBar, LetterPane, type LetterWriting } from "./LetterMode";
 import LetterPage from "./LetterPage";
 import NoteKindIcon, { KindCount } from "./noteIcons";
 import { emailText, issuesEmail } from "./notifyEmail";
@@ -125,6 +126,9 @@ const SIDE_OPEN_KEY = "iap.review.sideOpen";
 const FULL_PARAM = "view";
 const FULL_VIEW = "review";
 const fullInAddress = () => new URLSearchParams(window.location.search).get(FULL_PARAM) === FULL_VIEW;
+const letterInAddress = () => new URLSearchParams(window.location.search).get(FULL_PARAM) === LETTER_VIEW;
+// PRETOTYPE: what the step into the letter's mode carries in the history, when taken on the page
+const LETTER_STEP = "iapLetter";
 // How big the round buttons folding the panels away are
 const FOCUSED_KEY = "iap.review.focused";
 
@@ -204,6 +208,9 @@ type Pane = "top" | "bottom";
 
 // How wide the notes start, how narrow they may be dragged, and how much a part keeps beside them
 const NOTES_WIDTH = 400;
+// PRETOTYPE: how wide the Letter of Review starts beside the page in its own mode, and how narrow it can get
+const LETTER_WIDTH = 760;
+const LETTER_LEAST = 420;
 const NOTES_LEAST = 240;
 const PAGE_LEAST = 376;
 
@@ -324,17 +331,6 @@ export default function ReviewScreen({ path }: { path: string }) {
   const doFetch = useAuthenticatedFetch();
   const me = useCurrentUser();
   const myGroups = useMyGroups(me);
-  // PRETOTYPE: a link to the letter, as the Chair's email has, opens the review on it
-  useState(() => {
-    if (new URLSearchParams(window.location.search).get(LETTER_PARAM) === LETTER_ENTRY) {
-      try {
-        window.localStorage.setItem(`iap.review.entry.${path}`, JSON.stringify(LETTER_ENTRY));
-      } catch {
-        // Storage is not allowed: the review opens where it would
-      }
-    }
-    return true;
-  });
   const theme = useTheme();
   const narrow = useMediaQuery(theme.breakpoints.down("md"));
   const [ loaded, setLoaded ] = useState<Loaded>();
@@ -351,9 +347,6 @@ export default function ReviewScreen({ path }: { path: string }) {
   // saying where it is
   const [ listFolded, setListFolded ] = useStoredSetting("iap.review.listFolded", false, isFlag);
   const [ focusing, setFocusing ] = useState(false);
-  // PRETOTYPE: whether the review shows its Letter of Review, which the page then reflects: its issues marked, nothing
-  // else, and nothing new written on it
-  const [ letterShown, setLetterShown ] = useState(false);
   const [ shown, setShown ] = useState(storedKinds);
   // Whether notes dismissed, resolved or addressed by an issue are shown, faded, rather than left out
   const [ showDone, setShowDone ] = useStoredSetting("iap.review.showDone", false, isFlag);
@@ -398,6 +391,8 @@ export default function ReviewScreen({ path }: { path: string }) {
   }, [ workArea ]);
   // How wide the notes beside a form's questions or a document are, as the reader last dragged them, everywhere
   const [ notesWidth, setNotesWidth ] = useStoredSetting("iap.review.notesWidth", NOTES_WIDTH, isWidth);
+  // PRETOTYPE: the letter's own width in its mode, kept apart, so leaving it finds the panels as they were
+  const [ letterWidth, setLetterWidth ] = useStoredSetting("iap.review.letterWidth", LETTER_WIDTH, isWidth);
   // The contents entry being read, and, when it has scrolled out of the list, the edge it left by, where a copy of it
   // stays pinned
   const [ readEntry, setReadEntry ] = useState<HTMLElement | null>(null);
@@ -426,6 +421,9 @@ export default function ReviewScreen({ path }: { path: string }) {
   const leaveFull = useCallback(() => {
     setReviewFull(false);
   }, []);
+  // PRETOTYPE: the Letter of Review in its own mode, as the address says: a reload comes back to it, another
+  // submission does not open on it, and Back leaves it
+  const [ letterMode, setLetterMode ] = useState(letterInAddress);
   // Whether the step in the history that spread the review was taken on this page, rather than before a reload, so
   // that going back to it does not load the page again
   const spreadHere = useRef(false);
@@ -433,6 +431,7 @@ export default function ReviewScreen({ path }: { path: string }) {
   useEffect(() => {
     const follow = () => {
       spreadHere.current = fullInAddress() && spreadHere.current;
+      setLetterMode(letterInAddress());
       if (fullInAddress()) {
         setReviewFull(true);
       } else {
@@ -463,6 +462,45 @@ export default function ReviewScreen({ path }: { path: string }) {
       leaveFull();
     }
   }, [ leaveFull, setSideTab ]);
+  // Into the letter's mode, as its own step in the history, or in place of the review over the whole workspace. The
+  // step says it was taken here, so leaving goes back to before it rather than adding another
+  const openLetter = useCallback(() => {
+    const address = new URL(window.location.href);
+    address.searchParams.set(FULL_PARAM, LETTER_VIEW);
+    if (fullInAddress()) {
+      window.history.replaceState(window.history.state as unknown, "", address);
+    } else if (!letterInAddress()) {
+      window.history.pushState({ [LETTER_STEP]: true }, "", address);
+    }
+    setReviewFull(false);
+    setLetterMode(true);
+  }, []);
+  const closeLetter = useCallback(() => {
+    const step = window.history.state as Record<string, unknown> | null;
+    if (step?.[LETTER_STEP] === true) {
+      window.history.back();
+    } else {
+      const address = new URL(window.location.href);
+      address.searchParams.delete(FULL_PARAM);
+      window.history.replaceState(null, "", address);
+      setLetterMode(false);
+    }
+  }, []);
+  useEffect(() => {
+    if (!letterMode) {
+      return undefined;
+    }
+    const escape = (event: KeyboardEvent) => {
+      const target = event.target instanceof Element ? event.target : null;
+      if (event.key === "Escape" && !event.defaultPrevented
+        && !document.querySelector(".MuiModal-root:not(.MuiModal-hidden)")
+        && !target?.closest("input, textarea, select, [contenteditable='true']")) {
+        closeLetter();
+      }
+    };
+    window.addEventListener("keydown", escape);
+    return () => window.removeEventListener("keydown", escape);
+  }, [ letterMode, closeLetter ]);
   // Esc leaves it too, unless it is closing something over it, or changing what is being written
   useEffect(() => {
     if (!reviewFull) {
@@ -680,7 +718,8 @@ export default function ReviewScreen({ path }: { path: string }) {
     },
     show: id => showNote.current?.(id),
   }), [ doFetch, path, load, myGroup, consulting, sideTab, narrow, setSideTab ]);
-  const lettering = sideTab === "review" && letterShown;
+  // PRETOTYPE: the page beside the Letter of Review reflects it: its issues marked, nothing else, nothing new written
+  const lettering = letterMode;
   // PRETOTYPE: an older version is only read, nothing written in it; nor is the page beside the letter
   const pageActions = useMemo(() => viewed || lettering ? { ...actions, readOnly: true } : actions,
     [ actions, viewed, lettering ]);
@@ -1074,7 +1113,7 @@ export default function ReviewScreen({ path }: { path: string }) {
   }
   // PRETOTYPE: while the review is open, the page marks only what it lists, and a mark followed leads there; beside
   // the Letter of Review, only the issues it is drawn from
-  const reviewing = sideTab === "review";
+  const reviewing = sideTab === "review" || lettering;
   const inReview = new Set((lettering ? myIssues.filter(note => !note.done)
     : [ ...risks.flatMap(risk => [ ...risk.aiOpen, ...risk.issues, ...risk.mismatches.map(one => one.evidence) ]),
       ...unfiled ]).map(note => note.id));
@@ -1218,7 +1257,7 @@ export default function ReviewScreen({ path }: { path: string }) {
     readLetter: lastLetter ? () => setDialog("sentLetter") : undefined,
     // Asking for changes shows what the study team will read before it is sent: the REB's Letter of Review, or the
     // other groups' issues as a letter of their own
-    send: () => setDialog(chairOf ? "chairSend" : lettered ? "toChair" : "changes"),
+    send: () => (chairOf ? setDialog("chairSend") : lettered ? openLetter() : setDialog("changes")),
     sendLabel: chairOf ? "Send to the study team" : lettered ? "Request changes" : "Send to the study team",
     sendBlocked: openIssues.length === 0 ? "You have no open issues to send" : undefined,
     approveLabel: consulting ? "Finish my review" : viaChair ? "Recommend approval" : "Approve",
@@ -1265,6 +1304,8 @@ export default function ReviewScreen({ path }: { path: string }) {
     ) : heading;
   };
   // How wide the notes are, as far as the panel has room for them beside a part
+  const letterShown = workWidth === undefined ? letterWidth
+    : Math.max(LETTER_LEAST, Math.min(letterWidth, workWidth - PAGE_LEAST));
   const notesShown = workWidth === undefined ? notesWidth
     : Math.max(NOTES_LEAST, Math.min(notesWidth, workWidth - PAGE_LEAST));
   // A part of the submission, one of the two when a second is open: its title, with a button closing it then, and the
@@ -1422,19 +1463,7 @@ export default function ReviewScreen({ path }: { path: string }) {
         || approval.requirement),
       until: new Date(approval.validUntil).toLocaleDateString(undefined, { day: "numeric", month: "short",
         year: "numeric" }) })));
-  // PRETOTYPE: the Letter of Review beside the page, to check it against the submission: out of the whole workspace,
-  // the contents folded away, the review wide enough for the issues beside the letter, its own contents folded away
-  const checkLetter = () => {
-    if (reviewFull) {
-      spreadReview(false);
-    }
-    setRailOpen(false);
-    setSideOpen(true);
-    setSideTab("review");
-    // The room the folded contents leave counted in, about what they take open
-    setNotesWidth(Math.round(0.6 * ((workWidth ?? window.innerWidth) + (railOpen ? 190 : 0))));
-    setListFolded(true);
-  };
+
 
   // What a decision leaves open in the review, said before it is made
   const stillOpen = (
@@ -1463,50 +1492,64 @@ export default function ReviewScreen({ path }: { path: string }) {
       </>
     )
   );
+  // PRETOTYPE: the REB's Letter of Review, read and sent in its own mode
+  const letterWriting: LetterWriting | undefined = letterInput.template ? {
+    draft: letter,
+    // PRETOTYPE: the coordinator's letter goes to the Chair, who sends it to the study team, or approves what
+    // was recommended for approval, sends the study to the board, or returns it
+    sendLabel: !chairOf ? "Send to the Chair" : recommendsApproval ? "Approve" : "Send to the study team",
+    send: () => setDialog(!chairOf ? "toChair" : recommendsApproval ? "approve" : "chairSend"),
+    alternatives: chairOf ? [
+      { label: `Return to ${coordinator}`, onClick: () => setDialog("chairReturn"),
+        blocked: reviewActions.blocked },
+      { label: "Send to the board", onClick: () => setDialog("board"), blocked: reviewActions.blocked },
+    ] : undefined,
+    sendBlocked: reviewActions.blocked ?? (data.withChair && !chairOf ? "Your review is with the Chair"
+      : !waiting ? "Your review is not waiting on a decision now"
+        : chairOf && recommendsApproval ? reviewActions.approveBlocked : reviewActions.sendBlocked),
+    remarks: data.letterRemarks ?? "",
+    onRemarks: chairOf ? undefined : remarks => actions.write({ letterRemarks: remarks }),
+    replyLabel: chairOf ? `Comment for ${coordinator}` : undefined,
+    removable: !chairOf,
+    description: chairOf ? `Drawn from ${coordinator}'s open issues. What you change in a point, ${coordinator} `
+      + "sees as your change. To ask them to change something instead, comment on it, and return the letter."
+      : undefined,
+    notice: chairOf && data.withChair ? (
+      <Alert severity="info">{recommendsApproval
+        ? `${myName} recommends approving this study, and sent it to you on ${shortDay(data.withChair)}.`
+        : `${myName} sent you this letter on ${shortDay(data.withChair)}.`}</Alert>
+    ) : data.returned && !chairOf ? (
+      <Alert severity="info">
+        {`${returnedBy} returned your letter on ${shortDay(data.returned.at)}.`}
+        {data.returned.note && (
+          <Typography variant="body2" sx={{ mt: 0.5, whiteSpace: "pre-wrap" }}>{data.returned.note}</Typography>
+        )}
+      </Alert>
+    ) : undefined,
+  } : undefined;
+  const inLetter = letterMode && letterWriting !== undefined;
+  const letterIssues = new Map([ ...risks.flatMap(one => one.issues), ...unfiled ].map(issue => [ issue.id, issue ]));
+  // What the letter's mode was opened for done, it closes
+  const leavingLetter = async (deciding: Promise<void>) => {
+    await deciding;
+    if (letterMode) {
+      closeLetter();
+    }
+  };
+  const letterPane = letterWriting && (
+    <LetterPane letter={letterWriting} issues={letterIssues} doing={doing} pick={revealed}
+      onShowIssue={note => doing.open(note)} />
+  );
   const reviewPanel = (
     <GroupLabels.Provider value={groupLabels}>
       <ReviewerTopics.Provider value={topicsWritten}>
         <ReviewPanel
           risks={risks} unfiled={unfiled} issueCount={myIssues.length} group={myGroupName}
           others={othersRaised} about={about} reveal={revealed} storedAs={`iap.review.entry.${path}`}
-          listFolded={listFolded} onListFolded={setListFolded} onFocusing={setFocusing} onLetterShown={setLetterShown}
-          onCheckLetter={narrow ? undefined : checkLetter}
+          listFolded={listFolded} onListFolded={setListFolded} onFocusing={setFocusing}
           doing={{ ...doing, decision: reviewActions }}
           full={reviewFull} onFull={spreadReview} headed={reviewFull || narrow}
-          letter={letterInput.template ? {
-            draft: letter,
-            // PRETOTYPE: the coordinator's letter goes to the Chair, who sends it to the study team, or approves what
-            // was recommended for approval, sends the study to the board, or returns it
-            sendLabel: !chairOf ? "Send to the Chair" : recommendsApproval ? "Approve" : "Send to the study team",
-            send: () => setDialog(!chairOf ? "toChair" : recommendsApproval ? "approve" : "chairSend"),
-            alternatives: chairOf ? [
-              { label: `Return to ${coordinator}`, onClick: () => setDialog("chairReturn"),
-                blocked: reviewActions.blocked },
-              { label: "Send to the board", onClick: () => setDialog("board"), blocked: reviewActions.blocked },
-            ] : undefined,
-            sendBlocked: reviewActions.blocked ?? (data.withChair && !chairOf ? "Your review is with the Chair"
-              : !waiting ? "Your review is not waiting on a decision now"
-                : chairOf && recommendsApproval ? reviewActions.approveBlocked : reviewActions.sendBlocked),
-            remarks: data.letterRemarks ?? "",
-            onRemarks: chairOf ? undefined : remarks => actions.write({ letterRemarks: remarks }),
-            replyLabel: chairOf ? `Comment for ${coordinator}` : undefined,
-            removable: !chairOf,
-            description: chairOf ? `Drawn from ${coordinator}'s open issues. What you change in a point, ${coordinator} `
-              + "sees as your change. To ask them to change something instead, comment on it, and return the letter."
-              : undefined,
-            notice: chairOf && data.withChair ? (
-              <Alert severity="info">{recommendsApproval
-                ? `${myName} recommends approving this study, and sent it to you on ${shortDay(data.withChair)}.`
-                : `${myName} sent you this letter on ${shortDay(data.withChair)}.`}</Alert>
-            ) : data.returned && !chairOf ? (
-              <Alert severity="info">
-                {`${returnedBy} returned your letter on ${shortDay(data.returned.at)}.`}
-                {data.returned.note && (
-                  <Typography variant="body2" sx={{ mt: 0.5, whiteSpace: "pre-wrap" }}>{data.returned.note}</Typography>
-                )}
-              </Alert>
-            ) : undefined,
-          } : undefined}
+          letter={letterWriting} onOpenLetter={openLetter}
         />
       </ReviewerTopics.Provider>
     </GroupLabels.Provider>
@@ -1693,13 +1736,18 @@ export default function ReviewScreen({ path }: { path: string }) {
               ?? "a reviewer group"} sent it back. Nothing can be written in it.`}
           </Alert>
         )}
-        {narrow && sideTabs}
-        {narrow && sideTab === "review" && <Paper sx={{ display: "flex", flexDirection: "column" }}>{reviewPanel}</Paper>}
-        {narrow && sideTab === "notes" && noteFilters}
-        {narrow && sideTab === "notes" && resolvedLine}
+        {/* PRETOTYPE: the Letter of Review's own mode, under its bar, beside the page or, on a phone, instead of it */}
+        {letterWriting && inLetter && <LetterBar letter={letterWriting} onClose={closeLetter} />}
+        {narrow && inLetter && <Paper sx={{ display: "flex", flexDirection: "column" }}>{letterPane}</Paper>}
+        {narrow && !inLetter && sideTabs}
+        {narrow && !inLetter && sideTab === "review" && (
+          <Paper sx={{ display: "flex", flexDirection: "column" }}>{reviewPanel}</Paper>
+        )}
+        {narrow && !inLetter && sideTab === "notes" && noteFilters}
+        {narrow && !inLetter && sideTab === "notes" && resolvedLine}
         <Stack direction={{ xs: "column", md: "row" }}
           sx={{ gap: 1.5, alignItems: { xs: "flex-start", md: "stretch" }, flex: { md: 1 }, minHeight: { md: 0 },
-            position: "relative", ...narrow && sideTab === "review" ? { display: "none" } : {} }}>
+            position: "relative", ...narrow && (sideTab === "review" || inLetter) ? { display: "none" } : {} }}>
           {/* Under the review over the whole workspace, the submission is folded to the left, as the contents fold, and
             unfolds back beside it */}
           {full && !narrow && (
@@ -1720,7 +1768,7 @@ export default function ReviewScreen({ path }: { path: string }) {
               </Paper>
             </Box>
           )}
-          {railOpen || narrow ? (
+          {inLetter ? null : railOpen || narrow ? (
             <ContentsRail title="Submission contents" narrow={narrow} controls={
               <ToggleButtonGroup
                 exclusive fullWidth size="small" value={focused ? "focused" : "all"} aria-label="What to show"
@@ -1750,8 +1798,8 @@ export default function ReviewScreen({ path }: { path: string }) {
             <ReviewerTopics.Provider value={topicsWritten}>
               {/* The page, with tags on its edges folding the panels beside it away, or bringing them back */}
               {/* Not where the review spread over the whole workspace is laid, which covers the contents too */}
-              <WorkspacePage narrow={narrow} joined={railOpen} positioned={!full}
-                onFoldContents={full ? undefined : () => setRailOpen(false)}>
+              <WorkspacePage narrow={narrow} joined={railOpen && !inLetter} positioned={!full}
+                onFoldContents={full || inLetter ? undefined : () => setRailOpen(false)}>
                 {narrow ? current && (
                   <>
                     {isFormRequirement(current) && (
@@ -1801,55 +1849,63 @@ export default function ReviewScreen({ path }: { path: string }) {
                       )}
                       {bottom && part("bottom", bottom)}
                     </Box>
-                    <SidePanel
-                      width={notesShown} shown={sideShown} onWidth={setNotesWidth} container={() => workArea}
-                      least={NOTES_LEAST} pageLeast={PAGE_LEAST} onReset={() => setNotesWidth(NOTES_WIDTH)}
-                      resizeLabel="Resize the notes" over={full}
-                      // Its tabs on its inner edge; none while the review's contents are folded away, its page saying
-                      // where it is. With the review shown, the way to spread it over the whole workspace sits at the
-                      // end of its tab, laid over it rather than in it, so the tab keeps its tint and its bar
-                      header={!full && !(focusing && sideTab === "review") && (
-                        <>
-                          {sideTabs}
-                          {sideTab === "review" && (
-                            <Box sx={{ position: "absolute", right: 4, top: 3, bottom: 0, display: "flex",
-                              alignItems: "center" }}>
-                              <Tooltip disableInteractive title="Open over the whole workspace" placement="left">
-                                <IconButton size="small" aria-label="Show the review over the whole workspace"
-                                  onClick={() => spreadReview(true)}>
-                                  <OpenInFullOutlined fontSize="small" />
-                                </IconButton>
-                              </Tooltip>
-                            </Box>
+                    {inLetter ? (
+                      <SidePanel width={letterShown} shown onWidth={setLetterWidth} container={() => workArea}
+                        least={LETTER_LEAST} pageLeast={PAGE_LEAST} onReset={() => setLetterWidth(LETTER_WIDTH)}
+                        resizeLabel="Resize the letter" plain>
+                        {letterPane}
+                      </SidePanel>
+                    ) : (
+                      <SidePanel
+                        width={notesShown} shown={sideShown} onWidth={setNotesWidth} container={() => workArea}
+                        least={NOTES_LEAST} pageLeast={PAGE_LEAST} onReset={() => setNotesWidth(NOTES_WIDTH)}
+                        resizeLabel="Resize the notes" over={full}
+                        // Its tabs on its inner edge; none while the review's contents are folded away, its page saying
+                        // where it is. With the review shown, the way to spread it over the whole workspace sits at the
+                        // end of its tab, laid over it rather than in it, so the tab keeps its tint and its bar
+                        header={!full && !(focusing && sideTab === "review") && (
+                          <>
+                            {sideTabs}
+                            {sideTab === "review" && (
+                              <Box sx={{ position: "absolute", right: 4, top: 3, bottom: 0, display: "flex",
+                                alignItems: "center" }}>
+                                <Tooltip disableInteractive title="Open over the whole workspace" placement="left">
+                                  <IconButton size="small" aria-label="Show the review over the whole workspace"
+                                    onClick={() => spreadReview(true)}>
+                                    <OpenInFullOutlined fontSize="small" />
+                                  </IconButton>
+                                </Tooltip>
+                              </Box>
+                            )}
+                          </>
+                        )}
+                        onFold={full ? undefined : () => setSideOpen(false)} foldLabel="Fold the notes and review away"
+                      >
+                        {/* Kept while the review is shown, the notes listed into it by the page staying in step */}
+                        <Box sx={{ flex: 1, minHeight: 0, flexDirection: "column",
+                          display: sideTab === "notes" ? "flex" : "none" }}>
+                          {noteFilters}
+                          {/* Of two parts, which one's notes these are */}
+                          {bottom && current && (
+                            <Typography variant="body2" sx={{ px: 1.5, pt: 1.25, color: "text.secondary" }}>
+                              Notes on <Box component="b" sx={{ color: "primary.main" }}>{current.label}</Box>
+                            </Typography>
                           )}
-                        </>
-                      )}
-                      onFold={full ? undefined : () => setSideOpen(false)} foldLabel="Fold the notes and review away"
-                    >
-                      {/* Kept while the review is shown, the notes listed into it by the page staying in step */}
-                      <Box sx={{ flex: 1, minHeight: 0, flexDirection: "column",
-                        display: sideTab === "notes" ? "flex" : "none" }}>
-                        {noteFilters}
-                        {/* Of two parts, which one's notes these are */}
-                        {bottom && current && (
-                          <Typography variant="body2" sx={{ px: 1.5, pt: 1.25, color: "text.secondary" }}>
-                            Notes on <Box component="b" sx={{ color: "primary.main" }}>{current.label}</Box>
-                          </Typography>
-                        )}
-                        <Box
-                          ref={setNotesSlot}
-                          sx={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column",
-                            "&:empty::before": { content: "\"No notes here yet\"", color: "text.secondary",
-                              typography: "body2", textAlign: "center", py: 2 } }}
-                        />
-                        {resolvedLine}
-                        {wholeKinds.length > 0 && (
-                          <WholeNotes notes={wholeNotes} kinds={wholeKinds} actions={pageActions}
-                            opened={wholeOpened} />
-                        )}
-                      </Box>
-                      {sideTab === "review" && reviewPanel}
-                    </SidePanel>
+                          <Box
+                            ref={setNotesSlot}
+                            sx={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column",
+                              "&:empty::before": { content: "\"No notes here yet\"", color: "text.secondary",
+                                typography: "body2", textAlign: "center", py: 2 } }}
+                          />
+                          {resolvedLine}
+                          {wholeKinds.length > 0 && (
+                            <WholeNotes notes={wholeNotes} kinds={wholeKinds} actions={pageActions}
+                              opened={wholeOpened} />
+                          )}
+                        </Box>
+                        {sideTab === "review" && reviewPanel}
+                      </SidePanel>
+                    )}
                   </Box>
                 )}
                 {dialog === "sentLetter" && lastLetter && (
@@ -1873,7 +1929,7 @@ export default function ReviewScreen({ path }: { path: string }) {
                   <ConfirmActionDialog
                     title="Send your letter to the Chair?" confirmLabel="Send to the Chair" workingLabel="Sending…"
                     width="md" onClose={() => setDialog(undefined)}
-                    onConfirm={() => decide(WITH_CHAIR, undefined, { recommends: "changes-requested" })}
+                    onConfirm={() => leavingLetter(decide(WITH_CHAIR, undefined, { recommends: "changes-requested" }))}
                   >
                     <DialogContentText sx={{ mb: 2 }}>
                       The Chair gets this email, then sends your letter to the study team, sends the study to the full
@@ -1889,7 +1945,7 @@ export default function ReviewScreen({ path }: { path: string }) {
                   <ConfirmActionDialog
                     title={`Send ${coordinator}'s letter to the study team?`} confirmLabel="Send"
                     workingLabel="Sending…" width="md" onClose={() => setDialog(undefined)}
-                    onConfirm={() => decide("send", letterText(letter))}
+                    onConfirm={() => leavingLetter(decide("send", letterText(letter)))}
                   >
                     <DialogContentText sx={{ mb: 2 }}>
                       {`The study team will get this letter from ${myName}. It pauses the clock until they answer, `
@@ -1903,7 +1959,7 @@ export default function ReviewScreen({ path }: { path: string }) {
                     title={`Return the letter to ${coordinator}?`} confirmLabel="Return" workingLabel="Returning…"
                     onClose={() => setDialog(undefined)}
                     onConfirm={async () => {
-                      await decide("return", returnNote.trim() || undefined);
+                      await leavingLetter(decide("return", returnNote.trim() || undefined));
                       setReturnNote("");
                     }}
                   >
@@ -1938,7 +1994,7 @@ export default function ReviewScreen({ path }: { path: string }) {
                     confirmLabel={consulting ? "Finish" : decision ? "Approve and send" : "Approve"}
                     workingLabel={consulting ? "Finishing…" : "Approving…"} width={decision ? "md" : undefined}
                     // PRETOTYPE: the REB's approval records itself on each version it approves, with until when
-                    onConfirm={() => (decision
+                    onConfirm={() => leavingLetter(decision
                       ? decide("approved", letterText(decision),
                         { approvedVersions: approvedDocuments.map(one => one.uuid), validUntil })
                       : decide("approved", suggestions.length > 0
@@ -1982,7 +2038,7 @@ export default function ReviewScreen({ path }: { path: string }) {
                 )}
 
               </WorkspacePage>
-              {!sideShown && (
+              {!sideShown && !inLetter && (
                 <FoldedSide<SideTab> label="Show the notes and the review" current={sideTab}
                   tabs={[ [ "notes", "Notes" ], [ "review", "Review" ] ]}
                   onOpen={tab => {
