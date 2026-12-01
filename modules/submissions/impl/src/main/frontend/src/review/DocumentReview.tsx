@@ -37,6 +37,7 @@ import { changesInPassage, kindInfo, notesAbout, type NoteKind, type ReviewData,
 
 
 const DRAFT = "draft";
+const isDraft = (mark: { id: string }) => mark.id === DRAFT;
 
 // PRETOTYPE. A document, whole, with everything written about its passages marked on it: where the AI read
 // answers, what its pre-review raised, the reviewers' issues and discussion, and the reviewer's own notes.
@@ -45,8 +46,9 @@ const DRAFT = "draft";
 const BRIEF_KINDS = new Set<NoteKind>([ "aiIssue", "issue", "otherIssue", "discussion", "note" ]);
 
 export default function DocumentReview({ document, data, shown, selected, onSelect, page, actions, questionLabel,
-  search, onSearch, notesWidth, onNotesWidth, heading, onShowAnswer, notesSlot, onClose, compareWith, hideChanges,
-  onHideChanges, onChangeCount, writeSlot }: {
+  search, onSearch, notesWidth, onNotesWidth, heading, onShowAnswer, notesSlot, stacked = false, listed = true, onClose,
+  compareWith,
+  hideChanges, onHideChanges, onChangeCount, writeSlot }: {
   document: ReviewedDocument;
   // PRETOTYPE: an older version to show what changed since, and what each is called; whether the changes are left
   // unshown, only told to the notes whose passage they changed
@@ -80,6 +82,10 @@ export default function DocumentReview({ document, data, shown, selected, onSele
   onShowAnswer: (note: ReviewNote) => void;
   // A column of the screen's own to list the notes in; null while another page's are listed there
   notesSlot?: HTMLElement | null;
+  // PRETOTYPE: the notes shown one at a time above the document, as on a phone, however wide the page; or, not
+  // listed, only marked on it
+  stacked?: boolean;
+  listed?: boolean;
   // PRETOTYPE: where the button writing about the document as a whole goes, as a title bar of the page's own, instead
   // of at the end of the line heading the document
   writeSlot?: HTMLElement | null;
@@ -109,7 +115,7 @@ export default function DocumentReview({ document, data, shown, selected, onSele
       return (
         <Box sx={{ px: 1.5, pb: 1 }}>
           <Composer
-            kinds={WRITTEN} initialKind="issue" about={[ data.partOf.get(document.uuid) ?? "" ]}
+            kinds={actions.kinds ?? WRITTEN} initialKind="issue" about={[ data.partOf.get(document.uuid) ?? "" ]}
             onCancel={() => setDraft(undefined)}
             onSave={async (kind, text, severity, topic, nature, citation) => {
               await actions.write({ kind, text, subjects: [ document.uuid ], ...draft === "document" ? {} : {
@@ -267,7 +273,9 @@ export default function DocumentReview({ document, data, shown, selected, onSele
         markHeadingActions={markHeadingActions}
         lead={heading}
         leadEnd={writeSlot === undefined && writeButton}
-        listContainer={notesSlot}
+        listContainer={stacked ? undefined : notesSlot} stackMarks={stacked}
+        // PRETOTYPE: the notes not listed, a note being written still is, alone, where it is written
+        marksListed={listed || draft !== undefined} listMark={listed ? undefined : isDraft}
         describeUnfound={describeUnfound}
         onChanges={setChanges}
         hideChanges={hideChanges} onHideChanges={onHideChanges}
