@@ -21,6 +21,7 @@ import { MemoryRouter } from "react-router";
 
 import { usePageCrumbs } from "@iap/frontend-commons/pageCrumbs";
 import { getRoutes } from "@iap/frontend-commons/routes";
+import { useWorkspacePage } from "@iap/frontend-commons/workspacePage";
 import Breadcrumbs from "@iap/homepage/Breadcrumbs";
 
 vi.mock("@iap/frontend-commons/routes", () => ({
@@ -94,6 +95,22 @@ describe("Breadcrumbs", () => {
       </MemoryRouter>,
     );
     await waitFor(() => expect(screen.queryByRole("link", { name: "Clinical study" })).not.toBeInTheDocument());
+  });
+
+  it("keeps the trail dense on a workspace page", async () => {
+    function Workspace() {
+      useWorkspacePage();
+      return null;
+    }
+    const { container } = render(
+      <MemoryRouter initialEntries={[ "/admin/categories/new" ]}>
+        <Breadcrumbs />
+        <Workspace />
+      </MemoryRouter>,
+    );
+
+    await screen.findByRole("link", { name: "Submission categories" });
+    expect(container.firstElementChild).toHaveStyle({ paddingTop: "4px", paddingBottom: "4px" });
   });
 
   // /Submissions/* matches /Submissions and the three folders under it, and none of them is a page

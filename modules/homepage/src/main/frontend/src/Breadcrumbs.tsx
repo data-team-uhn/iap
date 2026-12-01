@@ -23,6 +23,7 @@ import { matchPath, Link as RouterLink, useLocation } from "react-router";
 
 import { useAddedCrumbs } from "@iap/frontend-commons/pageCrumbs";
 import { getRoutes } from "@iap/frontend-commons/routes";
+import { useIsWorkspacePage } from "@iap/frontend-commons/workspacePage";
 
 // An extension on the `iap/coreUI/view` point, as getRoutes() gives it
 type View = Record<string, unknown>;
@@ -37,11 +38,12 @@ const ancestorPaths = (pathname: string): string[] => {
 // The breadcrumb trail: a link to each ancestor of the current URL that a view's `ext:targetURL`
 // matches. A crumb is named by the view's `ext:name`, or by the path if it has none. The crumbs
 // the page adds with usePageCrumbs follow. A user is not served the views they cannot read, and
-// so gets no crumb for them. Nothing is rendered when there is no crumb.
+// so gets no crumb for them. Nothing is rendered when there is no crumb. A workspace page gets a denser trail.
 function Breadcrumbs() {
   const [ views, setViews ] = useState<View[]>([]);
   const { pathname } = useLocation();
   const added = useAddedCrumbs();
+  const workspace = useIsWorkspacePage();
 
   useEffect(() => {
     getRoutes()
@@ -74,7 +76,7 @@ function Breadcrumbs() {
     // width of the content
     <MuiBreadcrumbs
       separator="/"
-      sx={{ mx: "var(--iap-content-gutter)", pt: 2, pb: 1, borderBottom: 1, borderColor: "divider" }}
+      sx={{ mx: "var(--iap-content-gutter)", pt: workspace ? 0.5 : 2, pb: workspace ? 0.5 : 1, borderBottom: 1, borderColor: "divider" }}
     >
       { crumbs.map(crumb => (
         <MuiLink
