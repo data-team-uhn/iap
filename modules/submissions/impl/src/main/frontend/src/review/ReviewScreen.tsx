@@ -1561,9 +1561,14 @@ export default function ReviewScreen({ path }: { path: string }) {
       closeLetter();
     }
   };
+  // With the reviewer's risks and the groups' names, which the issues written in it name, on a phone too
   const letterPane = letterWriting && (
-    <LetterPane letter={letterWriting} issues={letterIssues} doing={doing} pick={revealed}
-      onShowIssue={note => doing.open(note)} />
+    <GroupLabels.Provider value={groupLabels}>
+      <ReviewerTopics.Provider value={topicsWritten}>
+        <LetterPane letter={letterWriting} issues={letterIssues} doing={doing} pick={revealed}
+          onShowIssue={note => doing.open(note)} />
+      </ReviewerTopics.Provider>
+    </GroupLabels.Provider>
   );
   const reviewPanel = (
     <GroupLabels.Provider value={groupLabels}>
