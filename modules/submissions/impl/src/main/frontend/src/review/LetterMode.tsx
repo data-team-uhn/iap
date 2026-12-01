@@ -23,7 +23,8 @@ import AddOutlined from "@mui/icons-material/AddOutlined";
 import CloseOutlined from "@mui/icons-material/CloseOutlined";
 import EditOutlined from "@mui/icons-material/EditOutlined";
 import ForwardToInboxOutlined from "@mui/icons-material/ForwardToInboxOutlined";
-import { Box, Button, Chip, IconButton, Stack, TextField, Tooltip, Typography, useTheme } from "@mui/material";
+import { Box, Button, Chip, FormControlLabel, IconButton, Stack, Switch, TextField, Tooltip, Typography, useTheme }
+  from "@mui/material";
 
 import { chipStyle } from "@iap/frontend-commons/chipStyle";
 import { compareText } from "@iap/frontend-commons/diff/contentDiffModel";
@@ -67,9 +68,14 @@ export interface LetterWriting {
   removable?: boolean;
 }
 
-// PRETOTYPE. The bar over the Letter of Review's own mode: what it is, what can be done with it, and the way out of
-// it, which Esc and the browser's Back also take
-export function LetterBar({ letter, onClose }: { letter: LetterWriting; onClose: () => void }) {
+// PRETOTYPE. The bar over the Letter of Review's own mode: what it is, whether the page beside it shows the notes issues
+// can be made of, what can be done with the letter, and the way out of it, which Esc and the browser's Back also take
+export function LetterBar({ letter, onClose, notesShown, onNotesShown }: {
+  letter: LetterWriting;
+  onClose: () => void;
+  notesShown: boolean;
+  onNotesShown: (shown: boolean) => void;
+}) {
   const points = letter.draft.sections.flatMap(section => section.points).length;
   const buttons = [
     ...(letter.alternatives ?? []).map(one => ({ blocked: one.blocked, button: (
@@ -88,9 +94,13 @@ export function LetterBar({ letter, onClose }: { letter: LetterWriting; onClose:
         bgcolor: "background.paper", border: 1, borderColor: "divider" }}>
       <ForwardToInboxOutlined sx={{ color: "primary.main" }} />
       <Typography variant="h6" component="h2" sx={{ lineHeight: 1.2 }}>Letter of Review</Typography>
-      <Typography variant="body2" sx={{ color: "text.secondary", flex: 1, minWidth: 0 }}>
+      <Typography variant="body2" sx={{ color: "text.secondary" }}>
         {points === 1 ? "1 issue" : `${points} issues`}
       </Typography>
+      {/* Over the page it shows or hides them on; the letter's own issues stay marked either way */}
+      <FormControlLabel label="Show notes" sx={{ ml: 1, mr: 0 }}
+        control={<Switch size="small" checked={notesShown} onChange={event => onNotesShown(event.target.checked)} />} />
+      <Box sx={{ flex: 1 }} />
       {buttons.map(({ blocked, button }, index) => (blocked
         ? <Tooltip key={index} disableInteractive title={blocked}><span>{button}</span></Tooltip>
         : <Fragment key={index}>{button}</Fragment>))}
@@ -140,16 +150,18 @@ export function LetterPane({ letter, issues, doing, pick, onShowIssue }: {
   const pointIds = letter.draft.sections.flatMap(section => section.points.map(point => point.id));
   const points = pointIds.length;
   const removable = letter.removable ?? true;
-  // PRETOTYPE: an issue being added from the letter, written in place; once saved, its point is chosen and brought
-  // into view, wherever its section put it, the points before it known meanwhile
+  // PRETOTYPE: an issue being added from the letter, written in place. A point new to the letter, added here or on
+  // the page beside, is chosen and brought into view, wherever its section put it
   const [ adding, setAdding ] = useState(false);
-  const [ before, setBefore ] = useState<Set<string>>();
+  const [ known, setKnown ] = useState(() => new Set(pointIds));
   const [ shownAdded, setShownAdded ] = useState<string>();
-  const added = before && pointIds.find(id => !before.has(id));
-  if (added) {
-    setBefore(undefined);
-    setSelected(added);
-    setShownAdded(added);
+  const added = pointIds.filter(id => !known.has(id)).at(-1);
+  if (pointIds.length !== known.size || added) {
+    setKnown(new Set(pointIds));
+    if (added) {
+      setSelected(added);
+      setShownAdded(added);
+    }
   }
   useEffect(() => {
     if (shownAdded) {
@@ -264,7 +276,6 @@ export function LetterPane({ letter, issues, doing, pick, onShowIssue }: {
                 <Composer
                   kinds={[ "issue" ]} saveLabel="Add issue" onCancel={() => setAdding(false)}
                   onSave={async (_kind, text, severity, topic, nature, citation) => {
-                    setBefore(new Set(pointIds));
                     await doing.addIssue(topic === "" ? undefined : topic, text, severity, nature, { citation });
                     setAdding(false);
                   }}

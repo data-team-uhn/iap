@@ -76,6 +76,9 @@ interface Listing {
   // The notes listed for each question, by its path, in the order listed
   notesOf: (question: string) => ReviewNote[];
 }
+// PRETOTYPE: whether a question's notes go under it whatever the form's width, as beside the Letter of Review, and
+// whether they are shown there or only tint its answer, as with the notes hidden
+const Stacking = createContext({ stacked: false, listed: true });
 const FormNotes = createContext<Listing | undefined>(undefined);
 
 // The notes shown for a question, of the kinds shown, where it is the first of the questions a note is about: what the
@@ -107,6 +110,8 @@ export interface ReviewActions {
   show?: (id: string) => void;
   // PRETOTYPE: whether nothing can be written, as in an older version of the submission
   readOnly?: boolean;
+  // PRETOTYPE: what can be written, as only issues beside the Letter of Review; every kind if absent
+  kinds?: NoteKind[];
 }
 
 // What a note's card can do: reply, change, remove, raise as an issue, dismiss, and go to other notes; only the last
@@ -186,6 +191,7 @@ function QuestionReview({ question, data, groups, myGroups, shown, onEvidence, a
   actions: ReviewActions;
 }) {
   const listing = useContext(FormNotes);
+  const stacking = useContext(Stacking);
   const [ ownWriting, setOwnWriting ] = useState(false);
   const writing = listing ? listing.draftFor === question.path : ownWriting;
   const setWriting = (on: boolean) => {
@@ -224,7 +230,8 @@ function QuestionReview({ question, data, groups, myGroups, shown, onEvidence, a
       id={`question-${question.path}`}
       sx={listing ? { py: 1.5, scrollMarginTop: 96 } : { py: 1.5, scrollMarginTop: 96, display: "grid",
         gridTemplateColumns: "minmax(0, 1fr)", rowGap: 1.5,
-        [WIDE]: { gridTemplateColumns: `minmax(0, 1fr) var(${NOTES_WIDTH})`, columnGap: GAP } }}
+        ...stacking.stacked ? {} : { [WIDE]: { gridTemplateColumns: `minmax(0, 1fr) var(${NOTES_WIDTH})`,
+          columnGap: GAP } } }}
     >
       {/* Shaded under the pointer, and while a note is being written about it, so its comment button and the note
           being written are seen to belong to it; the shade reaches a little past the words */}
@@ -264,7 +271,7 @@ function QuestionReview({ question, data, groups, myGroups, shown, onEvidence, a
           )}
         </Stack>
       </Stack>
-      {!listing && (side.length > 0 || writing) && (
+      {!listing && (side.length > 0 && stacking.listed || writing) && (
         <Stack spacing={1} sx={{ minWidth: 0 }}>
           {side.map(note => (
             <SideCard key={note.id} note={note} kind={adopting === note.id ? "issue" : note.kind}
@@ -291,7 +298,7 @@ function QuestionReview({ question, data, groups, myGroups, shown, onEvidence, a
             <Box sx={theme => ({ ...getPassageCardStyle(theme, "draft"), px: 1.5, py: 1.25, outline: "2px solid",
               outlineColor: getSelectedOutline(theme, "draft"), outlineOffset: "-2px" })}>
               <Composer
-                kinds={WRITTEN} initialKind="issue" about={[ question.path ]}
+                kinds={actions.kinds ?? WRITTEN} initialKind="issue" about={[ question.path ]}
                 onCancel={() => setWriting(false)}
                 onSave={async (kind, text, severity, topic, nature, citation) => {
                   await actions.write({ kind, text, subjects: [ answer.uuid ], ...severity ? { severity } : {},
@@ -435,7 +442,8 @@ function homes(items: FormItem[], data: ReviewData): Map<string, string> {
 // The questions of a form requirement, section by section, every one of them: the group chips say which concern
 // the reviewer.
 export default function FormReview({ items, data, groups, myGroups, shown, onEvidence, actions, depth = 0, homeOf,
-  notesWidth = 400, onNotesWidth, selected, onSelect, heading, notesSlot, formLabel }: {
+  notesWidth = 400, onNotesWidth, selected, onSelect, heading, notesSlot, formLabel, stacked = false,
+  listed = true }: {
   items: FormItem[];
   data: ReviewData;
   groups: Map<string, ReviewGroup[]>;
@@ -457,6 +465,10 @@ export default function FormReview({ items, data, groups, myGroups, shown, onEvi
   // PRETOTYPE: a column of the screen's own to list the notes in, beside however many pages it shows; null while
   // another page's notes are listed there, when this one lists none
   notesSlot?: HTMLElement | null;
+  // PRETOTYPE: each question's notes under it, as on a phone, however wide the form; or, not listed, only tinting the
+  // answers they are about
+  stacked?: boolean;
+  listed?: boolean;
   // The form's title, as an issue made of a contradiction names it
   formLabel?: string;
 }) {
@@ -497,7 +509,7 @@ export default function FormReview({ items, data, groups, myGroups, shown, onEvi
   // Wide, as a form is until measured on a wide screen, it lists its notes beside it
   const asked = questionsOf(items);
   const beside = new Map(asked.map(question => [ question.path, notesBeside(question, data, shown, home) ]));
-  if (onSelect && (notesSlot !== undefined || (formWidth ?? LISTED_WIDTH) >= LISTED_WIDTH)) {
+  if (onSelect && !stacked && (notesSlot !== undefined || (formWidth ?? LISTED_WIDTH) >= LISTED_WIDTH)) {
     const listing: Listing = {
       selected, select: onSelect, draftFor,
       startDraft: question => {
@@ -554,9 +566,9 @@ export default function FormReview({ items, data, groups, myGroups, shown, onEvi
     <Box ref={form} data-form-scroller sx={{ containerType: "inline-size", position: "relative",
       [NOTES_WIDTH]: `${width}px`, height: { md: "100%" }, overflowY: { md: "auto" }, px: { md: 4 }, py: { md: 3 } }}>
       {heading}
-      {body}
+      <Stacking.Provider value={{ stacked, listed }}>{body}</Stacking.Provider>
       {/* Down the gap between the questions and their notes, where they sit side by side */}
-      {onNotesWidth && (
+      {onNotesWidth && !stacked && (
         <SplitHandle
           width={width} onWidth={onNotesWidth} container={() => form.current} min={NOTES_MIN_WIDTH}
           reserve={QUESTIONS_MIN_WIDTH} label="Resize the notes"
@@ -679,7 +691,7 @@ function FormNoteList({ entries, selected, onSelect, width, data, actions, onEvi
                   outlineColor: getSelectedOutline(theme, "draft"), outlineOffset: "-2px" })}>
                 <Box sx={{ mb: 1 }}><DraftHeading /></Box>
                 <Composer
-                  kinds={WRITTEN} initialKind="issue" about={[ question.path ]}
+                  kinds={actions.kinds ?? WRITTEN} initialKind="issue" about={[ question.path ]}
                   onCancel={onDraftDone}
                   onSave={async (kind, text, severity, topic, nature, citation) => {
                     await actions.write({ kind, text, subjects: answer ? [ answer.uuid ] : [],

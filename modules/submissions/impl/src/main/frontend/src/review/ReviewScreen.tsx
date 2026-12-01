@@ -189,7 +189,10 @@ const ALWAYS: NoteKind[] = [];
 // PRETOTYPE: what the page marks while the review is open: what the review lists, the AI's concerns, the answers the
 // protocol contradicts, and the reviewer's own issues
 const REVIEW_MARKS = new Set<NoteKind>([ "aiIssue", "contradiction", "issue" ]);
-const LETTER_MARKS = new Set<NoteKind>([ "issue" ]);
+// PRETOTYPE: beside the Letter of Review, the reviewer's issues and what can become one, with the other groups'
+// issues as context; and only issues written
+const LETTER_MARKS = new Set<NoteKind>([ "issue", "aiIssue", "contradiction", "discussion", "note", "otherIssue" ]);
+const LETTER_WRITTEN: NoteKind[] = [ "issue" ];
 // PRETOTYPE: what the notes hold, the rest: what helps read the submission and what reviewers say about it, the AI's
 // linked answers, other groups' issues, the discussion and notes to self; the reviewer's own assessment is the review's
 const NOTES_TAB = new Set<NoteKind>([ "evidence", "otherIssue", "discussion", "note" ]);
@@ -424,6 +427,11 @@ export default function ReviewScreen({ path }: { path: string }) {
   // PRETOTYPE: the Letter of Review in its own mode, as the address says: a reload comes back to it, another
   // submission does not open on it, and Back leaves it
   const [ letterMode, setLetterMode ] = useState(letterInAddress);
+  // PRETOTYPE: the submission's contents in the letter's mode, folded each time it opens, apart from the usual ones;
+  // and whether the page there shows the notes issues can be made of, or only the letter's issues
+  const [ letterRail, setLetterRail ] = useState(false);
+  // Hidden to start with, for the calmest page, under a key of its own so a choice kept from before does not carry over
+  const [ letterNotes, setLetterNotes ] = useStoredSetting("iap.review.letterNotesShown", false, isFlag);
   // Whether the step in the history that spread the review was taken on this page, rather than before a reload, so
   // that going back to it does not load the page again
   const spreadHere = useRef(false);
@@ -473,6 +481,7 @@ export default function ReviewScreen({ path }: { path: string }) {
       window.history.pushState({ [LETTER_STEP]: true }, "", address);
     }
     setReviewFull(false);
+    setLetterRail(false);
     setLetterMode(true);
   }, []);
   const closeLetter = useCallback(() => {
@@ -721,11 +730,11 @@ export default function ReviewScreen({ path }: { path: string }) {
     },
     show: id => showNote.current?.(id),
   }), [ doFetch, path, load, myGroup, consulting, sideTab, narrow, setSideTab ]);
-  // PRETOTYPE: the page beside the Letter of Review reflects it: its issues marked, nothing else, nothing new written
+  // PRETOTYPE: the page beside the Letter of Review shows what issues are made of, and only issues are written on it
   const lettering = letterMode;
-  // PRETOTYPE: an older version is only read, nothing written in it; nor is the page beside the letter
-  const pageActions = useMemo(() => viewed || lettering ? { ...actions, readOnly: true } : actions,
-    [ actions, viewed, lettering ]);
+  // PRETOTYPE: an older version is only read, nothing written in it
+  const pageActions = useMemo(() => (viewed ? { ...actions, readOnly: true }
+    : lettering ? { ...actions, kinds: LETTER_WRITTEN } : actions), [ actions, viewed, lettering ]);
   // PRETOTYPE: a form's questions with their answers in the version being read
   const answered = (items: FormItem[]): FormItem[] => seen && viewed ? withValues(items, seen) : items;
 
@@ -1115,9 +1124,10 @@ export default function ReviewScreen({ path }: { path: string }) {
     }
   }
   // PRETOTYPE: while the review is open, the page marks only what it lists, and a mark followed leads there; beside
-  // the Letter of Review, only the issues it is drawn from
+  // the Letter of Review, the reviewer's open issues and what is open that can become one, and the other groups' issues
   const reviewing = sideTab === "review" || lettering;
-  const inReview = new Set((lettering ? myIssues.filter(note => !note.done)
+  const inReview = new Set((lettering ? data.notes.filter(note => !note.done && (note.kind === "issue" ? note.mine
+    : letterNotes && LETTER_MARKS.has(note.kind)))
     : [ ...risks.flatMap(risk => [ ...risk.aiOpen, ...risk.issues, ...risk.mismatches.map(one => one.evidence) ]),
       ...unfiled ]).map(note => note.id));
   const shownData = viewData ?? data;
@@ -1375,7 +1385,8 @@ export default function ReviewScreen({ path }: { path: string }) {
                   setPaneMark(currentMark => ({ ...currentMark, id }));
                   follow(id);
                 }}
-                heading={heading} notesSlot={isActive ? notesSlot : null} formLabel={requirement.label}
+                heading={heading} notesSlot={lettering ? undefined : isActive ? notesSlot : null}
+                formLabel={requirement.label} stacked={lettering} listed={!lettering || letterNotes}
               />
             </SearchContext.Provider>
           </Box>
@@ -1397,7 +1408,8 @@ export default function ReviewScreen({ path }: { path: string }) {
               onSearch={isActive ? setDocumentFound : ignore}
               notesWidth={notesWidth} onNotesWidth={setNotesWidth} heading={heading ?? <Box />}
               onShowAnswer={openAnswer}
-              notesSlot={isActive ? notesSlot : null}
+              notesSlot={lettering ? undefined : isActive ? notesSlot : null} stacked={lettering}
+              listed={!lettering || letterNotes}
               writeSlot={bottom ? writeSlots[pane] : undefined}
               onClose={() => close(pane)}
             />
@@ -1630,7 +1642,13 @@ export default function ReviewScreen({ path }: { path: string }) {
             <ListItemButton
               ref={requirement.name === current?.name ? setReadEntry : undefined}
               selected={requirement.name === top?.name || requirement.name === bottom?.name}
-              onClick={() => go(requirement.name)}
+              // PRETOTYPE: beside the Letter of Review, the contents fold back in once a part is chosen
+              onClick={() => {
+                go(requirement.name);
+                if (inLetter) {
+                  setLetterRail(false);
+                }
+              }}
               sx={entrySx(found === 0)}
             >
               <ListItemText
@@ -1767,7 +1785,10 @@ export default function ReviewScreen({ path }: { path: string }) {
           </Alert>
         )}
         {/* PRETOTYPE: the Letter of Review's own mode, under its bar, beside the page or, on a phone, instead of it */}
-        {letterWriting && inLetter && <LetterBar letter={letterWriting} onClose={closeLetter} />}
+        {letterWriting && inLetter && (
+          <LetterBar letter={letterWriting} onClose={closeLetter} notesShown={letterNotes}
+            onNotesShown={setLetterNotes} />
+        )}
         {narrow && inLetter && <Paper sx={{ display: "flex", flexDirection: "column" }}>{letterPane}</Paper>}
         {narrow && !inLetter && sideTabs}
         {narrow && !inLetter && sideTab === "review" && (
@@ -1798,7 +1819,7 @@ export default function ReviewScreen({ path }: { path: string }) {
               </Paper>
             </Box>
           )}
-          {inLetter ? null : railOpen || narrow ? (
+          {(inLetter ? letterRail : railOpen) || narrow ? (
             <ContentsRail title="Submission contents" narrow={narrow} controls={
               <ToggleButtonGroup
                 exclusive fullWidth size="small" value={focused ? "focused" : "all"} aria-label="What to show"
@@ -1819,7 +1840,8 @@ export default function ReviewScreen({ path }: { path: string }) {
               {!narrow && pinned === "below" && pinnedEntry}
             </ContentsRail>
           ) : (
-            <FoldedContents label="Submission contents" onOpen={() => setRailOpen(true)} />
+            <FoldedContents label="Submission contents"
+              onOpen={() => (inLetter ? setLetterRail(true) : setRailOpen(true))} />
           )}
           {/* As tall as the panels, so the contents' tab always meets it; its notes go down its right edge, so it keeps no
             room there or under them. A form gets more room around its questions than a document, whose viewer brings
@@ -1828,8 +1850,8 @@ export default function ReviewScreen({ path }: { path: string }) {
             <ReviewerTopics.Provider value={topicsWritten}>
               {/* The page, with tags on its edges folding the panels beside it away, or bringing them back */}
               {/* Not where the review spread over the whole workspace is laid, which covers the contents too */}
-              <WorkspacePage narrow={narrow} joined={railOpen && !inLetter} positioned={!full}
-                onFoldContents={full || inLetter ? undefined : () => setRailOpen(false)}>
+              <WorkspacePage narrow={narrow} joined={inLetter ? letterRail : railOpen} positioned={!full}
+                onFoldContents={full ? undefined : () => (inLetter ? setLetterRail(false) : setRailOpen(false))}>
                 {narrow ? current && (
                   <>
                     {isFormRequirement(current) && (
