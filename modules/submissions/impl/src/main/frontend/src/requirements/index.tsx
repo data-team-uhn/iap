@@ -64,7 +64,7 @@ export const questionSetCandidate: RequirementComponentCandidate = requirement =
 export const documentSectionCandidate: RequirementComponentCandidate = requirement =>
   isDocumentRequirement(requirement) ? [ DocumentSection, 50 ] : null;
 
-// Above the upload, since the platform fills a generated document in and there is nothing to upload
+// Outranks the plain upload, since a generated document gets its own section to either be previewed or replaced with an upload
 export const generatedDocumentCandidate: RequirementComponentCandidate = requirement =>
   isDocumentRequirement(requirement) && requirement.generated ? [ GeneratedDocumentSection, 60 ] : null;
 
