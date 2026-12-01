@@ -89,8 +89,11 @@ public class WorkerDocumentGenerator implements DocumentGenerator
 
     static final String DEFAULT_WORKER_URL = "http://localhost:18766";
 
-    /** Above the worker's own worst case: three LibreOffice runs of 10 seconds each. */
-    static final int DEFAULT_RESPONSE_TIMEOUT = 40;
+    /**
+     * Above the worker's own worst case, which it bounds however it is run: 10 seconds to fill the template in, and
+     * three LibreOffice runs of 10 seconds each.
+     */
+    static final int DEFAULT_RESPONSE_TIMEOUT = 45;
 
     private static final Logger LOGGER = LoggerFactory.getLogger(WorkerDocumentGenerator.class);
 
@@ -140,7 +143,7 @@ public class WorkerDocumentGenerator implements DocumentGenerator
          */
         @AttributeDefinition(name = "Response timeout",
             description = "Seconds to wait for a generated document. A one-page letter takes about a second, and "
-                + "the worker gives LibreOffice at most 30.")
+                + "the worker stops itself after 40: 10 to fill the template in, and 30 for LibreOffice.")
         int responseTimeout() default DEFAULT_RESPONSE_TIMEOUT;
     }
 

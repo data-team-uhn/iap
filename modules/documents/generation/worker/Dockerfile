@@ -53,11 +53,9 @@ RUN apt-get update \
         fonts-crosextra-caladea \
     && rm -rf /var/lib/apt/lists/*
 
-# A caller waits on each request, so one soffice run gets 10s rather than the Docling image's
-# 300s. A conversion is three runs at worst (direct, then ODT and back), inside IAP's 40s timeout.
+# The worker sets its own soffice limit, 10 s rather than the Docling image's 300 s, no matter how it's run
 ENV PYTHONUNBUFFERED=1 \
-    PIP_NO_CACHE_DIR=1 \
-    IAP_LIBREOFFICE_TIMEOUT_SECONDS=10
+    PIP_NO_CACHE_DIR=1
 
 WORKDIR /app
 
