@@ -24,8 +24,8 @@ import { Box, Button, ButtonBase, Stack, Typography } from "@mui/material";
 import { getPassageCardStyle } from "@iap/documents-pdf-viewer/passageStyles";
 
 import Composer from "./Composer";
-import { noteWrites, type ReviewActions } from "./FormReview";
-import NoteCard from "./NoteCard";
+import { CutShort, noteWrites, SelectableCard, type ReviewActions } from "./FormReview";
+import NoteCard, { NoteActions, NoteSummary } from "./NoteCard";
 import { kindInfo, type NoteKind, type ReviewNote } from "./reviewData";
 
 // PRETOTYPE. What is written on the whole submission rather than on a question or passage, as the queue shows and
@@ -49,6 +49,8 @@ export default function WholeNotes({ notes, kinds, actions, opened }: {
   // Another group's issues are theirs to write
   const writable = kinds.filter(kind => kind !== "otherIssue");
   const [ writing, setWriting ] = useState(false);
+  const [ editing, setEditing ] = useState<string>();
+  const [ selected, setSelected ] = useState<string>();
   const shown = kinds.flatMap(kind => notes.filter(note => note.kind === kind));
   return (
     <Box sx={{ borderTop: 1, borderColor: "divider", flexShrink: 0, maxHeight: "50%", display: "flex",
@@ -62,12 +64,36 @@ export default function WholeNotes({ notes, kinds, actions, opened }: {
       </ButtonBase>
       {open && (
         <Stack spacing={1} sx={{ px: 1.5, pb: 1, minHeight: 0, overflowY: "auto" }}>
-          {shown.map(note => (
-            <Box key={note.id} data-note={note.id}
-              sx={theme => ({ ...getPassageCardStyle(theme, kindInfo(note.kind).mark), px: 1.25, py: 0.75 })}>
-              <NoteCard note={note} {...noteWrites(note, actions)} />
-            </Box>
-          ))}
+          {/* As the notes on the parts are listed: headed by what each is, when and by whom, cut short until chosen */}
+          <Stack component="ul" spacing={1} sx={{ listStyle: "none", m: 0, p: 0 }}>
+            {shown.map(note => (
+              <SelectableCard
+                key={note.id} note={note} mark={kindInfo(note.kind).mark} selected={selected === note.id}
+                onSelect={() => setSelected(selected === note.id ? undefined : note.id)}
+                label="Select the note on the whole submission"
+                actions={editing !== note.id && !actions.readOnly && (
+                  <NoteActions note={note} onRemove={() => actions.write({ remove: note.id })}
+                    onEdit={() => {
+                      setEditing(note.id);
+                      setSelected(note.id);
+                    }} />
+                )}
+              >
+                <Box data-note={note.id}>
+                  {selected === note.id ? (
+                    <Box sx={{ px: 1.5, py: 1 }}>
+                      <NoteCard note={note} headed {...noteWrites(note, actions)} editing={editing === note.id}
+                        onEditing={on => setEditing(on ? note.id : undefined)} />
+                    </Box>
+                  ) : (
+                    <CutShort lines={4} onOpen={() => setSelected(note.id)}>
+                      <NoteSummary note={note} headed />
+                    </CutShort>
+                  )}
+                </Box>
+              </SelectableCard>
+            ))}
+          </Stack>
           {!actions.readOnly && writable.length > 0 && (writing ? (
             <Box sx={theme => ({ ...getPassageCardStyle(theme, "draft"), px: 1.25, py: 1, outline: "2px solid",
               outlineColor: theme.palette.draft.main, outlineOffset: "-2px" })}>

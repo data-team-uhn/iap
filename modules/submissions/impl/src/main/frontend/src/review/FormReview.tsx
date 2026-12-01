@@ -25,6 +25,7 @@ import DifferenceOutlined from "@mui/icons-material/DifferenceOutlined";
 import { Box, ButtonBase, IconButton, Link, Stack, Tooltip, Typography } from "@mui/material";
 import { createPortal } from "react-dom";
 
+import type { PassageKind } from "@iap/documents-pdf-viewer/marksModel";
 import {
   getSelectedOutline,
   getPassageCardStyle,
@@ -326,6 +327,44 @@ function AnswerChange({ question, was }: { question: FormQuestion; was: string[]
   );
 }
 
+// A note in a list of notes, selected by its heading, which says what it is, when and by whom, to show it whole; the
+// tools for the reader's own at the heading's end, apart from it. What the card shows under the heading, whole or cut
+// short, is the list's to say
+export function SelectableCard({ note, mark, selected, onSelect, label, actions, headingMore, cardRef, children }: {
+  note: ReviewNote;
+  mark: PassageKind;
+  selected: boolean;
+  onSelect: () => void;
+  // What selecting it says, for those who do not see the list
+  label: string;
+  actions?: ReactNode;
+  headingMore?: ReactNode;
+  cardRef?: (element: HTMLElement | null) => void;
+  children: ReactNode;
+}) {
+  return (
+    <Box
+      component="li" ref={cardRef}
+      sx={theme => ({ ...getPassageCardStyle(theme, mark, selected ? 0.5 : 0.25), position: "relative", flexShrink: 0,
+        overflow: "hidden", outline: selected ? "2px solid" : "none",
+        outlineColor: getSelectedOutline(theme, mark), outlineOffset: "-2px" })}
+    >
+      {actions && <Box sx={{ position: "absolute", top: 4, right: 12, zIndex: 1 }}>{actions}</Box>}
+      <ButtonBase
+        onClick={onSelect} aria-current={selected ? "true" : undefined} aria-label={label}
+        sx={theme => ({ display: "block", width: "100%", px: 1.5, pr: note.mine ? 10 : 1.5, py: 1,
+          textAlign: "start", ...getPassageLayerStyle(theme, mark),
+          "@media (hover: hover)": { "&:hover": { bgcolor: getPassageHover(theme, mark) } },
+          "&.Mui-focusVisible": { bgcolor: getPassageHover(theme, mark) } })}
+      >
+        <NoteHeading note={note} />
+        {headingMore}
+      </ButtonBase>
+      {children}
+    </Box>
+  );
+}
+
 // A note beside a question, on a card like a document's notes: when it points at a passage of a document, the
 // passage heads it and leads there
 function SideCard({ note, kind, onOpen, actions, children }: {
@@ -558,7 +597,7 @@ function outOfView(element: HTMLElement): boolean {
 
 // A note not selected, cut short past some lines and faded where it is; a click anywhere on it selects it, as its
 // heading does for the keyboard
-function CutShort({ lines, onOpen, children }: { lines: number; onOpen: () => void; children: ReactNode }) {
+export function CutShort({ lines, onOpen, children }: { lines: number; onOpen: () => void; children: ReactNode }) {
   const [ box, setBox ] = useState<HTMLDivElement | null>(null);
   const edges = useScrollEdges(box);
   return (
@@ -657,41 +696,27 @@ function FormNoteList({ entries, selected, onSelect, width, data, actions, onEvi
           const extracted = extractedText(question, note);
           const byTheAi = note.kind === "evidence" || note.kind === "contradiction";
           return (
-            <Box
-              component="li" key={note.id} ref={place(note.id)}
-              sx={theme => ({ ...getPassageCardStyle(theme, mark, isSelected ? 0.5 : 0.25), position: "relative", flexShrink: 0,
-                overflow: "hidden", outline: isSelected ? "2px solid" : "none",
-                outlineColor: getSelectedOutline(theme, mark), outlineOffset: "-2px" })}
-            >
-              {editing !== note.id && !actions.readOnly && (
-                <Box sx={{ position: "absolute", top: 4, right: 12, zIndex: 1 }}>
-                  <NoteActions
-                    note={note}
-                    onEdit={() => {
-                      setEditing(note.id);
-                      onSelect(note.id);
-                    }}
-                    onRemove={() => actions.write({ remove: note.id })}
-                  />
-                </Box>
+            <SelectableCard
+              key={note.id} note={note} mark={mark} selected={isSelected} cardRef={place(note.id)}
+              onSelect={() => onSelect(note.id)} label={`Select the note about: ${question.text}`}
+              actions={editing !== note.id && !actions.readOnly && (
+                <NoteActions
+                  note={note}
+                  onEdit={() => {
+                    setEditing(note.id);
+                    onSelect(note.id);
+                  }}
+                  onRemove={() => actions.write({ remove: note.id })}
+                />
               )}
-              {/* Headed by what it is, when and by whom; an extracted answer also by the words it was read from */}
-              <ButtonBase
-                onClick={() => onSelect(note.id)} aria-current={isSelected ? "true" : undefined}
-                aria-label={`Select the note about: ${question.text}`}
-                sx={theme => ({ display: "block", width: "100%", px: 1.5, pr: note.mine ? 10 : 1.5, py: 1,
-                  textAlign: "start", ...getPassageLayerStyle(theme, mark),
-                  "@media (hover: hover)": { "&:hover": { bgcolor: getPassageHover(theme, mark) } },
-                  "&.Mui-focusVisible": { bgcolor: getPassageHover(theme, mark) } })}
-              >
-                <NoteHeading note={note} />
-                {(note.kind === "evidence" || note.kind === "contradiction") && note.passage && (
-                  <Typography variant="body2" component="span" sx={{ mt: 0.5, ...isSelected ? { display: "block" }
-                    : getCutShortStyle(2) }}>
-                    “{note.passage.quote}”
-                  </Typography>
-                )}
-              </ButtonBase>
+              // An extracted answer is also headed by the words it was read from
+              headingMore={(note.kind === "evidence" || note.kind === "contradiction") && note.passage && (
+                <Typography variant="body2" component="span" sx={{ mt: 0.5, ...isSelected ? { display: "block" }
+                  : getCutShortStyle(2) }}>
+                  “{note.passage.quote}”
+                </Typography>
+              )}
+            >
               {/* What the AI found leads to where it read it, as the passage is not on the form */}
               {(note.kind === "evidence" || note.kind === "contradiction") && note.passage && (
                 <Link component="button" variant="caption" underline="hover" onClick={() => onEvidence(note)}
@@ -739,7 +764,7 @@ function FormNoteList({ entries, selected, onSelect, width, data, actions, onEvi
                   </CutShort>
                 </Box>
               )}
-            </Box>
+            </SelectableCard>
           );
         })}
       </Box>
