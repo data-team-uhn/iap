@@ -102,7 +102,9 @@ export default function IssuesGrid({ issues, concerns = [], risks, about, onChan
   // The risks issues can be filed under, by path
   risks: { path: string; label: string }[];
   about: (note: ReviewNote) => string;
-  onChange: (issue: ReviewNote, text: string, severity: string, topic: string, nature: Nature) => Promise<void>;
+  // PRETOTYPE: with the policy it rests on, which replaces the one it had
+  onChange: (issue: ReviewNote, text: string, severity: string, topic: string, nature: Nature, citation?: string)
+  => Promise<void>;
   onShow?: (issue: ReviewNote) => void;
   onMakeIssue?: (concern: ReviewNote) => Promise<void>;
   onDismiss?: (concern: ReviewNote) => Promise<void>;
@@ -123,7 +125,7 @@ export default function IssuesGrid({ issues, concerns = [], risks, about, onChan
   defaultRisk?: string;
   // PRETOTYPE: what a new issue is unless the reviewer says otherwise, as their group usually asks
   defaultNature?: Nature;
-  onAdd?: (text: string, severity: string, topic: string, nature: Nature) => Promise<void>;
+  onAdd?: (text: string, severity: string, topic: string, nature: Nature, citation?: string) => Promise<void>;
   onAddingDone?: () => void;
 }) {
   const rows: IssueRow[] = useMemo(() => [ ...issues, ...concerns ].map(issue => ({
@@ -175,11 +177,10 @@ export default function IssuesGrid({ issues, concerns = [], risks, about, onChan
   // Where the grid is too narrow for its columns, each issue is a card, changed on the card as the new one is written
   const [ element, setElement ] = useState<HTMLDivElement | null>(null);
   const cards = useNarrowerThan(element, CARDS_BELOW);
-  const [ onCard, setOnCard ] = useState<{ id: string; draft: Draft }>();
-  const [ savingCard, setSavingCard ] = useState(false);
+  // The issue being changed on its card, by id
+  const [ onCard, setOnCard ] = useState<string>();
   const canChange = (row: IssueRow) => !row.ai && row.id !== DRAFT && !row.issue.sent;
-  const changeOnCard = (row: IssueRow) =>
-    setOnCard({ id: row.id, draft: { severity: row.severity, nature: row.nature, risk: row.risk, text: row.text } });
+  const changeOnCard = (row: IssueRow) => setOnCard(row.id);
   // The columns the reviewer chose, in this browser; the thread's toggle is never one, nor, under one risk, the risk
   const [ chosenColumns, chooseColumns ] = useColumnVisibility("review/issues");
   const forced: GridColumnVisibilityModel = { [GRID_DETAIL_PANEL_TOGGLE_FIELD]: false,
@@ -234,12 +235,21 @@ export default function IssuesGrid({ issues, concerns = [], risks, about, onChan
 
   const columns: CardColumn<IssueRow>[] = [
     {
+      // PRETOTYPE: a question, or a change the study team must make; changed in its cell as the severity is
+      field: "nature", headerName: "Type", width: 160, editable: true, type: "singleSelect",
+      valueOptions: NATURES.map(value => ({ value, label: NATURE_NAMES[value] })),
+      renderEditCell: params => <ChoiceEdit {...params} />,
+      renderCell: ({ row }) => kindShown(row) && <TagChip tags={[ row.nature ]} category="issue-kind" />,
+      // On a card, before how serious
+      cardSlot: "omit",
+    },
+    {
       field: "severity", headerName: "Severity", width: 130, editable: true, type: "singleSelect",
-      // How serious leads the card
+      // What it is and how serious lead the card, in that order, as the columns are
       cardSlot: "title", cardValue: row => (
         <Stack direction="row" sx={{ gap: 0.75, flexWrap: "wrap" }}>
-          {severityOf(row) && <TagChip tags={[ severityOf(row) ?? "" ]} category="severity" />}
           {kindShown(row) && <TagChip tags={[ row.nature ]} category="issue-kind" />}
+          {severityOf(row) && <TagChip tags={[ severityOf(row) ?? "" ]} category="severity" />}
         </Stack>
       ),
       valueOptions: SEVERITIES.map(value => ({ value, label: SEVERITY_NAMES[value] })),
@@ -251,15 +261,6 @@ export default function IssuesGrid({ issues, concerns = [], risks, about, onChan
         const severity = severityOf(row);
         return severity && <TagChip tags={[ severity ]} category="severity" />;
       },
-    },
-    {
-      // PRETOTYPE: a question, or a change the study team must make; changed in its cell as the severity is
-      field: "nature", headerName: "Type", width: 160, editable: true, type: "singleSelect",
-      valueOptions: NATURES.map(value => ({ value, label: NATURE_NAMES[value] })),
-      renderEditCell: params => <ChoiceEdit {...params} />,
-      renderCell: ({ row }) => kindShown(row) && <TagChip tags={[ row.nature ]} category="issue-kind" />,
-      // On a card, beside how serious
-      cardSlot: "omit",
     },
     {
       field: "risk", headerName: "Risk", width: 160, editable: true, type: "singleSelect",
@@ -372,31 +373,22 @@ export default function IssuesGrid({ issues, concerns = [], risks, about, onChan
     natures: NATURES.map(value => ({ value, label: NATURE_NAMES[value] })),
     risks: [ { value: "", label: "Other" }, ...risks.map(risk => ({ value: risk.path, label: risk.label })) ] };
   const draftCell = (field: string) => <DraftCell field={field} />;
-  const saveCard = async () => {
-    const row = onCard && rows.find(one => one.id === onCard.id);
-    if (!onCard || !row || !onCard.draft.text.trim()) {
-      return;
-    }
-    setSavingCard(true);
-    try {
-      const { text, severity, nature, risk } = onCard.draft;
-      if (text.trim() !== row.text || severity !== row.severity || nature !== row.nature || risk !== row.risk) {
-        await onChange(row.issue, text.trim(), severity, risk, nature);
-        changed.current = row.id;
-      }
-      setOnCard(undefined);
-    } finally {
-      setSavingCard(false);
-    }
-  };
   // A column absent from the model is shown; the model's index type hides the undefined
   const shownColumns = columns.filter(column => (visibility[column.field] as boolean | undefined) !== false);
-  const withRisk = shownColumns.some(column => column.field === "risk");
-  const card = (row: IssueRow) => (onCard?.id === row.id ? (
-    <CardEditor
-      draft={onCard.draft} onChange={draft => setOnCard({ id: row.id, draft })} onSave={saveCard}
-      onCancel={() => setOnCard(undefined)} saving={savingCard} withRisk={withRisk} label="The issue"
-    />
+  // A card being changed, or the new one, is written in the composer the notes are written in
+  const card = (row: IssueRow) => (onCard === row.id ? (
+    <Box sx={{ py: 1, width: "100%" }}>
+      <Composer
+        kinds={[ "issue" ]} initialText={row.text} initialSeverity={row.severity} initialNature={row.nature}
+        initialTopic={row.risk} initialCitation={row.issue.citation} saveLabel="Save"
+        onCancel={() => setOnCard(undefined)}
+        onSave={async (_kind, text, severity, topic, nature, citation) => {
+          await onChange(row.issue, text, severity ?? "", topic ?? "", nature ?? row.nature, citation);
+          changed.current = row.id;
+          setOnCard(undefined);
+        }}
+      />
+    </Box>
   ) : cardOf(row, shownColumns));
   // Every column draws the new issue's row with its editors, the others as they would
   const shown = columns.map(column => ({
@@ -428,10 +420,17 @@ export default function IssuesGrid({ issues, concerns = [], risks, about, onChan
         {cards && adding && (
           <Box sx={{ mb: 1, px: 1.5, border: 2, borderColor: "primary.main", borderRadius: 1,
             bgcolor: "background.paper" }}>
-            <CardEditor
-              draft={draft} onChange={setDraft} onSave={save} onCancel={stopAdding} saving={saving} withRisk={withRisk}
-              label="The new issue"
-            />
+            <Box sx={{ py: 1 }}>
+              <Composer
+                kinds={[ "issue" ]} initialNature={defaultNature} initialTopic={defaultRisk} saveLabel="Add issue"
+                onCancel={stopAdding}
+                onSave={async (_kind, text, severity, topic, nature, citation) => {
+                  known.current = new Set(rows.map(row => row.id));
+                  await onAdd?.(text, severity ?? "", topic ?? "", nature ?? defaultNature, citation);
+                  stopAdding();
+                }}
+              />
+            </Box>
           </Box>
         )}
         {!(cards && rows.length === 0) && (
@@ -695,55 +694,6 @@ function DraftCell({ field }: { field: string }) {
     default:
       return null;
   }
-}
-
-// An issue changed or written on its card, as the grid's cells and its new issue's row do: how serious, under which
-// risk where the grid shows risks, what it says, and saving it or giving up
-function CardEditor({ draft, onChange, onSave, onCancel, saving, withRisk, label }: {
-  draft: Draft;
-  onChange: (draft: Draft) => void;
-  onSave: () => Promise<void>;
-  onCancel: () => void;
-  saving: boolean;
-  withRisk: boolean;
-  label: string;
-}) {
-  const drafting = useContext(Drafting);
-  if (!drafting) {
-    return null;
-  }
-  return (
-    <Stack spacing={1} sx={{ py: 1, width: "100%" }}>
-      <Stack direction="row" sx={{ gap: 1.5 }}>
-        {draft.nature === "required-change" && (
-          <Box sx={{ flex: 1, minWidth: 0 }}>
-            <DraftSelect label="Severity" value={draft.severity} options={drafting.severities}
-              onChange={severity => onChange({ ...draft, severity })} />
-          </Box>
-        )}
-        <Box sx={{ flex: 1, minWidth: 0 }}>
-          <DraftSelect label="Type" value={draft.nature} options={drafting.natures}
-            onChange={nature => onChange({ ...draft, nature: nature as Nature })} />
-        </Box>
-        {withRisk && (
-          <Box sx={{ flex: 1, minWidth: 0 }}>
-            <DraftSelect label="Risk" value={draft.risk} options={drafting.risks}
-              onChange={risk => onChange({ ...draft, risk })} />
-          </Box>
-        )}
-      </Stack>
-      <Box sx={{ border: 1, borderColor: "divider", borderRadius: 1, px: 1, py: 0.5 }}>
-        <DraftText value={draft.text} label={label} placeholder={ISSUE_PROMPTS[draft.nature]}
-          onChange={text => onChange({ ...draft, text })} onSave={onSave} onCancel={onCancel} />
-      </Box>
-      <Stack direction="row" sx={{ gap: 1, justifyContent: "flex-end" }}>
-        <Button size="small" onClick={onCancel}>Cancel</Button>
-        <Button size="small" variant="contained" disabled={saving || !draft.text.trim()} onClick={() => void onSave()}>
-          Save
-        </Button>
-      </Stack>
-    </Stack>
-  );
 }
 
 // Raised by the AI, in its colour

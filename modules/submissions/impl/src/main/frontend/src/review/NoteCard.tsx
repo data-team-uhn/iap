@@ -140,10 +140,11 @@ function Chips({ note }: { note: ReviewNote }) {
   return (
     <Box sx={{ display: "flex", flexWrap: "wrap", columnGap: 2, rowGap: 0.5 }}>
       {group && <Field label="Raised by" chip><GroupChip label={group} mine={note.kind === "issue"} /></Field>}
+      {/* What it is, then, for a required change, how serious */}
+      {note.nature && <Field label="Type" chip><TagChip tags={[ note.nature ]} category="issue-kind" /></Field>}
       {severityShown(note) && (
         <Field label="Severity" chip><TagChip tags={[ severityShown(note) ?? "" ]} category="severity" /></Field>
       )}
-      {note.nature && <Field label="Type" chip><TagChip tags={[ note.nature ]} category="issue-kind" /></Field>}
     </Box>
   );
 }

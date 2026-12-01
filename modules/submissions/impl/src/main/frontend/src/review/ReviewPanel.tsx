@@ -1323,10 +1323,12 @@ function IssueTable({ heading, trailing, note, issues, risks, defaultRisk, compa
       about={about} onShow={onShow}
       onRemove={issue => doing.removeIssue(issue)} onReply={(issue, text) => doing.reply(issue, text)}
       onEditReply={(reply, text) => doing.editReply(reply, text)} onRemoveReply={reply => doing.removeReply(reply)}
-      onChange={(issue, text, severity, topic, nature) => doing.editIssue(issue, text, severity, topic, nature)}
+      onChange={(issue, text, severity, topic, nature, citation) =>
+        doing.editIssue(issue, text, severity, topic, nature, citation)}
       adding={adding} defaultRisk={defaultRisk} defaultNature={doing.defaultNature}
       onAddingDone={() => setAdding(false)}
-      onAdd={(text, severity, topic, nature) => doing.addIssue(topic || undefined, text, severity, nature)}
+      onAdd={(text, severity, topic, nature, citation) =>
+        doing.addIssue(topic || undefined, text, severity, nature, { citation })}
     />
   );
   return (
