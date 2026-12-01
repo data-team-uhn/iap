@@ -20,8 +20,6 @@ package io.uhndata.iap.submissions.internal.handlers;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.List;
-import java.util.Locale;
-import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 
@@ -30,9 +28,9 @@ import org.apache.sling.api.resource.Resource;
 import org.apache.sling.api.resource.ResourceResolver;
 import org.osgi.service.component.annotations.Component;
 
-import io.uhndata.iap.documents.generation.api.GeneratedDocument;
 import io.uhndata.iap.schemas.models.DocumentRequirement;
 import io.uhndata.iap.submissions.models.Submission;
+import io.uhndata.iap.utils.UploadTypes;
 import io.uhndata.iap.utils.VersioningUtils;
 import io.uhndata.iap.workflows.api.EventAttachment;
 import io.uhndata.iap.workflows.api.InvalidPayloadException;
@@ -77,17 +75,6 @@ public class AttachDocumentHandler implements ServiceTaskHandler
 
     private static final long BYTES_PER_MEGABYTE = 1024L * 1024;
 
-    private static final String GENERIC_TYPE = "application/octet-stream";
-
-    /**
-     * Types a browser may not know and send untyped, by the extension that names them. The browser checks against
-     * its own copy, {@code MIME_TYPE_BY_EXTENSION} in frontend-commons' {@code fileValidation.ts}.
-     */
-    private static final Map<String, String> TYPE_BY_EXTENSION = Map.of(
-        "pdf", GeneratedDocument.PDF_MIME_TYPE,
-        "docx", GeneratedDocument.DOCX_MIME_TYPE,
-        "doc", "application/msword");
-
     @Override
     public String getName()
     {
@@ -106,7 +93,7 @@ public class AttachDocumentHandler implements ServiceTaskHandler
             throw new InvalidPayloadException("No file was uploaded");
         }
         final DocumentRequirement requirement = requirement(submission, context);
-        final String mimeType = getMimeType(file);
+        final String mimeType = UploadTypes.of(file.getMimeType(), file.getFileName());
         checkAcceptedType(requirement, mimeType);
         checkSize(file);
 
@@ -116,7 +103,7 @@ public class AttachDocumentHandler implements ServiceTaskHandler
             Objects.requireNonNullElse(file.getFileName(), "Attachment"), resolver);
         // The type the file is served back with
         StoredDocuments.write(StoredDocuments.addVersion(document, resolver), StoredDocuments.UPLOADED_FILE_NODE,
-            openStream(file), Objects.requireNonNullElse(mimeType, GENERIC_TYPE));
+            openStream(file), Objects.requireNonNullElse(mimeType, UploadTypes.GENERIC_TYPE));
         context.recordRole(document, "attached a document to " + requirement.getLabel());
     }
 
@@ -167,31 +154,10 @@ public class AttachDocumentHandler implements ServiceTaskHandler
     }
 
     /**
-     * The upload's type, lower-case and without parameters. Where the caller sent no type or only the generic one,
-     * the file's extension decides, since browsers often do not know the Office types.
-     *
-     * @param file the uploaded file
-     * @return the media type; {@code null} when none was sent and the extension is not a known one
-     */
-    private static String getMimeType(final EventAttachment file)
-    {
-        final String declared = Objects.toString(file.getMimeType(), "").split(";", 2)[0].trim()
-            .toLowerCase(Locale.ROOT);
-        if (!declared.isEmpty() && !GENERIC_TYPE.equals(declared)) {
-            return declared;
-        }
-        final String name = Objects.requireNonNullElse(file.getFileName(), "");
-        // A name with no dot has no extension: a file called "pdf" is not a PDF
-        final int dot = name.lastIndexOf('.');
-        final String extension = dot < 0 ? "" : name.substring(dot + 1).toLowerCase(Locale.ROOT);
-        return TYPE_BY_EXTENSION.getOrDefault(extension, declared.isEmpty() ? null : declared);
-    }
-
-    /**
      * Refuses a file of a type the requirement does not accept.
      *
      * @param requirement the requirement being fulfilled
-     * @param mimeType the upload's type, as {@link #getMimeType} reads it
+     * @param mimeType the upload's type, as {@link UploadTypes} reads it
      * @throws InvalidPayloadException when the type is not among the accepted ones
      */
     private void checkAcceptedType(final DocumentRequirement requirement, final String mimeType)

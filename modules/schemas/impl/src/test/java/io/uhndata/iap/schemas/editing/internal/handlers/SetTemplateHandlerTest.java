@@ -130,6 +130,25 @@ class SetTemplateHandlerTest
     }
 
     @Test
+    void takesADocxTheBrowserOnlyKnowsAsAZip() throws WorkflowException, PersistenceException, IOException
+    {
+        final Resource letter = requirement("letter", true);
+
+        this.handler.execute(task(letter, upload("letter.docx", "application/zip", CONTENT)));
+
+        assertEquals(DOCX, mimeTypeOf("letter"));
+    }
+
+    @Test
+    void anUntypedFileNamedLikeAnExtensionIsNotThatType() throws PersistenceException
+    {
+        final Resource letter = requirement("letter", true);
+
+        assertThrows(InvalidPayloadException.class,
+            () -> this.handler.execute(task(letter, upload("docx", null, CONTENT))));
+    }
+
+    @Test
     void refusesAGeneratedRequirementATemplateThatIsNotADocx() throws PersistenceException
     {
         final Resource letter = requirement("letter", true);
