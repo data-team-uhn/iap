@@ -264,6 +264,29 @@ class SchemaVersionChecksTest
     }
 
     @Test
+    void aZipThatNamesAnEntryInAnotherEncodingIsNotADocxRatherThanABrokenCheck() throws PersistenceException,
+        IOException
+    {
+        final Resource draft = this.fixture.version(this.schema, "v1", "draft");
+        final Resource letter = this.fixture.create(draft.getPath(), "letter", "sch:DocumentRequirement",
+            Map.of("label", "Decision letter"));
+        final ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        try (ZipOutputStream latin = new ZipOutputStream(bytes, StandardCharsets.ISO_8859_1)) {
+            latin.putNextEntry(new ZipEntry("résumé.xml"));
+            latin.closeEntry();
+        }
+        template(letter, GENERIC, bytes.toByteArray());
+
+        assertEquals("\"Decision letter\" is generated, but its template is not a .docx file", problems(draft));
+    }
+
+    @Test
+    void aTemplateWithNoContentIsNotADocx()
+    {
+        assertFalse(GeneratedDocumentCheck.holdsAWordDocument(Mockito.mock(Resource.class)));
+    }
+
+    @Test
     void aTemplateThatCannotBeReadCountsAsEmptyHavingBeenRefusedAlready() throws IOException
     {
         final Resource unread = Mockito.mock(Resource.class);
