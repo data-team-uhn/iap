@@ -192,6 +192,8 @@ const NOTES_TAB = new Set<NoteKind>([ "evidence", "otherIssue", "discussion", "n
 const COUNTED_ACROSS = "Counted across all the parts listed in the contents";
 // The filters, in one row, by how often they are wanted, other groups' issues last as they start hidden; each named so it
 // stands alone, the AI's saying so in words as everything of its making must, the tooltip giving each kind's full name
+// What can be on the whole submission rather than on a part, in the order it is listed
+const WHOLE_KINDS: NoteKind[] = [ "discussion", "note", "otherIssue" ];
 const FILTERS: NoteKind[] = [ "evidence", "discussion", "note", "otherIssue" ];
 const SHORT_LABELS: Partial<Record<NoteKind, string>> = { evidence: "AI linked answers", discussion: "Discussion",
   otherIssue: "Others' issues" };
@@ -632,10 +634,13 @@ export default function ReviewScreen({ path }: { path: string }) {
         .filter(note => note.passage !== undefined || note.subjects.includes(document.uuid))
       : [];
   }, [ seen, showDone ]);
-  // The reviewers' discussion and the reviewer's notes to self on the whole submission, rather than on a question or
-  // passage, as the queue shows them; those done with only when the reviewer asks, as on the parts
-  const wholeNotes = ((viewData ?? data)?.notes ?? []).filter(note => (note.kind === "discussion"
-    || note.kind === "note") && note.subjects.length === 0 && !note.passage && (showDone || !note.done));
+  // The reviewers' discussion, the reviewer's notes to self and the other groups' issues on the whole submission,
+  // rather than on a question or passage, as the queue shows them; those done with only when the reviewer asks, as on
+  // the parts
+  const wholeNotes = ((viewData ?? data)?.notes ?? []).filter(note => WHOLE_KINDS.includes(note.kind)
+    && note.subjects.length === 0 && !note.passage && (showDone || !note.done));
+  // Bumped to unfold what is on the whole submission
+  const [ wholeOpened, setWholeOpened ] = useState(0);
   // What the filters count: the notes of the parts the contents list, each once though it is about two of them, as a
   // contradiction is about an answer and the protocol, and those on the whole submission
   const listedNotes = [ ...new Map([ ...listed.flatMap(one => notesOf(one, true)), ...wholeNotes ]
@@ -1078,7 +1083,7 @@ export default function ReviewScreen({ path }: { path: string }) {
       setRevealed({ id, at: Date.now() });
     }
   };
-  const wholeKinds = ([ "discussion", "note" ] as const).filter(kind => shown.has(kind));
+  const wholeKinds = WHOLE_KINDS.filter(kind => shown.has(kind));
   // What other reviewers raised, by group, and how much of it on what this reviewer also reviews
   const othersRaised: OthersRaised[] = [ ...Map.groupBy(data.notes.filter(note => note.kind === "otherIssue"),
     note => groupLabels.get(note.group ?? "") ?? "Another group") ].map(([ group, raised ]) => ({
@@ -1110,7 +1115,25 @@ export default function ReviewScreen({ path }: { path: string }) {
     reply: (note, said) => actions.write({ replyTo: note.id, text: said }),
     editReply: (reply, said) => actions.write({ edit: reply, text: said }),
     removeReply: reply => actions.write({ remove: reply }),
-    showOthers: () => setShown(kinds => storeKinds(new Set([ ...kinds, "otherIssue" ]))),
+    // A group's issues among the notes beside the page: the first on a passage or an answer, as a mark followed, or
+    // else those on the whole submission
+    showOthers: group => {
+      setShown(kinds => storeKinds(new Set([ ...kinds, "otherIssue" ])));
+      if (reviewFull) {
+        spreadReview(false);
+      }
+      setSideTab("notes");
+      const theirs = data.notes.filter(note => note.kind === "otherIssue"
+        && (groupLabels.get(note.group ?? "") ?? "Another group") === group);
+      const placed = theirs.find(note => note.subjects.length > 0 || note.passage);
+      if (placed) {
+        openIssue(placed);
+      } else if (theirs[0]) {
+        setWholeOpened(count => count + 1);
+        pulseWhenThere(() => document.querySelector<HTMLElement>(`[data-note="${CSS.escape(theirs[0].id)}"]`),
+          "nearest");
+      }
+    },
   };
   const waiting = myTask() !== undefined;
   // A suggestion can go with an approval; anything more serious needs changes first
@@ -1813,7 +1836,8 @@ export default function ReviewScreen({ path }: { path: string }) {
                         />
                         {resolvedLine}
                         {wholeKinds.length > 0 && (
-                          <WholeNotes notes={wholeNotes} kinds={wholeKinds} actions={pageActions} />
+                          <WholeNotes notes={wholeNotes} kinds={wholeKinds} actions={pageActions}
+                            opened={wholeOpened} />
                         )}
                       </Box>
                       {sideTab === "review" && reviewPanel}
