@@ -19,6 +19,7 @@ package io.uhndata.iap.schemas.editing.internal.checks;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -27,13 +28,17 @@ import java.util.zip.ZipInputStream;
 
 import org.apache.sling.api.resource.Resource;
 import org.osgi.service.component.annotations.Component;
+import org.osgi.service.component.annotations.Reference;
+import org.osgi.service.component.annotations.ReferenceCardinality;
+import org.osgi.service.component.annotations.ReferencePolicy;
 
+import io.uhndata.iap.documents.generation.api.DocumentGenerator;
 import io.uhndata.iap.documents.generation.api.GeneratedDocument;
 import io.uhndata.iap.workflows.spi.ValidityCheck;
 
 /**
- * Check that every generated document has a {@code .docx} template to be filled in. Without one nothing could be
- * generated.
+ * Check that every generated document has a {@code .docx} template to be filled in, no larger than the generator
+ * takes. Without one nothing could be generated.
  *
  * @version $Id$
  * @since 0.1.0
@@ -46,6 +51,25 @@ public class GeneratedDocumentCheck extends SchemaVersionCheck
     /** The part of a {@code .docx} that holds the document's body. */
     private static final String WORD_DOCUMENT_PART = "word/document.xml";
 
+    /** What fills templates in, whose size limit a generated one is held to; none, where generation is not set up. */
+    @Reference(cardinality = ReferenceCardinality.OPTIONAL, policy = ReferencePolicy.DYNAMIC)
+    private volatile DocumentGenerator generator;
+
+    /** Create the check, as the framework does. */
+    public GeneratedDocumentCheck()
+    {
+    }
+
+    /**
+     * Create the check with a generator, as a test does.
+     *
+     * @param generator what fills templates in
+     */
+    GeneratedDocumentCheck(final DocumentGenerator generator)
+    {
+        this.generator = generator;
+    }
+
     @Override
     public List<String> check(final Resource version)
     {
@@ -56,7 +80,7 @@ public class GeneratedDocumentCheck extends SchemaVersionCheck
             .toList();
     }
 
-    private static Optional<String> problem(final Resource part, final Resource version)
+    private Optional<String> problem(final Resource part, final Resource version)
     {
         final Resource template = part.getChild("template");
         if (template == null) {
@@ -66,7 +90,28 @@ public class GeneratedDocumentCheck extends SchemaVersionCheck
             return Optional.of(DraftParts.describe(part, version)
                 + " is generated, but its template is not a .docx file");
         }
+        // Checked here too: a requirement can be made generated after a larger blank was uploaded for it
+        final DocumentGenerator current = this.generator;
+        if (current != null && sizeOf(template) > current.getMaxTemplateBytes()) {
+            return Optional.of(DraftParts.describe(part, version) + " is generated, but its template is over the "
+                + current.getMaxTemplateBytes() + "-byte limit of what can be filled in");
+        }
         return Optional.empty();
+    }
+
+    /**
+     * How large a template is, read through.
+     *
+     * @param template the template file
+     * @return its size in bytes; 0 when it cannot be read, which the .docx check has already refused
+     */
+    static long sizeOf(final Resource template)
+    {
+        try (InputStream content = template.adaptTo(InputStream.class)) {
+            return content == null ? 0 : content.transferTo(OutputStream.nullOutputStream());
+        } catch (final IOException e) {
+            return 0;
+        }
     }
 
     private static boolean isDocx(final Resource template)

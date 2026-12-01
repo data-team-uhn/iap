@@ -31,6 +31,8 @@ import org.apache.sling.api.resource.Resource;
 import org.osgi.service.component.annotations.Activate;
 import org.osgi.service.component.annotations.Component;
 import org.osgi.service.component.annotations.Reference;
+import org.osgi.service.component.annotations.ReferenceCardinality;
+import org.osgi.service.component.annotations.ReferencePolicyOption;
 
 import io.uhndata.iap.documents.generation.api.DocumentGenerator;
 import io.uhndata.iap.documents.generation.api.GeneratedDocument;
@@ -69,16 +71,24 @@ public class SetTemplateHandler implements ServiceTaskHandler
 
     private static final long BYTES_PER_MEGABYTE = 1024L * 1024;
 
-    /** Whose limit a template is held to, so that one taken here can always be filled in. */
+    /**
+     * The largest blank, for a requirement the submitter answers: what a submitter may upload, since a blank is
+     * filled in and sent back. A generated requirement's template is held to the generator's own limit instead.
+     */
+    static final long MAX_BLANK_BYTES = 50L * BYTES_PER_MEGABYTE;
+
+    /** Whose limit a generated requirement's template is held to; none where generation is not set up. */
     private final DocumentGenerator generator;
 
     /**
      * Create the handler.
      *
-     * @param generator what fills the templates in
+     * @param generator what fills the templates in, if anything does
      */
     @Activate
-    public SetTemplateHandler(@Reference final DocumentGenerator generator)
+    public SetTemplateHandler(
+        @Reference(cardinality = ReferenceCardinality.OPTIONAL, policyOption = ReferencePolicyOption.GREEDY)
+        final DocumentGenerator generator)
     {
         this.generator = generator;
     }
@@ -103,7 +113,8 @@ public class SetTemplateHandler implements ServiceTaskHandler
         if (file == null) {
             throw new InvalidPayloadException("No file was uploaded");
         }
-        final long limit = this.generator.getMaxTemplateBytes();
+        final long limit = requirement.isGenerated() && this.generator != null ? this.generator.getMaxTemplateBytes()
+            : MAX_BLANK_BYTES;
         if (file.getSize() > limit) {
             // The file rounded up and the limit down, so a file just over the limit does not read as being at it
             throw new InvalidPayloadException("That file is " + megabytes(file.getSize(), RoundingMode.CEILING)
@@ -142,7 +153,8 @@ public class SetTemplateHandler implements ServiceTaskHandler
             final Node template = requirement.addNode(TEMPLATE_NODE, "nt:file");
             final Node content = template.addNode("jcr:content", "nt:resource");
             content.setProperty("jcr:data", requirement.getSession().getValueFactory().createBinary(bytes));
-            // What the generator checks, and what names the blank a submitter downloads
+            // jcr:mimeType controls the publish check, and is also used to add an extension to the
+            // template file (which does not normally have an extension on it)
             content.setProperty("jcr:mimeType", mimeType);
         } catch (final RepositoryException | IOException e) {
             throw new PersistenceException("Could not store the template", e);
