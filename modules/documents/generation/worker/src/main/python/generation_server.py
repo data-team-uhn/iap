@@ -60,6 +60,7 @@ from daemon_utils import (
     RequestBodyRefused,
     drain_request_body,
     get_daemon_token,
+    is_switched_on,
     is_token_ascii,
     read_request_body,
     refuse_unauthorized,
@@ -417,7 +418,7 @@ def _warn_if_exposed(host: str) -> None:
         return
     if get_daemon_token(TOKEN_ENVIRONMENT_VARIABLE) is not None:
         return
-    if (os.environ.get(TRUSTED_NETWORK_VARIABLE) or "").strip():
+    if is_switched_on(TRUSTED_NETWORK_VARIABLE):
         return
     _log_stderr(
         f"WARNING: binding {host}, not loopback, with no {TOKEN_ENVIRONMENT_VARIABLE} set. "

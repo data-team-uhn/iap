@@ -268,6 +268,26 @@ class TestConversionLimit:
         assert libreoffice_convert.get_conversion_timeout_seconds() == 25
 
 
+class TestExposureWarning:
+    @pytest.fixture(autouse=True)
+    def no_token(self, monkeypatch):
+        monkeypatch.delenv(generation_server.TOKEN_ENVIRONMENT_VARIABLE, raising=False)
+
+    def test_the_compose_default_of_0_still_warns(self, monkeypatch, capsys):
+        monkeypatch.setenv(generation_server.TRUSTED_NETWORK_VARIABLE, "0")
+
+        generation_server._warn_if_exposed("0.0.0.0")
+
+        assert "WARNING" in capsys.readouterr().err
+
+    def test_saying_the_network_is_trusted_silences_it(self, monkeypatch, capsys):
+        monkeypatch.setenv(generation_server.TRUSTED_NETWORK_VARIABLE, "1")
+
+        generation_server._warn_if_exposed("0.0.0.0")
+
+        assert capsys.readouterr().err == ""
+
+
 class TestRequestLimit:
     @pytest.fixture(autouse=True)
     def unset(self, monkeypatch):
