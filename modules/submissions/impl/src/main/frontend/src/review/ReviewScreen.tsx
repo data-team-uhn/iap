@@ -184,6 +184,7 @@ const ALWAYS: NoteKind[] = [];
 // PRETOTYPE: what the page marks while the review is open: what the review lists, the AI's concerns, the answers the
 // protocol contradicts, and the reviewer's own issues
 const REVIEW_MARKS = new Set<NoteKind>([ "aiIssue", "contradiction", "issue" ]);
+const LETTER_MARKS = new Set<NoteKind>([ "issue" ]);
 // PRETOTYPE: what the notes hold, the rest: what helps read the submission and what reviewers say about it, the AI's
 // linked answers, other groups' issues, the discussion and notes to self; the reviewer's own assessment is the review's
 const NOTES_TAB = new Set<NoteKind>([ "evidence", "otherIssue", "discussion", "note" ]);
@@ -350,6 +351,9 @@ export default function ReviewScreen({ path }: { path: string }) {
   // saying where it is
   const [ listFolded, setListFolded ] = useStoredSetting("iap.review.listFolded", false, isFlag);
   const [ focusing, setFocusing ] = useState(false);
+  // PRETOTYPE: whether the review shows its Letter of Review, which the page then reflects: its issues marked, nothing
+  // else, and nothing new written on it
+  const [ letterShown, setLetterShown ] = useState(false);
   const [ shown, setShown ] = useState(storedKinds);
   // Whether notes dismissed, resolved or addressed by an issue are shown, faded, rather than left out
   const [ showDone, setShowDone ] = useStoredSetting("iap.review.showDone", false, isFlag);
@@ -676,8 +680,10 @@ export default function ReviewScreen({ path }: { path: string }) {
     },
     show: id => showNote.current?.(id),
   }), [ doFetch, path, load, myGroup, consulting, sideTab, narrow, setSideTab ]);
-  // PRETOTYPE: an older version is only read, nothing written in it
-  const pageActions = useMemo(() => viewed ? { ...actions, readOnly: true } : actions, [ actions, viewed ]);
+  const lettering = sideTab === "review" && letterShown;
+  // PRETOTYPE: an older version is only read, nothing written in it; nor is the page beside the letter
+  const pageActions = useMemo(() => viewed || lettering ? { ...actions, readOnly: true } : actions,
+    [ actions, viewed, lettering ]);
   // PRETOTYPE: a form's questions with their answers in the version being read
   const answered = (items: FormItem[]): FormItem[] => seen && viewed ? withValues(items, seen) : items;
 
@@ -1066,14 +1072,16 @@ export default function ReviewScreen({ path }: { path: string }) {
       setRevealed({ id: made.id, at: pendingIssue.at });
     }
   }
-  // PRETOTYPE: while the review is open, the page marks only what it lists, and a mark followed leads there
+  // PRETOTYPE: while the review is open, the page marks only what it lists, and a mark followed leads there; beside
+  // the Letter of Review, only the issues it is drawn from
   const reviewing = sideTab === "review";
-  const inReview = new Set([ ...risks.flatMap(risk => [ ...risk.aiOpen, ...risk.issues,
-    ...risk.mismatches.map(one => one.evidence) ]), ...unfiled ].map(note => note.id));
+  const inReview = new Set((lettering ? myIssues.filter(note => !note.done)
+    : [ ...risks.flatMap(risk => [ ...risk.aiOpen, ...risk.issues, ...risk.mismatches.map(one => one.evidence) ]),
+      ...unfiled ]).map(note => note.id));
   const shownData = viewData ?? data;
   const pageData = reviewing ? { ...shownData, notes: shownData.notes.filter(note => inReview.has(note.id)) }
     : shownData;
-  const pageShown = reviewing ? REVIEW_MARKS : showing;
+  const pageShown = lettering ? LETTER_MARKS : reviewing ? REVIEW_MARKS : showing;
   // On a phone, where the review is not beside the page, the page has it all
   const phoneShown = new Set([ ...showing, ...REVIEW_MARKS ]);
   // The contents count what the page marks
@@ -1461,7 +1469,7 @@ export default function ReviewScreen({ path }: { path: string }) {
         <ReviewPanel
           risks={risks} unfiled={unfiled} issueCount={myIssues.length} group={myGroupName}
           others={othersRaised} about={about} reveal={revealed} storedAs={`iap.review.entry.${path}`}
-          listFolded={listFolded} onListFolded={setListFolded} onFocusing={setFocusing}
+          listFolded={listFolded} onListFolded={setListFolded} onFocusing={setFocusing} onLetterShown={setLetterShown}
           onCheckLetter={narrow ? undefined : checkLetter}
           doing={{ ...doing, decision: reviewActions }}
           full={reviewFull} onFull={spreadReview} headed={reviewFull || narrow}

@@ -206,6 +206,8 @@ export default function ReviewPanel(props: ReviewProps & {
   listFolded: boolean;
   onListFolded: (folded: boolean) => void;
   onFocusing?: (focusing: boolean) => void;
+  // PRETOTYPE: whether the Letter of Review is shown, laid out to read, as the page then marks only its issues
+  onLetterShown?: (shown: boolean) => void;
   // PRETOTYPE: lays the Letter of Review out beside the page, to check it against the submission
   onCheckLetter?: () => void;
 }) {
@@ -269,6 +271,9 @@ export default function ReviewPanel(props: ReviewProps & {
   const wide = full || !compact;
   const focusing = !full && !compact && props.listFolded;
   useEffect(() => onFocusing?.(focusing), [ focusing, onFocusing ]);
+  const letterShown = wide && chosen === LETTER;
+  const { onLetterShown } = props;
+  useEffect(() => onLetterShown?.(letterShown), [ letterShown, onLetterShown ]);
   // Showing where something was raised brings the page back beside the review
   const show = (note: ReviewNote) => {
     onFull(false);
