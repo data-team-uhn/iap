@@ -94,10 +94,13 @@ RENDER_CONTEXT = "context.json"
 RENDERED_DOCX = "rendered.docx"
 RENDERER = Path(render_template.__file__).resolve()
 
-# With the conversion's own limit (IAP_LIBREOFFICE_TIMEOUT_SECONDS, tried twice), within the 40 s
-# IAP waits for an answer
+# A caller waits on each request, so the worst case, one render and three soffice runs (direct,
+# then through ODT), stays within the 45 s IAP waits for an answer. The soffice limit is the
+# one the Docling daemon reads too, with its own 300 s default, so this worker sets its own
+# unless the operator did.
 RENDER_TIMEOUT_VARIABLE = "IAP_GENERATION_RENDER_TIMEOUT_SECONDS"
 DEFAULT_RENDER_TIMEOUT_SECONDS = 10
+DEFAULT_CONVERSION_TIMEOUT_SECONDS = 10
 
 # The renderer's address space. The demo's letter peaks at about 36 MB, and renders under 96 MB;
 # the rest of the container's memory stays for the other slots and their conversions
@@ -424,10 +427,18 @@ def _warn_if_exposed(host: str) -> None:
     )
 
 
+def _bound_conversions() -> None:
+    """Give each soffice run this worker's limit, unless the operator set one."""
+    os.environ.setdefault(
+        libreoffice_convert.TIMEOUT_VARIABLE, str(DEFAULT_CONVERSION_TIMEOUT_SECONDS)
+    )
+
+
 def main() -> None:
     global _STATE
 
     args = parse_args()
+    _bound_conversions()
     _warn_if_exposed(args.host)
     if not is_token_ascii(TOKEN_ENVIRONMENT_VARIABLE):
         _log_stderr(

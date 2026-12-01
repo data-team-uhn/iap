@@ -252,6 +252,22 @@ class TestBadRequests:
         assert status == HTTPStatus.NOT_FOUND
 
 
+class TestConversionLimit:
+    def test_a_worker_run_without_docker_still_keeps_each_soffice_run_short(self, monkeypatch):
+        monkeypatch.delenv(libreoffice_convert.TIMEOUT_VARIABLE, raising=False)
+
+        generation_server._bound_conversions()
+
+        assert libreoffice_convert.get_conversion_timeout_seconds() == 10
+
+    def test_the_operators_own_limit_wins(self, monkeypatch):
+        monkeypatch.setenv(libreoffice_convert.TIMEOUT_VARIABLE, "25")
+
+        generation_server._bound_conversions()
+
+        assert libreoffice_convert.get_conversion_timeout_seconds() == 25
+
+
 class TestRequestLimit:
     @pytest.fixture(autouse=True)
     def unset(self, monkeypatch):
