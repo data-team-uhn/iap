@@ -669,6 +669,21 @@ class TestSiblingPdfFallsBackThroughOdt:
         assert (tmp_path / "report.pdf").is_file(), "the fallback did not produce the PDF"
         assert any("retrying through ODT" in line for line in logged)
 
+    def test_a_direct_export_that_times_out_is_not_tried_again(self, tmp_path, monkeypatch):
+        source, attempts = self._soffice(tmp_path, monkeypatch, fails=())
+
+        def slow(command, timeout):
+            import subprocess
+
+            attempts.append(command[command.index("--convert-to") + 1])
+            raise subprocess.TimeoutExpired(command, timeout)
+
+        monkeypatch.setattr(lo, "_run_soffice", slow)
+        with pytest.raises(lo.ConversionTimedOut, match="timed out"):
+            lo.docx_to_pdf(source, tmp_path)
+
+        assert attempts == [lo._PDF_CONVERT_TO]
+
     def test_the_intermediate_odt_is_not_left_beside_the_document(self, tmp_path, monkeypatch):
         source, attempts = self._soffice(tmp_path, monkeypatch, fails=())
 

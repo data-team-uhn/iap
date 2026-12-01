@@ -52,6 +52,10 @@ TIMEOUT_VARIABLE = "IAP_LIBREOFFICE_TIMEOUT_SECONDS"
 DEFAULT_CONVERSION_TIMEOUT_SECONDS = 300
 
 
+class ConversionTimedOut(RuntimeError):
+    """A soffice run that was killed for taking too long, which another route would not fix."""
+
+
 def get_conversion_timeout_seconds() -> float:
     """Seconds to allow one soffice run, from the environment or the default.
 
@@ -251,7 +255,7 @@ def convert(input_path: Path, target_format: str, output_dir: Path | None = None
                 f"LibreOffice executable not found ({resolve_soffice_path()!r})"
             ) from exc
         except subprocess.TimeoutExpired as exc:
-            raise RuntimeError(
+            raise ConversionTimedOut(
                 f"LibreOffice conversion timed out for '{source.name}'"
             ) from exc
 
@@ -298,10 +302,14 @@ def docx_to_pdf(source: Path, output_dir: Path, log: LogFn | None = None) -> Pat
     @param output_dir: where the PDF goes, named after ``source``
     @param log: optional line logger for a failed direct attempt
     @return: the PDF's path
+    @raise ConversionTimedOut: when the direct attempt runs out of time, which is not retried:
+        the same document would take two more runs to time out again
     @raise RuntimeError: when both attempts fail, naming both reasons
     """
     try:
         return convert(source, _PDF_CONVERT_TO, output_dir)
+    except ConversionTimedOut:
+        raise
     except (RuntimeError, FileNotFoundError, OSError) as direct_failure:
         if log is not None:
             log(
