@@ -95,8 +95,8 @@ const SEVERITY_NAMES: Record<string, string> = {
 // concerns can be listed among them, greyed, to triage everything in one list: made issues of as they are, or
 // dismissed.
 export default function IssuesGrid({ issues, concerns = [], risks, about, onChange, onShow, onMakeIssue, onDismiss,
-  onRemove, onReply, onEditReply, onRemoveReply, compact = false, keepRisk = false, fitRows = compact, sayEmpty = true,
-  adding = false, defaultRisk = "", defaultNature = "required-change", onAdd, onAddingDone }: {
+  onRemove, onReply, onEditReply, onRemoveReply, compact = false, keepRisk = false, fitRows = compact,
+  sayEmpty = true, adding = false, defaultRisk = "", defaultNature = "required-change", onAdd, onAddingDone }: {
   issues: ReviewNote[];
   concerns?: ReviewNote[];
   // The risks issues can be filed under, by path

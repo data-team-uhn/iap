@@ -35,6 +35,8 @@ export const STAGE_NAMES: Record<Stage, string> = {
 };
 
 const FINAL: Stage[] = [ "approved", "reviewed", "rejected" ];
+// The stages a group is done in
+export const FINAL_STAGES: readonly Stage[] = FINAL;
 
 // An approval the study needs, and how its group works: consulting groups review rather than approve, and some
 // groups write a letter rather than a message
@@ -73,6 +75,8 @@ export interface ProgressIssue {
   subjects: string[];
   answer?: string;
   status?: TeamStatus;
+  // PRETOTYPE: asked of the team while the study stays in review, when; answered there, never in a round
+  asked?: string;
 }
 
 // One reviewer's review of an approval
@@ -104,6 +108,8 @@ export interface ProgressRow {
   letter?: { action: string; text: string };
   // The points of the round the group sent the study back with, while they wait on the team or its answers
   issues?: ProgressIssue[];
+  // PRETOTYPE: the questions the group asked while the study stays in review, oldest first
+  asked?: ProgressIssue[];
   // The group's review clock, while it runs, until the group is done
   clock?: { due: string; pausedAt?: string };
 }
@@ -175,7 +181,7 @@ function rowOf(approval: ProgressApproval, reviews: ProgressReview[], study: Pro
   if (lastSent) {
     const since = time(sentBack.at(-2)?.at);
     const round = reviews.flatMap(review => review.issues)
-      .filter(issue => time(issue.at) <= time(lastSent.at) && !(time(issue.at) <= since))
+      .filter(issue => !issue.asked && time(issue.at) <= time(lastSent.at) && !(time(issue.at) <= since))
       .map(issue => ({ ...issue, nature: issue.nature ?? (approval.consulting ? "question" : "required-change") }))
       .sort(byLetterOrder);
     if (time(study.answeredAt?.[name] ?? study.resubmittedAt) > time(lastSent.at)) {
@@ -197,15 +203,24 @@ function rowOf(approval: ProgressApproval, reviews: ProgressReview[], study: Pro
 export function progressOf(approvals: ProgressApproval[], reviews: ProgressReview[], study: ProgressStudy,
   { day = shortDay, long = longDay }: { day?: Day; long?: Day } = {}): Progress {
   const rows = approvals.map(approval => {
-    const row = rowOf(approval, reviews.filter(review => review.requirement === approval.path), study, day, long);
+    const theirs = reviews.filter(review => review.requirement === approval.path);
+    const decided = rowOf(approval, theirs, study, day, long);
+    // The questions the group asked while it reviews, to answer until it is done, said along its line meanwhile
+    const asked = theirs.flatMap(review => review.issues).filter(issue => issue.asked)
+      .sort((a, b) => time(a.asked) - time(b.asked));
+    const toAnswer = FINAL.includes(decided.stage) ? 0 : asked.filter(issue => !isAnswered(issue)).length;
+    const row = asked.length === 0 ? decided : { ...decided, asked,
+      detail: [ decided.detail, toAnswer ? `${toAnswer} ${toAnswer === 1 ? "question" : "questions"} for you` : "" ]
+        .filter(Boolean).join(" · ") };
     const clock = study.clocks[approval.name];
     // A group's clock counts down while it reviews; paused while the study is with the team, which it does not need
     // telling, and done with once the group decided
     return clock?.due && !clock.pausedAt && !FINAL.includes(row.stage) ? { ...row, clock: { due: clock.due } } : row;
   });
   const done = rows.filter(row => FINAL.includes(row.stage)).length;
-  const unanswered = rows.filter(row => row.stage === "back")
-    .flatMap(row => row.issues ?? []).filter(issue => !isAnswered(issue)).length;
+  const unanswered = [ ...rows.filter(row => row.stage === "back").flatMap(row => row.issues ?? []),
+    ...rows.filter(row => !FINAL.includes(row.stage)).flatMap(row => row.asked ?? []) ]
+    .filter(issue => !isAnswered(issue)).length;
   return { rows, done, unanswered };
 }
 
@@ -232,7 +247,8 @@ export function reviewsOf(submission: SerializedNode): ProgressReview[] {
           severity: SEVERITIES.find(severity => tagsOf(one).includes(severity)),
           subjects: (Array.isArray(one.subjects) ? one.subjects : []).map(subject => text(isNode(subject)
             ? subject["jcr:uuid"] : subject)).filter(Boolean),
-          ...answer ? { answer: text(answer.text) } : {}, ...status ? { status } : {} };
+          ...answer ? { answer: text(answer.text) } : {}, ...status ? { status } : {},
+          ...text(one.askedAt) ? { asked: text(one.askedAt) } : {} };
       }),
     };
   });

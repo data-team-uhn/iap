@@ -72,6 +72,27 @@ export function issuesEmail({ review, identifier, title, pi, issues, about }: Is
   };
 }
 
+// PRETOTYPE: the questions a reviewer asks the study team while the study stays in review, each to be answered where
+// the submission is reviewed; nothing is sent back, and the review carries on
+export function askEmail({ review, identifier, title, pi, issues, about }: IssuesEmailInput): IssuesEmail {
+  const what = issues.length === 1 ? "a question" : `${issues.length} questions`;
+  // Named as a review, as "Research ethics" is the REB's group and "Digital review" another's
+  const named = /review$/i.test(review) ? review : `${review} review`;
+  return {
+    from: "Research review notifications",
+    to: `${pi} and the study team`,
+    subject: `${named}: ${what} on ${identifier}`,
+    opening: `The ${named} of “${title}” (${identifier}) has ${what} for you. Please answer `
+      + `${issues.length === 1 ? "it" : "each one"} where your submission is reviewed. The review carries on `
+      + "meanwhile, and there is nothing to send back.",
+    sections: [ { heading: issues.length === 1 ? "Question" : "Questions", points: issues.map((issue, index) => {
+      const where = about(issue);
+      return `${index + 1}. ${where ? `${where}: ` : ""}${issue.text}`;
+    }) } ],
+    closing: `Sent on behalf of the ${named}.`,
+  };
+}
+
 // The email as text, as it is sent and kept with the decision
 export function emailText(email: IssuesEmail): string {
   return [

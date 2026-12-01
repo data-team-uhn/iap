@@ -20,7 +20,6 @@ import { useEffect, useState, type ReactNode } from "react";
 
 import AddOutlined from "@mui/icons-material/AddOutlined";
 import ArrowDownwardOutlined from "@mui/icons-material/ArrowDownwardOutlined";
-import ArrowForwardOutlined from "@mui/icons-material/ArrowForwardOutlined";
 import ArrowUpwardOutlined from "@mui/icons-material/ArrowUpwardOutlined";
 import AutoAwesomeOutlined from "@mui/icons-material/AutoAwesomeOutlined";
 import CheckOutlined from "@mui/icons-material/CheckOutlined";
@@ -35,10 +34,11 @@ import LibraryBooksOutlined from "@mui/icons-material/LibraryBooksOutlined";
 import MenuBookOutlined from "@mui/icons-material/MenuBookOutlined";
 import OpenInFullOutlined from "@mui/icons-material/OpenInFullOutlined";
 import RateReviewOutlined from "@mui/icons-material/RateReviewOutlined";
+import SendOutlined from "@mui/icons-material/SendOutlined";
 import TaskAltOutlined from "@mui/icons-material/TaskAltOutlined";
 import {
   Box, Button, ButtonBase, Checkbox, FormControlLabel, IconButton, LinearProgress, Link, Stack,
-  Switch, ToggleButton, ToggleButtonGroup, Tooltip, Typography, type Theme,
+  Switch, ToggleButton, ToggleButtonGroup, Tooltip, Typography,
 } from "@mui/material";
 
 import { getCutShortStyle } from "@iap/frontend-commons/cutShortStyle";
@@ -122,8 +122,16 @@ export interface DecisionActions {
   decided?: string;
   outcome?: string;
   readLetter?: () => void;
-  send: () => void;
-  approve: () => void;
+  // PRETOTYPE: none for the REB coordinator, whose letter goes from its own mode
+  send?: () => void;
+  // PRETOTYPE: none for the Chair, who decides in the letter's own mode
+  approve?: () => void;
+  // PRETOTYPE: asking the study team questions while the study stays in review, and why nothing can be asked now
+  ask?: () => void;
+  askBlocked?: string;
+  // PRETOTYPE: the REB's Letter of Review, opened in its own mode: drafted while it can be sent, or else opened to read,
+  // saying how many issues it makes
+  letter?: { label: string; issues: number; onOpen: () => void };
   approveBlocked?: string;
   // PRETOTYPE: what asking the study team is called, a request for changes or a message, and deciding, approving or,
   // for a group consulting for the approving ones, finishing its review
@@ -184,10 +192,9 @@ export default function ReviewPanel(props: ReviewProps & {
   onFull: (full: boolean) => void;
   // Whether it heads itself with the way to show it over the whole workspace or back, rather than its tab doing so
   headed?: boolean;
-  // PRETOTYPE: the REB's Letter of Review, drawn from the reviewer's issues, opened in its own mode from under the
-  // review's list; none for the groups that send their issues without one
+  // PRETOTYPE: the REB's Letter of Review, drawn from the reviewer's issues, opened in its own mode from the decision
+  // bar; none for the groups that send their issues without one
   letter?: LetterWriting;
-  onOpenLetter?: () => void;
   // PRETOTYPE: what a mark on the page led to, by note path, to open where the review lists it and point it out
   reveal?: { id: string; at: number };
   // Where the entry opened is kept in the browser, for the review to open on it again, such as one per submission
@@ -347,33 +354,9 @@ export default function ReviewPanel(props: ReviewProps & {
             </>}
             <Others others={props.others} doing={doing} />
           </PanelBody>
-          {letter && props.onOpenLetter && <LetterLink letter={letter} onOpen={props.onOpenLetter} />}
         </>}
       <Decision decision={doing.decision} wide={wide} />
     </Box>
-  );
-}
-
-// The Letter of Review under the review's list, what the review comes to, kept in sight whichever way the list is
-// listed and however far it scrolls: its name and how many points it makes, leading to it in its own mode
-function LetterLink({ letter, onOpen, roomy = false }: { letter: LetterWriting; onOpen: () => void; roomy?: boolean }) {
-  const points = letter.draft.sections.flatMap(section => section.points).length;
-  return (
-    <ButtonBase onClick={onOpen}
-      sx={theme => ({ display: "flex", justifyContent: "flex-start", alignItems: "center", gap: 0.75, width: "100%",
-        textAlign: "start", flexShrink: 0, zIndex: 1, px: roomy ? 2 : 1.5, py: 1, bgcolor: "background.paper",
-        ...pinnedLetterSx(theme), "&:hover": { bgcolor: "action.hover" } })}>
-      <ForwardToInboxOutlined sx={{ fontSize: "1rem", color: "primary.main" }} />
-      <Box sx={{ flex: 1, minWidth: 0 }}>
-        <Typography variant="body2" sx={{ color: "primary.main", fontWeight: "fontWeightMedium" }}>
-          Letter of Review
-        </Typography>
-        <Typography variant="caption" sx={{ display: "block", color: "text.secondary" }}>
-          {points === 1 ? "1 point" : `${points} points`}
-        </Typography>
-      </Box>
-      <ArrowForwardOutlined fontSize="small" sx={{ color: "primary.main" }} />
-    </ButtonBase>
   );
 }
 
@@ -388,7 +371,6 @@ function WideReview(props: ReviewProps & {
   roomy: boolean;
   onShow: (note: ReviewNote) => void;
   letter?: LetterWriting;
-  onOpenLetter?: () => void;
   listFolded: boolean;
   onListFolded: (folded: boolean) => void;
   onFull: (full: boolean) => void;
@@ -550,7 +532,6 @@ function WideReview(props: ReviewProps & {
             <Others others={props.others} doing={doing} />
           </Box>
           {pinned === "below" && pinnedEntry}
-          {letter && props.onOpenLetter && <LetterLink letter={letter} onOpen={props.onOpenLetter} roomy />}
         </Stack>
       )}
       <Box sx={{ flex: 1, minWidth: 0, overflowY: "auto", px: { xs: 2, md: 3 }, py: 2.5, containerType: "inline-size",
@@ -609,10 +590,6 @@ const isEntry = (value: unknown): value is string | null => typeof value === "st
 const ALL_ISSUES = "all";
 const AI_TAB = "ai";
 const LIBRARY = "library";
-
-// The letter kept under the list, apart from it as what the list scrolls under
-const pinnedLetterSx = (theme: Theme) => ({ borderTop: 1, borderColor: "divider",
-  boxShadow: `0 -4px 10px -2px ${theme.alpha(theme.palette.text.primary, 0.24)}` });
 
 // PRETOTYPE: what the review lists its entries by: who raised what, the AI, the issue library and the reviewer, or the
 // risks, each with what each of them raised under it
@@ -1351,6 +1328,13 @@ function Decided({ decision, wide }: { decision: DecisionActions; wide: boolean 
           <Link component="button" variant="caption" onClick={decision.readLetter}>Read your letter</Link>
         </>
       )}
+      {/* PRETOTYPE: a letter waiting on the Chair is read in its own mode */}
+      {!decision.readLetter && decision.letter && (
+        <>
+          {" "}
+          <Link component="button" variant="caption" onClick={decision.letter.onOpen}>Open the letter</Link>
+        </>
+      )}
     </Typography>
   );
 }
@@ -1384,22 +1368,45 @@ function Decision({ decision, wide = false }: {
       sx={{ p: 1.5, borderTop: 1, borderColor: "divider", alignItems: wide ? { sm: "center" } : undefined }}>
       {decision.decided ? <Decided decision={decision} wide={wide} /> : wide && <Box sx={{ flex: 1 }} />}
       {wide && board}
-      <Tooltip disableInteractive title={decision.blocked ?? decision.sendBlocked ?? ""}>
-        <span>
+      {decision.ask && (
+        <Tooltip disableInteractive title={decision.blocked ?? decision.askBlocked ?? ""}>
+          <span>
+            <Button variant="outlined" size="small" fullWidth={!wide} startIcon={<SendOutlined />}
+              disabled={Boolean(decision.blocked ?? decision.askBlocked)} onClick={decision.ask}>
+              Ask the study team
+            </Button>
+          </span>
+        </Tooltip>
+      )}
+      {decision.letter && (
+        <Tooltip disableInteractive title={decision.letter.issues === 0 ? "No issues yet"
+          : decision.letter.issues === 1 ? "1 issue" : `${decision.letter.issues} issues`}>
           <Button variant="outlined" size="small" fullWidth={!wide} startIcon={<ForwardToInboxOutlined />}
-            disabled={Boolean(decision.blocked ?? decision.sendBlocked)} onClick={decision.send}>
-            {decision.sendLabel}
+            onClick={decision.letter.onOpen}>
+            {decision.letter.label}
           </Button>
-        </span>
-      </Tooltip>
-      <Tooltip disableInteractive title={decision.blocked ?? decision.approveBlocked ?? ""}>
-        <span>
-          <Button variant="contained" size="small" fullWidth={!wide} startIcon={<TaskAltOutlined />}
-            disabled={Boolean(decision.blocked ?? decision.approveBlocked)} onClick={decision.approve}>
-            {decision.approveLabel}
-          </Button>
-        </span>
-      </Tooltip>
+        </Tooltip>
+      )}
+      {decision.send && (
+        <Tooltip disableInteractive title={decision.blocked ?? decision.sendBlocked ?? ""}>
+          <span>
+            <Button variant="outlined" size="small" fullWidth={!wide} startIcon={<ForwardToInboxOutlined />}
+              disabled={Boolean(decision.blocked ?? decision.sendBlocked)} onClick={decision.send}>
+              {decision.sendLabel}
+            </Button>
+          </span>
+        </Tooltip>
+      )}
+      {decision.approve && (
+        <Tooltip disableInteractive title={decision.blocked ?? decision.approveBlocked ?? ""}>
+          <span>
+            <Button variant="contained" size="small" fullWidth={!wide} startIcon={<TaskAltOutlined />}
+              disabled={Boolean(decision.blocked ?? decision.approveBlocked)} onClick={decision.approve}>
+              {decision.approveLabel}
+            </Button>
+          </span>
+        </Tooltip>
+      )}
       {!wide && board}
     </Stack>
   );

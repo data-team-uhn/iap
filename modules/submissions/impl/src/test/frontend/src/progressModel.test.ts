@@ -137,6 +137,27 @@ describe("progressOf", () => {
     expect(done).toBe(1);
   });
 
+  it("lists the questions a group asked while it reviews apart from its rounds, for the team to answer meanwhile", () => {
+    const asked = point("2026-11-18T10:00:00Z", "question", { asked: "2026-11-19T10:00:00Z" });
+    const answered = point("2026-11-18T11:00:00Z", "question", { asked: "2026-11-19T09:00:00Z", answer: "Yes." });
+    const { rows, unanswered } = progressOf([ reb ], [ review(reb.path, { issues: [ asked, answered ] }) ], study(),
+      options);
+
+    expect(rows[0]).toMatchObject({ stage: "in-review", detail: "Since 11-17 · 1 question for you" });
+    expect(rows[0].asked?.map(issue => issue.id)).toEqual([ answered.id, asked.id ]);
+    expect(unanswered).toBe(1);
+  });
+
+  it("leaves a question asked out of the round sent back, since it was answered apart", () => {
+    const asked = point("2026-11-18T10:00:00Z", "question", { asked: "2026-11-18T12:00:00Z" });
+    const change = point("2026-11-18T10:00:00Z", "required-change");
+    const { rows } = progressOf([ reb ], [ review(reb.path, { tags: [ "changes-requested" ],
+      letters: [ sentBack("2026-11-19T10:00:00Z") ], issues: [ asked, change ] }) ], study(), options);
+
+    expect(rows[0].issues?.map(issue => issue.id)).toEqual([ change.id ]);
+    expect(rows[0].asked?.map(issue => issue.id)).toEqual([ asked.id ]);
+  });
+
   it("counts each group's own clock down while it runs, not while it is paused, nor once the group decided", () => {
     const clocks = { reb: { due: "2026-12-01T12:00:00Z" }, digital: { due: "2026-12-03T12:00:00Z",
       pausedAt: "2026-11-25T12:00:00Z" }, rqi: { due: "2026-12-02T12:00:00Z" } };

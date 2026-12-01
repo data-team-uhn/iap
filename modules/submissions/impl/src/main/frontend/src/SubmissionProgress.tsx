@@ -42,6 +42,7 @@ import {
   type ProgressIssue,
   type ProgressRow,
   type Stage,
+  FINAL_STAGES,
 } from "./progressModel";
 import Countdown from "./review/Countdown";
 import { NATURE_NAMES } from "./review/reviewData";
@@ -150,11 +151,12 @@ function Point({ issue, number, answering }: { issue: ProgressIssue; number: num
 
 // The points of a round, numbered, with how many are answered; while they wait on the team, the way to send the group
 // its answers, once the team has said something about each
-function Points({ row, issues, answering, open }: {
+function Points({ row, issues, answering, open, label = "The points" }: {
   row: ProgressRow;
   issues: ProgressIssue[];
   answering: Answering;
   open: boolean;
+  label?: string;
 }) {
   const answered = issues.filter(isAnswered).length;
   const [ shown, setShown ] = useState(open);
@@ -177,7 +179,7 @@ function Points({ row, issues, answering, open }: {
   return (
     <Box sx={{ gridColumn: "1 / -1", alignSelf: "stretch" }}>
       <Link component="button" variant="body2" aria-expanded={shown} onClick={() => setShown(!shown)}>
-        {shown ? "Hide the points" : `The points (${answered} of ${issues.length} answered)`}
+        {shown ? `Hide ${label.toLowerCase()}` : `${label} (${answered} of ${issues.length} answered)`}
       </Link>
       {shown && (
         <Box component="ol" sx={{ listStyle: "none", m: 0, mt: 1, p: 0 }}>
@@ -229,6 +231,13 @@ function Row({ row, answering }: { row: ProgressRow; answering?: Answering }) {
         <Points row={row} issues={row.issues}
           answering={{ ...answering, editable: answering.editable && row.stage === "back" }}
           open={row.stage === "back"} />
+      )}
+      {/* PRETOTYPE: the questions the group asked while it reviews, answered one by one as the study stays with it,
+          with nothing to send back, until it is done */}
+      {answering && row.asked && row.asked.length > 0 && (
+        <Points row={row} issues={row.asked} label="Questions asked"
+          answering={{ ...answering, editable: !FINAL_STAGES.includes(row.stage), canSend: () => false }}
+          open={!FINAL_STAGES.includes(row.stage) && row.asked.some(issue => !isAnswered(issue))} />
       )}
     </>
   );

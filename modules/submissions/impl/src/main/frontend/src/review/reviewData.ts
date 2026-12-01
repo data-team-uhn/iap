@@ -128,8 +128,11 @@ export interface ReviewNote {
   distance?: number;
   // PRETOTYPE: written before the submission was last sent back, about an answer that changed since
   answerChanged?: boolean;
-  // PRETOTYPE: one of the reader's issues that went to the study team with a letter, when it went; it stays as sent
+  // PRETOTYPE: one of the reader's issues that went to the study team with a letter, or was asked of them, when it went;
+  // it stays as sent
   sent?: string;
+  // PRETOTYPE: a question asked of the study team while the study stays in review, when it was asked
+  asked?: string;
   // PRETOTYPE: an AI pre-review comment the study team answered before sending, with why they left it as it is
   teamResponse?: string;
   // PRETOTYPE: the policy an issue or an AI comment rests on, and the REB's standard question it raised, by path
@@ -140,6 +143,11 @@ export interface ReviewNote {
   // PRETOTYPE: where the study team says the point stands: answered, waiting on the sponsor, or needing the PI
   teamStatus?: string;
 }
+
+// PRETOTYPE: what can be asked of the study team while the study stays in review: one of the reviewer's own open
+// questions, not yet asked nor sent
+export const askable = (issue: ReviewNote) => issue.kind === "issue" && issue.mine && issue.nature === "question"
+  && !issue.sent && !issue.done;
 
 export interface IssueChange {
   by: string;
@@ -336,6 +344,7 @@ function comment(node: Node, kind: NoteKind, me: string, topic?: Node, topics?: 
     standard: text(node.standard) || undefined,
     change: changeOf(node),
     teamStatus: text(node.teamStatus) || undefined,
+    asked: text(node.askedAt) || undefined,
   };
 }
 
@@ -574,12 +583,13 @@ export async function raiseAsIssue(write: (fields: Record<string, string | strin
 // comment they made into an issue, which then addresses it, as does a contradiction or a discussion entry anyone made
 // into one, and anything marked resolved. The AI comments they settled come back among the notes, done, to be shown
 // when asked.
-// PRETOTYPE. The reader's issues as of their last letter asking for changes, which went with it, marked so they stay
-// as the study team read them
+// PRETOTYPE. The reader's issues as of their last letter asking for changes, which went with it, and the questions
+// they asked, marked so they stay as the study team read them
 export function withSent(data: ReviewData): ReviewData {
   const sentAt = data.letters.filter(letter => letter.outcome === "changes-requested").at(-1)?.at;
-  return !sentAt ? data : { ...data, notes: data.notes.map(note => note.kind === "issue" && note.mine
-    && Date.parse(note.created) <= Date.parse(sentAt) ? { ...note, sent: sentAt } : note) };
+  return { ...data, notes: data.notes.map(note => (note.kind === "issue" && note.mine && sentAt
+    && Date.parse(note.created) <= Date.parse(sentAt) ? { ...note, sent: sentAt }
+    : note.asked && !note.sent ? { ...note, sent: note.asked } : note)) };
 }
 
 export function withDone(data: ReviewData): ReviewData {
