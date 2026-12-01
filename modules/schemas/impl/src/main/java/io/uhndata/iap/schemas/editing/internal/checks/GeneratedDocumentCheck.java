@@ -34,11 +34,12 @@ import org.osgi.service.component.annotations.ReferencePolicy;
 
 import io.uhndata.iap.documents.generation.api.DocumentGenerator;
 import io.uhndata.iap.documents.generation.api.GeneratedDocument;
+import io.uhndata.iap.schemas.models.DocumentRequirement;
 import io.uhndata.iap.workflows.spi.ValidityCheck;
 
 /**
- * Check that every generated document has a {@code .docx} template to be filled in, no larger than the generator
- * takes. Without one nothing could be generated.
+ * Check that every generated document's template, which is what makes it generated, is a {@code .docx} no larger
+ * than the generator takes.
  *
  * @version $Id$
  * @since 0.1.0
@@ -74,7 +75,7 @@ public class GeneratedDocumentCheck extends SchemaVersionCheck
     public List<String> check(final Resource version)
     {
         return DraftParts.ofType(version, DraftParts.DOCUMENT_TYPE)
-            .filter(part -> part.getValueMap().get("generated", false))
+            .filter(part -> part.getChild(DocumentRequirement.GENERATION_TEMPLATE_CHILD) != null)
             .map(part -> problem(part, version))
             .flatMap(Optional::stream)
             .toList();
@@ -82,15 +83,14 @@ public class GeneratedDocumentCheck extends SchemaVersionCheck
 
     private Optional<String> problem(final Resource part, final Resource version)
     {
-        final Resource template = part.getChild("template");
-        if (template == null) {
-            return Optional.of(DraftParts.describe(part, version) + " is generated, but has no template");
-        }
+        final Resource template = Objects.requireNonNull(part.getChild(DocumentRequirement.GENERATION_TEMPLATE_CHILD),
+            "Only a requirement with a template to generate from is checked");
         if (!isDocx(template)) {
             return Optional.of(DraftParts.describe(part, version)
                 + " is generated, but its template is not a .docx file");
         }
-        // Checked here too: a requirement can be made generated after a larger blank was uploaded for it
+        // Checked again here, where the uploads' own checks did not run: a bundle loads its schemas as content, and
+        // the limit may have been lowered since
         final DocumentGenerator current = this.generator;
         if (current != null && sizeOf(template) > current.getMaxTemplateBytes()) {
             return Optional.of(DraftParts.describe(part, version) + " is generated, but its template is over the "

@@ -131,13 +131,14 @@ test.describe('the time off request demo', () => {
   });
 
   test('fills a request form in from the answers, with the template it ships', async ({ request }) => {
-    const response = await request.get('/Schemas/timeOffRequest/v1/requestForm.json', { headers: adminAuth });
-
-    expect(response.ok()).toBeTruthy();
-    expect(((await response.json()) as { generated?: boolean }).generated).toBe(true);
-    const template = await request.get('/Schemas/timeOffRequest/v1/requestForm/template.json', { headers: adminAuth });
+    // Having a template to generate from is what makes it generated
+    const template = await request.get('/Schemas/timeOffRequest/v1/requestForm/generationTemplate.json',
+      { headers: adminAuth });
     expect(template.ok()).toBeTruthy();
     expect(((await template.json()) as { 'jcr:primaryType'?: string })['jcr:primaryType']).toBe('nt:file');
+    // And it offers no blank, so submitters are never handed the template's tags
+    const blank = await request.get('/Schemas/timeOffRequest/v1/requestForm/template.json', { headers: adminAuth });
+    expect(blank.status()).toBe(404);
   });
 
   test('points the schema version at the workflow that drives it', async ({ request }) => {

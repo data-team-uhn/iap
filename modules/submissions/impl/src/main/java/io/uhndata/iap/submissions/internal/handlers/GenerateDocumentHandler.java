@@ -113,10 +113,8 @@ public class GenerateDocumentHandler implements ServiceTaskHandler
             return;
         }
 
-        final Resource template = requirement.getTemplate();
-        if (template == null) {
-            throw new WorkflowFailedException(requirement.getLabel() + " has no template to be generated from");
-        }
+        final Resource template = Objects.requireNonNull(requirement.getGenerationTemplate(),
+            "Only a requirement with a template to generate from is generated");
 
         // Generate it
         final GenerationResult result = this.generator.generate(template, target);

@@ -140,17 +140,13 @@ class GenerateDocumentHandlerTest
         this.context.create().resource(VERSION_PATH, Map.of(
             TYPE, SchemaVersion.RESOURCE_TYPE, "version", "1.0", "tags", new String[] { "active" }));
         this.context.create().resource(LETTER_PATH, Map.of(
-            TYPE, DocumentRequirement.RESOURCE_TYPE, SUPER_TYPE, REQUIREMENT, "label", "Decision letter",
-            "generated", true));
-        this.context.load().binaryFile(new ByteArrayInputStream(DOCX), LETTER_PATH + "/template",
+            TYPE, DocumentRequirement.RESOURCE_TYPE, SUPER_TYPE, REQUIREMENT, "label", "Decision letter"));
+        // What makes it generated
+        this.context.load().binaryFile(new ByteArrayInputStream(DOCX), LETTER_PATH + "/generationTemplate",
             GeneratedDocument.DOCX_MIME_TYPE);
         this.context.create().resource(VERSION_PATH + "/consent", Map.of(
             TYPE, DocumentRequirement.RESOURCE_TYPE, SUPER_TYPE, REQUIREMENT, "label", "Consent form"));
-        this.context.create().resource(VERSION_PATH + "/untemplated", Map.of(
-            TYPE, DocumentRequirement.RESOURCE_TYPE, SUPER_TYPE, REQUIREMENT, "label", "Untemplated letter",
-            "generated", true));
-        new Referenceables(this.context.resourceResolver())
-            .identify(LETTER_PATH, VERSION_PATH + "/consent", VERSION_PATH + "/untemplated");
+        new Referenceables(this.context.resourceResolver()).identify(LETTER_PATH, VERSION_PATH + "/consent");
         this.target = this.context.create().resource(SUBMISSION_PATH, Map.of(
             TYPE, Submission.RESOURCE_TYPE, "title", "A study", "createdBy", REQUESTER,
             "tags", new String[] { "draft" }));
@@ -193,7 +189,7 @@ class GenerateDocumentHandlerTest
         this.handler.execute(context(LETTER));
 
         Mockito.verify(this.generator).generate(
-            Mockito.argThat(template -> (LETTER_PATH + "/template").equals(template.getPath())),
+            Mockito.argThat(template -> (LETTER_PATH + "/generationTemplate").equals(template.getPath())),
             Mockito.argThat(submission -> SUBMISSION_PATH.equals(submission.getPath())));
     }
 
@@ -288,13 +284,6 @@ class GenerateDocumentHandlerTest
             () -> this.handler.execute(context(LETTER)));
 
         assertSame(thrown, failure.getCause());
-    }
-
-    @Test
-    void aGeneratedRequirementWithoutATemplateFailsTheStep()
-    {
-        assertThrows(WorkflowFailedException.class, () -> this.handler.execute(context("untemplated")));
-        Mockito.verifyNoInteractions(this.generator);
     }
 
     @Test

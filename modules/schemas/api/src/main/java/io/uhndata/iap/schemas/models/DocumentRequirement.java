@@ -41,6 +41,12 @@ public class DocumentRequirement extends Requirement
     /** The {@code sling:resourceType} of a {@code sch:DocumentRequirement} node. */
     public static final String RESOURCE_TYPE = "sch/DocumentRequirement";
 
+    /** The child holding the blank offered to submitters. */
+    public static final String TEMPLATE_CHILD = "template";
+
+    /** The child holding the {@code .docx} a generated document is filled in from. */
+    public static final String GENERATION_TEMPLATE_CHILD = "generationTemplate";
+
     // Defaulted here too: the node type's default reaches only nodes created through JCR
     @ValueMapValue
     @Default(booleanValues = true)
@@ -51,9 +57,6 @@ public class DocumentRequirement extends Requirement
 
     @ValueMapValue
     private String aiCheckPrompt;
-
-    @ValueMapValue
-    private boolean generated;
 
     /**
      * Whether the submission is incomplete without this document. An optional document is still asked for.
@@ -88,27 +91,37 @@ public class DocumentRequirement extends Requirement
     }
 
     /**
-     * Whether the platform fills the document in from the submission, using {@link #getTemplate() the template},
-     * rather than the submitter providing it. The submitter may still upload a version of their own, such as an
-     * edited copy, in place of what was generated.
+     * Whether the platform fills the document in from the submission, rather than the submitter providing it: it
+     * is, exactly when there is a {@link #getGenerationTemplate() generation template}. The submitter may still
+     * upload a version of their own, such as an edited copy, in place of what was generated.
      *
      * @return {@code true} if the document is generated
      */
     public boolean isGenerated()
     {
-        return this.generated;
+        return getGenerationTemplate() != null;
     }
 
     /**
-     * The template document: a blank one offered to submitters, or the {@code .docx} filled in when the document
-     * is {@link #isGenerated() generated}.
+     * The blank offered to submitters, to fill in and upload back.
      *
-     * @return the {@code nt:file} resource; {@code null} if there is no template
+     * @return the {@code nt:file} resource; {@code null} if there is none
      */
     @Nullable
     public Resource getTemplate()
     {
-        return this.resource.getChild("template");
+        return this.resource.getChild(TEMPLATE_CHILD);
+    }
+
+    /**
+     * The {@code .docx} the platform fills in from the submission.
+     *
+     * @return the {@code nt:file} resource; {@code null} if the document is not generated
+     */
+    @Nullable
+    public Resource getGenerationTemplate()
+    {
+        return this.resource.getChild(GENERATION_TEMPLATE_CHILD);
     }
 
     /**

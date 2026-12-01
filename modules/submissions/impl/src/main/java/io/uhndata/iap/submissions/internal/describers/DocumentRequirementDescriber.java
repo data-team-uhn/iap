@@ -117,8 +117,7 @@ public class DocumentRequirementDescriber implements RequirementDescriber
     private void addTemplate(final JsonObjectBuilder json, final DocumentRequirement asked)
     {
         final Resource template = asked.getTemplate();
-        // A generated document's template is what the platform fills in, not a blank for the submitter
-        if (template != null && !asked.isGenerated()) {
+        if (template != null) {
             json.add(TEMPLATE_KEY, template.getPath());
             json.add(TEMPLATE_NAME_KEY, getTemplateFileName(asked, template));
         }

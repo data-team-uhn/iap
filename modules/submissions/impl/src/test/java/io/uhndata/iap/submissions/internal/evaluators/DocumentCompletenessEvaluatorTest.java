@@ -22,7 +22,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-import org.apache.sling.api.resource.ModifiableValueMap;
 import org.apache.sling.api.resource.Resource;
 import org.apache.sling.testing.mock.sling.ResourceResolverType;
 import org.apache.sling.testing.mock.sling.junit5.SlingContext;
@@ -109,8 +108,8 @@ class DocumentCompletenessEvaluatorTest
     @Test
     void doesNotDemandAGeneratedDocument() throws Exception
     {
-        this.context.resourceResolver().getResource(VERSION_PATH + "/" + DOCTORS_NOTE)
-            .adaptTo(ModifiableValueMap.class).put("generated", true);
+        this.context.create().resource(VERSION_PATH + "/" + DOCTORS_NOTE + "/generationTemplate",
+            Map.of("jcr:primaryType", "nt:file"));
         document(this.context, DOCTORS_NOTE, false);
 
         assertEquals(List.of(), this.evaluator.evaluate(submission(this.context)),

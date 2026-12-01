@@ -97,16 +97,22 @@ class DocumentRequirementTest
     }
 
     @Test
-    void isProvidedBySubmittersUnlessTheSchemaSaysItIsGenerated()
+    void isGeneratedExactlyWhenItHasATemplateToGenerateFrom()
     {
         final Resource uploaded = this.context.create().resource("/Schemas/schema/1.0/consent",
             "sling:resourceType", DocumentRequirement.RESOURCE_TYPE);
-        final Resource generated = this.context.create().resource("/Schemas/schema/1.0/decisionLetter", Map.of(
-            "sling:resourceType", DocumentRequirement.RESOURCE_TYPE,
-            "generated", true));
+        this.context.create().resource("/Schemas/schema/1.0/consent/template", "sling:resourceType", "nt:file");
+        final Resource generated = this.context.create().resource("/Schemas/schema/1.0/decisionLetter",
+            "sling:resourceType", DocumentRequirement.RESOURCE_TYPE);
+        this.context.create().resource("/Schemas/schema/1.0/decisionLetter/generationTemplate",
+            "sling:resourceType", "nt:file");
 
+        // A blank is not what anything is generated from
         assertFalse(uploaded.adaptTo(DocumentRequirement.class).isGenerated());
-        assertTrue(generated.adaptTo(DocumentRequirement.class).isGenerated());
+        final DocumentRequirement letter = generated.adaptTo(DocumentRequirement.class);
+        assertTrue(letter.isGenerated());
+        assertEquals("generationTemplate", letter.getGenerationTemplate().getName());
+        assertNull(letter.getTemplate(), "it offers no blank");
     }
 
     @Test

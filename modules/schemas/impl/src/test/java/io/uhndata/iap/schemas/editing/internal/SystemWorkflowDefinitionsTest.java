@@ -127,7 +127,7 @@ class SystemWorkflowDefinitionsTest
     void everyDefinitionIsReachableAdministrativeAndPerformable() throws IOException, URISyntaxException
     {
         final List<Path> definitions = definitions();
-        assertEquals(26, definitions.size());
+        assertEquals(28, definitions.size());
         for (final Path path : definitions) {
             final JsonObject version = read(path).getJsonObject("v1");
             final String name = path.getFileName().toString();
@@ -262,12 +262,19 @@ class SystemWorkflowDefinitionsTest
         assertEquals(Set.of("setSchemaTemplate"), answeringPart(DOCUMENT, "setTemplate", new String[] { "draft" }));
         assertEquals(Set.of("removeSchemaTemplate"),
             answeringPart(DOCUMENT, "removeTemplate", new String[] { "draft" }));
+        assertEquals(Set.of("setSchemaGenerationTemplate"),
+            answeringPart(DOCUMENT, "setGenerationTemplate", new String[] { "draft" }));
+        assertEquals(Set.of("removeSchemaGenerationTemplate"),
+            answeringPart(DOCUMENT, "removeGenerationTemplate", new String[] { "draft" }));
         for (final String state : List.of("active", "retired")) {
-            assertEquals(Set.of(), answeringPart(DOCUMENT, "setTemplate", new String[] { state }));
-            assertEquals(Set.of(), answeringPart(DOCUMENT, "removeTemplate", new String[] { state }));
+            for (final String event : List.of("setTemplate", "removeTemplate", "setGenerationTemplate",
+                "removeGenerationTemplate")) {
+                assertEquals(Set.of(), answeringPart(DOCUMENT, event, new String[] { state }), event);
+            }
         }
         // Only a document requirement has a template
         assertEquals(Set.of(), answeringPart(PART, "setTemplate", new String[] { "draft" }));
+        assertEquals(Set.of(), answeringPart(PART, "setGenerationTemplate", new String[] { "draft" }));
     }
 
     @Test

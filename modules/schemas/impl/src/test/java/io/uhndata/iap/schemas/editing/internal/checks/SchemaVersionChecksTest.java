@@ -189,13 +189,14 @@ class SchemaVersionChecksTest
     }
 
     @Test
-    void aGeneratedDocumentNeedsATemplate() throws PersistenceException
+    void aBlankIsNotWhatADocumentIsGeneratedFrom() throws PersistenceException
     {
         final Resource draft = this.fixture.version(this.schema, "v1", "draft");
-        this.fixture.create(draft.getPath(), "letter", "sch:DocumentRequirement",
-            Map.of("label", "Decision letter", "generated", true));
+        final Resource consent = this.fixture.create(draft.getPath(), "consent", "sch:DocumentRequirement",
+            Map.of("label", "Consent form"));
+        file(consent, "template", "application/pdf", new byte[] { 1 });
 
-        assertEquals("\"Decision letter\" is generated, but has no template", problems(draft));
+        assertEquals("", problems(draft));
     }
 
     @Test
@@ -203,7 +204,7 @@ class SchemaVersionChecksTest
     {
         final Resource draft = this.fixture.version(this.schema, "v1", "draft");
         final Resource letter = this.fixture.create(draft.getPath(), "letter", "sch:DocumentRequirement",
-            Map.of("label", "Decision letter", "generated", true));
+            Map.of("label", "Decision letter"));
         template(letter, "application/pdf");
 
         assertEquals("\"Decision letter\" is generated, but its template is not a .docx file", problems(draft));
@@ -214,7 +215,7 @@ class SchemaVersionChecksTest
     {
         final Resource draft = this.fixture.version(this.schema, "v1", "draft");
         final Resource letter = this.fixture.create(draft.getPath(), "letter", "sch:DocumentRequirement",
-            Map.of("label", "Decision letter", "generated", true));
+            Map.of("label", "Decision letter"));
         template(letter, GeneratedDocument.DOCX_MIME_TYPE);
 
         assertEquals("", problems(draft));
@@ -223,16 +224,16 @@ class SchemaVersionChecksTest
     @Test
     void aTemplateOfNoKnownTypeIsTakenForWhatItHolds() throws PersistenceException, IOException
     {
-        // As the bundle's content loader records a file named "template", having no extension to go by
+        // As the bundle's content loader records a file named "generationTemplate", having no extension to go by
         final Resource draft = this.fixture.version(this.schema, "v1", "draft");
         final Resource letter = this.fixture.create(draft.getPath(), "letter", "sch:DocumentRequirement",
-            Map.of("label", "Decision letter", "generated", true));
+            Map.of("label", "Decision letter"));
         final Resource memo = this.fixture.create(draft.getPath(), "memo", "sch:DocumentRequirement",
-            Map.of("label", "Memo", "generated", true));
+            Map.of("label", "Memo"));
         final Resource note = this.fixture.create(draft.getPath(), "note", "sch:DocumentRequirement",
-            Map.of("label", "Note", "generated", true));
+            Map.of("label", "Note"));
         final Resource cut = this.fixture.create(draft.getPath(), "cut", "sch:DocumentRequirement",
-            Map.of("label", "Cut", "generated", true));
+            Map.of("label", "Cut"));
         template(letter, GENERIC, zip("[Content_Types].xml", "word/document.xml"));
         template(memo, GENERIC, zip("[Content_Types].xml", "xl/workbook.xml"));
         template(note, GENERIC, new byte[] { 1 });
@@ -247,16 +248,16 @@ class SchemaVersionChecksTest
     @Test
     void aGeneratedDocumentsTemplateFitsWhatTheGeneratorTakes() throws PersistenceException
     {
-        // Uploaded as a larger blank, and only then made generated
+        // As a bundle loads it, without the upload's own check, or as the limit was before it was lowered
         final DocumentGenerator generator = Mockito.mock(DocumentGenerator.class);
         Mockito.when(generator.getMaxTemplateBytes()).thenReturn(3);
         final Resource draft = this.fixture.version(this.schema, "v1", "draft");
         final Resource letter = this.fixture.create(draft.getPath(), "letter", "sch:DocumentRequirement",
-            Map.of("label", "Decision letter", "generated", true));
+            Map.of("label", "Decision letter"));
         template(letter, GeneratedDocument.DOCX_MIME_TYPE, new byte[] { 1, 2, 3, 4 });
         final Resource consent = this.fixture.create(draft.getPath(), "consent", "sch:DocumentRequirement",
             Map.of("label", "Consent"));
-        template(consent, "application/pdf", new byte[] { 1, 2, 3, 4 });
+        file(consent, "template", "application/pdf", new byte[] { 1, 2, 3, 4 });
 
         assertEquals(List.of("\"Decision letter\" is generated, but its template is over the 3-byte limit of what "
             + "can be filled in"), new GeneratedDocumentCheck(generator).check(draft));
@@ -283,6 +284,7 @@ class SchemaVersionChecksTest
         assertEquals("", problems(draft));
     }
 
+    // A template to generate from, which makes the requirement generated
     private void template(final Resource requirement, final String mimeType) throws PersistenceException
     {
         template(requirement, mimeType, new byte[] { 1 });
@@ -291,8 +293,14 @@ class SchemaVersionChecksTest
     private void template(final Resource requirement, final String mimeType, final byte[] content)
         throws PersistenceException
     {
+        file(requirement, "generationTemplate", mimeType, content);
+    }
+
+    private void file(final Resource requirement, final String child, final String mimeType, final byte[] content)
+        throws PersistenceException
+    {
         final ResourceResolver resolver = this.context.resourceResolver();
-        final Resource template = resolver.create(requirement, "template", Map.of("jcr:primaryType", "nt:file"));
+        final Resource template = resolver.create(requirement, child, Map.of("jcr:primaryType", "nt:file"));
         resolver.create(template, "jcr:content", Map.of("jcr:primaryType", "nt:resource",
             "jcr:mimeType", mimeType, "jcr:data", new ByteArrayInputStream(content)));
         resolver.commit();

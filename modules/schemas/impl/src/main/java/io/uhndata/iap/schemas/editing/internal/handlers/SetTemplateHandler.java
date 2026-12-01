@@ -49,10 +49,10 @@ import io.uhndata.iap.workflows.spi.ServiceTaskHandler;
 import io.uhndata.iap.workflows.spi.WorkflowTaskContext;
 
 /**
- * Gives the target document requirement the file the event uploads as its {@code template}, replacing any it had.
- * For a requirement the submitter answers, the template is a blank to start from; for a
- * {@link DocumentRequirement#isGenerated() generated} one, it is what the platform fills in, so it has to be a
- * {@code .docx}. Removing a template needs no handler of its own: {@code replaceContent} with no content does it.
+ * Gives the target document requirement the file the event uploads, replacing any it had, as the child the activity
+ * names: its {@code template}, a blank submitters start from, or its {@code generationTemplate}, the {@code .docx} the
+ * platform fills in, which makes the document {@link DocumentRequirement#isGenerated() generated}. Removing either
+ * needs no handler of its own: {@code replaceContent} with no content does it.
  *
  * @version $Id$
  * @since 0.1.0
@@ -66,18 +66,18 @@ public class SetTemplateHandler implements ServiceTaskHandler
     /** The payload entry carrying the file. */
     static final String FILE_PARAMETER = "file";
 
-    /** The requirement's child holding the template, as the node type names it. */
-    static final String TEMPLATE_NODE = "template";
+    /** The activity property naming which child the file goes to. */
+    static final String CHILD_PARAMETER = "child";
 
     private static final long BYTES_PER_MEGABYTE = 1024L * 1024;
 
     /**
-     * The largest blank, for a requirement the submitter answers: what a submitter may upload, since a blank is
-     * filled in and sent back. A generated requirement's template is held to the generator's own limit instead.
+     * The largest blank: what a submitter may upload, since a blank is filled in and sent back. A template to
+     * generate from is held to the generator's own limit instead.
      */
     static final long MAX_BLANK_BYTES = 50L * BYTES_PER_MEGABYTE;
 
-    /** Whose limit a generated requirement's template is held to; none where generation is not set up. */
+    /** Whose limit a template to generate from is held to; none where generation is not set up. */
     private final DocumentGenerator generator;
 
     /**
@@ -109,11 +109,13 @@ public class SetTemplateHandler implements ServiceTaskHandler
             throw new WorkflowDefinitionException("The " + HANDLER_NAME + " handler does not serve "
                 + target.getResourceType());
         }
+        final String child = child(context);
+        final boolean toGenerateFrom = DocumentRequirement.GENERATION_TEMPLATE_CHILD.equals(child);
         final EventAttachment file = Payloads.attachment(context.getEvent(), FILE_PARAMETER);
         if (file == null) {
             throw new InvalidPayloadException("No file was uploaded");
         }
-        final long limit = requirement.isGenerated() && this.generator != null ? this.generator.getMaxTemplateBytes()
+        final long limit = toGenerateFrom && this.generator != null ? this.generator.getMaxTemplateBytes()
             : MAX_BLANK_BYTES;
         if (file.getSize() > limit) {
             // The file rounded up and the limit down, so a file just over the limit does not read as being at it
@@ -123,13 +125,32 @@ public class SetTemplateHandler implements ServiceTaskHandler
         final String mimeType = Objects.requireNonNullElse(UploadTypes.of(file.getMimeType(), file.getFileName()),
             UploadTypes.GENERIC_TYPE);
         // Refused now rather than when the version is published, where GeneratedDocumentCheck would
-        if (requirement.isGenerated() && !GeneratedDocument.DOCX_MIME_TYPE.equals(mimeType)) {
-            throw new InvalidPayloadException(requirement.getLabel()
-                + " is generated from the answers, so its template has to be a Word (.docx) file");
+        if (toGenerateFrom && !GeneratedDocument.DOCX_MIME_TYPE.equals(mimeType)) {
+            throw new InvalidPayloadException("A template " + requirement.getLabel()
+                + " is generated from has to be a Word (.docx) file");
         }
         VersioningUtils.checkOut(target);
         write(Objects.requireNonNull(target.adaptTo(Node.class), "A requirement is always backed by a JCR node"),
-            file, mimeType);
+            child, file, mimeType);
+    }
+
+    /**
+     * Which child the activity stores the file as.
+     *
+     * @param context the executing task's context
+     * @return {@code template} or {@code generationTemplate}
+     * @throws WorkflowDefinitionException when the activity names neither
+     */
+    private static String child(final WorkflowTaskContext context) throws WorkflowDefinitionException
+    {
+        final Object child = context.getActivity().get(CHILD_PARAMETER);
+        if (DocumentRequirement.TEMPLATE_CHILD.equals(child) || DocumentRequirement.GENERATION_TEMPLATE_CHILD.equals(
+            child)) {
+            return (String) child;
+        }
+        throw new WorkflowDefinitionException("The activity " + context.getActivity().getPath() + " must name the "
+            + CHILD_PARAMETER + " to store the file as: " + DocumentRequirement.TEMPLATE_CHILD + " or "
+            + DocumentRequirement.GENERATION_TEMPLATE_CHILD);
     }
 
     /**
@@ -139,18 +160,19 @@ public class SetTemplateHandler implements ServiceTaskHandler
      * what keeps the file out of the heap.</p>
      *
      * @param requirement the requirement's node
+     * @param child the child to store it as
      * @param file the uploaded file
      * @param mimeType its type, as {@link UploadTypes} reads it
      * @throws PersistenceException when the file cannot be stored
      */
-    private static void write(final Node requirement, final EventAttachment file, final String mimeType)
-        throws PersistenceException
+    private static void write(final Node requirement, final String child, final EventAttachment file,
+        final String mimeType) throws PersistenceException
     {
         try (InputStream bytes = file.openStream()) {
-            if (requirement.hasNode(TEMPLATE_NODE)) {
-                requirement.getNode(TEMPLATE_NODE).remove();
+            if (requirement.hasNode(child)) {
+                requirement.getNode(child).remove();
             }
-            final Node template = requirement.addNode(TEMPLATE_NODE, "nt:file");
+            final Node template = requirement.addNode(child, "nt:file");
             final Node content = template.addNode("jcr:content", "nt:resource");
             content.setProperty("jcr:data", requirement.getSession().getValueFactory().createBinary(bytes));
             // jcr:mimeType controls the publish check, and is also used to add an extension to the
