@@ -1765,47 +1765,48 @@ export default function ReviewScreen({ path }: { path: string }) {
   };
   const reviewSteps: TourStep[] = [
     { target: "[data-tour='contents']", placement: "right-start", title: "The submission",
-      text: `Its forms and documents, each with how many notes it has. Choose one to read it.${railOpen || narrow
-        ? " Focused keeps to what your review covers." : ""}` },
+      text: `The submission's forms and documents, with the number of notes on each. Select one to read it.${railOpen
+        || narrow ? " The Focused / All switch picks between just the parts your review covers and the whole "
+          + "submission." : ""}` },
     { target: "[data-tour='page']", placement: narrow ? "bottom" : "left-end", title: "Read and annotate",
-      text: "Select text to write a note or raise an issue about it. Highlights show where the notes are, the AI's "
-        + "findings among them." },
+      text: "Select text to write a note or raise an issue. Highlights mark passages with notes. The AI's findings "
+        + "appear as highlights as well." },
     ...narrow ? [] : [ { target: "[data-tour='side']", placement: "left-start" as const, title: "Notes",
       text: "The notes on the part you're reading, from you, the AI and other reviewers. Choose which kinds to show "
         + "along the top.", before: showSide("notes") } ],
     { target: "[data-tour='side'], [data-tour='review']", placement: "left-start",
-      title: chairOf ? `${coordinator}'s review` : "Your review",
-      text: "Everything to weigh, from the AI pre-review, the issue library and the issues raised. See it by source "
-        + "or by risk.", before: showSide("review") },
+      title: chairOf ? "The Coordinator's review" : "Your review",
+      text: "Everything to consider, from the AI pre-review, the issue library and the issues raised. Switch between "
+        + "viewing by source and by risk.", before: showSide("review") },
     { target: "[data-tour='decision']", placement: "top-end", title: chairOf ? "Deciding" : "Asking and deciding",
       text: chairOf ? "Open the Letter of Review to read it, change it and decide."
         : lettered ? "Ask the study team your questions while you keep reviewing. When your issues are ready, draft "
           + "the Letter of Review, which goes to the Chair. If nothing needs changing, recommend approval instead."
-          : <>Ask the study team your questions while you keep reviewing. <b>Request changes</b> sends them all your
-            issues and pauses the clock until they answer. <b>{reviewActions.approveLabel}</b> when nothing&apos;s
-            left.</> },
+          : <>Ask the study team your questions while you keep reviewing. <b>Request changes</b> sends all your
+            issues to the study team and pauses the clock until they answer. <b>{reviewActions.approveLabel}</b> when
+            nothing&apos;s left.</> },
     tourEnd,
   ];
   const letterSteps: TourStep[] = [
     { target: "[data-tour='letter']", placement: "left-start", title: "The Letter of Review",
-      text: chairOf ? `As it will print, drawn from ${coordinator}'s issues. Choose an issue to change it, or comment `
-        + `on it for ${coordinator}, and to see where it was raised.`
-        : "As it will print, drawn from the issues you raised for the study team. Choose an issue to change or "
-          + "remove it, and to see where you raised it." },
+      text: chairOf ? "The letter as the study team will receive it, listing the Coordinator's issues. Select an "
+        + "issue to edit it, comment on it for the Coordinator, or see the passages of the submission it relates to."
+        : "The letter as the study team will receive it, listing the issues you raised. Select an issue to edit or "
+          + "remove it, or to see the passages of the submission it relates to." },
     ...letterWriting?.onRemarks ? [ { target: "[data-tour='letter-add']", placement: "top-start" as const,
-      title: "Adding to it", text: "Add an issue here and it goes into its section. Supporting text under the issues "
-        + "is optional." } ] : [],
+      title: "Updating the LoR", text: "Add an issue here and it goes into its section. Supporting text under the "
+        + "issues is optional." } ] : [],
     { target: "[data-tour='letter-notes']", placement: "bottom", title: "The submission beside it",
-      text: "It marks only the letter's issues. Select text there to raise another. Show notes to see the other "
-        + "notes and the AI's findings too." },
+      text: "Only the issues listed in the letter are marked by default. Select text there to raise another issue. "
+        + "Show notes to see the other notes and the AI's findings." },
     { target: "[data-tour='letter-send']", placement: "bottom-end", title: "Sending it",
       text: !chairOf ? "When it's ready, send it to the Chair, who sends it to the study team or returns it to you."
-        : recommendsApproval ? `${coordinator} recommends approval. Approve here, return it to ${coordinator}, or `
+        : recommendsApproval ? "The Coordinator recommends approval. Approve here, return it to the Coordinator, or "
           + "send the study to the full board."
-          : `Send it to the study team when it's ready, return it to ${coordinator}, or send the study to the full `
+          : "Send it to the study team when it's ready, return it to the Coordinator, or send the study to the full "
             + "board." },
     { target: "[data-tour='letter-close']", placement: "bottom-end", title: "Back to the review",
-      text: "What you change here is kept as you go. Close the letter, or press Esc, to go back to the review." },
+      text: "What you change here is saved as you go. Close the letter, or press Esc, to go back to the review." },
     tourEnd,
   ];
   const tour = inLetter ? letterTour : reviewTour;
