@@ -89,6 +89,8 @@ function MarkList(props: {
   headingActions?: (mark: Mark) => ReactNode;
   // PRETOTYPE: what to say of a passage not found instead, where the caller knows why, such as text since changed
   describeUnfound?: (mark: Mark) => ReactNode;
+  // PRETOTYPE: only the selected mark's card, stepped through among them all, as one at a time above the document
+  only?: boolean;
   onSelect: (id: string) => void;
 }) {
   const { marks, naming, places, status, selectedId, renderBody, describeBody, renderDetails, onSelect } = props;
@@ -118,8 +120,8 @@ function MarkList(props: {
       sx={{
         width: props.width ?? LIST_WIDTH,
         flexShrink: 0,
-        // PRETOTYPE: in a column of its own, as tall as it
-        ...typeof props.width === "string" ? { flex: "1 1 auto" } : {},
+        // PRETOTYPE: in a column of its own, as tall as it; one at a time, as tall as its card
+        ...typeof props.width === "string" && !props.only ? { flex: "1 1 auto" } : {},
         display: "flex",
         flexDirection: "column",
         minHeight: 0,
@@ -154,7 +156,8 @@ function MarkList(props: {
           maskImage: fadeEdges(edges),
         }}
       >
-        {marks.map((mark, index) => {
+        {(props.only ? marks.filter(mark => mark.id === selectedId) : marks).map(mark => {
+          const index = marks.indexOf(mark);
           const selected = mark.id === selectedId;
           const details = renderDetails?.(mark, selected);
           const lines = props.condensed?.(mark);
