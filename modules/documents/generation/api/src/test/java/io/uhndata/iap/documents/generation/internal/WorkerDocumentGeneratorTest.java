@@ -434,12 +434,32 @@ class WorkerDocumentGeneratorTest
     }
 
     @Test
+    void anAnswerOverTheLimitIsRefusedUnreadPastIt()
+    {
+        workerAnswers(200, "{\"docx\": \"" + "A".repeat(1000) + "\"}");
+        final WorkerDocumentGenerator generator = new WorkerDocumentGenerator()
+        {
+            @Override
+            protected int maxReplyBytes()
+            {
+                return 100;
+            }
+        };
+        generator.activate(configuration(workerUrl(), "", 40));
+
+        final GenerationResult result = generator.generate(this.template, this.target);
+
+        assertEquals(Status.FAILED, result.getStatus());
+        assertTrue(result.getMessage().contains("over the 100-byte limit"), result.getMessage());
+    }
+
+    @Test
     void anInterruptedWaitIsUnavailableAndKeepsTheInterrupt()
     {
         final WorkerDocumentGenerator generator = new WorkerDocumentGenerator()
         {
             @Override
-            protected HttpResponse<String> send(final HttpRequest request) throws InterruptedException
+            protected HttpResponse<InputStream> send(final HttpRequest request) throws InterruptedException
             {
                 throw new InterruptedException();
             }
