@@ -143,9 +143,8 @@ describe("SchemaTemplateActions", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: "Remove template" }));
 
     await waitFor(() => { expect(reload).toHaveBeenCalled(); });
-    const [ url, init ] = fetch.mock.calls[0] as unknown as [ string, RequestInit ];
+    const [ url ] = fetch.mock.calls[0] as unknown as [ string, RequestInit ];
     expect(url).toBe(`${PATH}.removeTemplate.json`);
-    expect((init.body as URLSearchParams).get("content")).toBe("null");
   });
 
   it("offers to stop generating a document, and says what that means for the submitter", async () => {

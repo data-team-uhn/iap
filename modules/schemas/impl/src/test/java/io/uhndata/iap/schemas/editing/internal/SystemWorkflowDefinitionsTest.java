@@ -38,6 +38,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 
 import io.uhndata.iap.schemas.editing.internal.handlers.CreateSchemaVersionHandler;
+import io.uhndata.iap.schemas.editing.internal.handlers.RemoveTemplateHandler;
 import io.uhndata.iap.schemas.editing.internal.handlers.SetTemplateHandler;
 import io.uhndata.iap.workflows.api.WorkflowException;
 import io.uhndata.iap.workflows.testing.InstalledWorkflows;
@@ -83,7 +84,7 @@ class SystemWorkflowDefinitionsTest
     private static final Set<String> HANDLERS = Set.of("createEntity", "callActivity", "addTag", "removeTag", "delete",
         "addLink", "copyContent", "updateContent", "createContent", "moveContent", "renameContent", "replaceContent",
         "retireActiveVersions", CreateSchemaVersionHandler.HANDLER_NAME, SetTemplateHandler.HANDLER_NAME,
-        "checkValid");
+        RemoveTemplateHandler.HANDLER_NAME, "checkValid");
 
     private final SlingContext context = new SlingContextBuilder(ResourceResolverType.JCR_OAK)
         .plugin(WorkflowPlugins.ENGINE)

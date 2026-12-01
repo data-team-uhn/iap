@@ -127,8 +127,6 @@ function TemplateActions({ node, kind }: { node: SerializedNode; kind: TemplateK
           label={kind.removeLabel}
           workingLabel="Removing…"
           event={kind.removeEvent}
-          // The removal replaces the file with nothing
-          params={{ content: "null" }}
           color="error"
           title={kind.removeLabel}
           explanation={kind.removal}

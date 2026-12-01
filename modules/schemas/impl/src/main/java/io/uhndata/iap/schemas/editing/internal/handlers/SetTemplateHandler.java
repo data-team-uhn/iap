@@ -51,8 +51,8 @@ import io.uhndata.iap.workflows.spi.WorkflowTaskContext;
 /**
  * Gives the target document requirement the file the event uploads, replacing any it had, as the child the activity
  * names: its {@code template}, a blank submitters start from, or its {@code generationTemplate}, the {@code .docx} the
- * platform fills in, which makes the document {@link DocumentRequirement#isGenerated() generated}. Removing either
- * needs no handler of its own: {@code replaceContent} with no content does it.
+ * platform fills in, which makes the document {@link DocumentRequirement#isGenerated() generated}.
+ * {@link RemoveTemplateHandler} removes either.
  *
  * @version $Id$
  * @since 0.1.0
@@ -135,13 +135,13 @@ public class SetTemplateHandler implements ServiceTaskHandler
     }
 
     /**
-     * Which child the activity stores the file as.
+     * Which of a document requirement's two files the activity acts on.
      *
      * @param context the executing task's context
      * @return {@code template} or {@code generationTemplate}
      * @throws WorkflowDefinitionException when the activity names neither
      */
-    private static String child(final WorkflowTaskContext context) throws WorkflowDefinitionException
+    static String child(final WorkflowTaskContext context) throws WorkflowDefinitionException
     {
         final Object child = context.getActivity().get(CHILD_PARAMETER);
         if (DocumentRequirement.TEMPLATE_CHILD.equals(child) || DocumentRequirement.GENERATION_TEMPLATE_CHILD.equals(
@@ -149,7 +149,7 @@ public class SetTemplateHandler implements ServiceTaskHandler
             return (String) child;
         }
         throw new WorkflowDefinitionException("The activity " + context.getActivity().getPath() + " must name the "
-            + CHILD_PARAMETER + " to store the file as: " + DocumentRequirement.TEMPLATE_CHILD + " or "
+            + CHILD_PARAMETER + " it acts on: " + DocumentRequirement.TEMPLATE_CHILD + " or "
             + DocumentRequirement.GENERATION_TEMPLATE_CHILD);
     }
 
