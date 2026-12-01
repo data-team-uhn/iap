@@ -29,16 +29,25 @@ import NoteCard from "./NoteCard";
 import { kindInfo, type NoteKind, type ReviewNote } from "./reviewData";
 
 // PRETOTYPE. What is written on the whole submission rather than on a question or passage, as the queue shows and
-// writes it: the reviewers' discussion, then the reviewer's notes to self, each while its kind is shown. Last, under
-// the notes of whatever page is shown, folded under how many there are, and open no more than half the panel's
-// height, so the page's notes keep their room
-export default function WholeNotes({ notes, kinds, actions }: {
+// writes it: the reviewers' discussion, then the reviewer's notes to self, and the other groups' issues on none of the
+// parts, each while its kind is shown. Last, under the notes of whatever page is shown, folded under how many there
+// are, and open no more than half the panel's height, so the page's notes keep their room
+export default function WholeNotes({ notes, kinds, actions, opened }: {
   notes: ReviewNote[];
   // The kinds shown, of those written here
   kinds: NoteKind[];
   actions: ReviewActions;
+  // Changed to unfold it, as to show the other groups' issues
+  opened?: number;
 }) {
   const [ open, setOpen ] = useState(false);
+  const [ openedSeen, setOpenedSeen ] = useState(opened);
+  if (opened !== openedSeen) {
+    setOpenedSeen(opened);
+    setOpen(true);
+  }
+  // Another group's issues are theirs to write
+  const writable = kinds.filter(kind => kind !== "otherIssue");
   const [ writing, setWriting ] = useState(false);
   const shown = kinds.flatMap(kind => notes.filter(note => note.kind === kind));
   return (
@@ -54,16 +63,16 @@ export default function WholeNotes({ notes, kinds, actions }: {
       {open && (
         <Stack spacing={1} sx={{ px: 1.5, pb: 1, minHeight: 0, overflowY: "auto" }}>
           {shown.map(note => (
-            <Box key={note.id}
+            <Box key={note.id} data-note={note.id}
               sx={theme => ({ ...getPassageCardStyle(theme, kindInfo(note.kind).mark), px: 1.25, py: 0.75 })}>
               <NoteCard note={note} {...noteWrites(note, actions)} />
             </Box>
           ))}
-          {!actions.readOnly && (writing ? (
+          {!actions.readOnly && writable.length > 0 && (writing ? (
             <Box sx={theme => ({ ...getPassageCardStyle(theme, "draft"), px: 1.25, py: 1, outline: "2px solid",
               outlineColor: theme.palette.draft.main, outlineOffset: "-2px" })}>
               <Composer
-                kinds={kinds}
+                kinds={writable}
                 onCancel={() => setWriting(false)}
                 onSave={async (kind, said) => {
                   await actions.write({ kind, text: said });

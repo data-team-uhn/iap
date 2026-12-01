@@ -120,7 +120,8 @@ export interface ReviewDoing {
   reply: (note: ReviewNote, text: string) => Promise<void>;
   editReply: (reply: string, text: string) => Promise<void>;
   removeReply: (reply: string) => Promise<void>;
-  showOthers: () => void;
+  // Where another group's issues are, by the group's name
+  showOthers: (group: string) => void;
   decision?: DecisionActions;
 }
 
@@ -1695,7 +1696,7 @@ function Others({ others, doing }: { others: OthersRaised[]; doing: ReviewDoing 
       sx={{ display: "block", px: 1.5, py: 1, borderTop: 1, borderColor: "divider", color: "text.secondary" }}>
       {one.group} raised {plural(one.count, "issue")}
       {one.shared > 0 ? `, ${one.shared} on what you also review` : ""}.{" "}
-      <Link component="button" variant="caption" onClick={doing.showOthers}>Show them</Link>
+      <Link component="button" variant="caption" onClick={() => doing.showOthers(one.group)}>Show them</Link>
     </Typography>
   ));
 }
