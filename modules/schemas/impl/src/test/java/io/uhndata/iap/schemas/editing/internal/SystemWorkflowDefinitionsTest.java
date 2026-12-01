@@ -57,6 +57,7 @@ import io.uhndata.iap.conditions.models.ConditionOperand;
 import io.uhndata.iap.conditions.models.SingleCondition;
 import io.uhndata.iap.content.models.Content;
 import io.uhndata.iap.schemas.editing.internal.handlers.CreateSchemaVersionHandler;
+import io.uhndata.iap.schemas.editing.internal.handlers.RemoveTemplateHandler;
 import io.uhndata.iap.schemas.editing.internal.handlers.SetTemplateHandler;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -95,7 +96,7 @@ class SystemWorkflowDefinitionsTest
     private static final Set<String> HANDLERS = Set.of("createEntity", "callActivity", "addTag", "removeTag", "delete",
         "addLink", "copyContent", "updateContent", "createContent", "moveContent", "renameContent", "replaceContent",
         "retireActiveVersions", CreateSchemaVersionHandler.HANDLER_NAME, SetTemplateHandler.HANDLER_NAME,
-        "checkValid");
+        RemoveTemplateHandler.HANDLER_NAME, "checkValid");
 
     private final SlingContext context = new SlingContext();
 
