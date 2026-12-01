@@ -54,7 +54,7 @@ import TagChip from "@iap/tags/TagChip";
 import { TEAM_STATUS_COLOURS, TEAM_STATUS_NAMES, TEAM_STATUSES } from "../progressModel";
 import AiGrid from "./AiGrid";
 import Composer from "./Composer";
-import IssuesGrid from "./IssuesGrid";
+import IssuesGrid, { EmptyBox } from "./IssuesGrid";
 import LetterPage from "./LetterPage";
 import LibraryGrid, { libraryRows } from "./LibraryGrid";
 import { SentLock, Thread } from "./NoteCard";
@@ -547,10 +547,9 @@ function LetterView(props: ReviewProps & {
         {props.trail}
       </Stack>
       {letter.notice}
-      <Typography variant="body2" sx={{ color: "text.secondary" }}>
-        {letter.description ?? "Drawn from your open issues; to change what it says, change your issues here. The "
-          + "Chair checks it, then sends it to the study team, sends the study to the full board, or returns it to you."}
-      </Typography>
+      {letter.description && (
+        <Typography variant="body2" sx={{ color: "text.secondary" }}>{letter.description}</Typography>
+      )}
       {props.onCheckLetter && (
         <Box>
           <Link component="button" variant="body2" onClick={props.onCheckLetter}>Check against the submission</Link>
@@ -561,9 +560,7 @@ function LetterView(props: ReviewProps & {
         <Box sx={{ flex: row ? "2 1 0" : undefined, minWidth: row ? 300 : 0, maxWidth: row ? 560 : undefined,
           width: row ? undefined : "100%", ...row ? { overflowY: "auto", pr: 1 } : {} }}>
           {points === 0 && (
-            <Typography variant="body2" sx={{ color: "text.secondary" }}>
-              {"You haven't raised any issues for the study team, so the letter has no points."}
-            </Typography>
+            <EmptyBox>No issues to send yet</EmptyBox>
           )}
           {letter.draft.sections.map(section => (
             <Box key={section.heading} sx={{ mb: 2 }}>
@@ -592,11 +589,10 @@ function LetterView(props: ReviewProps & {
           ))}
           {letter.onRemarks && <TextField
             inputRef={remarksField} multiline minRows={3} fullWidth size="small"
-            label="A paragraph after the points (optional)"
+            label="Supporting text (optional)"
             value={remarks} onChange={event => setRemarks(event.target.value)} onBlur={keepRemarks}
             error={Boolean(remarksFailed)}
-            helperText={remarksFailed ?? "In your own words, printed after the points and before the closing. A blank "
-              + "line starts a new paragraph."}
+            helperText={remarksFailed ?? "A blank line starts a new paragraph."}
             sx={{ mt: 1, bgcolor: "background.paper" }}
           />}
         </Box>

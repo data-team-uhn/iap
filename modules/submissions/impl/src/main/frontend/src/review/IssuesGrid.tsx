@@ -419,11 +419,7 @@ export default function IssuesGrid({ issues, concerns = [], risks, about, onChan
 
   // Nothing to list: a plain box saying so, rather than an empty table
   if (rows.length === 0 && !adding) {
-    return sayEmpty && (
-      <Box sx={{ borderRadius: 1, px: 2, py: 2, bgcolor: "background.muted", textAlign: "center" }}>
-        <Typography variant="body2" sx={{ color: "text.secondary" }}>No issues raised yet</Typography>
-      </Box>
-    );
+    return sayEmpty && <EmptyBox>No issues raised yet</EmptyBox>;
   }
   return (
     <Drafting.Provider value={drafting}>
@@ -770,5 +766,14 @@ function ChoiceEdit(props: GridRenderEditCellParams<IssueRow>) {
         api.current.stopCellEditMode({ id: props.id, field: props.field });
       }}
     />
+  );
+}
+
+// What a list or a letter would show, said in a plain box when there is nothing, rather than an empty table or page
+export function EmptyBox({ children }: { children: ReactNode }) {
+  return (
+    <Box sx={{ borderRadius: 1, px: 2, py: 2, bgcolor: "background.muted", textAlign: "center" }}>
+      <Typography variant="body2" sx={{ color: "text.secondary" }}>{children}</Typography>
+    </Box>
   );
 }
