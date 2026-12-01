@@ -17,7 +17,7 @@
  */
 import { describe, expect, it } from "vitest";
 
-import { emailText, issuesEmail } from "@iap/submissions/review/notifyEmail";
+import { askEmail, emailText, issuesEmail } from "@iap/submissions/review/notifyEmail";
 import type { ReviewNote } from "@iap/submissions/review/reviewData";
 
 const issue = (id: string, text: string, nature: ReviewNote["nature"], severity?: string): ReviewNote => ({
@@ -69,5 +69,27 @@ describe("issuesEmail", () => {
     expect(text.split("\n").slice(0, 3)).toEqual([ "Subject: Digital review: 1 question on IA-00004", "",
       "Dear Dr. Mancillas and the study team," ]);
     expect(text).toContain("Questions\n1. Where is the data hosted?: Name the host.");
+  });
+});
+
+describe("askEmail", () => {
+  it("asks the study team its questions while the review carries on, with nothing to send back", () => {
+    const email = askEmail({ ...input, issues: [ issue("a", "Name the host.", "question"),
+      issue("b", "Who holds the key?", "question") ] });
+
+    expect(email.subject).toBe("Digital review: 2 questions on IA-00004");
+    expect(email.opening).toContain("The review carries on meanwhile, and there is nothing to send back.");
+    expect(email.sections).toEqual([ { heading: "Questions",
+      points: [ "1. Where is the data hosted?: Name the host.", "2. Who holds the key?" ] } ]);
+  });
+
+  it("names a group as a review, as the REB's is called Research ethics, and asks one question as one", () => {
+    const email = askEmail({ ...input, review: "Research ethics", issues: [ issue("b", "Who holds the key?",
+      "question") ] });
+
+    expect(email.subject).toBe("Research ethics review: a question on IA-00004");
+    expect(email.opening).toBe("The Research ethics review of “A study” (IA-00004) has a question for you. Please "
+      + "answer it where your submission is reviewed. The review carries on meanwhile, and there is nothing to send "
+      + "back.");
   });
 });

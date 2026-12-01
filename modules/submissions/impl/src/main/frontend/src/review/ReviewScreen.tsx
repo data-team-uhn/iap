@@ -33,6 +33,7 @@ import {
   Box,
   Button,
   ButtonBase,
+  Checkbox,
   DialogContentText,
   FormControlLabel,
   IconButton,
@@ -88,7 +89,7 @@ import { SentLetter } from "./LetterDialog";
 import { LetterBar, LetterPane, type LetterWriting } from "./LetterMode";
 import LetterPage from "./LetterPage";
 import NoteKindIcon, { KindCount } from "./noteIcons";
-import { emailText, issuesEmail } from "./notifyEmail";
+import { askEmail, emailText, issuesEmail } from "./notifyEmail";
 import { GroupLabels, usePersonName } from "./people";
 import { pulseWhenThere } from "./pulse";
 import {
@@ -96,7 +97,7 @@ import {
 } from "./rebLetter";
 import { writeComment } from "./reviewApi";
 import { answersIn, changedAnswers, comparisonFor, groupShortName, isMine, kindInfo, NOTE_KINDS, notesAbout,
-  defaultNature, parseGroups, parseReview, parseTopics, raiseAsIssue, resubmittedAt, sentBackCopy, shortDate,
+  askable, defaultNature, parseGroups, parseReview, parseTopics, raiseAsIssue, resubmittedAt, sentBackCopy, shortDate,
   withAnswerChanges, withNatures,
   withDone, withSent, keptVersions, asOfVersion,
   type NoteKind, type ReviewData, type ReviewedDocument, type ReviewGroup, type ReviewNote, type Topic } from "./reviewData";
@@ -538,6 +539,9 @@ export default function ReviewScreen({ path }: { path: string }) {
   const ownName = usePersonName(me ?? "");
   const chairName = usePersonName(CHAIR_USER);
   const [ returnNote, setReturnNote ] = useState("");
+  // PRETOTYPE: the questions that could be asked of the study team, while the reviewer chooses which and makes sure
+  const [ asking, setAsking ] = useState<ReviewNote[]>();
+  const [ askChosen, setAskChosen ] = useState<Set<string>>(new Set());
   const [ query, setQuery ] = useState("");
 
   // Bumped after anything is written, so the page reads the submission again
@@ -1191,9 +1195,11 @@ export default function ReviewScreen({ path }: { path: string }) {
   const blocking = openIssues.filter(note => note.nature === "required-change");
   const suggestions = openIssues.filter(note => note.nature === "suggestion");
   const unsentQuestions = openIssues.filter(note => note.nature === "question" && !note.sent);
+  const toAsk = myIssues.filter(askable);
   const letterInput = { title: text(submission.title), identifier: text(submission.identifier),
     remarks: data.letterRemarks,
-    pi: text(submission.pi), about, issues: openIssues,
+    // PRETOTYPE: a question already asked of the study team is answered there, not in the letter
+    pi: text(submission.pi), about, issues: openIssues.filter(note => !note.asked),
     risks: reviewerTopics.mine.map(topic => ({ path: topic.path, label: topic.label })),
     // The letter says "the … review", which some groups' names already end with
     reviewer: myName, group: myGroupLabel.toLowerCase().replace(/ review$/, ""),
@@ -1247,7 +1253,7 @@ export default function ReviewScreen({ path }: { path: string }) {
           : waiting ? `${wrote} on ${decidedOn}, and the study team has answered.`
             : `${wrote} on ${decidedOn}. It's with the study team now.`;
   const email = issuesEmail({ review: myGroupLabel, identifier: text(submission.identifier),
-    title: text(submission.title), pi: text(submission.pi), issues: openIssues, about });
+    title: text(submission.title), pi: text(submission.pi), issues: openIssues.filter(note => !note.asked), about });
   const lastLetter = data.letters.at(-1);
   const reviewActions = {
     waiting,
@@ -1255,22 +1261,32 @@ export default function ReviewScreen({ path }: { path: string }) {
       ? decided : undefined,
     outcome: data.decided?.outcome,
     readLetter: lastLetter ? () => setDialog("sentLetter") : undefined,
-    // Asking for changes shows what the study team will read before it is sent: the REB's Letter of Review, or the
-    // other groups' issues as a letter of their own
-    send: () => (chairOf ? setDialog("chairSend") : lettered ? openLetter() : setDialog("changes")),
-    sendLabel: chairOf ? "Send to the study team" : lettered ? "Request changes" : "Send to the study team",
+    // PRETOTYPE: the REB's Letter of Review, decided in its own mode, opened from here: drafted while the coordinator
+    // can send it, or else opened to read, as for the Chair, who decides only there; another group asks for changes
+    // in an email that sends the study back, shown before it is sent
+    letter: lettered ? { label: !chairOf && waiting && !data.withChair ? "Draft Letter of Review"
+      : "Open Letter of Review", issues: letter.sections.flatMap(section => section.points).length,
+    onOpen: openLetter } : undefined,
+    send: lettered ? undefined : () => setDialog("changes"),
+    sendLabel: chairOf ? "Send to the study team" : "Request changes",
+    // PRETOTYPE: questions asked of the study team while the study stays in review, by the reviewer whose they are,
+    // chosen among their open questions not yet asked
+    ask: chairOf ? undefined : () => {
+      setAsking(toAsk);
+      setAskChosen(new Set(toAsk.map(note => note.id)));
+    },
+    askBlocked: toAsk.length === 0 ? "You have no open questions to ask" : undefined,
     sendBlocked: openIssues.length === 0 ? "You have no open issues to send" : undefined,
     approveLabel: consulting ? "Finish my review" : viaChair ? "Recommend approval" : "Approve",
-    approve: () => setDialog(viaChair ? "recommend" : "approve"),
+    approve: chairOf ? undefined : () => setDialog(viaChair ? "recommend" : "approve"),
     approveBlocked: chairOf ? (blocking.length > 0 ? `${blocking.length === 1 ? "A required change is"
       : `${blocking.length} required changes are`} still open in ${coordinator}'s review` : undefined)
       : data.withChair ? "Your review is with the Chair"
         : !waiting ? "Your review is not waiting on a decision now"
           : blocking.length > 0
-            ? `${lettered ? "Request changes for" : "Send the study team"} your ${blocking.length === 1
+            ? `${lettered ? "Send your Letter of Review for" : "Send the study team"} your ${blocking.length === 1
               ? "required change" : `${blocking.length} required changes`} first`
             : undefined,
-    board: chairOf ? () => setDialog("board") : undefined,
     // PRETOTYPE: decided on the latest version only; the Chair, a reviewer to read the REB's reviews, decides nothing
     // but the letters sent to them
     blocked: viewed ? "Go back to the latest version to decide"
@@ -1465,6 +1481,16 @@ export default function ReviewScreen({ path }: { path: string }) {
         year: "numeric" }) })));
 
 
+  // PRETOTYPE: the questions ticked to ask the study team, and asking them
+  const askingChosen = asking?.filter(note => askChosen.has(note.id)) ?? [];
+  const askChosenQuestions = async () => {
+    if (askingChosen.length === 0) {
+      throw new Error("Tick at least one question to ask");
+    }
+    await actions.write({ ask: askingChosen.map(note => note.id) });
+    setAsking(undefined);
+  };
+
   // What a decision leaves open in the review, said before it is made
   const stillOpen = (
     unconsidered + aiOpen + contradicted + unsentQuestions.length === 0 ? (
@@ -1549,7 +1575,7 @@ export default function ReviewScreen({ path }: { path: string }) {
           listFolded={listFolded} onListFolded={setListFolded} onFocusing={setFocusing}
           doing={{ ...doing, decision: reviewActions }}
           full={reviewFull} onFull={spreadReview} headed={reviewFull || narrow}
-          letter={letterWriting} onOpenLetter={openLetter}
+          letter={letterWriting}
         />
       </ReviewerTopics.Provider>
     </GroupLabels.Provider>
@@ -1910,6 +1936,48 @@ export default function ReviewScreen({ path }: { path: string }) {
                 )}
                 {dialog === "sentLetter" && lastLetter && (
                   <SentLetter letter={lastLetter} onClose={() => setDialog(undefined)} />
+                )}
+                {asking && (
+                  // PRETOTYPE: the questions to ask, all ticked to start with, and what the study team will read
+                  <ConfirmActionDialog
+                    title="Ask the study team" width="md" onClose={() => setAsking(undefined)}
+                    confirmLabel={askingChosen.length === 1 ? "Ask 1 question" : `Ask ${askingChosen.length} questions`}
+                    workingLabel="Sending…"
+                    onConfirm={askChosenQuestions}
+                  >
+                    <DialogContentText sx={{ mb: 1 }}>
+                      The study team answers in the app, and you see their answers under each question. The study
+                      stays in review and the clock keeps running. Asked, a question can&apos;t be changed, only
+                      replied to, and it stays out of your letter.
+                    </DialogContentText>
+                    <Stack sx={{ mb: 2 }}>
+                      {asking.map(note => (
+                        <FormControlLabel key={note.id} sx={{ alignItems: "flex-start", mx: 0, py: 0.5 }}
+                          control={<Checkbox size="small" sx={{ mt: -0.5 }} checked={askChosen.has(note.id)}
+                            onChange={event => setAskChosen(current => {
+                              const next = new Set(current);
+                              if (event.target.checked) {
+                                next.add(note.id);
+                              } else {
+                                next.delete(note.id);
+                              }
+                              return next;
+                            })} />}
+                          label={<Box>
+                            <Typography variant="body2">{note.text}</Typography>
+                            {about(note) && (
+                              <Typography variant="caption" sx={{ color: "text.secondary", fontStyle: "italic" }}>
+                                {about(note)}
+                              </Typography>
+                            )}
+                          </Box>} />
+                      ))}
+                    </Stack>
+                    {askingChosen.length > 0 && (
+                      <EmailPreview email={askEmail({ review: myGroupLabel, identifier: text(submission.identifier),
+                        title: text(submission.title), pi: text(submission.pi), issues: askingChosen, about })} />
+                    )}
+                  </ConfirmActionDialog>
                 )}
                 {dialog === "changes" && (
                 // What is sent, as the study team will read it, before it is

@@ -57,7 +57,9 @@ import io.uhndata.iap.workflows.spi.WorkflowTaskContext;
  * it rests on, {@code citation}, which an edit changes or, empty, removes, and the REB's standard question it was
  * raised from, {@code standard}, by path. The reviewer group the issues are raised for, {@code group}, is kept on the
  * review, and so are the risks the reviewer has considered: {@code consider} or {@code unconsider} naming one marks
- * it, or unmarks it, and the paragraph they add to their letter after its points, {@code letterRemarks}.
+ * it, or unmarks it, and the paragraph they add to their letter after its points, {@code letterRemarks}. PRETOTYPE:
+ * with {@code ask} naming them, the reviewer's own questions go to the study team while the study stays in review,
+ * each stamped with when, in {@code askedAt}, for the team to answer as it answers the points it is sent back with.
  *
  * <p>The notes are kept apart from the review and the discussion, in an {@code irv:Notes} node per reviewer. They
  * are not hidden from the other reviewers by an access rule yet: the pages only show a reviewer their own.</p>
@@ -92,6 +94,13 @@ public class ReviewCommentHandler implements ServiceTaskHandler
 
     private static final String STANDARD_PROPERTY = "standard";
 
+    private static final String TAGS_PROPERTY = "tags";
+
+    private static final String QUESTION_TAG = "question";
+
+    /** PRETOTYPE: when a question was asked of the study team, without sending the study back. */
+    private static final String ASKED_PROPERTY = "askedAt";
+
     /** PRETOTYPE: who changed an issue they did not write, the Chair. */
     private static final String CHANGED_BY = "changedBy";
 
@@ -107,7 +116,7 @@ public class ReviewCommentHandler implements ServiceTaskHandler
         final Resource submission = ExecutionHost.of(context);
         final String actor = context.getActor();
         if (considering(context, submission, actor) || remarking(context, submission, actor)
-            || settling(context, submission, actor)) {
+            || settling(context, submission, actor) || asking(context, submission, actor)) {
             return;
         }
         final String removed = Payloads.text(context.getEvent(), "remove");
@@ -170,6 +179,28 @@ public class ReviewCommentHandler implements ServiceTaskHandler
             return true;
         }
         return false;
+    }
+
+    // PRETOTYPE: the reviewer's own questions asked of the study team, with ask naming them, each once; only a
+    // question, which the team can answer without changing the submission
+    private static boolean asking(final WorkflowTaskContext context, final Resource submission, final String actor)
+        throws WorkflowException
+    {
+        final Object named = context.getEvent().get("ask");
+        if (named == null) {
+            return false;
+        }
+        final String[] paths = named instanceof final String[] many ? many : new String[] { named.toString() };
+        for (final String path : paths) {
+            final ModifiableValueMap values = writable(ownComment(submission, path, actor));
+            if (!Arrays.asList(values.get(TAGS_PROPERTY, new String[0])).contains(QUESTION_TAG)) {
+                throw new InvalidPayloadException("Only a question is asked of the study team, not " + path);
+            }
+            if (!values.containsKey(ASKED_PROPERTY)) {
+                values.put(ASKED_PROPERTY, Calendar.getInstance());
+            }
+        }
+        return true;
     }
 
     // PRETOTYPE: a paragraph the reviewer adds to their letter after its points, with letterRemarks; empty removes it.
