@@ -339,8 +339,9 @@ function Remarks({ letter }: { letter: LetterWriting }) {
       }}
       sx={theme => ({ mx: -1, px: 1, pt: 0.5, mb: 1.5, borderRadius: 1, cursor: "text", "& p:last-of-type": { mb: 0.5 },
         "&:hover": { bgcolor: theme.alpha(theme.palette.primary.main, 0.06) },
-        ...paragraphs.length === 0 ? { border: "1px dashed", borderColor: "grey.400", py: 1, mb: 2, color: "grey.600",
-          fontStyle: "italic" } : {} })}
+        // Where there is none yet, a dashed box whose edge lines up with the button over it, its words inside it
+        ...paragraphs.length === 0 ? { mx: 0, border: "1px dashed", borderColor: "grey.400", py: 1, mb: 2,
+          color: "grey.600", fontStyle: "italic" } : {} })}
     >
       {paragraphs.length > 0
         ? paragraphs.map(paragraph => <Box key={paragraph} component="p" sx={{ whiteSpace: "pre-wrap" }}>{paragraph}</Box>)
