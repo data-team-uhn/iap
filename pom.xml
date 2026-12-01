@@ -164,7 +164,7 @@
     <sling.validation.api.version>1.0.2</sling.validation.api.version>
     <sling.validation.core.version>1.0.4</sling.validation.core.version>
     <sling.xss.version>2.4.14</sling.xss.version>
-    <platform.name>QuorumPath</platform.name>
+    <platform.name>IA Hub</platform.name>
     <app.name>Institutional Authorization</app.name>
 
     <!-- Versions to be replaced in the feature files -->
