@@ -131,7 +131,7 @@ failed to the caller — so no job is left waiting on a callback that will never
 | `parse_document.py` | Shared orchestrator: LibreOffice prep → Docling → bookmark heading levels → write `{stem}.md` |
 | `libreoffice_convert.py` (*utils*) | DOC→DOCX+PDF, DOCX→PDF; saves beside source immediately |
 | `daemon_utils.py` (*utils*) | The `Origin` and bearer-token guards, request-body limits, JSON replies |
-| `docling_parser.py` | CLI entry via `parse_document` |
+| `docling_parser.py` | CLI entry via `parse_document`; run by hand with *utils* on `PYTHONPATH`, as [the daemon is](docling_readme.md#manual-http-daemon-start-optional) |
 | `docling_pdf_parser.py` | `convert_pdf_to_markdown` — page-sharded parallel Docling |
 | `docling_docx_parser.py` | DOCX → Markdown (Docling; no page markers) |
 | `docling_batch_sizing.py` | Worker-count / page-batch sizing from RAM + cores |
