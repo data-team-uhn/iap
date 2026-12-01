@@ -129,19 +129,24 @@ public class GeneratedDocumentCheck extends SchemaVersionCheck
      * Whether a file is a zip holding the main part every {@code .docx} has.
      *
      * @param template the template file
-     * @return {@code false} when it cannot be read, or holds anything else
+     * @return {@code false} when it has no content, cannot be read, or holds anything else
      */
-    private static boolean holdsAWordDocument(final Resource template)
+    static boolean holdsAWordDocument(final Resource template)
     {
-        try (ZipInputStream zip = new ZipInputStream(Objects.requireNonNull(template.adaptTo(InputStream.class),
-            "The node type makes a template a file, and a file always has content"))) {
+        final InputStream content = template.adaptTo(InputStream.class);
+        if (content == null) {
+            return false;
+        }
+        try (ZipInputStream zip = new ZipInputStream(content)) {
             for (ZipEntry entry = zip.getNextEntry(); entry != null; entry = zip.getNextEntry()) {
                 if (WORD_DOCUMENT_PART.equals(entry.getName())) {
                     return true;
                 }
             }
             return false;
-        } catch (final IOException e) {
+        } catch (final IOException | IllegalArgumentException e) {
+            // Not a zip, or cut short. An entry name that is not UTF-8, as a .docx's always are, is a ZipException on
+            // recent JDKs but an IllegalArgumentException on older ones
             return false;
         }
     }
