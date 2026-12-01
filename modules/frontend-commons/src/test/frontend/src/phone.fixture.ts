@@ -16,11 +16,18 @@
  * limitations under the License.
  */
 
+const stubScreen = (matches: (query: string) => boolean) => vi.stubGlobal("matchMedia", (query: string) => ({
+  matches: matches(query), media: query, onchange: null,
+  addEventListener: () => undefined, removeEventListener: () => undefined,
+  addListener: () => undefined, removeListener: () => undefined, dispatchEvent: () => false,
+}));
+
 // Makes the screen as narrow as a phone's, or not, for components that ask through matchMedia
 export function stubPhone(phone = true) {
-  vi.stubGlobal("matchMedia", (query: string) => ({
-    matches: phone && query.includes("max-width"), media: query, onchange: null,
-    addEventListener: () => undefined, removeEventListener: () => undefined,
-    addListener: () => undefined, removeListener: () => undefined, dispatchEvent: () => false,
-  }));
+  stubScreen(query => phone && query.includes("max-width"));
+}
+
+// Makes the screen wider than every breakpoint, for components that ask through matchMedia
+export function stubWideScreen() {
+  stubScreen(query => query.includes("min-width"));
 }

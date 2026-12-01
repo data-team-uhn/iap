@@ -19,6 +19,7 @@
 import { createTheme, ThemeProvider } from "@mui/material/styles";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 
+import { useWorkspacePage } from "@iap/frontend-commons/workspacePage";
 import PageLayout from "@iap/homepage/PageLayout";
 import { loadExtensions } from "@iap/ui-extension/extensionManager";
 
@@ -139,6 +140,23 @@ describe("PageLayout", () => {
     expect((await screen.findByText("Top bar content")).parentElement).toHaveStyle({ position: "sticky" });
     expect((await screen.findByText("Bottom bar content")).parentElement).toHaveStyle({ position: "sticky" });
     expect(screen.getByText("Page header content").parentElement).not.toHaveStyle({ position: "sticky" });
+  });
+
+  it("fits a workspace page to the screen, without the page bottom", async () => {
+    mockPoints({ PageTop: [ext("Page header")], PageBottom: [ext("Page footer")] });
+    function Workspace() {
+      useWorkspacePage();
+      return <div>Workspace</div>;
+    }
+
+    render(<PageLayout><Workspace /></PageLayout>);
+
+    expect(await screen.findByText("Page header content")).toBeInTheDocument();
+    expect(screen.queryByText("Page footer content")).not.toBeInTheDocument();
+    // jsdom is 1024px wide, past `md`, where each panel scrolls on its own; below it the content scrolls
+    expect(screen.getByRole("main")).toHaveStyle({ overflow: "hidden" });
+    const rules = [ ...document.styleSheets ].flatMap(sheet => [ ...sheet.cssRules ].map(rule => rule.cssText));
+    expect(rules.join("")).toMatch(/@media \(min-width: 0px\) \{[^@]*overflow: auto/);
   });
 
   it("renders no rail at all for an empty side point", async () => {
@@ -333,6 +351,41 @@ describe("PageLayout", () => {
     fireEvent.keyDown(screen.getAllByText("Top bar content")[1], { key: "Escape", code: "Escape" });
 
     await waitFor(() => { expect(screen.getAllByText("Top bar content")).toHaveLength(1); });
+  });
+
+  // A matchMedia under which every region is collapsed until the screen grows. The function it returns
+  // expands them all, as when the screen turns from portrait to landscape.
+  const stubGrowingScreen = () => {
+    let grown = false;
+    const listeners: ((event: { matches: boolean }) => void)[] = [];
+    vi.stubGlobal("matchMedia", vi.fn((query: string) => ({
+      ...mediaQueryList(false),
+      get matches() { return query === "all" || grown; },
+      addEventListener: (_: string, listener: (event: { matches: boolean }) => void) => listeners.push(listener),
+    })));
+    return () => {
+      grown = true;
+      act(() => { listeners.forEach(listener => { listener({ matches: true }); }); });
+    };
+  };
+
+  it.each([
+    [ "FrameTop", "Top bar", "Open the top panel" ],
+    [ "FrameStart", "Rail", "Open the side panel" ],
+  ])("closes the %s drawer once the region shows again", async (point, name, tab) => {
+    const grow = stubGrowingScreen();
+    try {
+      mockPoints({ [point]: [ext(name)] });
+      const { container } = render(<PageLayout>main</PageLayout>);
+      fireEvent.click(await findPullTab(container, tab));
+      await waitFor(() => { expect(screen.getAllByText(`${name} content`)).toHaveLength(2); });
+
+      grow();
+
+      await waitFor(() => { expect(screen.getAllByText(`${name} content`)).toHaveLength(1); });
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it("takes the region dimensions the theme configures, rather than its own defaults", async () => {
