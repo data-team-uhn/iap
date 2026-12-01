@@ -21,10 +21,10 @@ import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react"
 import {
   Alert,
   Button,
+  CircularProgress,
   DialogActions,
   DialogContent,
   DialogContentText,
-  Paper,
   Stack,
   Typography,
 } from "@mui/material";
@@ -35,7 +35,6 @@ import { useAppBarBack } from "@iap/frontend-commons/appBarSlot";
 import { ActionsDisabledContext } from "@iap/frontend-commons/components/EventAction";
 import LoadError from "@iap/frontend-commons/components/LoadError";
 import { useNotice } from "@iap/frontend-commons/components/NoticeSnackbar";
-import { PageAction } from "@iap/frontend-commons/components/PageActions";
 import ResponsiveDialog from "@iap/frontend-commons/components/ResponsiveDialog";
 import { usePageCrumbs } from "@iap/frontend-commons/pageCrumbs";
 import { useAuthenticatedFetch } from "@iap/frontend-commons/reLogin";
@@ -63,8 +62,8 @@ interface WorkflowEditorProps {
 //
 // The version is addressed by its repository path, carried in the URL after the console's own prefix
 // (/admin/workflows/Workflows/review/v1). The page holds the identity: which version this is and what state
-// it is in, and the version's actions. The canvas below holds the diagram, with the buttons that save and close
-// it in its corner.
+// it is in, and the version's actions. The canvas below holds the diagram, with the Save button in its
+// corner.
 //
 // Load, Save-as and New are deliberately absent: this page is opened for one version, from the page
 // that manages the workflow, which is where versions are created and chosen between.
@@ -142,8 +141,7 @@ function WorkflowEditor({ path, homepage }: WorkflowEditorProps) {
 
   const version: WorkflowVersionSummary | undefined =
     workflow?.versions.find(candidate => candidate.path === path);
-  // Editable where the server offers to save the diagram, which is on a draft. Anything else is read-only,
-  // with an explanation.
+  // Editable where the server offers to save the diagram, which is on a draft. Anything else is read-only.
   const editable = version !== undefined && offers(version, "save");
   const label = version ? labelOf(version) : lastSegmentOf(path);
 
@@ -223,21 +221,15 @@ function WorkflowEditor({ path, homepage }: WorkflowEditorProps) {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [editable]);
 
-  // Close leads to the workflow; the blocker above asks first when there are unsaved changes
-  const controls = (
-    <Paper elevation={2}>
-      <Stack direction="row" spacing={1} sx={{ alignItems: "center", p: 1 }}>
-        { editable && (
-          <Button variant="contained" size="small" onClick={save} disabled={saving}>
-            { saving ? <CircularProgress size={20} /> : "Save" }
-          </Button>
-        )}
-        <Button variant="outlined" size="small" onClick={() => void navigate(adminUrl(definitionPath))}>
-          Close
-        </Button>
-        { dirty && <Typography variant="description">Unsaved changes</Typography> }
-      </Stack>
-    </Paper>
+  // Only a draft has anything to do on the canvas, and leaving is by the breadcrumbs, where the blocker above asks
+  // first when there are unsaved changes
+  const controls = editable && (
+    <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
+      <Button variant="contained" size="small" onClick={save} disabled={saving}>
+        { saving ? <CircularProgress size={20} /> : "Save" }
+      </Button>
+      { dirty && <Typography variant="description">Unsaved changes</Typography> }
+    </Stack>
   );
 
   return (
@@ -245,12 +237,7 @@ function WorkflowEditor({ path, homepage }: WorkflowEditorProps) {
       heading="appBar"
       title={`Version ${label}`}
       titlePrefix={workflow?.title}
-      status={(
-        <>
-          { version && <LifecycleChip tags={version.tags} /> }
-          { dirty && <Typography variant="description">Unsaved changes</Typography> }
-        </>
-      )}
+      status={version && <LifecycleChip tags={version.tags} />}
       description={version?.description}
       action={
         // A lifecycle change rebuilds the canvas, so it waits until the changes are saved
@@ -269,14 +256,6 @@ function WorkflowEditor({ path, homepage }: WorkflowEditorProps) {
         { workflow && !version && (
           <Alert severity="warning">
             This workflow has no version stored at {path}; the workflow below is whatever that path holds.
-          </Alert>
-        )}
-        { version && !editable && (
-          <Alert severity="info">
-            Only a draft can be edited, so version {label} is read-only.
-            { offers(version, "returnToDraft")
-              ? " To change what it does, return it to being a draft."
-              : " To change what it does, create a new draft from it." }
           </Alert>
         )}
         { /* Whether the canvas is editable is known once the workflow is read, and changing it rebuilds the canvas */ }

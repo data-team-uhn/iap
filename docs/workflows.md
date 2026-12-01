@@ -845,11 +845,13 @@ A draft's description is edited in its row of the workflow's version list, or th
 Edit properties action.
 
 **A version's page edits it where the server offers its `save` event**, which is on a
-draft, and shows it read-only otherwise, saying how to change it. The read-only view is a
+draft, and shows it read-only otherwise. The page is a [workspace page](ui-extensions.md#page-shell), and
+its heading, with the lifecycle chip, the description and the version's actions, is in the app bar. The read-only view is a
 different bpmn-js class, a `NavigatedViewer` rather than a `Modeler`: it pans and zooms
-with no palette, context pad or editing behaviour. **Save** and **Close** sit in the
+with no palette, context pad or editing behaviour. **Save** sits in the
 canvas's bottom left corner, under the palette, with Ctrl+S (Cmd+S) also saving. A read-only
-version offers Close alone. Close asks first when there are unsaved changes. The version's actions are disabled while there are unsaved changes, because a
+version has no controls, and leaving is by the breadcrumb trail, which asks first when there are unsaved
+changes. The version's actions are disabled while there are unsaved changes, because a
 lifecycle change rebuilds the canvas.
 From the `lg` breakpoint the properties panel sits beside the canvas, as tall as it, and scrolls on its own.
 On a narrower screen it lies over the canvas's right edge, stopping above the bpmn.io logo, and a tab folds it

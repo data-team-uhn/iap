@@ -205,8 +205,8 @@ describe("WorkflowEditor", () => {
     unmount();
 
     renderEditor({ path: "/Workflows/review/1-0" });
-    expect(await screen.findByText(/Only a draft can be edited/)).toBeInTheDocument();
-    expect(latestCanvas().editable).toBe(false);
+    await screen.findByRole("heading", { name: /Standard review/ });
+    await waitFor(() => expect(latestCanvas().editable).toBe(false));
   });
 
   it("opens the canvas only once it knows whether the version is editable", async () => {
@@ -273,7 +273,6 @@ describe("WorkflowEditor", () => {
 
     await screen.findByRole("heading", { name: /Standard review/ });
     expect(screen.queryByRole("button", { name: "Save" })).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Close" })).toBeInTheDocument();
     // The canvas is asked for a viewer, and is not offered anything to serialize into
     expect(latestCanvas().editable).toBe(false);
   });
@@ -301,30 +300,6 @@ describe("WorkflowEditor", () => {
     // And the confirmation can be dismissed, being a report of something already done
     await user.click(screen.getByRole("button", { name: "Dismiss" }));
     await waitFor(() => expect(screen.queryByText("The workflow was saved")).not.toBeInTheDocument());
-  });
-
-  it("closes onto the workflow the version belongs to", async () => {
-    const user = userEvent.setup();
-    stubServer();
-    renderEditor();
-    await screen.findByRole("heading", { name: /Standard review/ });
-
-    await user.click(screen.getByRole("button", { name: "Close" }));
-
-    await waitFor(() => expect(currentUrl()).toBe("/admin/workflows/Workflows/review"));
-  });
-
-  it("asks before closing on unsaved changes", async () => {
-    const user = userEvent.setup();
-    stubServer();
-    renderEditor();
-    await screen.findByRole("heading", { name: /Standard review/ });
-    await user.click(screen.getByRole("button", { name: "pretend to draw" }));
-
-    await user.click(screen.getByRole("button", { name: "Close" }));
-
-    expect(await screen.findByRole("dialog", { name: "Leave without saving?" })).toBeInTheDocument();
-    expect(currentUrl()).toBe("/admin/workflows/Workflows/review/2-0");
   });
 
   it.each([ [ "Ctrl+S", "{Control>}s{/Control}" ], [ "Cmd+S", "{Meta>}S{/Meta}" ] ])(
@@ -532,32 +507,9 @@ describe("WorkflowEditor", () => {
     expect(fetchMock.mock.calls.filter(call => call[1]?.method === "POST")).toEqual([]);
   });
 
-  it("shows an active version read-only, and says why", async () => {
-    stubServer();
-
-    renderEditor({ path: "/Workflows/review/1-0" });
-
-    expect(await screen.findByText(/Only a draft can be edited/)).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Save" })).not.toBeInTheDocument();
-    expect(latestCanvas().editable).toBe(false);
-  });
-
-  it("says as much for a retired version", async () => {
-    stubServer({
-      "jcr:primaryType": "wf:WorkflowDefinition",
-      "title": "Standard review",
-      "1-0": { "jcr:primaryType": "wf:WorkflowVersion", "version": "1.0", "tags": ["retired"] },
-    });
-
-    renderEditor({ path: "/Workflows/review/1-0" });
-
-    expect(await screen.findByText(/version 1.0 is read-only/)).toBeInTheDocument();
-    expect(screen.getByText(/create a new draft from it/)).toBeInTheDocument();
-  });
-
-  it("refuses to edit a version in no lifecycle, and offers a draft instead", async () => {
+  it("refuses to edit a version in no lifecycle", async () => {
     // A version with no lifecycle tag is not a draft, so the one version whose lifecycle is least
-    // certain is not the one freely editable. It opens read-only, and the way forward is a copy
+    // certain is not the one freely editable. It opens read-only
     stubServer({
       "jcr:primaryType": "wf:WorkflowDefinition",
       "title": "Standard review",
@@ -566,15 +518,13 @@ describe("WorkflowEditor", () => {
 
     renderEditor({ path: "/Workflows/review/1-0" });
 
-    expect(await screen.findByText(/version 1.0 is read-only/)).toBeInTheDocument();
-    expect(screen.getByText(/create a new draft from it/)).toBeInTheDocument();
+    await screen.findByRole("heading", { name: /Standard review/ });
     expect(screen.queryByRole("button", { name: "Save" })).not.toBeInTheDocument();
-    expect(latestCanvas().editable).toBe(false);
+    await waitFor(() => expect(latestCanvas().editable).toBe(false));
   });
 
-  it("shows a version on trial read-only, and says how to change it", async () => {
-    // A trial is tried as it stands; what it is changed by is being returned to a draft, which is
-    // the one thing this notice can usefully point at
+  it("shows a version on trial read-only", async () => {
+    // A trial is tried as it stands, and changed by being returned to a draft
     stubServer({
       "jcr:primaryType": "wf:WorkflowDefinition",
       "title": "Standard review",
@@ -586,9 +536,8 @@ describe("WorkflowEditor", () => {
 
     renderEditor({ path: "/Workflows/review/1-0" });
 
-    expect(await screen.findByText(/return it to being a draft/)).toBeInTheDocument();
     expect(await screen.findByText("Trial")).toBeInTheDocument();
-    expect(latestCanvas().editable).toBe(false);
+    await waitFor(() => expect(latestCanvas().editable).toBe(false));
   });
 
   it("names a version with no label of its own by its node name", async () => {
