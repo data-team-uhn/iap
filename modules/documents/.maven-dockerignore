@@ -2,8 +2,11 @@
 # Docling image (processing/Dockerfile) and the generation worker (generation/worker/Dockerfile)
 # build from here, so they can take the shared helpers in utils/.
 #
-# Keep this and .dockerignore identical, for the reason given there.
+# Keep this and .dockerignore identical, for the reasons given there.
+shared-docs/
 api/
+generation/api/
+pdf-viewer/
 **/target/
 **/.venv/
 **/.pytest_cache/

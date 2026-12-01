@@ -5,8 +5,12 @@
 # Keep this and .maven-dockerignore identical: the Maven one is read only by the fabric8
 # docker-maven-plugin, this one only by plain `docker build`, and nothing checks that they agree.
 # Both Dockerfiles COPY named directories, so this keeps the context small (processing's .venv
-# alone is ~100 MB) and keeps stale bytecode out of the images.
+# alone is ~100 MB) and keeps stale bytecode out of the images. shared-docs/ is where a local
+# deployment stages submitted files by default, which must never reach the daemon.
+shared-docs/
 api/
+generation/api/
+pdf-viewer/
 **/target/
 **/.venv/
 **/.pytest_cache/
