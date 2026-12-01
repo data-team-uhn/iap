@@ -510,11 +510,6 @@ function LetterView(props: ReviewProps & {
   const row = !useNarrowerThan(root, 960);
   const issues = new Map([ ...props.risks.flatMap(one => one.issues), ...props.unfiled ]
     .map(issue => [ issue.id, issue ]));
-  // Where an issue was raised is shown with the letter beside the page
-  const showWhere = (note: ReviewNote) => {
-    props.onCheckLetter?.();
-    doing.open(note);
-  };
   // An issue chosen, in the list or in the letter, is shown in the other, and, beside the page, on the page too
   const select = (id: string, show: string) => {
     setSelected(id);
@@ -559,7 +554,7 @@ function LetterView(props: ReviewProps & {
       <Stack direction={row ? "row" : "column"}
         sx={{ gap: 3, alignItems: row ? "stretch" : "flex-start", ...row ? { flex: 1, minHeight: 0 } : {} }}>
         <Box sx={{ flex: row ? "2 1 0" : undefined, minWidth: row ? 300 : 0, maxWidth: row ? 560 : undefined,
-          width: row ? undefined : "100%", ...row ? { overflowY: "auto", pr: 1 } : {} }}>
+          width: row ? undefined : "100%", ...row ? { overflowY: "auto", pr: 1, pt: 0.5 } : {} }}>
           {points === 0 && (
             <EmptyBox>No issues to send yet</EmptyBox>
           )}
@@ -573,15 +568,14 @@ function LetterView(props: ReviewProps & {
                 return issue && (
                   <Stack key={point.id} direction="row" onClick={() => select(point.id, `letter-point-${point.id}`)}
                     sx={theme => ({ gap: 1, px: 1, mx: -1, mb: 0.5, borderRadius: 1, cursor: "pointer",
-                      bgcolor: point.id === selected ? theme.alpha(theme.palette.issue.main, 0.12) : "background.paper",
-                      outline: point.id === selected ? `2px solid ${theme.palette.issue.main}` : "none" })}>
+                      bgcolor: point.id === selected ? theme.alpha(theme.palette.issue.main, 0.12) : "background.paper" })}>
                     <Typography variant="body2" sx={{ pt: 1.25, fontWeight: "fontWeightBold", minWidth: 20 }}>
                       {point.number}.
                     </Typography>
                     <Box sx={{ flex: 1, minWidth: 0 }}>
                       <IssueRow issue={issue} dense={false} replyable={Boolean(letter.replyLabel)}
                         removable={letter.removable ?? true}
-                        replyLabel={letter.replyLabel} about={props.about} doing={doing} onShow={showWhere} />
+                        replyLabel={letter.replyLabel} about={props.about} doing={doing} />
                     </Box>
                   </Stack>
                 );
@@ -597,17 +591,11 @@ function LetterView(props: ReviewProps & {
             sx={{ mt: 1, bgcolor: "background.paper" }}
           />}
         </Box>
-        {/* On the page grey, as the document viewer shows its pages. Side by side, a pointer from the issues into it,
-            as the sign-in page has between its panels, says the letter is drawn from them */}
+        {/* A page floating on the white, as the document viewer shows its pages; room around it for its shadow, and,
+            side by side, its top level with the issues' */}
         <Box sx={{ flex: row ? "3 1 0" : undefined, minWidth: 0, maxWidth: row ? 880 : undefined,
-          width: row ? undefined : "100%", bgcolor: "background.default", borderRadius: 1, position: "relative",
-          ...row ? { display: "flex", flexDirection: "column", minHeight: 0 } : {} }}>
-          {row && (
-            <Box aria-hidden="true" sx={theme => ({ position: "absolute", insetInlineStart: 0, top: theme.spacing(3),
-              zIndex: 1, inlineSize: 16, blockSize: 32, clipPath: "polygon(0 0, 0 100%, 100% 50%)",
-              bgcolor: "background.paper", transform: theme.direction === "rtl" ? "scaleX(-1)" : undefined })} />
-          )}
-          <Box sx={{ p: { xs: 1, sm: 2 }, ...row ? { flex: 1, minHeight: 0, overflowY: "auto" } : {} }}>
+          width: row ? undefined : "100%", ...row ? { display: "flex", flexDirection: "column", minHeight: 0 } : {} }}>
+          <Box sx={{ p: { xs: 1, sm: 2 }, ...row ? { pt: { xs: 0.5, sm: 0.5 }, flex: 1, minHeight: 0, overflowY: "auto" } : {} }}>
             <LetterPage letter={draft} selected={selected}
               onSelect={id => select(id, `review-issue-${id}`)} onRemarks={writeRemarks} />
           </Box>
@@ -1458,12 +1446,14 @@ function Rows({ children }: { children: ReactNode }) {
   return <Stack divider={<Box sx={{ borderTop: 1, borderColor: "divider" }} />}>{children}</Stack>;
 }
 
-// What an item is about and how serious, in small, over what it says
+// What an item is, how serious, and what it is about, in small, over what it says: its type, then, for a required
+// change, its severity, as the issues' table and cards say them; an AI concern's type only when it is a suggestion
 function RowHead({ note, about, tools }: { note: ReviewNote; about: (note: ReviewNote) => string; tools?: ReactNode }) {
+  const nature = note.kind === "aiIssue" ? (note.nature === "suggestion" ? note.nature : undefined) : note.nature;
   return (
-    <Stack direction="row" sx={{ alignItems: "center", gap: 0.75, minHeight: 26 }}>
+    <Stack direction="row" sx={{ alignItems: "center", gap: 0.75, minHeight: 26, flexWrap: "wrap" }}>
+      {nature && <TagChip tags={[ nature ]} category="issue-kind" />}
       {severityShown(note) && <TagChip tags={[ severityShown(note) ?? "" ]} category="severity" />}
-      {note.nature === "suggestion" && <TagChip tags={[ "suggestion" ]} category="issue-kind" />}
       <Typography variant="caption" sx={{ flex: 1, minWidth: 0, color: "text.secondary", fontStyle: "italic",
         overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
         {about(note)}
@@ -1555,7 +1545,7 @@ function ChairChange({ issue, change }: { issue: ReviewNote; change: IssueChange
   );
 }
 
-function IssueRow({ issue, dense, replyable = true, replyLabel = "Reply", removable = true, about, doing, onShow }: {
+function IssueRow({ issue, dense, replyable = true, replyLabel = "Reply", removable = true, about, doing }: {
   issue: ReviewNote;
   dense: boolean;
   removable?: boolean;
@@ -1564,7 +1554,6 @@ function IssueRow({ issue, dense, replyable = true, replyLabel = "Reply", remova
   replyLabel?: string;
   about: (note: ReviewNote) => string;
   doing: ReviewDoing;
-  onShow: (note: ReviewNote) => void;
 }) {
   const [ editing, setEditing ] = useState(false);
   const [ replying, setReplying ] = useState(false);
@@ -1627,7 +1616,6 @@ function IssueRow({ issue, dense, replyable = true, replyLabel = "Reply", remova
         {!dense && replyable && !replying && (
           <Link component="button" variant="caption" onClick={() => setReplying(true)}>{replyLabel}</Link>
         )}
-        {anchored(issue) && <Link component="button" variant="caption" onClick={() => onShow(issue)}>Show where</Link>}
       </Links>
     </Box>
   );

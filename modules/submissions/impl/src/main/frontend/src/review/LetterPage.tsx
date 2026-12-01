@@ -37,9 +37,7 @@ export default function LetterPage({ letter, selected, onSelect, onRemarks }: {
   onRemarks?: () => void;
 }) {
   return (
-    <Box sx={theme => ({ bgcolor: "common.white", color: "common.black", boxShadow: theme.shadows[2],
-      // Its edge kept where it lies on white, as in the preview before sending
-      border: 1, borderColor: "divider",
+    <Box sx={theme => ({ bgcolor: "common.white", color: "common.black", boxShadow: theme.shadows[4],
       maxWidth: 816, mx: "auto", px: { xs: 3, sm: 9 }, py: { xs: 3, sm: 6 }, fontFamily: BODY_FONT,
       "& p": { m: 0, mb: 2, fontSize: "0.95rem", lineHeight: 1.45 } })}>
       {/* The logo at the top left, as wide as the template has it on the page, the address across from it */}
@@ -72,7 +70,8 @@ export default function LetterPage({ letter, selected, onSelect, onRemarks }: {
           {section.points.map(point => (
             <ButtonBase
               key={point.id} id={`letter-point-${point.id}`} disabled={!onSelect} onClick={() => onSelect?.(point.id)}
-              sx={theme => ({ display: "flex", alignItems: "flex-start", gap: 1, width: "100%", textAlign: "start",
+              sx={theme => ({ display: "flex", alignItems: "flex-start", justifyContent: "flex-start", gap: 1,
+                width: "100%", textAlign: "start",
                 font: "inherit", fontSize: "0.95rem", lineHeight: 1.45, mb: 1.5, mx: -1, px: 1, py: 0.5,
                 borderRadius: 1, scrollMarginTop: 24,
                 bgcolor: point.id === selected ? theme.alpha(theme.palette.issue.main, 0.14) : undefined,
