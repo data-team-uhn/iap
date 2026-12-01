@@ -17,14 +17,15 @@
  */
 package io.uhndata.iap.documents.generation.internal;
 
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.StringReader;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.net.http.HttpTimeoutException;
+import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.Base64;
@@ -94,6 +95,12 @@ public class WorkerDocumentGenerator implements DocumentGenerator
     private static final Logger LOGGER = LoggerFactory.getLogger(WorkerDocumentGenerator.class);
 
     private static final int CONNECT_TIMEOUT_SECONDS = 10;
+
+    /**
+     * The largest answer read from the worker: both documents, base64-encoded. Far above what a template at the
+     * size limit fills in to, and bounding what a worker gone wrong can make this instance hold.
+     */
+    private static final int MAX_REPLY_BYTES = 128 * 1024 * 1024;
 
     /** How much of a reply that is not the worker's usual JSON is kept in the message. */
     private static final int ERROR_EXCERPT_LENGTH = 200;
@@ -320,9 +327,14 @@ public class WorkerDocumentGenerator implements DocumentGenerator
             return failure(template, target, current.misconfiguration());
         }
         final long startedAt = System.nanoTime();
-        final HttpResponse<String> response;
+        final HttpResponse<InputStream> response;
+        final byte[] reply;
         try {
             response = send(request(current, body));
+            // One more than the limit, so that an oversized answer can be told apart without being held whole
+            try (InputStream received = response.body()) {
+                reply = received.readNBytes(maxReplyBytes() + 1);
+            }
         } catch (final HttpTimeoutException e) {
             return unavailable(template, "The generation worker did not answer within "
                 + current.responseTimeoutSeconds() + " seconds");
@@ -333,19 +345,22 @@ public class WorkerDocumentGenerator implements DocumentGenerator
             Thread.currentThread().interrupt();
             return unavailable(template, "Interrupted while waiting for the generation worker");
         }
-        return answer(template, target, response, startedAt);
+        return answer(template, target, response.statusCode(), reply, startedAt);
     }
 
     /** Map the worker's reply onto a result, by whose problem it is. */
-    private GenerationResult answer(final Resource template, final Resource target,
-        final HttpResponse<String> response, final long startedAt)
+    private GenerationResult answer(final Resource template, final Resource target, final int status,
+        final byte[] body, final long startedAt)
     {
-        return switch (response.statusCode()) {
-            case 200 -> documents(template, target, response.body(), startedAt);
-            case 422 -> GenerationResult.failed(Status.TEMPLATE_ERROR, error(response.body()));
-            case 503 -> unavailable(template, "The generation worker is unavailable: " + error(response.body()));
-            default -> failure(template, target,
-                "The generation worker answered HTTP " + response.statusCode() + ": " + error(response.body()));
+        if (body.length > maxReplyBytes()) {
+            return failure(template, target, "The generation worker's answer is over the " + maxReplyBytes()
+                + "-byte limit");
+        }
+        return switch (status) {
+            case 200 -> documents(template, target, body, startedAt);
+            case 422 -> GenerationResult.failed(Status.TEMPLATE_ERROR, error(body));
+            case 503 -> unavailable(template, "The generation worker is unavailable: " + error(body));
+            default -> failure(template, target, "The generation worker answered HTTP " + status + ": " + error(body));
         };
     }
 
@@ -353,13 +368,23 @@ public class WorkerDocumentGenerator implements DocumentGenerator
      * Actually send the request. Overridable so that a test can stand in for the worker.
      *
      * @param request the request to send
-     * @return the raw response
+     * @return the raw response, its body still to be read
      * @throws IOException if the worker could not be reached, or did not answer in time
      * @throws InterruptedException if the calling thread was interrupted while waiting for the response
      */
-    protected HttpResponse<String> send(final HttpRequest request) throws IOException, InterruptedException
+    protected HttpResponse<InputStream> send(final HttpRequest request) throws IOException, InterruptedException
     {
-        return this.client.send(request, HttpResponse.BodyHandlers.ofString());
+        return this.client.send(request, HttpResponse.BodyHandlers.ofInputStream());
+    }
+
+    /**
+     * The largest answer read from the worker. Overridable so that a test need not produce one that large.
+     *
+     * @return a size in bytes
+     */
+    protected int maxReplyBytes()
+    {
+        return MAX_REPLY_BYTES;
     }
 
     /**
@@ -444,12 +469,12 @@ public class WorkerDocumentGenerator implements DocumentGenerator
         return values.build();
     }
 
-    private GenerationResult documents(final Resource template, final Resource target, final String body,
+    private GenerationResult documents(final Resource template, final Resource target, final byte[] body,
         final long startedAt)
     {
         final GeneratedDocument document;
         final int pdfBytes;
-        try (JsonReader reader = Json.createReader(new StringReader(body))) {
+        try (JsonReader reader = Json.createReader(new ByteArrayInputStream(body))) {
             final JsonObject reply = reader.readObject();
             final String docx = reply.getString("docx", null);
             final String pdf = reply.getString("pdf", null);
@@ -497,12 +522,9 @@ public class WorkerDocumentGenerator implements DocumentGenerator
      * @param body the response body
      * @return a message
      */
-    private static String error(final String body)
+    private static String error(final byte[] body)
     {
-        if (body == null || body.isBlank()) {
-            return "(empty response)";
-        }
-        try (JsonReader reader = Json.createReader(new StringReader(body))) {
+        try (JsonReader reader = Json.createReader(new ByteArrayInputStream(body))) {
             final JsonObject reply = reader.readObject();
             final String error = reply.getString("error", null);
             if (error != null) {
@@ -512,7 +534,22 @@ public class WorkerDocumentGenerator implements DocumentGenerator
         } catch (final JsonException | ClassCastException e) {
             // Not JSON, fall through to the raw excerpt
         }
-        return body.length() > ERROR_EXCERPT_LENGTH ? body.substring(0, ERROR_EXCERPT_LENGTH) + "…" : body;
+        final String start = excerpt(body);
+        return start.isBlank() ? "(empty response)" : start;
+    }
+
+    /**
+     * The start of a reply that is not the worker's JSON, decoded no further than it is shown.
+     *
+     * @param body the response body
+     * @return its first {@link #ERROR_EXCERPT_LENGTH} bytes, as text, marked when there were more; a character cut
+     *         in two at the end shows as a replacement character
+     */
+    private static String excerpt(final byte[] body)
+    {
+        final int shown = Math.min(body.length, ERROR_EXCERPT_LENGTH);
+        final String start = StandardCharsets.UTF_8.decode(ByteBuffer.wrap(body, 0, shown)).toString();
+        return body.length > shown ? start + "…" : start;
     }
 
     /**
