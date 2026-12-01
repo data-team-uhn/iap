@@ -112,8 +112,8 @@ function SingleChoiceSearch(props: SingleChoiceProps) {
 
 // One value or several, picked from a list that narrows as it is typed.
 export default function ChoiceSearch(props: ChoiceSearchProps) {
-  const { source, choices: handed, multiple, groupOf, chipError, ...input } = props;
-  const { label, values, problems = [], readOnly = false } = input;
+  const { source, choices: handed, ...input } = props;
+  const { label, values, multiple, problems = [], readOnly = false } = input;
   const { choices: found, loading, loadError } = useChoices(source);
   const choices = handed ?? found;
   const shown = { ...input, problems: loadError ? [ ...problems, loadError ] : problems };
@@ -122,7 +122,7 @@ export default function ChoiceSearch(props: ChoiceSearchProps) {
     return <ValueText label={label} values={values} choices={choices} />;
   }
   if (multiple) {
-    return <MultiValueInput {...shown} choices={choices} free={false} loading={loading} chipError={chipError} />;
+    return <MultiValueInput {...shown} choices={choices} free={false} loading={loading} />;
   }
-  return <SingleChoiceSearch {...shown} choices={choices} loading={loading} groupOf={groupOf} />;
+  return <SingleChoiceSearch {...shown} choices={choices} loading={loading} />;
 }
