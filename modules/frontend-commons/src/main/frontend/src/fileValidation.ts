@@ -39,8 +39,8 @@ export const MAX_PDF_PAGES = 500;
 // to gigabytes.
 export const MAX_UNZIPPED_SIZE = 512 * MEGABYTE;
 
-// The types the pipeline reads, by the extension that names them. The server keeps the same map
-// (AttachDocumentHandler.TYPE_BY_EXTENSION): change both together.
+// The types the pipeline reads, by the extension that names them. The server reads uploads with the
+// same map, plus .odt for templates (java-utils' UploadTypes): change both together.
 export const MIME_TYPE_BY_EXTENSION = {
   ".pdf": "application/pdf",
   ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
@@ -57,6 +57,9 @@ const EXTENSIONS = new Map<string, string>(
 
 // What a browser sends for a file whose type it does not know
 const GENERIC_TYPE = "application/octet-stream";
+
+// What some browsers call a .docx, which is a zip
+const CONTAINER_TYPES = new Set([ "application/zip", "application/x-zip-compressed" ]);
 
 /** Limits a caller can tighten or loosen; each one left out takes the default above. */
 export interface UploadLimits {
@@ -104,12 +107,12 @@ export function getFileExtension(fileName: string): string | undefined {
   return fileName.slice(dot).toLowerCase();
 }
 
-// The file's type as the server reads it (AttachDocumentHandler#getMimeType): lower case and
-// without parameters. The extension names it when the browser sent no type or only the generic
-// one. It is undefined if the browser sent no type and the extension is not one of the pipeline's.
+// The file's type as the server reads it (UploadTypes.of): lower case and without parameters. The
+// extension names it when the browser sent no type, the generic one, or only the zip it is. It is
+// undefined if the browser sent no type and the extension is not one of the pipeline's.
 function getMimeType(file: File, extension: string | undefined): string | undefined {
   const declared = file.type.split(";", 1)[0].trim().toLowerCase();
-  if (declared !== "" && declared !== GENERIC_TYPE) {
+  if (declared !== "" && declared !== GENERIC_TYPE && !CONTAINER_TYPES.has(declared)) {
     return declared;
   }
   const fromName = isPipelineExtension(extension) ? MIME_TYPE_BY_EXTENSION[extension] : undefined;

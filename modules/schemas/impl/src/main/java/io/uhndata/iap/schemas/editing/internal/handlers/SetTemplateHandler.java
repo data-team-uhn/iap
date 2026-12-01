@@ -21,8 +21,6 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
-import java.util.Locale;
-import java.util.Map;
 import java.util.Objects;
 
 import javax.jcr.Node;
@@ -38,6 +36,7 @@ import io.uhndata.iap.documents.generation.api.DocumentGenerator;
 import io.uhndata.iap.documents.generation.api.GeneratedDocument;
 import io.uhndata.iap.schemas.models.DocumentRequirement;
 import io.uhndata.iap.schemas.models.Requirement;
+import io.uhndata.iap.utils.UploadTypes;
 import io.uhndata.iap.utils.VersioningUtils;
 import io.uhndata.iap.workflows.api.EventAttachment;
 import io.uhndata.iap.workflows.api.InvalidPayloadException;
@@ -69,15 +68,6 @@ public class SetTemplateHandler implements ServiceTaskHandler
     static final String TEMPLATE_NODE = "template";
 
     private static final long BYTES_PER_MEGABYTE = 1024L * 1024;
-
-    private static final String GENERIC_TYPE = "application/octet-stream";
-
-    /** Types a browser may not know and send untyped, by the extension that names them. */
-    private static final Map<String, String> TYPE_BY_EXTENSION = Map.of(
-        "docx", GeneratedDocument.DOCX_MIME_TYPE,
-        "doc", "application/msword",
-        "odt", "application/vnd.oasis.opendocument.text",
-        "pdf", "application/pdf");
 
     /** Whose limit a template is held to, so that one taken here can always be filled in. */
     private final DocumentGenerator generator;
@@ -119,7 +109,8 @@ public class SetTemplateHandler implements ServiceTaskHandler
             throw new InvalidPayloadException("That file is " + megabytes(file.getSize(), RoundingMode.CEILING)
                 + " MB, and a template can be at most " + megabytes(limit, RoundingMode.FLOOR) + " MB");
         }
-        final String mimeType = getMimeType(file);
+        final String mimeType = Objects.requireNonNullElse(UploadTypes.of(file.getMimeType(), file.getFileName()),
+            UploadTypes.GENERIC_TYPE);
         // Refused now rather than when the version is published, where GeneratedDocumentCheck would
         if (requirement.isGenerated() && !GeneratedDocument.DOCX_MIME_TYPE.equals(mimeType)) {
             throw new InvalidPayloadException(requirement.getLabel()
@@ -138,7 +129,7 @@ public class SetTemplateHandler implements ServiceTaskHandler
      *
      * @param requirement the requirement's node
      * @param file the uploaded file
-     * @param mimeType its type, as {@link #getMimeType} reads it
+     * @param mimeType its type, as {@link UploadTypes} reads it
      * @throws PersistenceException when the file cannot be stored
      */
     private static void write(final Node requirement, final EventAttachment file, final String mimeType)
@@ -156,25 +147,6 @@ public class SetTemplateHandler implements ServiceTaskHandler
         } catch (final RepositoryException | IOException e) {
             throw new PersistenceException("Could not store the template", e);
         }
-    }
-
-    /**
-     * The upload's type, lower-case and without parameters. Where the caller sent no type or only the generic one,
-     * the file's extension decides, since browsers often do not know the Office types.
-     *
-     * @param file the uploaded file
-     * @return the type, the generic one when nothing better is known
-     */
-    private static String getMimeType(final EventAttachment file)
-    {
-        final String declared = Objects.toString(file.getMimeType(), "").split(";", 2)[0].trim()
-            .toLowerCase(Locale.ROOT);
-        if (!declared.isEmpty() && !GENERIC_TYPE.equals(declared)) {
-            return declared;
-        }
-        final String name = Objects.toString(file.getFileName(), "");
-        final String extension = name.substring(name.lastIndexOf('.') + 1).toLowerCase(Locale.ROOT);
-        return TYPE_BY_EXTENSION.getOrDefault(extension, GENERIC_TYPE);
     }
 
     /**
