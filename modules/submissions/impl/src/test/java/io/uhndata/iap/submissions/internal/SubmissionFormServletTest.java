@@ -510,9 +510,8 @@ class SubmissionFormServletTest
     {
         // Its template is what the platform fills in, not something for the submitter to start from
         this.context.create().resource(VERSION_PATH + "/decisionLetter", Map.of(
-            TYPE, DocumentRequirement.RESOURCE_TYPE, SUPER_TYPE, REQUIREMENT, "label", "Decision letter",
-            "generated", true));
-        this.context.create().resource(VERSION_PATH + "/decisionLetter/template", Map.of(
+            TYPE, DocumentRequirement.RESOURCE_TYPE, SUPER_TYPE, REQUIREMENT, "label", "Decision letter"));
+        this.context.create().resource(VERSION_PATH + "/decisionLetter/generationTemplate", Map.of(
             "jcr:primaryType", "nt:file"));
 
         final JsonObject form = form(REQUESTER);
@@ -528,8 +527,9 @@ class SubmissionFormServletTest
     void offersTheDocxOfAGeneratedVersionForEditingAndNothingMoreForAnUpload() throws IOException
     {
         this.context.create().resource(VERSION_PATH + "/decisionLetter", Map.of(
-            TYPE, DocumentRequirement.RESOURCE_TYPE, SUPER_TYPE, REQUIREMENT, "label", "Decision letter",
-            "generated", true));
+            TYPE, DocumentRequirement.RESOURCE_TYPE, SUPER_TYPE, REQUIREMENT, "label", "Decision letter"));
+        this.context.create().resource(VERSION_PATH + "/decisionLetter/generationTemplate", Map.of(
+            "jcr:primaryType", "nt:file"));
         final Resource document = this.context.create().resource(SUBMISSION_PATH + "/letter", Map.of(
             TYPE, Document.RESOURCE_TYPE, "title", "Decision letter.pdf"));
         reference(document.getPath(), VERSION_PATH + "/decisionLetter", "fulfills");

@@ -204,7 +204,9 @@ export const CONTENT: Record<string, Record<string, unknown>> = {
         },
       },
     }),
-    "protocol": requirement("DocumentRequirement", { label: "Protocol", generated: true }),
+    "protocol": requirement("DocumentRequirement", {
+      label: "Protocol", generationTemplate: { "jcr:primaryType": "nt:file" },
+    }),
     "reb": requirement("ApprovalRequirement", {
       "label": "Ethics approval", "approverGroup": "reb-members",
       "cond:condition": { "jcr:primaryType": "cond:ConditionGroup", "requireAll": false },

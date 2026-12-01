@@ -85,8 +85,9 @@ Sending needs the generation worker running (`generate_compose.py --generation`,
 `localhost:18766` beside `start.py`). Without it, sending is refused and the request stays a draft. The e2e
 suites use a stub instead, `integration-tests/src/test/e2e/support/generation-stub.ts`.
 
-The template is `SLING-INF/content/Schemas/timeOffRequest/v1/requestForm/template`, a plain `.docx` with no
-extension, because the node it becomes has to be called `template`. Replace it with any `.docx` of your own,
+The template is `SLING-INF/content/Schemas/timeOffRequest/v1/requestForm/generationTemplate`, a plain `.docx`
+with no extension, because the node it becomes has to be called `generationTemplate`: having one is what makes the
+request form generated. Replace it with any `.docx` of your own,
 a letterhead with a logo say, edited in Word. It is a Jinja template (docxtpl), and may use:
 
 - `{{ submission.title }}`, and `{{ submission.created }}`, an ISO date-time (`[:10]` keeps the date)

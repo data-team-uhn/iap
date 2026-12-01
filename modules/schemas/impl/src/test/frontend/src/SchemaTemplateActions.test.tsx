@@ -34,8 +34,11 @@ afterEach(() => {
 
 const requirement = (overrides: Partial<SerializedNode> = {}): SerializedNode => ({
   "@path": PATH, "sling:resourceType": "sch/DocumentRequirement", "label": "Consent form",
-  "@events": [ "update", "setTemplate", "removeTemplate" ], ...overrides,
+  "@events": [ "update", "setTemplate", "removeTemplate", "setGenerationTemplate", "removeGenerationTemplate" ],
+  ...overrides,
 });
+
+const FILE = { "jcr:primaryType": "nt:file" };
 
 const serve = (refusal?: string) => {
   const fetch = vi.fn((url: string) => Promise.resolve({
@@ -83,13 +86,25 @@ describe("SchemaTemplateActions", () => {
     expect(await screen.findByText("Template uploaded")).toBeInTheDocument();
   });
 
-  it("offers only a .docx for a generated document, and anything for a blank", () => {
+  it("uploads a template to generate from as the generation template, apart from the blank", async () => {
+    const fetch = serve();
+    choosing(new File([ "PK" ], "letter.docx", { type: DOCX }));
+    const reload = renderActions(requirement());
+
+    fireEvent.click(screen.getByRole("button", { name: "Generate from a template" }));
+
+    await waitFor(() => { expect(reload).toHaveBeenCalled(); });
+    const [ url ] = fetch.mock.calls[0] as unknown as [ string, RequestInit ];
+    expect(url).toBe(`${PATH}.setGenerationTemplate.json`);
+    expect(await screen.findByText("Template to generate from uploaded")).toBeInTheDocument();
+  });
+
+  it("offers only a .docx to generate from, and anything for a blank", () => {
     serve();
     const opened = choosing();
-    renderActions(requirement({ generated: true }));
-    fireEvent.click(screen.getByRole("button", { name: "Upload template" }));
     renderActions(requirement());
-    fireEvent.click(screen.getAllByRole("button", { name: "Upload template" })[1]);
+    fireEvent.click(screen.getByRole("button", { name: "Generate from a template" }));
+    fireEvent.click(screen.getByRole("button", { name: "Upload template" }));
 
     expect(opened[0].accept).toBe(`.docx,${DOCX}`);
     expect(opened[1].accept).toBe("");
@@ -106,25 +121,25 @@ describe("SchemaTemplateActions", () => {
   });
 
   it("says why a template was refused, in the engine's own words", async () => {
-    serve("Consent form is generated from the answers, so its template has to be a Word (.docx) file");
+    serve("A template Consent form is generated from has to be a Word (.docx) file");
     choosing(new File([ "%PDF" ], "consent.pdf", { type: "application/pdf" }));
     const reload = renderActions(requirement());
 
-    fireEvent.click(screen.getByRole("button", { name: "Upload template" }));
+    fireEvent.click(screen.getByRole("button", { name: "Generate from a template" }));
 
     expect(await screen.findByText("The template was not uploaded")).toBeInTheDocument();
     expect(screen.getByText(/has to be a Word \(\.docx\) file/)).toBeInTheDocument();
     expect(reload).not.toHaveBeenCalled();
   });
 
-  it("offers to replace or remove a template already there", async () => {
+  it("offers to replace or remove a blank already there", async () => {
     const fetch = serve();
-    const reload = renderActions(requirement({ generated: true, template: { "jcr:primaryType": "nt:file" } }));
+    const reload = renderActions(requirement({ template: FILE }));
 
     expect(screen.getByRole("button", { name: "Replace template" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Remove template" }));
     const dialog = await screen.findByRole("dialog");
-    expect(within(dialog).getByText(/cannot be published/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/no longer offered a blank/)).toBeInTheDocument();
     fireEvent.click(within(dialog).getByRole("button", { name: "Remove template" }));
 
     await waitFor(() => { expect(reload).toHaveBeenCalled(); });
@@ -133,18 +148,26 @@ describe("SchemaTemplateActions", () => {
     expect((init.body as URLSearchParams).get("content")).toBe("null");
   });
 
-  it("says what removing a blank costs the submitter", async () => {
-    serve();
-    renderActions(requirement({ template: { "jcr:primaryType": "nt:file" } }));
+  it("offers to stop generating a document, and says what that means for the submitter", async () => {
+    const fetch = serve();
+    const reload = renderActions(requirement({ generationTemplate: FILE }));
 
-    fireEvent.click(screen.getByRole("button", { name: "Remove template" }));
+    expect(screen.getByRole("button", { name: "Replace the template it is generated from" })).toBeInTheDocument();
+    // Its own removal, which leaves any blank alone
+    expect(screen.queryByRole("button", { name: "Remove template" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Stop generating" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText(/submitters provide it themselves/)).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Stop generating" }));
 
-    expect(await screen.findByText(/no longer offered a blank/)).toBeInTheDocument();
+    await waitFor(() => { expect(reload).toHaveBeenCalled(); });
+    const [ url ] = fetch.mock.calls[0] as unknown as [ string, RequestInit ];
+    expect(url).toBe(`${PATH}.removeGenerationTemplate.json`);
   });
 
   it("offers nothing the server does not", () => {
-    renderActions(requirement({ "@events": [ "update" ], "template": { "jcr:primaryType": "nt:file" } }));
+    renderActions(requirement({ "@events": [ "update" ], "template": FILE, "generationTemplate": FILE }));
 
-    expect(screen.queryByRole("button", { name: /template/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /template|generating/i })).toBeNull();
   });
 });

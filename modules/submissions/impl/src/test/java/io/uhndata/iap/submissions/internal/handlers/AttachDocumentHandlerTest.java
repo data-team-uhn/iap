@@ -142,8 +142,9 @@ class AttachDocumentHandlerTest
         this.context.create().resource(VERSION_PATH + "/anything", Map.of(
             TYPE, DocumentRequirement.RESOURCE_TYPE, SUPER_TYPE, REQUIREMENT, "label", "Anything at all"));
         this.context.create().resource(VERSION_PATH + "/decisionLetter", Map.of(
-            TYPE, DocumentRequirement.RESOURCE_TYPE, SUPER_TYPE, REQUIREMENT, "label", "Decision letter",
-            "generated", true));
+            TYPE, DocumentRequirement.RESOURCE_TYPE, SUPER_TYPE, REQUIREMENT, "label", "Decision letter"));
+        this.context.create().resource(VERSION_PATH + "/decisionLetter/generationTemplate",
+            Map.of("jcr:primaryType", "nt:file"));
         // A requirement of a kind nobody uploads a file for, so a name alone does not find a document requirement
         this.context.create().resource(VERSION_PATH + "/details", Map.of(
             TYPE, FormRequirement.RESOURCE_TYPE, SUPER_TYPE, REQUIREMENT, "label", "Request details"));

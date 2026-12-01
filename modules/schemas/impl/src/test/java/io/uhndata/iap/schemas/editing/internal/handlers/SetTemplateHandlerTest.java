@@ -20,7 +20,6 @@ package io.uhndata.iap.schemas.editing.internal.handlers;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.util.HashMap;
 import java.util.Map;
 
 import org.apache.sling.api.resource.PersistenceException;
@@ -41,10 +40,12 @@ import io.uhndata.iap.workflows.api.EventAttachment;
 import io.uhndata.iap.workflows.api.InvalidPayloadException;
 import io.uhndata.iap.workflows.api.WorkflowDefinitionException;
 import io.uhndata.iap.workflows.api.WorkflowException;
+import io.uhndata.iap.workflows.models.Activity;
 import io.uhndata.iap.workflows.testing.RecordingTaskContext;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -91,18 +92,47 @@ class SetTemplateHandlerTest
     @Test
     void storesTheUploadAsTheTemplate() throws WorkflowException, PersistenceException, IOException
     {
-        final Resource consent = requirement("consent", false);
+        final Resource consent = requirement("consent");
 
         this.handler.execute(task(consent, upload("consent.pdf", "application/pdf; charset=binary", CONTENT)));
 
         assertArrayEquals(CONTENT, templateOf("consent"));
         assertEquals("application/pdf", mimeTypeOf("consent"));
+        assertFalse(consent.adaptTo(DocumentRequirement.class).isGenerated(), "a blank is not generated from");
+    }
+
+    @Test
+    void storesATemplateToGenerateFromBesideTheBlankWhichItLeavesAlone()
+        throws WorkflowException, PersistenceException, IOException
+    {
+        final Resource letter = requirement("letter");
+        this.handler.execute(task(letter, upload("blank.pdf", "application/pdf", new byte[] { 1 })));
+        this.context.resourceResolver().commit();
+
+        this.handler.execute(toGenerateFrom(letter, upload("letter.docx", DOCX, CONTENT)));
+        this.context.resourceResolver().commit();
+
+        assertArrayEquals(CONTENT, fileOf("letter", DocumentRequirement.GENERATION_TEMPLATE_CHILD));
+        assertArrayEquals(new byte[] { 1 }, templateOf("letter"));
+        assertTrue(this.fixture.get(letter.getPath()).adaptTo(DocumentRequirement.class).isGenerated());
+    }
+
+    @Test
+    void anActivityThatNamesNoChildIsADefinitionError() throws PersistenceException
+    {
+        final Resource consent = requirement("consent");
+        final Map<String, Object> payload = Map.of(SetTemplateHandler.FILE_PARAMETER, upload("a.pdf", "application/pdf",
+            CONTENT));
+
+        assertThrows(WorkflowDefinitionException.class, () -> this.handler.execute(task(consent, payload, null)));
+        assertThrows(WorkflowDefinitionException.class,
+            () -> this.handler.execute(task(consent, payload, "jcr:content")));
     }
 
     @Test
     void replacesTheTemplateAlreadyThere() throws WorkflowException, PersistenceException, IOException
     {
-        final Resource consent = requirement("consent", false);
+        final Resource consent = requirement("consent");
         this.handler.execute(task(consent, upload("old.pdf", "application/pdf", new byte[] { 1 })));
         this.context.resourceResolver().commit();
 
@@ -116,14 +146,14 @@ class SetTemplateHandlerTest
     void readsTheTypeFromTheExtensionWhenTheBrowserDoesNotKnowIt()
         throws WorkflowException, PersistenceException, IOException
     {
-        // Browsers often send Office files untyped; this is also a generated requirement, which takes only a .docx
-        final Resource letter = requirement("letter", true);
+        // Browsers often send Office files untyped; this is also a template to generate from, which takes only a .docx
+        final Resource letter = requirement("letter");
 
-        this.handler.execute(task(letter, upload("Letter.DOCX", "application/octet-stream", CONTENT)));
+        this.handler.execute(toGenerateFrom(letter, upload("Letter.DOCX", "application/octet-stream", CONTENT)));
 
-        assertEquals(DOCX, mimeTypeOf("letter"));
+        assertEquals(DOCX, mimeTypeOf("letter", DocumentRequirement.GENERATION_TEMPLATE_CHILD));
 
-        final Resource consent = requirement("consent", false);
+        final Resource consent = requirement("consent");
         this.handler.execute(task(consent, upload(null, null, CONTENT)));
 
         assertEquals("application/octet-stream", mimeTypeOf("consent"), "nothing better is known about it");
@@ -132,63 +162,63 @@ class SetTemplateHandlerTest
     @Test
     void takesADocxTheBrowserOnlyKnowsAsAZip() throws WorkflowException, PersistenceException, IOException
     {
-        final Resource letter = requirement("letter", true);
+        final Resource letter = requirement("letter");
 
-        this.handler.execute(task(letter, upload("letter.docx", "application/zip", CONTENT)));
+        this.handler.execute(toGenerateFrom(letter, upload("letter.docx", "application/zip", CONTENT)));
 
-        assertEquals(DOCX, mimeTypeOf("letter"));
+        assertEquals(DOCX, mimeTypeOf("letter", DocumentRequirement.GENERATION_TEMPLATE_CHILD));
     }
 
     @Test
     void anUntypedFileNamedLikeAnExtensionIsNotThatType() throws PersistenceException
     {
-        final Resource letter = requirement("letter", true);
+        final Resource letter = requirement("letter");
 
         assertThrows(InvalidPayloadException.class,
-            () -> this.handler.execute(task(letter, upload("docx", null, CONTENT))));
+            () -> this.handler.execute(toGenerateFrom(letter, upload("docx", null, CONTENT))));
     }
 
     @Test
-    void refusesAGeneratedRequirementATemplateThatIsNotADocx() throws PersistenceException
+    void refusesATemplateToGenerateFromThatIsNotADocx() throws PersistenceException
     {
-        final Resource letter = requirement("letter", true);
+        final Resource letter = requirement("letter");
 
         final InvalidPayloadException refusal = assertThrows(InvalidPayloadException.class,
-            () -> this.handler.execute(task(letter, upload("letter.pdf", "application/pdf", CONTENT))));
+            () -> this.handler.execute(toGenerateFrom(letter, upload("letter.pdf", "application/pdf", CONTENT))));
 
         assertTrue(refusal.getMessage().contains("has to be a Word (.docx) file"), refusal.getMessage());
-        assertNull(this.fixture.get(this.version.getPath() + "/letter/template"));
+        assertNull(this.fixture.get(this.version.getPath() + "/letter/generationTemplate"));
     }
 
     @Test
     void refusesAnEventWithoutAFile() throws PersistenceException
     {
-        final Resource consent = requirement("consent", false);
+        final Resource consent = requirement("consent");
 
-        assertThrows(InvalidPayloadException.class, () -> this.handler.execute(
-            RecordingTaskContext.aimedAt(consent).forEvent(SetTemplateHandler.HANDLER_NAME, Map.of()).build()));
+        assertThrows(InvalidPayloadException.class,
+            () -> this.handler.execute(task(consent, Map.of(), DocumentRequirement.TEMPLATE_CHILD)));
     }
 
     @Test
-    void refusesAGeneratedRequirementATemplateTooLargeToBeFilledIn() throws PersistenceException
+    void refusesATemplateToGenerateFromTooLargeToBeFilledIn() throws PersistenceException
     {
-        final Resource letter = requirement("letter", true);
+        final Resource letter = requirement("letter");
 
         final InvalidPayloadException refusal = assertThrows(InvalidPayloadException.class,
-            () -> this.handler.execute(task(letter, sized("huge.docx", DocumentGenerator.DEFAULT_MAX_TEMPLATE_BYTES
-                + 1))));
+            () -> this.handler.execute(toGenerateFrom(letter,
+                sized("huge.docx", DocumentGenerator.DEFAULT_MAX_TEMPLATE_BYTES + 1))));
 
         assertEquals("That file is 10.1 MB, and a template can be at most 10 MB", refusal.getMessage());
     }
 
     @Test
-    void holdsAGeneratedRequirementsTemplateToTheLimitTheGeneratorIsGiven() throws PersistenceException
+    void holdsATemplateToGenerateFromToTheLimitTheGeneratorIsGiven() throws PersistenceException
     {
         Mockito.when(this.generator.getMaxTemplateBytes()).thenReturn(5 * 1024 * 1024 / 2);
-        final Resource letter = requirement("letter", true);
+        final Resource letter = requirement("letter");
 
         final InvalidPayloadException refusal = assertThrows(InvalidPayloadException.class,
-            () -> this.handler.execute(task(letter, sized("large.docx", 3 * 1024 * 1024))));
+            () -> this.handler.execute(toGenerateFrom(letter, sized("large.docx", 3 * 1024 * 1024))));
 
         assertEquals("That file is 3 MB, and a template can be at most 2.5 MB", refusal.getMessage());
     }
@@ -197,7 +227,7 @@ class SetTemplateHandlerTest
     void takesABlankLargerThanTheGeneratorWouldFillIn() throws WorkflowException, PersistenceException
     {
         // A scanned blank, never sent to the generator
-        final Resource consent = requirement("consent", false);
+        final Resource consent = requirement("consent");
 
         this.handler.execute(task(consent, sized("scan.pdf", 12L * 1024 * 1024)));
 
@@ -207,7 +237,7 @@ class SetTemplateHandlerTest
     @Test
     void holdsABlankToWhatASubmitterMayUpload() throws PersistenceException
     {
-        final Resource consent = requirement("consent", false);
+        final Resource consent = requirement("consent");
 
         final InvalidPayloadException refusal = assertThrows(InvalidPayloadException.class,
             () -> this.handler.execute(task(consent, sized("scan.pdf", SetTemplateHandler.MAX_BLANK_BYTES + 1))));
@@ -219,11 +249,11 @@ class SetTemplateHandlerTest
     void worksWhereNothingGeneratesDocuments() throws WorkflowException, PersistenceException, IOException
     {
         final SetTemplateHandler alone = new SetTemplateHandler(null);
-        final Resource letter = requirement("letter", true);
+        final Resource letter = requirement("letter");
 
-        alone.execute(task(letter, upload("letter.docx", DOCX, CONTENT)));
+        alone.execute(toGenerateFrom(letter, upload("letter.docx", DOCX, CONTENT)));
 
-        assertArrayEquals(CONTENT, templateOf("letter"));
+        assertArrayEquals(CONTENT, fileOf("letter", DocumentRequirement.GENERATION_TEMPLATE_CHILD));
     }
 
     // An upload of the given size, whose content is not read
@@ -249,7 +279,7 @@ class SetTemplateHandlerTest
     @Test
     void translatesAnUploadThatDiesWhileStoredIntoAPersistenceFailure() throws PersistenceException
     {
-        final Resource consent = requirement("consent", false);
+        final Resource consent = requirement("consent");
         final EventAttachment dying = new Upload("consent.pdf", "application/pdf", CONTENT)
         {
             @Override
@@ -262,19 +292,33 @@ class SetTemplateHandlerTest
         assertThrows(PersistenceException.class, () -> this.handler.execute(task(consent, dying)));
     }
 
-    private Resource requirement(final String name, final boolean generated) throws PersistenceException
+    private Resource requirement(final String name) throws PersistenceException
     {
-        final Map<String, Object> properties = new HashMap<>(Map.of("label", "The " + name));
-        if (generated) {
-            properties.put("generated", true);
-        }
-        return this.fixture.create(this.version.getPath(), name, "sch:DocumentRequirement", properties, "draft");
+        return this.fixture.create(this.version.getPath(), name, "sch:DocumentRequirement",
+            Map.of("label", "The " + name), "draft");
     }
 
+    // As setSchemaTemplate stores it: a blank
     private static RecordingTaskContext task(final Resource target, final EventAttachment file)
     {
-        return RecordingTaskContext.aimedAt(target)
-            .forEvent(SetTemplateHandler.HANDLER_NAME, Map.of(SetTemplateHandler.FILE_PARAMETER, file)).build();
+        return task(target, Map.of(SetTemplateHandler.FILE_PARAMETER, file), DocumentRequirement.TEMPLATE_CHILD);
+    }
+
+    // As setSchemaGenerationTemplate stores it: what the document is generated from
+    private static RecordingTaskContext toGenerateFrom(final Resource target, final EventAttachment file)
+    {
+        return task(target, Map.of(SetTemplateHandler.FILE_PARAMETER, file),
+            DocumentRequirement.GENERATION_TEMPLATE_CHILD);
+    }
+
+    private static RecordingTaskContext task(final Resource target, final Map<String, Object> payload,
+        final Object child)
+    {
+        final Activity activity = Mockito.mock(Activity.class);
+        Mockito.when(activity.getPath()).thenReturn("/SystemWorkflows/setSchemaTemplate/v1/set");
+        Mockito.when(activity.get(SetTemplateHandler.CHILD_PARAMETER)).thenReturn(child);
+        return RecordingTaskContext.aimedAt(target).forEvent(SetTemplateHandler.HANDLER_NAME, payload)
+            .performing(activity).build();
     }
 
     private static EventAttachment upload(final String fileName, final String mimeType, final byte[] content)
@@ -284,8 +328,13 @@ class SetTemplateHandlerTest
 
     private byte[] templateOf(final String requirement) throws IOException
     {
+        return fileOf(requirement, DocumentRequirement.TEMPLATE_CHILD);
+    }
+
+    private byte[] fileOf(final String requirement, final String child) throws IOException
+    {
         this.context.resourceResolver().refresh();
-        try (InputStream content = this.fixture.get(this.version.getPath() + "/" + requirement + "/template")
+        try (InputStream content = this.fixture.get(this.version.getPath() + "/" + requirement + "/" + child)
             .adaptTo(InputStream.class)) {
             return content.readAllBytes();
         }
@@ -293,7 +342,12 @@ class SetTemplateHandlerTest
 
     private String mimeTypeOf(final String requirement)
     {
-        return this.fixture.get(this.version.getPath() + "/" + requirement + "/template/jcr:content")
+        return mimeTypeOf(requirement, DocumentRequirement.TEMPLATE_CHILD);
+    }
+
+    private String mimeTypeOf(final String requirement, final String child)
+    {
+        return this.fixture.get(this.version.getPath() + "/" + requirement + "/" + child + "/jcr:content")
             .getValueMap().get("jcr:mimeType", String.class);
     }
 

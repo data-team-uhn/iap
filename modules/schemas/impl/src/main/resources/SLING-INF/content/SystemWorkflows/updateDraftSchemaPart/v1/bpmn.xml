@@ -95,7 +95,6 @@
           <iap:fields name="purpose" label="Purpose" multiline="true" />
           <iap:fields name="extractionPrompt" label="Extraction prompt" multiline="true" />
           <iap:fields name="required" label="Required" />
-          <iap:fields name="generated" label="Generated from a template" help="Filled in from the submission; the submitter may upload their own version instead. Needs a .docx template." />
           <iap:fields name="acceptedFileTypes" label="Accepted file types" help="Media types, such as application/pdf. None means any." />
           <iap:fields name="approverGroup" label="Approver group" />
         </iap:updateContent>

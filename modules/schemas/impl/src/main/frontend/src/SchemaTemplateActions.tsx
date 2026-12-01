@@ -18,6 +18,7 @@
 
 import { useContext, useState } from "react";
 
+import AutoFixHighOutlinedIcon from "@mui/icons-material/AutoFixHighOutlined";
 import DeleteSweepOutlinedIcon from "@mui/icons-material/DeleteSweepOutlined";
 import UploadFileOutlinedIcon from "@mui/icons-material/UploadFileOutlined";
 
@@ -33,23 +34,62 @@ import { ReloadTree } from "./schemaTree";
 
 const DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 
-// Gives a document requirement of a draft its template, or takes it away, when the server offers it. For a generated
-// document the template is what the platform fills in; otherwise it is a blank the submitter starts from.
-function SchemaTemplateActions({ node }: { node: SerializedNode }) {
+// One of the two files a document requirement can have: a blank for its submitters, or the template the platform
+// fills in, whose presence is what makes the document generated
+interface TemplateKind {
+  child: "template" | "generationTemplate";
+  setEvent: string;
+  removeEvent: string;
+  uploadLabel: string;
+  replaceLabel: string;
+  removeLabel: string;
+  uploaded: string;
+  icon: typeof UploadFileOutlinedIcon;
+  // Only a hint for the file dialog. The server checks the type
+  accept?: string;
+  removal: string;
+}
+
+const BLANK: TemplateKind = {
+  child: "template",
+  setEvent: "setTemplate",
+  removeEvent: "removeTemplate",
+  uploadLabel: "Upload template",
+  replaceLabel: "Replace template",
+  removeLabel: "Remove template",
+  uploaded: "Template uploaded",
+  icon: UploadFileOutlinedIcon,
+  removal: "Submitters are no longer offered a blank to start from.",
+};
+
+const TO_GENERATE_FROM: TemplateKind = {
+  child: "generationTemplate",
+  setEvent: "setGenerationTemplate",
+  removeEvent: "removeGenerationTemplate",
+  uploadLabel: "Generate from a template",
+  replaceLabel: "Replace the template it is generated from",
+  removeLabel: "Stop generating",
+  uploaded: "Template to generate from uploaded",
+  icon: AutoFixHighOutlinedIcon,
+  accept: `.docx,${DOCX}`,
+  removal: "The document is no longer filled in from the answers: submitters provide it themselves.",
+};
+
+function TemplateActions({ node, kind }: { node: SerializedNode; kind: TemplateKind }) {
   const [ uploading, setUploading ] = useState(false);
   const doFetch = useAuthenticatedFetch();
   const reload = useContext(ReloadTree);
   const notify = useNotice();
-  const generated = node.generated === true;
-  const hasTemplate = typeof node.template === "object";
+  const present = typeof node[kind.child] === "object";
+  const Icon = kind.icon;
 
   const upload = (file: File) => {
     const body = new FormData();
     body.append("file", file);
     setUploading(true);
-    sendEvent(doFetch, pathOf(node), "setTemplate", body)
+    sendEvent(doFetch, pathOf(node), kind.setEvent, body)
       .then(async () => {
-        notify({ title: "Template uploaded", severity: "success" });
+        notify({ title: kind.uploaded, severity: "success" });
         await reload();
       })
       .catch((error: unknown) => notify({ title: "The template was not uploaded", message: messageOf(error) }))
@@ -61,9 +101,8 @@ function SchemaTemplateActions({ node }: { node: SerializedNode }) {
   const pick = () => {
     const input = document.createElement("input");
     input.type = "file";
-    if (generated) {
-      // Only a hint for the file dialog. The server checks the type
-      input.accept = `.docx,${DOCX}`;
+    if (kind.accept) {
+      input.accept = kind.accept;
     }
     input.addEventListener("change", () => {
       const file = input.files?.[0];
@@ -76,28 +115,36 @@ function SchemaTemplateActions({ node }: { node: SerializedNode }) {
 
   return (
     <>
-      { offers(node, "setTemplate") && (
-        <ActionIcon label={hasTemplate ? "Replace template" : "Upload template"}
-          icon={<UploadFileOutlinedIcon fontSize="small" />} onClick={pick} disabled={uploading}
-          loading={uploading} />
+      { offers(node, kind.setEvent) && (
+        <ActionIcon label={present ? kind.replaceLabel : kind.uploadLabel}
+          icon={<Icon fontSize="small" />} onClick={pick} disabled={uploading} loading={uploading} />
       ) }
-      { hasTemplate && offers(node, "removeTemplate") && (
+      { present && offers(node, kind.removeEvent) && (
         <EventAction
           path={pathOf(node)}
           reload={reload}
           icon={<DeleteSweepOutlinedIcon fontSize="small" />}
-          label="Remove template"
+          label={kind.removeLabel}
           workingLabel="Removing…"
-          event="removeTemplate"
-          // The removal replaces the template with nothing
+          event={kind.removeEvent}
+          // The removal replaces the file with nothing
           params={{ content: "null" }}
           color="error"
-          title="Remove the template"
-          explanation={generated
-            ? "Nothing can be generated for this document without a template, and the version cannot be published."
-            : "Submitters are no longer offered a blank to start from."}
+          title={kind.removeLabel}
+          explanation={kind.removal}
         />
       ) }
+    </>
+  );
+}
+
+// Gives a document requirement of a draft its blank and its template to generate from, or takes them away, as the
+// server offers
+function SchemaTemplateActions({ node }: { node: SerializedNode }) {
+  return (
+    <>
+      <TemplateActions node={node} kind={BLANK} />
+      <TemplateActions node={node} kind={TO_GENERATE_FROM} />
     </>
   );
 }

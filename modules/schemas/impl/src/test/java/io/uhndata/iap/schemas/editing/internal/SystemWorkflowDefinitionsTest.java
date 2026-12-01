@@ -106,7 +106,7 @@ class SystemWorkflowDefinitionsTest
     @Test
     void everyDefinitionIsReachableAdministrativeAndPerformable()
     {
-        assertEquals(26, this.shipped.names().size());
+        assertEquals(28, this.shipped.names().size());
         for (final String name : this.shipped.names()) {
             assertTrue(BOUND_TYPES.contains(this.shipped.targetType(name)), name);
             assertEquals(List.of("iap-administrators"), this.shipped.performers(name), name);
@@ -233,12 +233,17 @@ class SystemWorkflowDefinitionsTest
         // A template is part of what a version means, so a published one changes it only by a new version
         assertEquals("setSchemaTemplate", answeringPart(DOCUMENT, "setTemplate", DRAFT));
         assertEquals("removeSchemaTemplate", answeringPart(DOCUMENT, "removeTemplate", DRAFT));
+        assertEquals("setSchemaGenerationTemplate", answeringPart(DOCUMENT, "setGenerationTemplate", DRAFT));
+        assertEquals("removeSchemaGenerationTemplate", answeringPart(DOCUMENT, "removeGenerationTemplate", DRAFT));
         for (final String state : PUBLISHED) {
-            assertNull(answeringPart(DOCUMENT, "setTemplate", state));
-            assertNull(answeringPart(DOCUMENT, "removeTemplate", state));
+            for (final String event : List.of("setTemplate", "removeTemplate", "setGenerationTemplate",
+                "removeGenerationTemplate")) {
+                assertNull(answeringPart(DOCUMENT, event, state), event);
+            }
         }
         // Only a document requirement has a template
         assertNull(answeringPart(PART, "setTemplate", DRAFT));
+        assertNull(answeringPart(PART, "setGenerationTemplate", DRAFT));
     }
 
     @Test

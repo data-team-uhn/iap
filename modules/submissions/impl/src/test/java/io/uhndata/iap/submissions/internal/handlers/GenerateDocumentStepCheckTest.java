@@ -21,7 +21,9 @@ import java.util.List;
 import java.util.Map;
 
 import org.apache.sling.api.resource.ModifiableValueMap;
+import org.apache.sling.api.resource.PersistenceException;
 import org.apache.sling.api.resource.Resource;
+import org.apache.sling.api.resource.ResourceResolver;
 import org.apache.sling.testing.mock.sling.ResourceResolverType;
 import org.apache.sling.testing.mock.sling.junit5.SlingContext;
 import org.apache.sling.testing.mock.sling.junit5.SlingContextExtension;
@@ -84,8 +86,9 @@ class GenerateDocumentStepCheckTest
         this.context.create().resource("/Schemas/ethics", Map.of(TYPE, Schema.RESOURCE_TYPE, "title", "Ethics"));
         this.version = this.context.create().resource(VERSION_PATH, Map.of(TYPE, SchemaVersion.RESOURCE_TYPE));
         this.context.create().resource(LETTER_PATH, Map.of(
-            TYPE, DocumentRequirement.RESOURCE_TYPE, SUPER_TYPE, REQUIREMENT, "label", "Decision letter",
-            "generated", true));
+            TYPE, DocumentRequirement.RESOURCE_TYPE, SUPER_TYPE, REQUIREMENT, "label", "Decision letter"));
+        this.context.create().resource(LETTER_PATH + "/" + DocumentRequirement.GENERATION_TEMPLATE_CHILD,
+            Map.of("jcr:primaryType", "nt:file"));
         this.context.create().resource(VERSION_PATH + "/consent", Map.of(
             TYPE, DocumentRequirement.RESOURCE_TYPE, SUPER_TYPE, REQUIREMENT, "label", "Consent form"));
         this.context.create().resource(WORKFLOW_PATH, Map.of(TYPE, WorkflowVersion.RESOURCE_TYPE));
@@ -138,10 +141,10 @@ class GenerateDocumentStepCheckTest
     }
 
     @Test
-    void hasNothingToSayAboutASchemaThatGeneratesNothing()
+    void hasNothingToSayAboutASchemaThatGeneratesNothing() throws PersistenceException
     {
-        this.context.resourceResolver().getResource(LETTER_PATH).adaptTo(ModifiableValueMap.class)
-            .put("generated", false);
+        final ResourceResolver resolver = this.context.resourceResolver();
+        resolver.delete(resolver.getResource(LETTER_PATH + "/" + DocumentRequirement.GENERATION_TEMPLATE_CHILD));
 
         assertEquals(List.of(), this.check.check(this.version));
     }
