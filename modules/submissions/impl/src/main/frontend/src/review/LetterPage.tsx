@@ -16,7 +16,10 @@
  * limitations under the License.
  */
 
-import { Box, ButtonBase, Typography } from "@mui/material";
+import type { ReactNode } from "react";
+
+import { Box, Typography } from "@mui/material";
+
 
 import type { DraftedLetter } from "./rebLetter";
 
@@ -28,16 +31,21 @@ const LETTERHEAD_FONT = "\"Times New Roman\", Times, serif";
 const lines = (all: string[]) => all.map(line => <Box component="span" key={line} sx={{ display: "block" }}>{line}</Box>);
 
 // PRETOTYPE. A letter to the study team as it will print: a white page in either colour scheme, as a document's are,
-// in the template's fonts. Its points are the reviewer's issues, which a click selects, the one selected tinted.
-export default function LetterPage({ letter, selected, onSelect, onRemarks }: {
+// in the template's fonts, and what is drawn on it in the light scheme. Its points are the reviewer's issues, which a
+// click selects, the one selected tinted. In the letter's own mode, they are changed where they are: the tools for
+// the one chosen, or under the pointer, in the page's margin beside it; what was said about it under it; and the
+// point given way to its editor while it is changed. The reviewer's own paragraphs, there, are the mode's to show.
+export default function LetterPage({ letter, selected, onSelect, pointTools, pointNotes, pointEditor, remarks }: {
   letter: DraftedLetter;
   selected?: string;
   onSelect?: (issue: string) => void;
-  // PRETOTYPE: leads from the reviewer's own paragraphs to where they write them
-  onRemarks?: () => void;
+  pointTools?: (issue: string) => ReactNode;
+  pointNotes?: (issue: string) => ReactNode;
+  pointEditor?: (issue: string) => ReactNode;
+  remarks?: ReactNode;
 }) {
   return (
-    <Box sx={theme => ({ bgcolor: "common.white", color: "common.black", boxShadow: theme.shadows[4],
+    <Box className="light" sx={theme => ({ bgcolor: "common.white", color: "common.black", boxShadow: theme.shadows[4],
       maxWidth: 816, mx: "auto", px: { xs: 3, sm: 9 }, py: { xs: 3, sm: 6 }, fontFamily: BODY_FONT,
       "& p": { m: 0, mb: 2, fontSize: "0.95rem", lineHeight: 1.45 } })}>
       {/* The logo at the top left, as wide as the template has it on the page, the address across from it */}
@@ -67,47 +75,65 @@ export default function LetterPage({ letter, selected, onSelect, onRemarks }: {
       {letter.sections.map(section => (
         <Box key={section.heading} component="section" sx={{ mb: 2.5 }}>
           <Box component="p" sx={{ fontWeight: "bold", textDecoration: "underline" }}>{section.heading}</Box>
-          {section.points.map(point => (
-            <ButtonBase
-              key={point.id} id={`letter-point-${point.id}`} disabled={!onSelect} onClick={() => onSelect?.(point.id)}
-              sx={theme => ({ display: "flex", alignItems: "flex-start", justifyContent: "flex-start", gap: 1,
-                width: "100%", textAlign: "start",
-                font: "inherit", fontSize: "0.95rem", lineHeight: 1.45, mb: 1.5, mx: -1, px: 1, py: 0.5,
-                borderRadius: 1, scrollMarginTop: 24,
-                bgcolor: point.id === selected ? theme.alpha(theme.palette.issue.main, 0.14) : undefined,
-                "&:hover": { bgcolor: theme.alpha(theme.palette.issue.main, point.id === selected ? 0.18 : 0.06) } })}
-            >
-              <Box component="span" sx={{ flexShrink: 0, minWidth: 20 }}>{point.number}.</Box>
-              <span>
-                ({point.label}) {point.about && <i>{point.about}{/[?.!]$/.test(point.about) ? " " : ". "}</i>}
-                {point.text}
-                {point.quote && (
-                  <Box component="span" sx={{ display: "block", mt: 0.5, color: "grey.700" }}>
-                    The protocol says: &ldquo;{point.quote}&rdquo;
+          {section.points.map(point => {
+            const editor = pointEditor?.(point.id);
+            const tools = pointTools?.(point.id);
+            const chosen = point.id === selected;
+            return (
+              <Box key={point.id} id={`letter-point-${point.id}`}
+                sx={theme => ({ position: "relative", mb: 1.5, mx: -1, px: 1, py: 0.5, borderRadius: 1,
+                  scrollMarginTop: 24, bgcolor: chosen ? theme.alpha(theme.palette.issue.main, 0.14) : undefined,
+                  ...onSelect && !editor ? { "&:hover": { bgcolor: theme.alpha(theme.palette.issue.main,
+                    chosen ? 0.18 : 0.06) } } : {},
+                  "&:hover .letter-point-tools, &:focus-within .letter-point-tools": { visibility: "visible" } })}>
+                {editor ?? (
+                  <Box
+                    role={onSelect ? "button" : undefined} tabIndex={onSelect ? 0 : undefined}
+                    onClick={() => onSelect?.(point.id)}
+                    onKeyDown={event => {
+                      if (onSelect && (event.key === "Enter" || event.key === " ")) {
+                        event.preventDefault();
+                        onSelect(point.id);
+                      }
+                    }}
+                    sx={{ display: "flex", alignItems: "flex-start", gap: 1, fontSize: "0.95rem", lineHeight: 1.45,
+                      cursor: onSelect ? "pointer" : undefined, outline: "none" }}
+                  >
+                    <Box component="span" sx={{ flexShrink: 0, minWidth: 20 }}>{point.number}.</Box>
+                    <span>
+                      ({point.label}) {point.about && <i>{point.about}{/[?.!]$/.test(point.about) ? " " : ". "}</i>}
+                      {point.text}
+                      {point.quote && (
+                        <Box component="span" sx={{ display: "block", mt: 0.5, color: "grey.700" }}>
+                          The protocol says: &ldquo;{point.quote}&rdquo;
+                        </Box>
+                      )}
+                      {point.citation && (
+                        <Box component="span" sx={{ display: "block", mt: 0.5, color: "grey.700", fontStyle: "italic" }}>
+                          Reference: {point.citation}
+                        </Box>
+                      )}
+                    </span>
                   </Box>
                 )}
-                {point.citation && (
-                  <Box component="span" sx={{ display: "block", mt: 0.5, color: "grey.700", fontStyle: "italic" }}>
-                    Reference: {point.citation}
+                {/* In the margin beside the point, where the page has room, or over its corner where it has none */}
+                {tools && !editor && (
+                  <Box className="letter-point-tools" sx={{ position: "absolute", top: 0,
+                    left: { xs: "auto", sm: "calc(100% + 4px)" }, right: { xs: 0, sm: "auto" },
+                    display: "flex", flexDirection: { xs: "row", sm: "column" }, bgcolor: "common.white",
+                    borderRadius: 1, visibility: chosen ? "visible" : "hidden" }}>
+                    {tools}
                   </Box>
                 )}
-              </span>
-            </ButtonBase>
-          ))}
+                {chosen && !editor && pointNotes?.(point.id)}
+              </Box>
+            );
+          })}
         </Box>
       ))}
-      {letter.remarks.length > 0 && (
-        <ButtonBase
-          disabled={!onRemarks} onClick={onRemarks}
-          sx={theme => ({ display: "block", width: "100%", textAlign: "start", font: "inherit", mx: -1, px: 1,
-            pt: 0.5, mb: 1.5, borderRadius: 1, "& p:last-of-type": { mb: 0.5 },
-            "&:hover": { bgcolor: theme.alpha(theme.palette.primary.main, 0.06) } })}
-        >
-          {letter.remarks.map(paragraph => (
-            <Box key={paragraph} component="p" sx={{ whiteSpace: "pre-wrap" }}>{paragraph}</Box>
-          ))}
-        </ButtonBase>
-      )}
+      {remarks ?? letter.remarks.map(paragraph => (
+        <Box key={paragraph} component="p" sx={{ whiteSpace: "pre-wrap" }}>{paragraph}</Box>
+      ))}
       {letter.closing.map(paragraph => <p key={paragraph}>{paragraph}</p>)}
       <p>{lines(letter.signature)}</p>
       {letter.signatories?.map(one => (

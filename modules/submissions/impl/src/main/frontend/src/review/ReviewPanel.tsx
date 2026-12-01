@@ -16,16 +16,16 @@
  * limitations under the License.
  */
 
-import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 import AddOutlined from "@mui/icons-material/AddOutlined";
 import ArrowDownwardOutlined from "@mui/icons-material/ArrowDownwardOutlined";
+import ArrowForwardOutlined from "@mui/icons-material/ArrowForwardOutlined";
 import ArrowUpwardOutlined from "@mui/icons-material/ArrowUpwardOutlined";
 import AutoAwesomeOutlined from "@mui/icons-material/AutoAwesomeOutlined";
 import CheckOutlined from "@mui/icons-material/CheckOutlined";
 import ChevronRightOutlined from "@mui/icons-material/ChevronRightOutlined";
 import CloseFullscreenOutlined from "@mui/icons-material/CloseFullscreenOutlined";
-import EditOutlined from "@mui/icons-material/EditOutlined";
 import ExpandLessOutlined from "@mui/icons-material/ExpandLessOutlined";
 import ExpandMoreOutlined from "@mui/icons-material/ExpandMoreOutlined";
 import ForwardToInboxOutlined from "@mui/icons-material/ForwardToInboxOutlined";
@@ -37,39 +37,29 @@ import OpenInFullOutlined from "@mui/icons-material/OpenInFullOutlined";
 import RateReviewOutlined from "@mui/icons-material/RateReviewOutlined";
 import TaskAltOutlined from "@mui/icons-material/TaskAltOutlined";
 import {
-  Box, Button, ButtonBase, Checkbox, Chip, FormControlLabel, IconButton, LinearProgress, Link, Stack,
-  Switch, TextField, ToggleButton, ToggleButtonGroup, Tooltip, Typography, useTheme, type Theme,
+  Box, Button, ButtonBase, Checkbox, FormControlLabel, IconButton, LinearProgress, Link, Stack,
+  Switch, ToggleButton, ToggleButtonGroup, Tooltip, Typography, type Theme,
 } from "@mui/material";
 
-import { chipStyle } from "@iap/frontend-commons/chipStyle";
 import { getCutShortStyle } from "@iap/frontend-commons/cutShortStyle";
-import { compareText } from "@iap/frontend-commons/diff/contentDiffModel";
-import TextDiff from "@iap/frontend-commons/diff/TextDiff";
-import { messageOf } from "@iap/frontend-commons/requestFailure";
 import { useNarrowerThan } from "@iap/frontend-commons/useNarrowerThan";
 import { fadeEdges, useScrollEdges } from "@iap/frontend-commons/useScrollEdges";
 import { useStoredSetting } from "@iap/frontend-commons/useStoredSetting";
 import TagChip from "@iap/tags/TagChip";
 
-import { TEAM_STATUS_COLOURS, TEAM_STATUS_NAMES, TEAM_STATUSES } from "../progressModel";
 import AiGrid from "./AiGrid";
 import Composer from "./Composer";
-import IssuesGrid, { EmptyBox } from "./IssuesGrid";
-import LetterPage from "./LetterPage";
+import IssuesGrid from "./IssuesGrid";
 import LibraryGrid, { libraryRows } from "./LibraryGrid";
-import { SentLock, Thread } from "./NoteCard";
 import NoteKindIcon, { KindCount } from "./noteIcons";
-import { usePersonName } from "./people";
 import PolicyCitation from "./PolicyCitation";
 import PolicyLine from "./PolicyLine";
 import { pulseWhenThere } from "./pulse";
-import { remarksOf } from "./rebLetter";
-import RemoveButton from "./RemoveButton";
-import { NATURE_NAMES, severityShown, SEVERITIES, type IssueChange, type Nature, type NoteKind, type ReviewNote,
+import { severityShown, SEVERITIES, type Nature, type NoteKind, type ReviewNote,
   type Topic } from "./reviewData";
 import { FOLD_SIZE, FoldButton, PanelBody } from "./sidePanel";
 
-import type { DraftedLetter } from "./rebLetter";
+import type { LetterWriting } from "./LetterMode";
 
 // An answer the protocol contradicts, by the extracted answer read from it
 export interface Mismatch {
@@ -194,9 +184,10 @@ export default function ReviewPanel(props: ReviewProps & {
   onFull: (full: boolean) => void;
   // Whether it heads itself with the way to show it over the whole workspace or back, rather than its tab doing so
   headed?: boolean;
-  // PRETOTYPE: the REB's Letter of Review, drawn from the reviewer's issues, an entry of the review of its own; none
-  // for the groups that send their issues without one
+  // PRETOTYPE: the REB's Letter of Review, drawn from the reviewer's issues, opened in its own mode from under the
+  // review's list; none for the groups that send their issues without one
   letter?: LetterWriting;
+  onOpenLetter?: () => void;
   // PRETOTYPE: what a mark on the page led to, by note path, to open where the review lists it and point it out
   reveal?: { id: string; at: number };
   // Where the entry opened is kept in the browser, for the review to open on it again, such as one per submission
@@ -206,10 +197,6 @@ export default function ReviewPanel(props: ReviewProps & {
   listFolded: boolean;
   onListFolded: (folded: boolean) => void;
   onFocusing?: (focusing: boolean) => void;
-  // PRETOTYPE: whether the Letter of Review is shown, laid out to read, as the page then marks only its issues
-  onLetterShown?: (shown: boolean) => void;
-  // PRETOTYPE: lays the Letter of Review out beside the page, to check it against the submission
-  onCheckLetter?: () => void;
 }) {
   const { risks, doing, full, onFull, letter, reveal, onFocusing } = props;
   // The risk opened or, laid out wide, the page chosen, kept from one layout to the other, and from one visit to the
@@ -220,7 +207,7 @@ export default function ReviewPanel(props: ReviewProps & {
   const bySource = grouping === "source";
   const library = hasLibrary(risks);
   const known = [ ...bySource ? [ AI_TAB, ...library ? [ LIBRARY ] : [], ALL_ISSUES ]
-    : [ ...risks.map(one => one.topic.path), UNFILED ], ...letter ? [ LETTER ] : [] ];
+    : [ ...risks.map(one => one.topic.path), UNFILED ] ];
   const chosen = stored !== null && known.includes(stored) ? stored : undefined;
   const setChosen = (entry: string | undefined) => setStored(entry ?? null);
   // A mark followed opens the entry listing it, set as the mark is followed, as React adjusts state to a prop. By
@@ -247,14 +234,9 @@ export default function ReviewPanel(props: ReviewProps & {
     pulseNote(id);
   };
   const [ revealed, setRevealed ] = useState(reveal);
-  // With the letter open, a mark followed is pointed out in the letter and beside it instead
-  const [ letterPick, setLetterPick ] = useState<{ id: string; at: number }>();
   if (reveal !== revealed) {
     setRevealed(reveal);
-    if (reveal && chosen === LETTER
-      && letter?.draft.sections.some(section => section.points.some(point => point.id === reveal.id))) {
-      setLetterPick(reveal);
-    } else if (reveal) {
+    if (reveal) {
       setChosen(entryHolding(reveal.id));
     }
   }
@@ -271,23 +253,10 @@ export default function ReviewPanel(props: ReviewProps & {
   const wide = full || !compact;
   const focusing = !full && !compact && props.listFolded;
   useEffect(() => onFocusing?.(focusing), [ focusing, onFocusing ]);
-  const letterShown = wide && chosen === LETTER;
-  const { onLetterShown } = props;
-  useEffect(() => onLetterShown?.(letterShown), [ letterShown, onLetterShown ]);
   // Showing where something was raised brings the page back beside the review
   const show = (note: ReviewNote) => {
     onFull(false);
     doing.open(note);
-  };
-  // The letter is read beside the page, laid out to check it against the submission, or, where there is no room for
-  // that, over the whole workspace
-  const openLetter = () => {
-    setChosen(LETTER);
-    if (props.onCheckLetter) {
-      props.onCheckLetter();
-    } else {
-      onFull(true);
-    }
   };
 
   return (
@@ -307,7 +276,7 @@ export default function ReviewPanel(props: ReviewProps & {
         </Tooltip>
       </Stack>}
       {wide ? <WideReview {...props} chosen={chosen} onChosen={setChosen} row={!compact} roomy={full}
-        onShow={show} letterPick={letterPick} onOpenNote={openNote} grouping={grouping} onGrouping={setGrouping} />
+        onShow={show} onOpenNote={openNote} grouping={grouping} onGrouping={setGrouping} />
         : <>
           <GroupingSwitch grouping={grouping} onGrouping={setGrouping} />
           {/* An open entry's name stays at the top, which the fade would hide */}
@@ -378,235 +347,33 @@ export default function ReviewPanel(props: ReviewProps & {
             </>}
             <Others others={props.others} doing={doing} />
           </PanelBody>
-          {/* What the review comes to, kept in sight under the list whichever way it is listed; open, its summary
-              scrolls on its own rather than pushing the list away */}
-          {letter && (
-            <Box sx={theme => ({ flexShrink: 0, maxHeight: "50%", overflowY: "auto", zIndex: 1, ...pinnedLetterSx(theme),
-              ...openSx(chosen === LETTER) })}>
-              <PanelEntry open={chosen === LETTER} onClick={() => setChosen(chosen === LETTER ? undefined : LETTER)}
-                icon={<ForwardToInboxOutlined sx={{ fontSize: "1rem", color: "primary.main" }} />}>
-                <LetterName letter={letter} />
-              </PanelEntry>
-              {chosen === LETTER && <LetterSummary letter={letter} onOpen={openLetter} />}
-            </Box>
-          )}
+          {letter && props.onOpenLetter && <LetterLink letter={letter} onOpen={props.onOpenLetter} />}
         </>}
       <Decision decision={doing.decision} wide={wide} />
     </Box>
   );
 }
 
-// The letter asking for changes, drawn from the reviewer's issues, and what can be done with it
-export interface LetterWriting {
-  draft: DraftedLetter;
-  // Shows it as it is sent, to send it
-  send: () => void;
-  sendLabel?: string;
-  // PRETOTYPE: the other ways it can go, as the Chair returning it to its coordinator or sending the study to the
-  // board, each with why it cannot now
-  alternatives?: { label: string; onClick: () => void; blocked?: string }[];
-  // Why it cannot be sent now, as when the review waits on no decision
-  sendBlocked?: string;
-  // PRETOTYPE: what the reviewer adds after the points, as written, and keeping what they write; read-only without
-  // a way to keep it, as for the Chair
-  remarks: string;
-  onRemarks?: (text: string) => Promise<void>;
-  // PRETOTYPE: for the Chair, commenting on a point, and what the letter is to them; a word above it, such as the
-  // Chair's note on a letter returned
-  replyLabel?: string;
-  description?: string;
-  notice?: ReactNode;
-  // PRETOTYPE: whether its points can be removed here, which only their author can
-  removable?: boolean;
-}
-
-// The Letter of Review's entry: its name, and how many points it makes
-function LetterName({ letter }: { letter: LetterWriting }) {
+// The Letter of Review under the review's list, what the review comes to, kept in sight whichever way the list is
+// listed and however far it scrolls: its name and how many points it makes, leading to it in its own mode
+function LetterLink({ letter, onOpen, roomy = false }: { letter: LetterWriting; onOpen: () => void; roomy?: boolean }) {
   const points = letter.draft.sections.flatMap(section => section.points).length;
   return (
-    <Box sx={{ flex: 1, minWidth: 0 }}>
-      <Typography variant="body2" sx={{ color: "primary.main", fontWeight: "fontWeightMedium" }}>
-        Letter of Review
-      </Typography>
-      <Typography variant="caption" sx={{ display: "block", color: "text.secondary" }}>
-        {points === 1 ? "1 point" : `${points} points`}
-      </Typography>
-    </Box>
-  );
-}
-
-// Beside the page, where the letter's page has no room: what it says, by its headings, and a way to read it whole
-function LetterSummary({ letter, onOpen }: { letter: LetterWriting; onOpen: () => void }) {
-  const sections = letter.draft.sections.filter(section => section.points.length > 0);
-  return (
-    <Stack spacing={1} sx={{ pl: 6.5, pr: 1.5, pb: 1.5 }}>
-      {sections.length === 0 ? (
-        <Typography variant="body2" sx={{ color: "text.secondary" }}>
-          {"No points yet. It's drawn from your open issues."}
+    <ButtonBase onClick={onOpen}
+      sx={theme => ({ display: "flex", justifyContent: "flex-start", alignItems: "center", gap: 0.75, width: "100%",
+        textAlign: "start", flexShrink: 0, zIndex: 1, px: roomy ? 2 : 1.5, py: 1, bgcolor: "background.paper",
+        ...pinnedLetterSx(theme), "&:hover": { bgcolor: "action.hover" } })}>
+      <ForwardToInboxOutlined sx={{ fontSize: "1rem", color: "primary.main" }} />
+      <Box sx={{ flex: 1, minWidth: 0 }}>
+        <Typography variant="body2" sx={{ color: "primary.main", fontWeight: "fontWeightMedium" }}>
+          Letter of Review
         </Typography>
-      ) : (
-        <Box component="ul" sx={{ m: 0, pl: 2.5, typography: "body2" }}>
-          {sections.map(section => (
-            <li key={section.heading}>
-              {section.heading} ({section.points.length})
-            </li>
-          ))}
-        </Box>
-      )}
-      <Button size="small" variant="text" startIcon={<OpenInFullOutlined />} onClick={onOpen}
-        sx={{ alignSelf: "flex-start", px: 0.75, ml: -0.75 }}>
-        Open the letter
-      </Button>
-    </Stack>
-  );
-}
-
-// The letter beside the issues it says, in its order, under its headings: an issue changed is the letter changed. A
-// point clicked in the letter selects its issue, and an issue clicked its point. Sending it, after making sure,
-// asks the study team for changes. Side by side given the room, the issues over the page otherwise
-function LetterView(props: ReviewProps & {
-  letter: LetterWriting;
-  onShow: (note: ReviewNote) => void;
-  // Whether it has the whole workspace; beside the page, an issue chosen is also shown there
-  roomy?: boolean;
-  // A mark on the page followed to an issue in the letter
-  pick?: { id: string; at: number };
-  // What goes before its title, such as the way to bring the review contents back, and what ends its line
-  lead?: ReactNode;
-  trail?: ReactNode;
-  // PRETOTYPE: lays the letter out beside the page, to check it against the submission; none once it is
-  onCheckLetter?: () => void;
-}) {
-  const { letter, doing } = props;
-  const [ selected, setSelected ] = useState<string>();
-  // PRETOTYPE: the reviewer's own paragraph after the points, shown in the letter as it is typed, kept on leaving the box
-  const [ remarks, setRemarks ] = useState(letter.remarks);
-  const [ keptRemarks, setKeptRemarks ] = useState(letter.remarks);
-  if (letter.remarks !== keptRemarks) {
-    setKeptRemarks(letter.remarks);
-    setRemarks(letter.remarks);
-  }
-  const [ remarksFailed, setRemarksFailed ] = useState<string>();
-  const keepRemarks = () => {
-    if (remarks.trim() !== letter.remarks.trim()) {
-      setRemarksFailed(undefined);
-      letter.onRemarks?.(remarks.trim()).catch((error: unknown) => setRemarksFailed(messageOf(error)));
-    }
-  };
-  const draft = { ...letter.draft, remarks: remarksOf(remarks) };
-  const remarksField = useRef<HTMLTextAreaElement>(null);
-  const writeRemarks = () => {
-    remarksField.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
-    remarksField.current?.focus({ preventScroll: true });
-  };
-  const [ picked, setPicked ] = useState(props.pick);
-  if (props.pick !== picked) {
-    setPicked(props.pick);
-    setSelected(props.pick?.id);
-  }
-  useEffect(() => {
-    if (picked) {
-      for (const id of [ `letter-point-${picked.id}`, `review-issue-${picked.id}` ]) {
-        document.getElementById(id)?.scrollIntoView({ block: "nearest" });
-      }
-    }
-  }, [ picked ]);
-  const [ root, setRoot ] = useState<HTMLDivElement | null>(null);
-  const row = !useNarrowerThan(root, 960);
-  const issues = new Map([ ...props.risks.flatMap(one => one.issues), ...props.unfiled ]
-    .map(issue => [ issue.id, issue ]));
-  // An issue chosen, in the list or in the letter, is shown in the other, and, beside the page, on the page too
-  const select = (id: string, show: string) => {
-    setSelected(id);
-    document.getElementById(show)?.scrollIntoView({ block: "nearest", behavior: "smooth" });
-    const issue = issues.get(id);
-    if (!props.roomy && issue && anchored(issue)) {
-      props.onShow(issue);
-    }
-  };
-  const points = letter.draft.sections.flatMap(section => section.points).length;
-  const send = (
-    <Button variant="contained" size="small" startIcon={<ForwardToInboxOutlined />}
-      disabled={Boolean(letter.sendBlocked)} onClick={letter.send}>
-      {letter.sendLabel ?? "Send"}
-    </Button>
-  );
-  const buttons = [ ...(letter.alternatives ?? []).map(one => ({ blocked: one.blocked, button: (
-    <Button variant="outlined" size="small" disabled={Boolean(one.blocked)} onClick={one.onClick}>{one.label}</Button>
-  ) })), { blocked: letter.sendBlocked, button: send } ];
-  return (
-    // Side by side, the issues and the letter scroll each on their own, filling the pane
-    <Stack ref={setRoot} spacing={2} sx={row ? { height: "100%", minHeight: 0 } : undefined}>
-      <Stack direction="row" sx={{ alignItems: "center", gap: 2, flexWrap: "wrap" }}>
-        <Stack direction="row" sx={{ alignItems: "center", gap: 1, flex: 1 }}>
-          {props.lead}
-          <Typography variant="h6" component="h3">Letter of Review</Typography>
-        </Stack>
-        {buttons.map(({ blocked, button }, index) => (blocked
-          ? <Tooltip key={index} disableInteractive title={blocked}><span>{button}</span></Tooltip>
-          : <Fragment key={index}>{button}</Fragment>))}
-        {props.trail}
-      </Stack>
-      {letter.notice}
-      {letter.description && (
-        <Typography variant="body2" sx={{ color: "text.secondary" }}>{letter.description}</Typography>
-      )}
-      {props.onCheckLetter && (
-        <Box>
-          <Link component="button" variant="body2" onClick={props.onCheckLetter}>Check against the submission</Link>
-        </Box>
-      )}
-      <Stack direction={row ? "row" : "column"}
-        sx={{ gap: 3, alignItems: row ? "stretch" : "flex-start", ...row ? { flex: 1, minHeight: 0 } : {} }}>
-        <Box sx={{ flex: row ? "2 1 0" : undefined, minWidth: row ? 300 : 0, maxWidth: row ? 560 : undefined,
-          width: row ? undefined : "100%", ...row ? { overflowY: "auto", pr: 1, pt: 0.5 } : {} }}>
-          {points === 0 && (
-            <EmptyBox>No issues to send yet</EmptyBox>
-          )}
-          {letter.draft.sections.map(section => (
-            <Box key={section.heading} sx={{ mb: 2 }}>
-              <Typography variant="subtitle2" component="h4" sx={{ fontWeight: "fontWeightBold", mb: 0.5 }}>
-                {section.heading}
-              </Typography>
-              {section.points.map(point => {
-                const issue = issues.get(point.id);
-                return issue && (
-                  <Stack key={point.id} direction="row" onClick={() => select(point.id, `letter-point-${point.id}`)}
-                    sx={theme => ({ gap: 1, px: 1, mx: -1, mb: 0.5, borderRadius: 1, cursor: "pointer",
-                      bgcolor: point.id === selected ? theme.alpha(theme.palette.issue.main, 0.12) : "background.paper" })}>
-                    <Typography variant="body2" sx={{ pt: 1.25, fontWeight: "fontWeightBold", minWidth: 20 }}>
-                      {point.number}.
-                    </Typography>
-                    <Box sx={{ flex: 1, minWidth: 0 }}>
-                      <IssueRow issue={issue} dense={false} replyable={Boolean(letter.replyLabel)}
-                        removable={letter.removable ?? true}
-                        replyLabel={letter.replyLabel} about={props.about} doing={doing} />
-                    </Box>
-                  </Stack>
-                );
-              })}
-            </Box>
-          ))}
-          {letter.onRemarks && <TextField
-            inputRef={remarksField} multiline minRows={3} fullWidth size="small"
-            label="Supporting text (optional)"
-            value={remarks} onChange={event => setRemarks(event.target.value)} onBlur={keepRemarks}
-            error={Boolean(remarksFailed)}
-            helperText={remarksFailed ?? "A blank line starts a new paragraph."}
-            sx={{ mt: 1, bgcolor: "background.paper" }}
-          />}
-        </Box>
-        {/* A page floating on the white, as the document viewer shows its pages; room around it for its shadow, and,
-            side by side, its top level with the issues' */}
-        <Box sx={{ flex: row ? "3 1 0" : undefined, minWidth: 0, maxWidth: row ? 880 : undefined,
-          width: row ? undefined : "100%", ...row ? { display: "flex", flexDirection: "column", minHeight: 0 } : {} }}>
-          <Box sx={{ p: { xs: 1, sm: 2 }, ...row ? { pt: { xs: 0.5, sm: 0.5 }, flex: 1, minHeight: 0, overflowY: "auto" } : {} }}>
-            <LetterPage letter={draft} selected={selected}
-              onSelect={id => select(id, `review-issue-${id}`)} onRemarks={writeRemarks} />
-          </Box>
-        </Box>
-      </Stack>
-    </Stack>
+        <Typography variant="caption" sx={{ display: "block", color: "text.secondary" }}>
+          {points === 1 ? "1 point" : `${points} points`}
+        </Typography>
+      </Box>
+      <ArrowForwardOutlined fontSize="small" sx={{ color: "primary.main" }} />
+    </ButtonBase>
   );
 }
 
@@ -621,11 +388,10 @@ function WideReview(props: ReviewProps & {
   roomy: boolean;
   onShow: (note: ReviewNote) => void;
   letter?: LetterWriting;
-  letterPick?: { id: string; at: number };
+  onOpenLetter?: () => void;
   listFolded: boolean;
   onListFolded: (folded: boolean) => void;
   onFull: (full: boolean) => void;
-  onCheckLetter?: () => void;
   onOpenNote: (id: string) => void;
   grouping: Grouping;
   onGrouping: (grouping: Grouping) => void;
@@ -696,7 +462,7 @@ function WideReview(props: ReviewProps & {
       </Typography>
     </>
   );
-  const pinnedEntry = pinned && chosen !== LETTER && (
+  const pinnedEntry = pinned && (
     <ButtonBase
       aria-label="Scroll the list to the entry shown" onClick={() => chosenElement?.scrollIntoView({ block: "nearest",
         behavior: "smooth" })}
@@ -784,14 +550,7 @@ function WideReview(props: ReviewProps & {
             <Others others={props.others} doing={doing} />
           </Box>
           {pinned === "below" && pinnedEntry}
-          {/* Kept in sight under the list, whichever way it is listed */}
-          {letter && (
-            <ButtonBase onClick={() => setChosen(LETTER)}
-              sx={theme => ({ ...entrySx(LETTER), flexShrink: 0, zIndex: 1, ...pinnedLetterSx(theme) })}>
-              <ForwardToInboxOutlined sx={{ fontSize: "1rem", color: "primary.main" }} />
-              <LetterName letter={letter} />
-            </ButtonBase>
-          )}
+          {letter && props.onOpenLetter && <LetterLink letter={letter} onOpen={props.onOpenLetter} roomy />}
         </Stack>
       )}
       <Box sx={{ flex: 1, minWidth: 0, overflowY: "auto", px: { xs: 2, md: 3 }, py: 2.5, containerType: "inline-size",
@@ -828,10 +587,6 @@ function WideReview(props: ReviewProps & {
             <Typography variant="h6" component="h3" sx={{ flex: 1 }}>Issue library</Typography>
           </>} />
         )}
-        {chosen === LETTER && letter && (
-          <LetterView {...props} letter={letter} onShow={onShow} pick={props.letterPick} lead={crumb} trail={trail}
-            onCheckLetter={folded && !props.roomy ? undefined : props.onCheckLetter} />
-        )}
         {chosen === UNFILED && (
           // As a risk's page is: its name over its issues
           <Stack spacing={2}>
@@ -849,7 +604,6 @@ function WideReview(props: ReviewProps & {
 }
 
 const UNFILED = "unfiled";
-const LETTER = "letter";
 const isFlag = (value: unknown): value is boolean => typeof value === "boolean";
 const isEntry = (value: unknown): value is string | null => typeof value === "string" || value === null;
 const ALL_ISSUES = "all";
@@ -1516,116 +1270,6 @@ function AiRow({ note, topic, dense, about, doing, onShow }: {
     </Box>
   );
 }
-
-// One of the reviewer's issues: changed or removed in place, or shown where it was raised
-// PRETOTYPE: where the study team says a point stands, as their review status shows it
-function TeamStatusLine({ status }: { status?: string }) {
-  const theme = useTheme();
-  const known = TEAM_STATUSES.find(one => one === status);
-  return known ? (
-    <Stack direction="row" sx={{ alignItems: "center", gap: 0.75, mt: 0.5 }}>
-      <Typography variant="caption" sx={{ color: "text.secondary" }}>The study team</Typography>
-      <Chip size="small" label={TEAM_STATUS_NAMES[known]} sx={chipStyle(theme, TEAM_STATUS_COLOURS[known])} />
-    </Stack>
-  ) : null;
-}
-
-// PRETOTYPE: what the Chair changed in an issue they did not write, as the coordinator wrote it and as it reads now
-function ChairChange({ issue, change }: { issue: ReviewNote; change: IssueChange }) {
-  const by = usePersonName(change.by);
-  const severityWas = change.severityBefore !== issue.severity ? change.severityBefore : undefined;
-  const natureWas = change.natureBefore && change.natureBefore !== issue.nature ? change.natureBefore : undefined;
-  return (
-    <Box>
-      <Typography variant="caption" sx={{ display: "block", color: "text.secondary", mb: 0.5 }}>
-        {`Changed by ${by}${change.at ? ` on ${new Date(change.at).toLocaleDateString(undefined,
-          { month: "short", day: "numeric" })}` : ""}`}
-        {natureWas ? ` · was a ${NATURE_NAMES[natureWas].toLowerCase()}` : ""}
-        {severityWas ? ` · was ${severityWas}` : ""}
-      </Typography>
-      {change.textBefore === issue.text
-        ? <Typography variant="body2" sx={{ whiteSpace: "pre-wrap" }}>{issue.text}</Typography>
-        : <TextDiff lines={compareText(change.textBefore, issue.text)} />}
-    </Box>
-  );
-}
-
-function IssueRow({ issue, dense, replyable = true, replyLabel = "Reply", removable = true, about, doing }: {
-  issue: ReviewNote;
-  dense: boolean;
-  removable?: boolean;
-  // Whether it offers a reply; not beside the letter, which is drawn from what the issues say, but for the Chair
-  replyable?: boolean;
-  replyLabel?: string;
-  about: (note: ReviewNote) => string;
-  doing: ReviewDoing;
-}) {
-  const [ editing, setEditing ] = useState(false);
-  const [ replying, setReplying ] = useState(false);
-  if (editing) {
-    return (
-      <Box sx={{ py: 1 }}>
-        <Composer
-          kinds={[ "issue" ]} initialText={issue.text} initialSeverity={issue.severity} initialNature={issue.nature}
-          initialTopic={issue.topicPath ?? ""} saveLabel="Save"
-          onCancel={() => setEditing(false)}
-          initialCitation={issue.citation}
-          onSave={async (_kind, text, severity, topic, nature, citation) => {
-            await doing.editIssue(issue, text, severity, topic, nature, citation);
-            setEditing(false);
-          }}
-        />
-      </Box>
-    );
-  }
-  const replies = issue.replies.length;
-  return (
-    <Box id={`review-issue-${issue.id}`} sx={{ py: 1, px: 1, mx: -1, borderRadius: 1, scrollMarginTop: 16 }}>
-      <RowHead note={issue} about={about} tools={issue.sent ? <SentLock sent={issue.sent} /> : (
-        <Box sx={{ display: "flex", mr: -0.75 }}>
-          <Tooltip disableInteractive title="Change">
-            <IconButton size="small" aria-label="Change" onClick={() => setEditing(true)}>
-              <EditOutlined fontSize="small" />
-            </IconButton>
-          </Tooltip>
-          {removable && <RemoveButton what="issue" text={issue.text} onRemove={() => doing.removeIssue(issue)} />}
-        </Box>
-      )} />
-      {issue.change && !issue.sent && !dense
-        ? <ChairChange issue={issue} change={issue.change} />
-        : <Typography variant="body2" sx={{ whiteSpace: "pre-wrap", ...dense ? getCutShortStyle(3) : {} }}>{issue.text}</Typography>}
-      <PolicyLine note={issue} dense={dense} />
-      <TeamStatusLine status={issue.teamStatus} />
-      {/* In full, its thread under it: the study team's and other reviewers' replies, and the reviewer's own */}
-      {!dense && (
-        <Thread replies={issue.replies} onEdit={(reply, text) => doing.editReply(reply, text)}
-          onRemove={reply => doing.removeReply(reply)} />
-      )}
-      {replying && (
-        <Box sx={{ mt: 1 }}>
-          <Composer
-            kinds={[]} saveLabel={replyLabel === "Reply" ? "Reply" : "Comment"} onCancel={() => setReplying(false)}
-            onSave={async (_kind, text) => {
-              await doing.reply(issue, text);
-              setReplying(false);
-            }}
-          />
-        </Box>
-      )}
-      <Links>
-        {dense && replies > 0 && (
-          <Typography variant="caption" sx={{ color: "text.secondary" }}>
-            {replies === 1 ? "1 reply" : `${replies} replies`}
-          </Typography>
-        )}
-        {!dense && replyable && !replying && (
-          <Link component="button" variant="caption" onClick={() => setReplying(true)}>{replyLabel}</Link>
-        )}
-      </Links>
-    </Box>
-  );
-}
-
 
 // An AI concern the reviewer settled, greyed: made into an issue, leading to it, or dismissed, which can be taken back
 function Settled({ note, dense, doing, onShow }: {
