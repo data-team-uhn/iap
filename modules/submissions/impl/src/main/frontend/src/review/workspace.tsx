@@ -53,14 +53,16 @@ export const contentsEntrySx = (dimmed: boolean) => (theme: Theme) => ({
 // The contents, open: part of the frame, tinted like the app bar, the requirement being read a tab of the white page
 // beside it; on a narrow screen, a block of its own above the page. Its title, what chooses what it lists, and the
 // list, which scrolls on its own
-export function ContentsRail({ title, narrow, controls, children }: {
+export function ContentsRail({ title, narrow, controls, tour, children }: {
   title: string;
   narrow: boolean;
   controls?: ReactNode;
+  // PRETOTYPE: what a guided tour knows it by
+  tour?: string;
   children: ReactNode;
 }) {
   return (
-    <Paper sx={{ py: 0.5, width: { xs: "100%", md: 240 }, flexShrink: 0,
+    <Paper data-tour={tour} sx={{ py: 0.5, width: { xs: "100%", md: 240 }, flexShrink: 0,
       ...narrow ? {} : { display: "flex", flexDirection: "column" },
       overflow: "hidden", bgcolor: { md: "background.tinted" }, boxShadow: { md: "none" },
       mr: { md: -1.5 }, borderTopRightRadius: { md: 0 }, borderBottomRightRadius: { md: 0 },
@@ -77,17 +79,18 @@ export function ContentsRail({ title, narrow, controls, children }: {
 }
 
 // The contents, folded: a button bringing them back, and what they are, read upwards
-export function FoldedContents({ label, onOpen, openLabel = "Show the submission contents", inset = false }: {
+export function FoldedContents({ label, onOpen, openLabel = "Show the submission contents", inset = false, tour }: {
   label: string;
   onOpen: () => void;
   // What bringing them back says, for those who do not see the strip
   openLabel?: string;
   // PRETOTYPE: inside a panel, as the review's own contents fold, a strip of it rather than a card of its own
   inset?: boolean;
+  tour?: string;
 }) {
   return (
     // Tinted, as the contents are open
-    <Paper elevation={0} square={inset} sx={{ width: FOLDED_WIDTH, py: 1, flexShrink: 0, display: "flex",
+    <Paper data-tour={tour} elevation={0} square={inset} sx={{ width: FOLDED_WIDTH, py: 1, flexShrink: 0, display: "flex",
       flexDirection: "column", alignItems: "center", gap: 1,
       ...inset ? { bgcolor: "transparent", borderInlineEnd: 1, borderColor: "divider" }
         : { bgcolor: "background.tinted" } }}>
@@ -139,12 +142,13 @@ export function FoldedSide<T extends string>({ label, tabs, current, onOpen }: {
 
 // The page beside the contents: white, joined to the contents open beside it, with the tag on its edge folding them
 // away. `static` leaves it unpositioned, for something laid over the whole workspace to place itself by the workspace
-export function WorkspacePage({ narrow, joined, onFoldContents, positioned = true, children }: {
+export function WorkspacePage({ narrow, joined, onFoldContents, positioned = true, tour, children }: {
   narrow: boolean;
   // Whether the contents are open beside it, its tab
   joined: boolean;
   onFoldContents?: () => void;
   positioned?: boolean;
+  tour?: string;
   children: ReactNode;
 }) {
   return (
@@ -153,7 +157,7 @@ export function WorkspacePage({ narrow, joined, onFoldContents, positioned = tru
         <FoldButton side="left" label="Fold the submission contents away" place={{ left: -FOLD_SIZE / 2 }}
           onClick={onFoldContents} />
       )}
-      <Paper sx={{ px: 2, py: 1.5, flex: 1, minWidth: 0, width: "100%",
+      <Paper data-tour={tour} sx={{ px: 2, py: 1.5, flex: 1, minWidth: 0, width: "100%",
         ...narrow ? {} : { p: 0, height: "100%", display: "flex", flexDirection: "column",
           overflow: "hidden" },
         ...joined && !narrow ? { borderTopLeftRadius: 0, borderBottomLeftRadius: 0, borderLeft: "none" } : {} }}>
@@ -204,7 +208,7 @@ export function FolderTabs<T extends string>({ value, onChange, tabs, narrow, la
 // such as its folder tabs, on its inner edge after the tag folding it away. Folded away, it stays, hidden, so what
 // the page lists into it stays in step. `over` lays it over the whole workspace, from beside the folded contents
 export function SidePanel({ width, shown, onWidth, container, least, pageLeast, onReset, resizeLabel, header,
-  onFold, foldLabel, over = false, plain = false, children }: {
+  onFold, foldLabel, over = false, plain = false, tour, children }: {
   width: number;
   shown: boolean;
   onWidth: (width: number) => void;
@@ -219,6 +223,7 @@ export function SidePanel({ width, shown, onWidth, container, least, pageLeast, 
   over?: boolean;
   // On the page's white rather than the panels' tint, as a letter is shown
   plain?: boolean;
+  tour?: string;
   children: ReactNode;
 }) {
   return (
@@ -227,7 +232,7 @@ export function SidePanel({ width, shown, onWidth, container, least, pageLeast, 
         <SplitHandle width={width} onWidth={onWidth} container={container} min={least} reserve={pageLeast}
           label={resizeLabel} onReset={onReset} />
       )}
-      <Box sx={{ width, flexShrink: 0, height: "100%", display: shown ? "flex" : "none",
+      <Box data-tour={tour} sx={{ width, flexShrink: 0, height: "100%", display: shown ? "flex" : "none",
         flexDirection: "column", bgcolor: plain ? "background.paper" : "background.tinted", position: "relative",
         ...over ? { position: "absolute",
           top: 0, right: 0, bottom: 0, left: (theme: Theme) => `calc(${FOLDED_WIDTH}px + ${theme.spacing(1.5)})`,

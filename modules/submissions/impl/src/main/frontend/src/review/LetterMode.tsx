@@ -82,7 +82,7 @@ export function LetterBar({ letter, onClose, notesShown, onNotesShown }: {
       <Button variant="outlined" size="small" disabled={Boolean(one.blocked)} onClick={one.onClick}>{one.label}</Button>
     ) })),
     { blocked: letter.sendBlocked, button: (
-      <Button variant="contained" size="small" startIcon={<ForwardToInboxOutlined />}
+      <Button data-tour="letter-send" variant="contained" size="small" startIcon={<ForwardToInboxOutlined />}
         disabled={Boolean(letter.sendBlocked)} onClick={letter.send}>
         {letter.sendLabel ?? "Send"}
       </Button>
@@ -98,14 +98,14 @@ export function LetterBar({ letter, onClose, notesShown, onNotesShown }: {
         {points === 1 ? "1 issue" : `${points} issues`}
       </Typography>
       {/* Over the page it shows or hides them on; the letter's own issues stay marked either way */}
-      <FormControlLabel label="Show notes" sx={{ ml: 1, mr: 0 }}
+      <FormControlLabel data-tour="letter-notes" label="Show notes" sx={{ ml: 1, mr: 0 }}
         control={<Switch size="small" checked={notesShown} onChange={event => onNotesShown(event.target.checked)} />} />
       <Box sx={{ flex: 1 }} />
       {buttons.map(({ blocked, button }, index) => (blocked
         ? <Tooltip key={index} disableInteractive title={blocked}><span>{button}</span></Tooltip>
         : <Fragment key={index}>{button}</Fragment>))}
       <Tooltip disableInteractive title="Close the letter">
-        <IconButton aria-label="Close the letter" onClick={onClose} sx={{ ml: 0.5 }}>
+        <IconButton data-tour="letter-close" aria-label="Close the letter" onClick={onClose} sx={{ ml: 0.5 }}>
           <CloseOutlined />
         </IconButton>
       </Tooltip>
@@ -282,7 +282,8 @@ export function LetterPane({ letter, issues, doing, pick, onShowIssue }: {
                 />
               </Box>
             ) : (
-              <Button size="small" variant="outlined" startIcon={<AddOutlined />} onClick={() => setAdding(true)}
+              <Button data-tour="letter-add" size="small" variant="outlined" startIcon={<AddOutlined />}
+                onClick={() => setAdding(true)}
                 sx={{ fontFamily: "fontFamily", mb: 2 }}>
                 Add an issue
               </Button>
