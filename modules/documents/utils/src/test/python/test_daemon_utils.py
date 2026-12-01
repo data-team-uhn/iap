@@ -339,6 +339,24 @@ class TestTokenVariable:
         assert b"IAP_OTHER_TOKEN" in handler.body()
 
 
+class TestSwitchedOn:
+    """A switch such as the trusted-network one, which a deployment sets to 0 to keep it off."""
+
+    @pytest.mark.parametrize("value", ["1", "true", "YES", " True\n"])
+    def test_yes_is_on(self, monkeypatch, value):
+        monkeypatch.setenv("IAP_SWITCH", value)
+        assert daemon_utils.is_switched_on("IAP_SWITCH") is True
+
+    @pytest.mark.parametrize("value", ["0", "false", "no", "", "  ", "on?"])
+    def test_anything_else_is_off(self, monkeypatch, value):
+        monkeypatch.setenv("IAP_SWITCH", value)
+        assert daemon_utils.is_switched_on("IAP_SWITCH") is False
+
+    def test_unset_is_off(self, monkeypatch):
+        monkeypatch.delenv("IAP_SWITCH", raising=False)
+        assert daemon_utils.is_switched_on("IAP_SWITCH") is False
+
+
 class TestParseQuery:
     """``/parse``'s query parsing, which the daemon module cannot cover in CI."""
 

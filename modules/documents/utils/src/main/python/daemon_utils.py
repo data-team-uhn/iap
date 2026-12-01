@@ -75,6 +75,17 @@ def get_daemon_token(variable: str = TOKEN_ENVIRONMENT_VARIABLE) -> str | None:
     return token or None
 
 
+def is_switched_on(variable: str) -> bool:
+    """Whether an environment variable says yes: ``1``, ``true`` or ``yes``, in any case.
+
+    Anything else is no, so ``0`` or ``false``, as a deployment may set to keep a switch off,
+    leaves it off.
+
+    @param variable: the environment variable holding the switch
+    """
+    return (os.environ.get(variable) or "").strip().lower() in ("1", "true", "yes")
+
+
 def is_token_ascii(variable: str = TOKEN_ENVIRONMENT_VARIABLE) -> bool:
     """Whether the configured token is ASCII, and so unambiguous on the wire.
 

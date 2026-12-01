@@ -87,7 +87,7 @@ container the entrypoint has to bind `0.0.0.0`, because Docker forwards a publis
 other way, so every other container on the Compose network can reach the port — and reaching
 it is authority to re-parse any staged upload and overwrite its Markdown.
 `generate_compose.py --docling` generates one into `.env`. The daemon says so at startup
-when it is unset, unless `IAP_DOCLING_TRUSTED_NETWORK` is set to say the port has been confined
+when it is unset, unless `IAP_DOCLING_TRUSTED_NETWORK` is `1` (or `true`, `yes`) to say the port has been confined
 some other way, which the daemon itself cannot see.
 
 A failed conversion answers `500 {"error": …, "reference": …}`. The reason is not in the
