@@ -18,12 +18,13 @@ which is the only file the parse itself writes.
 | `test_markdown_markers.py` | shared `<!-- page: N -->` format (one accepted spelling), marker defanging, the token estimate, accepted suffixes |
 | `test_heading_levels.py` | the bookmark-driven heading-level pass: heading validity, the matching key, bookmark-to-line matching, the sibling-PDF lookup |
 | `test_pdf_bookmarks.py` | pypdf outline flattening via a fake reader: levels, pages, the depth and count caps |
-| `test_daemon_utils.py` | the daemon's request guards with no Docling import, so they run in CI: the bearer token, the `Origin` refusal, the body drain and its 1 MiB cap, `/parse` query parsing |
-| `test_shared_docs.py` | the shared-docs allowlist, the input size ceilings, and the guarded write helpers |
-| `test_libreoffice_convert.py` | `soffice` invocation, its timeout and process-group kill, the best-effort sibling PDF |
+| `test_parse_callbacks.py` | async `/parse` outcome delivery against a real local receiver: the bearer token, the JSON payloads, retries until accepted or given up, a redirect refused rather than followed, the callback URL and token settings |
 | `test_docling_batch_sizing.py` | worker/RAM/batch-page arithmetic, including cgroup v1 and v2 quota reading |
 | `test_docling_config.py` | the shared Docling pipeline options: heading hierarchy, table structure, timeouts |
 | `test_docling_runtime.py` | daemon plumbing with no model inference: `IAP_SHARED_DOCS` path allowlisting for `POST /parse`, body draining, health reporting, broken PDF-pool shutdown, batch-abandon path, and that `parse_document` writes the Markdown atomically |
+
+The helpers shared with the generation worker (`daemon_utils`, `shared_docs`,
+`libreoffice_convert`) are tested with them, in `modules/documents/utils/src/test/python`.
 
 ## Running
 

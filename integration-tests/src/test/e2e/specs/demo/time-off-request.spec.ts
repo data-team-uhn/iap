@@ -130,6 +130,17 @@ test.describe('the time off request demo', () => {
     expect(approval.approverGroup).toBe('time-off-approvers');
   });
 
+  test('fills a request form in from the answers, with the template it ships', async ({ request }) => {
+    // Having a template to generate from is what makes it generated
+    const template = await request.get('/Schemas/timeOffRequest/v1/requestForm/generationTemplate.json',
+      { headers: adminAuth });
+    expect(template.ok()).toBeTruthy();
+    expect(((await template.json()) as { 'jcr:primaryType'?: string })['jcr:primaryType']).toBe('nt:file');
+    // And it offers no blank, so submitters are never handed the template's tags
+    const blank = await request.get('/Schemas/timeOffRequest/v1/requestForm/template.json', { headers: adminAuth });
+    expect(blank.status()).toBe(404);
+  });
+
   test('points the schema version at the workflow that drives it', async ({ request }) => {
     // The join between the two halves of the demo: what a submission must contain, and what it is then put
     // through. The content writes `jcr:reference:workflow` with the target's *path*, and the content loader

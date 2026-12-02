@@ -279,8 +279,13 @@
   // meets this requirement
   - aiCheckPrompt (STRING)
 
-  // A template of the document, offered to submitters
+  // Optional blank offered to submitters, to fill in and upload back
   + template (nt:file)
+
+  // The .docx the platform fills in from the submission. The document is
+  // generated exactly when there is one, so a blank and the source of a
+  // generated document are never the same file
+  + generationTemplate (nt:file)
 
   // The sections the document is expected to contain
   + * (sch:SectionRequirement) = sch:SectionRequirement

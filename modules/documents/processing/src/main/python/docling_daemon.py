@@ -51,7 +51,6 @@ for a callback that will never come.
 from __future__ import annotations
 
 import argparse
-import os
 import signal
 import sys
 import threading
@@ -76,6 +75,7 @@ import docling_config  # noqa: F401 — apply shared Docling settings on import
 from daemon_utils import (
     TOKEN_ENVIRONMENT_VARIABLE,
     get_daemon_token,
+    is_switched_on,
     is_token_ascii,
     drain_request_body,
     send_json_response,
@@ -663,7 +663,7 @@ def _warn_if_exposed(host: str) -> None:
     """Say so, loudly, when the bind address is not loopback and nothing authenticates."""
     if host in ("127.0.0.1", "::1", "localhost") or get_daemon_token() is not None:
         return
-    if (os.environ.get(TRUSTED_NETWORK_VARIABLE) or "").strip():
+    if is_switched_on(TRUSTED_NETWORK_VARIABLE):
         return
     print(
         f"WARNING: binding {host}, not loopback, with no {TOKEN_ENVIRONMENT_VARIABLE} set. "

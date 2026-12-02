@@ -128,6 +128,14 @@ describe("what an upload is refused for", () => {
     )).resolves.toBeUndefined();
   });
 
+  it("reads the type from the name when the browser only knew the zip a document is", async () => {
+    const docx = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+    await expect(validateUpload(createTypedUpload("letter.docx", "application/zip"), { accepted: [ docx ] }))
+      .resolves.toBeUndefined();
+    await expect(validateUpload(createTypedUpload("letter.docx", "application/x-zip-compressed"), { accepted: [ docx ] }))
+      .resolves.toBeUndefined();
+  });
+
   it("compares types without case or parameters", async () => {
     await expect(validateUpload(
       createTypedUpload("proposal.pdf", "application/pdf; x=y"), { accepted: [ "Application/PDF" ] },
