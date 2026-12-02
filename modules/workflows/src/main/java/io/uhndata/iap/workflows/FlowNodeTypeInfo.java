@@ -27,7 +27,7 @@ import java.util.stream.Stream;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.jackrabbit.oak.spi.state.NodeState;
 
-import io.uhndata.iap.utils.NodeTypeUtils;
+import io.uhndata.iap.utils.NodeTypeRegistry;
 import io.uhndata.iap.workflows.ParameterInfo.StructureParameter;
 import io.uhndata.iap.workflows.ParameterInfo.ValueParameter;
 import io.uhndata.iap.workflows.internal.types.ParameterType;
@@ -149,18 +149,18 @@ record FlowNodeTypeInfo(String name, String identifier, String jcrNodeType, Stri
      *
      * @param name the entry's node name
      * @param node the {@code wf:FlowNodeType} node to read
-     * @param root the committed repository root: its node type registry recognizes a parameter or an option by its
-     *            node type, subtypes included, and says whether each parameter can be stored, and a reference
-     *            parameter's values are looked up in it
+     * @param root the committed repository root, which a reference parameter's values are looked up in
+     * @param nodeTypes the committed node types, which recognize a parameter or an option by its node type, subtypes
+     *            included, and say whether each parameter can be stored
      * @return the entry as the parser sees it
      */
-    static FlowNodeTypeInfo from(final String name, final NodeState node, final NodeState root)
+    static FlowNodeTypeInfo from(final String name, final NodeState node, final NodeState root,
+        final NodeTypeRegistry nodeTypes)
     {
         final String childElement = node.getString(XML_CHILD_ELEMENT_PROPERTY);
         final String extensionElement = node.getString(XML_EXTENSION_ELEMENT_PROPERTY);
         final String jcrNodeType = node.getString(JCR_NODE_TYPE_PROPERTY);
-        final NodeState registry = NodeTypeUtils.registry(root);
-        final Declarations declarations = new Declarations(root, registry, new StorageRefusals(registry));
+        final Declarations declarations = new Declarations(root, nodeTypes, new StorageRefusals(nodeTypes));
         final List<ParameterInfo> parameters = declarations.read(node, "", jcrNodeType);
         return new FlowNodeTypeInfo(name, node.getString(JCR_UUID_PROPERTY), jcrNodeType,
             childElement == null ? null : WorkflowDefinitionUtils.localName(childElement),
@@ -173,11 +173,11 @@ record FlowNodeTypeInfo(String name, String identifier, String jcrNodeType, Stri
      * The walks over an entry's declarations, and what they read them against.
      *
      * @param root the committed repository root, which a reference parameter's values are looked up in
-     * @param registry the node type registry, which recognizes a declaration by its node type
+     * @param nodeTypes the committed node types, which recognize a declaration by its node type
      * @param refusals what decides whether the node holding each parameter can store it
      * @since 0.1.0
      */
-    private record Declarations(NodeState root, NodeState registry, StorageRefusals refusals)
+    private record Declarations(NodeState root, NodeTypeRegistry nodeTypes, StorageRefusals refusals)
     {
         /**
          * The parameters declared as children of an entry or of a structure's fields node, in the order they are
@@ -266,7 +266,7 @@ record FlowNodeTypeInfo(String name, String identifier, String jcrNodeType, Stri
             final Set<String> options, final String holderType)
         {
             final ParameterType type = ParameterType.of(node.getString(Parameter.DATA_TYPE_PROPERTY),
-                node.getString(Parameter.REFERENCE_TYPE_PROPERTY), this.root);
+                node.getString(Parameter.REFERENCE_TYPE_PROPERTY), this.root, this.nodeTypes);
             return new ValueParameter(name, type, node.getLong(Parameter.MIN_VALUES_PROPERTY), maxValues,
                 XmlLocation.of(node.getString(Parameter.XML_LOCATION_PROPERTY)),
                 xmlPath(node.getString(Parameter.XML_PATH_PROPERTY)), options,
@@ -280,7 +280,7 @@ record FlowNodeTypeInfo(String name, String identifier, String jcrNodeType, Stri
         private Set<String> optionsOf(final NodeState node)
         {
             return OrderedChildren.names(node).stream().map(node::getChildNode)
-                .filter(child -> NodeTypeUtils.isOfType(child, Parameter.OPTION_NODE_TYPE, this.registry)
+                .filter(child -> this.nodeTypes.isOfType(child, Parameter.OPTION_NODE_TYPE)
                     && child.hasProperty(Parameter.OPTION_VALUE_PROPERTY))
                 .map(child -> child.getString(Parameter.OPTION_VALUE_PROPERTY))
                 .collect(Collectors.toCollection(LinkedHashSet::new));
@@ -288,7 +288,7 @@ record FlowNodeTypeInfo(String name, String identifier, String jcrNodeType, Stri
 
         private boolean isParameter(final NodeState node)
         {
-            return NodeTypeUtils.isOfType(node, Parameter.NODE_TYPE, this.registry);
+            return this.nodeTypes.isOfType(node, Parameter.NODE_TYPE);
         }
     }
 

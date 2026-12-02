@@ -27,11 +27,11 @@ import org.apache.jackrabbit.oak.api.Type;
 import org.apache.jackrabbit.oak.spi.state.NodeState;
 
 import io.uhndata.iap.tags.api.TagManager;
-import io.uhndata.iap.utils.NodeTypeUtils;
+import io.uhndata.iap.utils.NodeTypeRegistry;
 
 /**
- * Answers the three node type questions of tag propagation, from the node type registry under
- * {@code /jcr:system/jcr:nodeTypes}. May a node store the tag properties? Is it a {@code data:Entity}, the scope of an
+ * Answers the three node type questions of tag propagation, from the node types of the state a commit leaves.
+ * May a node store the tag properties? Is it a {@code data:Entity}, the scope of an
  * {@link io.uhndata.iap.tags.spi.TagProcessor.Scope#ENTITY} computation? Is it a {@code tag:Boundary}, where
  * aggregated tags stop? The answers are cached per type name, so an instance must not outlive its commit.
  *
@@ -49,7 +49,7 @@ public final class NodeTypeInspector
 
     private static final String MIXIN_TYPES = "jcr:mixinTypes";
 
-    private final NodeState registry;
+    private final NodeTypeRegistry nodeTypes;
 
     private final Map<String, Boolean> writable = new HashMap<>();
 
@@ -60,11 +60,11 @@ public final class NodeTypeInspector
     /**
      * Basic constructor.
      *
-     * @param root the repository root state holding the node type registry
+     * @param nodeTypes the node types of the state the commit leaves
      */
-    public NodeTypeInspector(final NodeState root)
+    public NodeTypeInspector(final NodeTypeRegistry nodeTypes)
     {
-        this.registry = NodeTypeUtils.registry(root);
+        this.nodeTypes = nodeTypes;
     }
 
     /**
@@ -117,7 +117,7 @@ public final class NodeTypeInspector
 
     private boolean computeEntityType(final String type)
     {
-        return NodeTypeUtils.isOrExtends(type, ENTITY_TYPE, this.registry);
+        return this.nodeTypes.isOrExtends(type, ENTITY_TYPE);
     }
 
     private static boolean anyTypeMatches(final PropertyState types, final Predicate<String> verdict)
@@ -143,16 +143,11 @@ public final class NodeTypeInspector
 
     private boolean computeBoundaryType(final String type)
     {
-        return NodeTypeUtils.isOrExtends(type, BOUNDARY_TYPE, this.registry);
+        return this.nodeTypes.isOrExtends(type, BOUNDARY_TYPE);
     }
 
     private boolean computeWritableType(final String type)
     {
-        final NodeState definition = this.registry.getChildNode(type);
-        if (!definition.exists()) {
-            return false;
-        }
-        // Oak flattens the definitions of a type's supertypes into its own, so the type is all there is to read
-        return definition.getChildNode("rep:namedPropertyDefinitions").hasChildNode(TagManager.TAGS_PROPERTY);
+        return this.nodeTypes.declaresProperty(type, TagManager.TAGS_PROPERTY);
     }
 }

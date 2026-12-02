@@ -23,6 +23,8 @@ import java.util.List;
 import java.util.UUID;
 import java.util.stream.StreamSupport;
 
+import javax.jcr.RepositoryException;
+
 import org.apache.commons.codec.digest.DigestUtils;
 import org.apache.jackrabbit.oak.api.CommitFailedException;
 import org.apache.jackrabbit.oak.api.PropertyState;
@@ -39,6 +41,8 @@ import org.mockito.Mockito;
 
 import io.uhndata.iap.errortracking.api.ErrorLogger;
 import io.uhndata.iap.errortracking.api.ErrorLoggerService;
+import io.uhndata.iap.utils.NodeTypeRegistries;
+import io.uhndata.iap.utils.NodeTypeRegistry;
 import io.uhndata.iap.workflows.NodeTypesFixture;
 import io.uhndata.iap.workflows.VocabularyFixture;
 
@@ -857,8 +861,17 @@ class BpmnXmlSyncEditorTest
     private NodeState process(final NodeState before, final NodeBuilder after, final CommitInfo info)
         throws CommitFailedException
     {
-        final EditorHook hook = new EditorHook(new BpmnXmlSyncEditorProvider());
+        final EditorHook hook = new EditorHook(new BpmnXmlSyncEditorProvider(NodeTypesFixture.registries()));
         return hook.processCommit(before, after.getNodeState(), info);
+    }
+
+    /** The node types of a state, failing to read any default value they register. */
+    private static NodeTypeRegistry withUnreadableDefaults(final NodeState root) throws RepositoryException
+    {
+        final NodeTypeRegistry nodeTypes = Mockito.spy(NodeTypesFixture.nodeTypesOf(root));
+        Mockito.doThrow(new RepositoryException("unreadable")).when(nodeTypes)
+            .autoCreateItems(Mockito.any(), Mockito.any(), Mockito.any());
+        return nodeTypes;
     }
 
     private static String sha256(final String input)
@@ -1015,6 +1028,20 @@ class BpmnXmlSyncEditorTest
         assertTrue(version.getChildNode(START_1).exists());
         assertTrue(version.getChildNode(TASK_1).exists());
         assertTrue(version.getChildNode(END_1).exists());
+    }
+
+    @Test
+    void nodeTypesThatCannotGiveADefaultFailTheParseAndKeepTheCommit() throws Exception
+    {
+        final NodeTypeRegistries unreadable = Mockito.mock(NodeTypeRegistries.class);
+        Mockito.when(unreadable.of(Mockito.any())).thenAnswer(call -> withUnreadableDefaults(call.getArgument(0)));
+
+        final NodeState result = new EditorHook(new BpmnXmlSyncEditorProvider(unreadable))
+            .processCommit(EmptyNodeState.EMPTY_NODE, withBpmnXml(START_EVENT_XML).getNodeState(), CommitInfo.EMPTY);
+        final NodeState version = version(result);
+
+        assertFalse(version.hasProperty(HASH_PROPERTY));
+        assertTrue(version.hasProperty(PARSE_PROBLEMS));
     }
 
     /**

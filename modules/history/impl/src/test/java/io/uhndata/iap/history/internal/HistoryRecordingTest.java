@@ -56,6 +56,7 @@ import io.uhndata.iap.entities.nodetypes.NodeTypeRules;
 import io.uhndata.iap.history.api.HistoryRecorder;
 import io.uhndata.iap.history.api.RecordedAction;
 import io.uhndata.iap.history.api.RecordedEffect;
+import io.uhndata.iap.utils.testing.RegisteredNodeTypes;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -131,8 +132,8 @@ class HistoryRecordingTest
     void setUp() throws Exception
     {
         this.store = new MemoryNodeStore();
-        this.session = new Jcr(new Oak(this.store)).with(new HistoryEditorProvider()).createRepository()
-            .login(new SimpleCredentials("admin", "admin".toCharArray()));
+        this.session = new Jcr(new Oak(this.store)).with(new HistoryEditorProvider(RegisteredNodeTypes.registries()))
+            .createRepository().login(new SimpleCredentials("admin", "admin".toCharArray()));
         register(new StringReader(SLING_TYPES));
         register(cnd("SLING-INF/nodetypes/content.cnd"));
         register(new StringReader(TEST_TYPES));
@@ -416,7 +417,7 @@ class HistoryRecordingTest
         final NodeBuilder builder = before.builder();
         builder.getChildNode("Requests").getChildNode("one").child(":index");
         final NodeState after = builder.getNodeState();
-        final NodeTypeRules rules = new NodeTypeRules(after);
+        final NodeTypeRules rules = new NodeTypeRules(RegisteredNodeTypes.registries().of(after));
         final ChangeLog added = new ChangeLog();
         final ChangeLog removed = new ChangeLog();
 

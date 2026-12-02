@@ -25,7 +25,7 @@ import org.apache.jackrabbit.oak.commons.PathUtils;
 import org.apache.jackrabbit.oak.spi.state.NodeState;
 import org.apache.jackrabbit.oak.spi.state.NodeStateUtils;
 
-import io.uhndata.iap.utils.NodeTypeUtils;
+import io.uhndata.iap.utils.NodeTypeRegistry;
 
 /**
  * The absolute path of another node, optionally of the node type the parameter's {@code referenceType} names.
@@ -43,17 +43,21 @@ public class ReferenceParameterType implements ParameterType
 
     private final NodeState root;
 
+    private final NodeTypeRegistry nodeTypes;
+
     /**
      * The type of the values one reference parameter takes.
      *
      * @param referenceType the node type every value must name a node of, as the declaration's {@code referenceType}
      *            gives it, or {@code null} when any type will do
      * @param root the committed repository root, which the values are looked up in
+     * @param nodeTypes the committed node types, which the named nodes' types are checked against
      */
-    public ReferenceParameterType(final String referenceType, final NodeState root)
+    public ReferenceParameterType(final String referenceType, final NodeState root, final NodeTypeRegistry nodeTypes)
     {
         this.referenceType = referenceType;
         this.root = root;
+        this.nodeTypes = nodeTypes;
     }
 
     @Override
@@ -70,7 +74,7 @@ public class ReferenceParameterType implements ParameterType
         if (target == null || !target.exists()) {
             report.accept("a reference parameter names a node that does not exist");
         } else if (this.referenceType != null
-            && !NodeTypeUtils.isOfType(target, this.referenceType, NodeTypeUtils.registry(this.root))) {
+            && !this.nodeTypes.isOfType(target, this.referenceType)) {
             report.accept("a reference parameter names a node of the wrong type");
         }
         return raw;

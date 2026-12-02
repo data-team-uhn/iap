@@ -22,7 +22,11 @@ import org.apache.jackrabbit.oak.spi.commit.Editor;
 import org.apache.jackrabbit.oak.spi.commit.EditorProvider;
 import org.apache.jackrabbit.oak.spi.state.NodeBuilder;
 import org.apache.jackrabbit.oak.spi.state.NodeState;
+import org.osgi.service.component.annotations.Activate;
 import org.osgi.service.component.annotations.Component;
+import org.osgi.service.component.annotations.Reference;
+
+import io.uhndata.iap.utils.NodeTypeRegistries;
 
 /**
  * Provides a {@link BpmnXmlSyncEditor} for the commits that touch a homepage holding workflow definitions
@@ -34,6 +38,19 @@ import org.osgi.service.component.annotations.Component;
 @Component
 public class BpmnXmlSyncEditorProvider implements EditorProvider
 {
+    private final NodeTypeRegistries nodeTypes;
+
+    /**
+     * Constructor.
+     *
+     * @param nodeTypes gives the node types of the state a commit leaves
+     */
+    @Activate
+    public BpmnXmlSyncEditorProvider(@Reference final NodeTypeRegistries nodeTypes)
+    {
+        this.nodeTypes = nodeTypes;
+    }
+
     @Override
     public Editor getRootEditor(final NodeState before, final NodeState after, final NodeBuilder builder,
         final CommitInfo info)
@@ -41,6 +58,6 @@ public class BpmnXmlSyncEditorProvider implements EditorProvider
         // The roots this editor needs are passed in as the committed state to look them up from.
         // Oak only descends into children that actually changed, so a commit touching no workflow homepage
         // never asks.
-        return new BpmnXmlSyncEditor(builder, after, info.getUserId());
+        return new BpmnXmlSyncEditor(builder, after, info.getUserId(), this.nodeTypes);
     }
 }

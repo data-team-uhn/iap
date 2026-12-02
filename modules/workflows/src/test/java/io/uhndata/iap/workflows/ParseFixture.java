@@ -134,7 +134,8 @@ public final class ParseFixture
         throws Exception
     {
         final String xml = DEFS_OPEN + elements + DEFS_CLOSE;
+        final NodeState committed = root.getNodeState();
         return WorkflowDefinitionUtils.parse(new ByteArrayInputStream(xml.getBytes(StandardCharsets.UTF_8)), version,
-            root.getNodeState(), "admin", "/Workflows/Approval/1.0");
+            committed, NodeTypesFixture.nodeTypesOf(committed), "admin", "/Workflows/Approval/1.0");
     }
 }

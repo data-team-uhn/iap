@@ -50,6 +50,8 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import io.uhndata.iap.utils.testing.RegisteredNodeTypes;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -114,7 +116,8 @@ class LastModifiedEditorTest
         "[test:Notes] > nt:base, mix:lastModified",
         "  - * (UNDEFINED) IGNORE");
 
-    private final LastModifiedEditorProvider provider = new LastModifiedEditorProvider();
+    private final LastModifiedEditorProvider provider =
+        new LastModifiedEditorProvider(RegisteredNodeTypes.registries());
 
     private MemoryNodeStore store;
 
@@ -242,11 +245,11 @@ class LastModifiedEditorTest
     }
 
     @Test
-    void countsAChildThatAnyDefinitionKeepsInTheVersions() throws RepositoryException
+    void followsTheDefinitionOakChoosesWhenTwoAdmitAChild() throws RepositoryException
     {
         change("/mixed/entry");
 
-        assertTrue(stamped("/mixed"));
+        assertFalse(stamped("/mixed"));
     }
 
     @Test

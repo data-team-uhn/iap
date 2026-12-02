@@ -40,7 +40,8 @@ import io.uhndata.iap.errortracking.api.ErrorContext;
 import io.uhndata.iap.errortracking.api.ErrorLogger;
 import io.uhndata.iap.tags.api.TagManager;
 import io.uhndata.iap.tags.spi.TagProcessor;
-import io.uhndata.iap.utils.NodeTypeUtils;
+import io.uhndata.iap.utils.NodeTypeRegistries;
+import io.uhndata.iap.utils.NodeTypeRegistry;
 import io.uhndata.iap.workflows.ParseProblems;
 import io.uhndata.iap.workflows.WorkflowDefinitionUtils;
 import io.uhndata.iap.workflows.models.WorkflowVersion;
@@ -128,17 +129,45 @@ public class BpmnXmlSyncEditor extends DefaultEditor
      * which node it descends into, bundled together so the per-instance constructor stays within the checkstyle
      * parameter limit.
      *
-     * <p>The node type registry is derived from the committed state on demand rather than passed in already
+     * <p>The node types are read from the committed state on demand, once, rather than passed in already
      * resolved. This editor is created for every commit in the repository, and only the few that reach a workflow
-     * version ever need it.</p>
+     * version ever need them.</p>
      *
      * @since 0.1.0
      */
-    private record CommitContext(NodeState after, String author)
+    private static final class CommitContext
     {
-        NodeState nodeTypesRoot()
+        private final NodeState after;
+
+        private final String author;
+
+        private final NodeTypeRegistries registries;
+
+        private NodeTypeRegistry nodeTypes;
+
+        CommitContext(final NodeState after, final String author, final NodeTypeRegistries registries)
         {
-            return NodeTypeUtils.registry(this.after);
+            this.after = after;
+            this.author = author;
+            this.registries = registries;
+        }
+
+        NodeState after()
+        {
+            return this.after;
+        }
+
+        String author()
+        {
+            return this.author;
+        }
+
+        NodeTypeRegistry nodeTypes()
+        {
+            if (this.nodeTypes == null) {
+                this.nodeTypes = this.registries.of(this.after);
+            }
+            return this.nodeTypes;
         }
     }
 
@@ -163,10 +192,12 @@ public class BpmnXmlSyncEditor extends DefaultEditor
      *            versions and previously parsed flow nodes, and whatever a reference parameter names
      * @param author the id of the user who made this commit, recorded as {@code jcr:createdBy} on newly parsed
      *            flow nodes/sequence flows
+     * @param registries gives the node types of the committed state
      */
-    public BpmnXmlSyncEditor(final NodeBuilder root, final NodeState after, final String author)
+    public BpmnXmlSyncEditor(final NodeBuilder root, final NodeState after, final String author,
+        final NodeTypeRegistries registries)
     {
-        this(Stage.ROOT, root, "/", new CommitContext(after, author), null, null);
+        this(Stage.ROOT, root, "/", new CommitContext(after, author, registries), null, null);
     }
 
     private BpmnXmlSyncEditor(final Stage stage, final NodeBuilder node, final String path,
@@ -271,7 +302,7 @@ public class BpmnXmlSyncEditor extends DefaultEditor
                 this.workflowVersionPath, reason);
             return;
         }
-        WorkflowDefinitionUtils.clear(this.workflowVersion, this.context.nodeTypesRoot());
+        WorkflowDefinitionUtils.clear(this.workflowVersion, this.context.nodeTypes());
         this.workflowVersion.removeProperty(PARSED_HASH_PROPERTY);
         recordProblems(List.of());
         LOGGER.debug("Cleared flow nodes for WorkflowVersion {}: {}", this.workflowVersionPath, reason);
@@ -321,7 +352,7 @@ public class BpmnXmlSyncEditor extends DefaultEditor
             final ParseProblems problems;
             try (InputStream reread = bpmnXml.getNewStream()) {
                 problems = WorkflowDefinitionUtils.parse(reread, this.workflowVersion, this.context.after(),
-                    this.context.author(), this.workflowVersionPath);
+                    this.context.nodeTypes(), this.context.author(), this.workflowVersionPath);
             }
             recordProblems(problems.lines());
             this.workflowVersion.setProperty(PARSED_HASH_PROPERTY, hash);
@@ -382,7 +413,6 @@ public class BpmnXmlSyncEditor extends DefaultEditor
      */
     private boolean isWorkflowVersion(final NodeBuilder node)
     {
-        return NodeTypeUtils.isOrExtends(node.getName(JCR_PRIMARY_TYPE_PROPERTY), WORKFLOW_VERSION_TYPE,
-            this.context.nodeTypesRoot());
+        return this.context.nodeTypes().isOrExtends(node.getName(JCR_PRIMARY_TYPE_PROPERTY), WORKFLOW_VERSION_TYPE);
     }
 }

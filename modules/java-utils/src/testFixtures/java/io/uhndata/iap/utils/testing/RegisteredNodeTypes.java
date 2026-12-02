@@ -32,9 +32,14 @@ import org.apache.jackrabbit.commons.cnd.ParseException;
 import org.apache.jackrabbit.oak.Oak;
 import org.apache.jackrabbit.oak.jcr.Jcr;
 import org.apache.jackrabbit.oak.plugins.memory.MemoryNodeStore;
+import org.apache.jackrabbit.oak.plugins.tree.impl.RootProviderService;
+import org.apache.jackrabbit.oak.plugins.tree.impl.TreeProviderService;
 import org.apache.jackrabbit.oak.spi.state.NodeBuilder;
 import org.apache.jackrabbit.oak.spi.state.NodeState;
 import org.jetbrains.annotations.NotNull;
+
+import io.uhndata.iap.utils.NodeTypeRegistries;
+import io.uhndata.iap.utils.internal.NodeTypeRegistriesImpl;
 
 /**
  * Node type registries as Oak builds them, for code that reads {@code /jcr:system/jcr:nodeTypes} from node states.
@@ -73,6 +78,17 @@ public final class RegisteredNodeTypes
     {
         root.child(JCR_SYSTEM).setChildNode(JCR_NODE_TYPES, REGISTRIES.computeIfAbsent(cnd,
             RegisteredNodeTypes::registryOf));
+    }
+
+    /**
+     * What gives the code under test its registries, built on Oak's own trees, as in a running repository.
+     *
+     * @return a registry for any repository state
+     */
+    @NotNull
+    public static NodeTypeRegistries registries()
+    {
+        return new NodeTypeRegistriesImpl(new RootProviderService(), new TreeProviderService());
     }
 
     private static NodeState registryOf(final String cnd)

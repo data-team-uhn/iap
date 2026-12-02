@@ -23,6 +23,7 @@ import org.apache.jackrabbit.oak.spi.state.NodeState;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import io.uhndata.iap.utils.NodeTypeRegistry;
 import io.uhndata.iap.workflows.models.Parameter;
 
 /**
@@ -43,16 +44,17 @@ public interface ParameterType
      * @param referenceType the declaration's {@code referenceType}, which only a reference reads, or {@code null}
      *            when it names none
      * @param root the committed repository root, which only a reference looks its values up in
+     * @param nodeTypes the committed node types, which only a reference checks its values' types against
      * @return the parameter type
      */
     @NotNull
     static ParameterType of(@Nullable final String dataType, @Nullable final String referenceType,
-        @NotNull final NodeState root)
+        @NotNull final NodeState root, @NotNull final NodeTypeRegistry nodeTypes)
     {
         return switch (dataType == null ? Parameter.TEXT_DATA_TYPE : dataType) {
             case Parameter.BOOLEAN_DATA_TYPE -> new BooleanParameterType();
             case Parameter.LONG_DATA_TYPE -> new LongParameterType();
-            case Parameter.REFERENCE_DATA_TYPE -> new ReferenceParameterType(referenceType, root);
+            case Parameter.REFERENCE_DATA_TYPE -> new ReferenceParameterType(referenceType, root, nodeTypes);
             // Text, and a principal, stored as written: whether a name means anyone is decided when it is used,
             // since the principals a deployment knows can change after the diagram is saved
             default -> new TextParameterType();

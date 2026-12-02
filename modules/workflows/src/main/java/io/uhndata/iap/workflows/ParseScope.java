@@ -19,29 +19,18 @@ package io.uhndata.iap.workflows;
 
 import org.apache.jackrabbit.oak.spi.state.NodeState;
 
-import io.uhndata.iap.utils.NodeTypeUtils;
+import io.uhndata.iap.utils.NodeTypeRegistry;
 
 /**
- * What every element of one parse is read against: the committed repository, its node type registry, and where
- * the parse's problems go.
+ * What every element of one parse is read against: the committed repository, its node types, and where the parse's
+ * problems go.
  *
  * @param root the committed repository root
- * @param registry the root's {@code /jcr:system/jcr:nodeTypes}
+ * @param nodeTypes the committed node types
  * @param problems where the parse reports what it could not store
  * @version $Id$
  * @since 0.1.0
  */
-record ParseScope(NodeState root, NodeState registry, ParseProblems problems)
+record ParseScope(NodeState root, NodeTypeRegistry nodeTypes, ParseProblems problems)
 {
-    /**
-     * The scope of a parse against this repository root.
-     *
-     * @param root the committed repository root
-     * @param problems where the parse reports what it could not store
-     * @return the scope, with the registry looked up once
-     */
-    static ParseScope of(final NodeState root, final ParseProblems problems)
-    {
-        return new ParseScope(root, NodeTypeUtils.registry(root), problems);
-    }
 }

@@ -21,7 +21,10 @@ import java.util.List;
 import java.util.stream.Collectors;
 
 import org.apache.jackrabbit.oak.spi.state.NodeBuilder;
+import org.apache.jackrabbit.oak.spi.state.NodeState;
 
+import io.uhndata.iap.utils.NodeTypeRegistries;
+import io.uhndata.iap.utils.NodeTypeRegistry;
 import io.uhndata.iap.utils.testing.RegisteredNodeTypes;
 
 /**
@@ -131,6 +134,27 @@ public final class NodeTypesFixture
     public static void register(final NodeBuilder root, final String cnd)
     {
         RegisteredNodeTypes.register(root, TYPES + cnd);
+    }
+
+    /**
+     * What gives the code under test its node types, as the running repository does.
+     *
+     * @return a registry for any repository state
+     */
+    public static NodeTypeRegistries registries()
+    {
+        return RegisteredNodeTypes.registries();
+    }
+
+    /**
+     * The node types a repository state registers.
+     *
+     * @param root the repository root
+     * @return its node types
+     */
+    public static NodeTypeRegistry nodeTypesOf(final NodeState root)
+    {
+        return registries().of(root);
     }
 
     /** A type holding anything, which records when and by whom its nodes were created. */

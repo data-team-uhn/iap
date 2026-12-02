@@ -51,8 +51,6 @@ import org.apache.jackrabbit.oak.spi.state.NodeState;
 import org.junit.jupiter.api.DynamicTest;
 import org.junit.jupiter.api.TestFactory;
 
-import io.uhndata.iap.utils.NodeTypeUtils;
-
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -197,13 +195,13 @@ class ShippedDefinitionParityTest
         final NodeBuilder expected = EmptyNodeState.EMPTY_NODE.builder();
         load(declared, expected);
         // What loading the descriptor through the JCR API would add
-        NodeTypeUtils.autoCreateItems(expected, NodeTypeUtils.registry(repository), AUTHOR, Calendar.getInstance());
+        NodeTypesFixture.nodeTypesOf(repository).autoCreateItems(expected, AUTHOR, Calendar.getInstance());
         final NodeBuilder actual = EmptyNodeState.EMPTY_NODE.builder();
         // A definition that only half translates is a failure too, so what the parse said about the diagram is
         // compared as well as what it produced from it.
         try (RecordedProblems problems = new RecordedProblems()) {
             WorkflowDefinitionUtils.parse(new ByteArrayInputStream(Files.readAllBytes(diagram)), actual, repository,
-                AUTHOR, version);
+                NodeTypesFixture.nodeTypesOf(repository), AUTHOR, version);
             problems.messages().forEach(problem -> differences.add(version + ": the parse reported " + problem));
         }
         // Only the children. Everything else a version carries, such as its state and its description, is the

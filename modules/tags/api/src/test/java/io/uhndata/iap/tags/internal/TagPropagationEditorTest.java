@@ -44,6 +44,7 @@ import io.uhndata.iap.errortracking.api.ErrorLoggerService;
 import io.uhndata.iap.tags.api.TagManager;
 import io.uhndata.iap.tags.spi.TagContext;
 import io.uhndata.iap.tags.spi.TagProcessor;
+import io.uhndata.iap.utils.NodeTypeRegistries;
 import io.uhndata.iap.utils.testing.RegisteredNodeTypes;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -108,6 +109,7 @@ class TagPropagationEditorTest
     void setUp()
     {
         install(new TagInheritanceProcessor(), new TagAggregationProcessor());
+        this.context.registerService(NodeTypeRegistries.class, RegisteredNodeTypes.registries());
         this.provider = this.context.registerInjectActivateService(new TagPropagationEditorProvider());
         this.hook = new EditorHook(this.provider);
     }

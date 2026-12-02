@@ -33,6 +33,7 @@ import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import java.util.stream.StreamSupport;
 
+import javax.jcr.RepositoryException;
 import javax.xml.XMLConstants;
 import javax.xml.parsers.DocumentBuilder;
 import javax.xml.parsers.DocumentBuilderFactory;
@@ -58,7 +59,7 @@ import org.w3c.dom.NodeList;
 import org.xml.sax.InputSource;
 import org.xml.sax.SAXException;
 
-import io.uhndata.iap.utils.NodeTypeUtils;
+import io.uhndata.iap.utils.NodeTypeRegistry;
 
 /**
  * Turns the BPMN 2.0 diagram stored on a {@code wf:WorkflowVersion} into the {@code wf:FlowNode} graph the workflow
@@ -249,10 +250,15 @@ public final class WorkflowDefinitionUtils
     private record ParseContext(NodeBuilder workflowVersion, ParseScope scope, String author, Calendar created,
         Map<String, NodeBuilder> createdNodes, Map<String, String> messageNames)
     {
-        ParseContext(final NodeBuilder workflowVersion, final ParseScope scope, final String author,
-            final Calendar created, final Map<String, String> messageNames)
+        /**
+         * The context of a new parse. One timestamp serves the whole batch: every node in it was created by the same
+         * parse, and differing millisecond values would suggest otherwise.
+         */
+        ParseContext(final NodeBuilder workflowVersion, final NodeState root, final NodeTypeRegistry nodeTypes,
+            final ParseProblems problems, final String author, final Map<String, String> messageNames)
         {
-            this(workflowVersion, scope, author, created, new LinkedHashMap<>(), messageNames);
+            this(workflowVersion, new ParseScope(root, nodeTypes, problems), author, Calendar.getInstance(),
+                new LinkedHashMap<>(), messageNames);
         }
 
         String path()
@@ -260,9 +266,28 @@ public final class WorkflowDefinitionUtils
             return problems().path();
         }
 
-        NodeState nodeTypesRoot()
+        /**
+         * Gives every node the parse made what its type autocreates. Filling a node fills what it holds, so only the
+         * version's own children are filled.
+         *
+         * @throws IllegalStateException if the node types register a default value that cannot be read
+         */
+        void fillDefaults()
         {
-            return this.scope.registry();
+            try {
+                for (final Map.Entry<String, NodeBuilder> made : this.createdNodes.entrySet()) {
+                    if (this.workflowVersion.hasChildNode(made.getKey())) {
+                        nodeTypes().autoCreateItems(made.getValue(), this.author, this.created);
+                    }
+                }
+            } catch (final RepositoryException e) {
+                throw new IllegalStateException("A node type registers a default value that cannot be read", e);
+            }
+        }
+
+        NodeTypeRegistry nodeTypes()
+        {
+            return this.scope.nodeTypes();
         }
 
         ParseProblems problems()
@@ -284,10 +309,10 @@ public final class WorkflowDefinitionUtils
      * @param bpmnXml the BPMN 2.0 XML source to parse
      * @param workflowVersion the {@code wf:WorkflowVersion} node builder to write the parsed flow nodes into
      * @param root the committed repository root. {@code /WorkflowTypes} is where the {@code wf:FlowNodeType}
-     *            candidates are found. {@code /jcr:system/jcr:nodeTypes} recognizes previously parsed
-     *            {@code wf:FlowNode}/{@code wf:SequenceFlow} children, subtypes included, when clearing them. It
-     *            also says what a created node's type autocreates. A reference parameter's value is resolved
-     *            against the tree as a whole.
+     *            candidates are found. A reference parameter's value is resolved against the tree as a whole.
+     * @param nodeTypes the committed node types, which recognize previously parsed {@code wf:FlowNode}/
+     *            {@code wf:SequenceFlow} children, subtypes included, when clearing them, and say what a created
+     *            node's type autocreates
      * @param author the user id to record as {@code jcr:createdBy} on newly created flow nodes/sequence flows
      * @param workflowVersionPath the path of {@code workflowVersion}, for diagnostic messages only
      * @return what the parse complained about, which is empty when the diagram was stored as drawn
@@ -297,7 +322,8 @@ public final class WorkflowDefinitionUtils
      */
     @NotNull
     public static ParseProblems parse(@NotNull final InputStream bpmnXml, @NotNull final NodeBuilder workflowVersion,
-        @NotNull final NodeState root, @NotNull final String author, @NotNull final String workflowVersionPath)
+        @NotNull final NodeState root, @NotNull final NodeTypeRegistry nodeTypes, @NotNull final String author,
+        @NotNull final String workflowVersionPath)
         throws ParserConfigurationException, SAXException, IOException
     {
         final ParseProblems problems = new ParseProblems(workflowVersionPath);
@@ -305,13 +331,11 @@ public final class WorkflowDefinitionUtils
         if (process == null) {
             return problems;
         }
-        clear(workflowVersion, NodeTypeUtils.registry(root));
-        // One timestamp for the whole batch: every node in it was created by the same parse, and differing
-        // millisecond values would suggest otherwise.
-        final ParseContext context = new ParseContext(workflowVersion, ParseScope.of(root, problems), author,
-            Calendar.getInstance(), messageNames(process));
+        clear(workflowVersion, nodeTypes);
+        final ParseContext context =
+            new ParseContext(workflowVersion, root, nodeTypes, problems, author, messageNames(process));
         final Map<String, List<FlowNodeTypeInfo>> flowNodeTypes =
-            loadFlowNodeTypes(root, context.nodeTypesRoot());
+            loadFlowNodeTypes(root, nodeTypes);
         final Map<String, Element> elementsById = new LinkedHashMap<>();
         final List<Element> sequenceFlows = new ArrayList<>();
         final List<Element> boundaryEvents = new ArrayList<>();
@@ -345,12 +369,8 @@ public final class WorkflowDefinitionUtils
         for (final Element sequenceFlow : sequenceFlows) {
             createSequenceFlow(sequenceFlow, elementsById, flowNodeTypes, context);
         }
-        // Last, so that nothing the diagram wrote is overwritten by a default. Filling a node fills what it holds,
-        // so only the version's own children are filled.
-        context.createdNodes().entrySet().stream()
-            .filter(created -> workflowVersion.hasChildNode(created.getKey()))
-            .forEach(created -> NodeTypeUtils.autoCreateItems(created.getValue(), context.nodeTypesRoot(), author,
-                context.created()));
+        // Last, so that nothing the diagram wrote is overwritten by a default
+        context.fillDefaults();
         return problems;
     }
 
@@ -360,14 +380,14 @@ public final class WorkflowDefinitionUtils
      * and any other kind of child a {@code wf:WorkflowVersion} may be extended with are left untouched.
      *
      * @param workflowVersion the {@code wf:WorkflowVersion} node builder to remove the parsed flow nodes from
-     * @param nodeTypesRoot the {@code /jcr:system/jcr:nodeTypes} node state, used to recognize previously parsed
-     *            {@code wf:FlowNode}/{@code wf:SequenceFlow} children (including subtypes)
+     * @param nodeTypes the committed node types, which recognize previously parsed {@code wf:FlowNode}/
+     *            {@code wf:SequenceFlow} children, subtypes included
      */
-    public static void clear(@NotNull final NodeBuilder workflowVersion, @NotNull final NodeState nodeTypesRoot)
+    public static void clear(@NotNull final NodeBuilder workflowVersion, @NotNull final NodeTypeRegistry nodeTypes)
     {
         StreamSupport.stream(workflowVersion.getChildNodeNames().spliterator(), false)
             .map(workflowVersion::getChildNode)
-            .filter(child -> isFlowNodeOrSequenceFlow(child, nodeTypesRoot))
+            .filter(child -> isFlowNodeOrSequenceFlow(child, nodeTypes))
             // Collected before removing: the child name view above is live.
             .toList()
             .forEach(NodeBuilder::remove);
@@ -438,11 +458,10 @@ public final class WorkflowDefinitionUtils
         return builder.parse(new InputSource(bpmnXml));
     }
 
-    private static boolean isFlowNodeOrSequenceFlow(final NodeBuilder node, final NodeState nodeTypesRoot)
+    private static boolean isFlowNodeOrSequenceFlow(final NodeBuilder node, final NodeTypeRegistry nodeTypes)
     {
         final String type = node.getName(JCR_PRIMARY_TYPE);
-        return NodeTypeUtils.isOrExtends(type, FLOW_NODE_NODETYPE, nodeTypesRoot)
-            || NodeTypeUtils.isOrExtends(type, SEQUENCE_FLOW_NODETYPE, nodeTypesRoot);
+        return nodeTypes.isOrExtends(type, FLOW_NODE_NODETYPE) || nodeTypes.isOrExtends(type, SEQUENCE_FLOW_NODETYPE);
     }
 
     /**
@@ -453,10 +472,10 @@ public final class WorkflowDefinitionUtils
      * equally specific entries would be tried in whatever order the repository happens to iterate its children.
      */
     private static Map<String, List<FlowNodeTypeInfo>> loadFlowNodeTypes(final NodeState root,
-        final NodeState nodeTypesRoot)
+        final NodeTypeRegistry nodeTypes)
     {
         final Map<String, List<FlowNodeTypeInfo>> result = new LinkedHashMap<>();
-        collectFlowNodeTypes(WORKFLOW_TYPES_ROOT_NAME, root.getChildNode(WORKFLOW_TYPES_ROOT_NAME), root, nodeTypesRoot,
+        collectFlowNodeTypes(WORKFLOW_TYPES_ROOT_NAME, root.getChildNode(WORKFLOW_TYPES_ROOT_NAME), root, nodeTypes,
             result);
         for (final List<FlowNodeTypeInfo> candidates : result.values()) {
             candidates.sort(Comparator.comparingLong(FlowNodeTypeInfo::priority).reversed()
@@ -471,18 +490,18 @@ public final class WorkflowDefinitionUtils
      * entry is part of it, so the walk does not descend into one.
      */
     private static void collectFlowNodeTypes(final String name, final NodeState node, final NodeState root,
-        final NodeState nodeTypesRoot, final Map<String, List<FlowNodeTypeInfo>> result)
+        final NodeTypeRegistry nodeTypes, final Map<String, List<FlowNodeTypeInfo>> result)
     {
         final String xmlElement = node.getString(XML_ELEMENT_PROPERTY);
-        if (NodeTypeUtils.isOrExtends(node.getName(JCR_PRIMARY_TYPE), FLOW_NODE_TYPE_NODETYPE, nodeTypesRoot)) {
+        if (nodeTypes.isOrExtends(node.getName(JCR_PRIMARY_TYPE), FLOW_NODE_TYPE_NODETYPE)) {
             if (xmlElement != null) {
                 result.computeIfAbsent(localName(xmlElement), k -> new ArrayList<>())
-                    .add(FlowNodeTypeInfo.from(name, node, root));
+                    .add(FlowNodeTypeInfo.from(name, node, root, nodeTypes));
             }
             return;
         }
         for (final String child : node.getChildNodeNames()) {
-            collectFlowNodeTypes(child, node.getChildNode(child), root, nodeTypesRoot, result);
+            collectFlowNodeTypes(child, node.getChildNode(child), root, nodeTypes, result);
         }
     }
 
@@ -911,7 +930,7 @@ public final class WorkflowDefinitionUtils
                     .with(ELEMENT_DETAIL, id));
             return null;
         }
-        if (parent.hasChildNode(id) && !isFlowNodeOrSequenceFlow(parent.getChildNode(id), context.nodeTypesRoot())) {
+        if (parent.hasChildNode(id) && !isFlowNodeOrSequenceFlow(parent.getChildNode(id), context.nodeTypes())) {
             LOGGER.warn("BPMN element id {} in {} collides with an existing non-flow-node child, skipping", id,
                 context.path());
             context.problems().report("BPMN element id collides with an existing child",
