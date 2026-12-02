@@ -54,14 +54,22 @@ describe("ChoiceSearch", () => {
   });
 
   it("lists values under their group's heading, each group together", async () => {
-    const groupOf = (value: string) => value.endsWith("exit") ? "Leaving" : "Arriving";
-    const { input } = renderSearch({
-      choices: [ ...SCHEMA_CHOICES, { value: "/Schemas/entry", label: "Entry" } ], groupOf,
-    });
+    const { input } = renderSearch({ choices: [
+      { value: "/Schemas/intake", label: "Intake", group: "Arriving" },
+      { value: "/Schemas/exit", label: "Exit", group: "Leaving" },
+      { value: "/Schemas/entry", label: "Entry", group: "Arriving" },
+    ] });
 
     expect(await listedOptions(input!)).toEqual([ "Intake", "Entry", "Exit" ]);
     expect(screen.getByText("Arriving")).toBeInTheDocument();
     expect(screen.getByText("Leaving")).toBeInTheDocument();
+  });
+
+  it("shows no heading when every choice falls under the same group", async () => {
+    const { input } = renderSearch({ choices: SCHEMA_CHOICES.map(choice => ({ ...choice, group: "Arriving" })) });
+
+    expect(await listedOptions(input!)).toEqual([ "Intake", "Exit" ]);
+    expect(screen.queryByText("Arriving")).not.toBeInTheDocument();
   });
 
   it("picks one value by its label, and commits it", async () => {

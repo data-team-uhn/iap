@@ -57,23 +57,17 @@ function kindOptions(type: FlowNodeType, types: readonly FlowNodeType[]): FieldC
   const kinds = entriesOf(types, elementTypeOf(type))
     .filter(kind => kind.name === type.name || isReachable(kind, types));
   return {
-    choices: kinds.map(kind => ({ value: kind.name, label: kind.label })),
+    choices: kinds.map(kind => ({ value: kind.name, label: kind.label, group: typeGroupOf(kind) })),
     entries: new Map(kinds.map(kind => [ kind.name, kind ])),
   };
 }
 
-// The heading each entry is listed under, or none when they all share one.
-function groupsOf(kinds: FieldChoices): ((name: string) => string) | undefined {
-  const groups = new Map([ ...kinds.entries ].map(([ name, kind ]) => [ name, typeGroupOf(kind) ]));
-  return new Set(groups.values()).size > 1 ? name => groups.get(name) ?? "" : undefined;
-}
-
 export default function ElementTypeFields({ type, types, readOnly, onSwitch }: ElementTypeFieldsProps) {
   const elementType = elementTypeOf(type);
-  const { elementTypes, kinds, groupOf } = useMemo(() => {
-    const offered = kindOptions(type, types);
-    return { elementTypes: elementTypeOptions(type, types), kinds: offered, groupOf: groupsOf(offered) };
-  }, [ types, type ]);
+  const { elementTypes, kinds } = useMemo(
+    () => ({ elementTypes: elementTypeOptions(type, types), kinds: kindOptions(type, types) }),
+    [ types, type ]
+  );
 
   const switchThrough = (entries: ReadonlyMap<string, FlowNodeType>) => (values: string[]) => {
     const chosen = entries.get(singleValue(values));
@@ -98,7 +92,6 @@ export default function ElementTypeFields({ type, types, readOnly, onSwitch }: E
             label={`${elementType} Type`}
             values={fromSingle(type.name)}
             choices={kinds.choices}
-            groupOf={groupOf}
             required
             readOnly={readOnly}
             onChange={switchThrough(kinds.entries)}

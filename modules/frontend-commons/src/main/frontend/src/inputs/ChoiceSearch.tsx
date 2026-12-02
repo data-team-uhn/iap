@@ -36,19 +36,16 @@ type ChoiceOrigin =
   | { source: ChoiceSource; choices?: never }
   | { choices: Choice[]; source?: never };
 
-// One value, which may be listed under a heading, or several, shown as chips.
+// One value, or several, shown as chips.
 export type ChoiceCount =
   | {
     multiple?: false;
-    // The heading a value is listed under. Values sharing one are shown together.
-    groupOf?: (value: string) => string;
     chipError?: never;
   }
   | {
     multiple: true;
     // Whether a value's chip is marked in error
     chipError?: (value: string) => boolean;
-    groupOf?: never;
   };
 
 export type ChoiceSearchProps = ValueInputProps & ChoiceOrigin & ChoiceCount;
@@ -56,13 +53,17 @@ export type ChoiceSearchProps = ValueInputProps & ChoiceOrigin & ChoiceCount;
 interface SingleChoiceProps extends ValueInputProps {
   choices: Choice[];
   loading: boolean;
-  groupOf?: (value: string) => string;
 }
 
 // A ChoiceSearch holding one value. A required one cannot be cleared, only changed.
 function SingleChoiceSearch(props: SingleChoiceProps) {
-  const { values, choices, loading, groupOf, required = false, onChange, onCommit, disabled } = props;
+  const { values, choices, loading, required = false, onChange, onCommit, disabled } = props;
   const { field, visit } = useFieldProps(props);
+  // The heading each value is listed under, or none when the choices all share one
+  const groupOf = useMemo(() => {
+    const groups = new Map(choices.map(choice => [ choice.value, choice.group ?? "" ]));
+    return new Set(groups.values()).size > 1 ? (value: string) => groups.get(value) ?? "" : undefined;
+  }, [ choices ]);
   const listed = useMemo(() => {
     const offered = choices.map(choice => choice.value);
     // A group's values have to be adjacent, or the list repeats its heading. The sort keeps each group's order.
