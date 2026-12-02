@@ -221,11 +221,11 @@ class ParameterTranslationTest
     void acceptsAReferenceToANodeCarryingTheDeclaredTypeAsAMixin() throws Exception
     {
         // A node type constraint is satisfied by a mixin as much as by a primary type
-        final NodeBuilder root = withTemplateReference();
-        target(root, "byMixin", "sling:Folder").setProperty(MIXIN_TYPES, List.of(MAIL_TEMPLATE), Type.NAMES);
+        final NodeBuilder root = withReference("x:Marked");
+        NodeTypesFixture.register(root, "[x:Marked] mixin\n[x:SpeciallyMarked] > x:Marked mixin\n");
+        target(root, "byMixin", "sling:Folder").setProperty(MIXIN_TYPES, List.of("x:Marked"), Type.NAMES);
         target(root, "bySubtypeOfMixin", "sling:Folder")
-            .setProperty(MIXIN_TYPES, List.of("mail:HtmlTemplate"), Type.NAMES);
-        NodeTypesFixture.type(root, "mail:HtmlTemplate", MAIL_TEMPLATE);
+            .setProperty(MIXIN_TYPES, List.of("x:SpeciallyMarked"), Type.NAMES);
 
         final Parsed parsed = parsed(root,
             serviceTask("byMixin", "<iap:notify template=\"/targets/byMixin\"/>")
@@ -495,11 +495,8 @@ class ParameterTranslationTest
     {
         // Oak would take the value through the residual definitions, leaving a property in a shape its own node
         // type says it never has
-        final NodeBuilder root = withGenericServiceTask();
-        final NodeBuilder definitions = root.child("jcr:system").child("jcr:nodeTypes").child(ACTIVITY)
-            .child("rep:namedPropertyDefinitions");
-        definitions.child("outcomes").child("STRINGS");
-        definitions.child(HANDLER).child("STRING");
+        final NodeBuilder root = withGenericServiceTaskOf("[x:Task] > wf:Activity\n"
+            + "  - outcomes (string) multiple\n  - handler (string)\n");
         VocabularyFixture.attributeParameter(root.child(WORKFLOW_TYPES).child(GENERIC_SERVICE_TASK), "outcomes",
             TEXT, 1);
 
@@ -518,12 +515,8 @@ class ParameterTranslationTest
     @Test
     void storesParametersTheNodeTypeDeclaresTheSameWay() throws Exception
     {
-        final NodeBuilder root = withGenericServiceTask();
-        final NodeBuilder definitions = root.child("jcr:system").child("jcr:nodeTypes").child(ACTIVITY)
-            .child("rep:namedPropertyDefinitions");
-        definitions.child("urgent").child("BOOLEAN");
-        definitions.child("retries").child("LONGS");
-        definitions.child("note").child("UNDEFINED");
+        final NodeBuilder root = withGenericServiceTaskOf("[x:Task] > wf:Activity\n"
+            + "  - urgent (boolean)\n  - retries (long) multiple\n  - note (undefined)\n");
         final NodeBuilder type = root.child(WORKFLOW_TYPES).child(GENERIC_SERVICE_TASK);
         VocabularyFixture.attributeParameter(type, "urgent", Parameter.BOOLEAN_DATA_TYPE, 1);
         VocabularyFixture.attributeParameter(type, "retries", Parameter.LONG_DATA_TYPE, 0);
@@ -543,8 +536,8 @@ class ParameterTranslationTest
     void readsParametersAndOptionsOfASubtype() throws Exception
     {
         final NodeBuilder root = withGenericServiceTask();
-        NodeTypesFixture.type(root, "x:Parameter", PARAMETER_NODETYPE);
-        NodeTypesFixture.type(root, "x:Option", "wf:ParameterOption");
+        NodeTypesFixture.register(root,
+            "[x:Parameter] > " + PARAMETER_NODETYPE + "\n[x:Option] > wf:ParameterOption\n");
         final NodeBuilder urgency = VocabularyFixture.attributeParameter(
             root.child(WORKFLOW_TYPES).child(GENERIC_SERVICE_TASK), "urgency", TEXT, 1)
             .setProperty(PRIMARY_TYPE, "x:Parameter", Type.NAME);
@@ -1052,6 +1045,15 @@ class ParameterTranslationTest
         return root;
     }
 
+    /** The generic service task, stored as {@code x:Task}, which the given node types declare. */
+    private NodeBuilder withGenericServiceTaskOf(final String cnd)
+    {
+        final NodeBuilder root = withGenericServiceTask();
+        NodeTypesFixture.register(root, cnd);
+        root.child(WORKFLOW_TYPES).child(GENERIC_SERVICE_TASK).setProperty("jcrNodeType", "x:Task");
+        return root;
+    }
+
     /** The generic service task, also taking an optional boolean {@code urgent}. */
     private NodeBuilder withBooleanUrgent()
     {
@@ -1153,17 +1155,22 @@ class ParameterTranslationTest
     /** An empty vocabulary plus a per-handler entry taking a reference that must name a mail template. */
     private NodeBuilder withTemplateReference()
     {
+        return withReference(MAIL_TEMPLATE);
+    }
+
+    /** A notify task whose {@code template} names a node of the given type. */
+    private NodeBuilder withReference(final String referenceType)
+    {
         final NodeBuilder root = VocabularyFixture.repository();
         final NodeBuilder type = VocabularyFixture.handler(root, "Notify", "notify");
         VocabularyFixture.parameter(type, TEMPLATE, Parameter.REFERENCE_DATA_TYPE, 1, 1)
-            .setProperty("referenceType", MAIL_TEMPLATE);
+            .setProperty("referenceType", referenceType);
         return root;
     }
 
-    /** A node a reference parameter can name, together with what the node type registry says its type is. */
+    /** A node a reference parameter can name. */
     private NodeBuilder target(final NodeBuilder root, final String name, final String nodeType)
     {
-        NodeTypesFixture.type(root, nodeType);
         return root.child(TARGETS).child(name).setProperty(PRIMARY_TYPE, nodeType, Type.NAME);
     }
 

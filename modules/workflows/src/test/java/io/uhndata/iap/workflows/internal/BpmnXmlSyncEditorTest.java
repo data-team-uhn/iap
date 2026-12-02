@@ -1689,7 +1689,7 @@ class BpmnXmlSyncEditorTest
     void subtypesOfWorkflowVersionAreSyncedToo() throws Exception
     {
         final NodeBuilder root = base();
-        NodeTypesFixture.type(root, "x:ApprovalVersion", "wf:WorkflowVersion", "data:Entity");
+        NodeTypesFixture.register(root, "[x:ApprovalVersion] > wf:WorkflowVersion, data:Entity\n");
         version(root).setProperty(PRIMARY_TYPE, "x:ApprovalVersion", Type.NAME);
         // Siblings that are not versions are walked past: one with an unrelated type, one with none at all.
         descend(root, WORKFLOWS_PATH, DEFINITION_NAME, "notAVersion")

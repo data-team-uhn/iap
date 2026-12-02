@@ -49,9 +49,6 @@ public final class NodeTypeInspector
 
     private static final String MIXIN_TYPES = "jcr:mixinTypes";
 
-    /** Holds every supertype of a registered node type, the supertypes of its supertypes included. */
-    private static final String SUPERTYPES_PROPERTY = "rep:supertypes";
-
     private final NodeState registry;
 
     private final Map<String, Boolean> writable = new HashMap<>();
@@ -155,16 +152,7 @@ public final class NodeTypeInspector
         if (!definition.exists()) {
             return false;
         }
-        if (accepts(definition)) {
-            return true;
-        }
-        final PropertyState supertypes = definition.getProperty(SUPERTYPES_PROPERTY);
-        return supertypes != null && StreamSupport.stream(supertypes.getValue(Type.NAMES).spliterator(), false)
-            .anyMatch(supertype -> accepts(this.registry.getChildNode(supertype)));
-    }
-
-    private boolean accepts(final NodeState definition)
-    {
+        // Oak flattens the definitions of a type's supertypes into its own, so the type is all there is to read
         return definition.getChildNode("rep:namedPropertyDefinitions").hasChildNode(TagManager.TAGS_PROPERTY);
     }
 }

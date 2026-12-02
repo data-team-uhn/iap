@@ -27,6 +27,8 @@ import org.apache.jackrabbit.oak.spi.state.NodeState;
 import org.apache.jackrabbit.util.ISO8601;
 import org.junit.jupiter.api.Test;
 
+import io.uhndata.iap.utils.testing.RegisteredNodeTypes;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -39,7 +41,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class NodeTypeUtilsTest
 {
-    private static final String SUPERTYPES = "rep:supertypes";
+    private static final String NAMESPACES = "<x = 'https://iap.uhndata.io/test/x/'>\n"
+        + "<data = 'https://iap.uhndata.io/data/'>\n";
 
     private static final String VERSION = "x:Version";
 
@@ -57,14 +60,6 @@ class NodeTypeUtilsTest
 
     private static final String OPERAND = "operand";
 
-    private static final String NAMED_PROPERTIES = "rep:namedPropertyDefinitions";
-
-    private static final String NAMED_CHILDREN = "rep:namedChildNodeDefinitions";
-
-    private static final String AUTO_CREATED = "jcr:autoCreated";
-
-    private static final String DEFAULT_VALUES = "jcr:defaultValues";
-
     private static final String PRIMARY_TYPE = "jcr:primaryType";
 
     private static final Calendar NOW = Calendar.getInstance();
@@ -73,9 +68,8 @@ class NodeTypeUtilsTest
     private NodeState repository()
     {
         final NodeBuilder root = EmptyNodeState.EMPTY_NODE.builder();
-        final NodeBuilder types = root.child("jcr:system").child("jcr:nodeTypes");
-        types.child(VERSION).setProperty(SUPERTYPES, List.of(ENTITY, "nt:base"), Type.NAMES);
-        types.child(MIXIN).setProperty(SUPERTYPES, List.of(TRACKABLE), Type.NAMES);
+        RegisteredNodeTypes.register(root, NAMESPACES
+            + "[data:Entity]\n[x:Version] > data:Entity\n[x:Trackable] mixin\n[x:Tracked] > x:Trackable mixin\n");
         return root.getNodeState();
     }
 
@@ -152,11 +146,10 @@ class NodeTypeUtilsTest
     }
 
     @Test
-    void givesNoValueForAnEmptyOrMissingDefault()
+    void givesNoValueForAMissingDefault()
     {
         final NodeBuilder node = filled();
 
-        assertFalse(node.hasProperty("empty"));
         assertFalse(node.hasProperty("unset"));
     }
 
@@ -227,43 +220,31 @@ class NodeTypeUtilsTest
     }
 
     /**
-     * A registry laid out the way Oak flattens it: {@code x:Thing} autocreates a range of properties and an
-     * {@code operand} child of type {@code x:Part}, and the mixin autocreates one more property.
+     * A registry where {@code x:Thing} autocreates a range of properties and an {@code operand} child of type
+     * {@code x:Part}, and the mixin autocreates one more property.
      */
     private NodeState autocreatingRegistry()
     {
         final NodeBuilder root = EmptyNodeState.EMPTY_NODE.builder();
-        final NodeBuilder types = root.child("jcr:system").child("jcr:nodeTypes");
-        final NodeBuilder thing = types.child(THING).child(NAMED_PROPERTIES);
-        autocreated(thing, "sling:resourceType", "STRING").setProperty(DEFAULT_VALUES, List.of("x/Thing"),
-            Type.STRINGS);
-        autocreated(thing, "labels", "STRINGS").setProperty("jcr:multiple", true)
-            .setProperty(DEFAULT_VALUES, List.of("a", "b"), Type.STRINGS);
-        autocreated(thing, "kept", "STRING").setProperty(DEFAULT_VALUES, List.of("theirs"), Type.STRINGS);
-        autocreated(thing, "empty", "STRING").setProperty(DEFAULT_VALUES, List.of(), Type.STRINGS);
-        autocreated(thing, "unset", "STRING");
-        thing.child("optional").child("STRING").setProperty(DEFAULT_VALUES, List.of("x"), Type.STRINGS);
-        autocreated(thing, "rep:primaryType", "NAME");
-        autocreated(thing, "rep:uuid", "STRING");
-        autocreated(thing, "jcr:created", "DATE");
-        autocreated(thing, "jcr:createdBy", "STRING");
-        autocreated(thing, "jcr:lastModified", "DATE");
-        autocreated(thing, "jcr:lastModifiedBy", "STRING");
-        final NodeBuilder children = types.child(THING).child(NAMED_CHILDREN);
-        // A name with a definition that does not autocreate ahead of one that does
-        children.child(OPERAND).child("nt:base");
-        autocreated(children, OPERAND, PART).setProperty("jcr:defaultPrimaryType", PART, Type.NAME);
-        children.child("manual").child(PART).setProperty("jcr:defaultPrimaryType", PART, Type.NAME);
-        autocreated(children, "anonymous", "nt:base");
-        autocreated(types.child(PART).child(NAMED_PROPERTIES), SOURCE, "STRING")
-            .setProperty(DEFAULT_VALUES, List.of("literal"), Type.STRINGS);
-        autocreated(types.child(MIXIN).child(NAMED_PROPERTIES), "tracked", "BOOLEAN")
-            .setProperty(DEFAULT_VALUES, List.of(true), Type.BOOLEANS);
+        RegisteredNodeTypes.register(root, NAMESPACES + String.join("\n",
+            "<sling = 'http://sling.apache.org/jcr/sling/1.0'>",
+            "[x:Part]",
+            "  - source (string) = 'literal' autocreated",
+            "[x:Tracked] mixin",
+            "  - tracked (boolean) = 'true' autocreated",
+            "[x:Thing] > mix:referenceable, mix:created, mix:lastModified",
+            "  - sling:resourceType (string) = 'x/Thing' autocreated",
+            "  - labels (string) = 'a', 'b' multiple autocreated",
+            "  - kept (string) = 'theirs' autocreated",
+            "  - unset (string) autocreated",
+            "  - optional (string) = 'x'",
+            "  - * (undefined)",
+            "  + operand (nt:base)",
+            "  + operand (x:Part) = x:Part autocreated",
+            "  + anonymous (nt:base) autocreated",
+            "  + manual (x:Part) = x:Part",
+            "  + * (nt:base) = nt:unstructured",
+            ""));
         return NodeTypeUtils.registry(root.getNodeState());
-    }
-
-    private static NodeBuilder autocreated(final NodeBuilder definitions, final String name, final String key)
-    {
-        return definitions.child(name).child(key).setProperty(AUTO_CREATED, true);
     }
 }

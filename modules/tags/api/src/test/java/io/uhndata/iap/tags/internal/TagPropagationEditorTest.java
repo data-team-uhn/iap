@@ -44,6 +44,7 @@ import io.uhndata.iap.errortracking.api.ErrorLoggerService;
 import io.uhndata.iap.tags.api.TagManager;
 import io.uhndata.iap.tags.spi.TagContext;
 import io.uhndata.iap.tags.spi.TagProcessor;
+import io.uhndata.iap.utils.testing.RegisteredNodeTypes;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -438,6 +439,18 @@ class TagPropagationEditorTest
     }
 
     @Test
+    void aNodeOfATypeNotRegisteredTakesNoTags() throws Exception
+    {
+        final NodeState before = tagged(TAGS, List.of(SENSITIVE), DATA, ENTITY);
+        final NodeBuilder after = before.builder();
+        descend(after, DATA, ENTITY).child("unknown").setProperty(PRIMARY_TYPE, "test:Unregistered", Type.NAME);
+
+        final NodeState result = process(before, after);
+
+        assertEquals(Set.of(), read(result, INHERITED, DATA, ENTITY, "unknown"));
+    }
+
+    @Test
     void nonPropagatingAndUndefinedTagsStayPut() throws Exception
     {
         final NodeState before = base().getNodeState();
@@ -780,24 +793,21 @@ class TagPropagationEditorTest
         // Typed as the real repository root is: it extends nt:unstructured, so it accepts any property, but declares
         // none of the tag properties
         root.setProperty(PRIMARY_TYPE, "rep:root", Type.NAME);
-        // A minimal node type registry. The tag:Taggable mixin declares the tag properties by name, and content
-        // types list it among their supertypes. There is also a boundary type, a free-form type, and strict types.
-        final NodeBuilder types = root.child("jcr:system").child("jcr:nodeTypes");
-        types.child("tag:Taggable").child("rep:namedPropertyDefinitions").child(TAGS);
-        types.child("data:Content").setProperty("rep:supertypes", List.of("tag:Taggable"), Type.NAMES);
-        types.child(CONTENT_TYPE).setProperty("rep:supertypes", List.of("data:Content", "tag:Taggable"),
-            Type.NAMES);
-        types.child("data:Entity");
-        types.child(ENTITY_TYPE)
-            .setProperty("rep:supertypes", List.of("data:Content", "data:Entity", "tag:Taggable"), Type.NAMES);
-        types.child("tag:Boundary");
-        types.child(BOUNDARY_TYPE).setProperty("rep:supertypes",
-            List.of("data:Content", "tag:Taggable", "tag:Boundary"), Type.NAMES);
-        types.child("nt:unstructured").child("rep:residualPropertyDefinitions");
-        types.child("nt:file");
-        types.child("nt:folder").setProperty("rep:supertypes", List.of("nt:base"), Type.NAMES);
-        types.child("nt:base");
-        types.child("rep:root").setProperty("rep:supertypes", List.of("nt:unstructured", "nt:base"), Type.NAMES);
+        // The tag:Taggable mixin declares the tag properties by name, and content types extend it. There is also a
+        // boundary type; Oak's own types give a free-form one and strict ones.
+        RegisteredNodeTypes.register(root, String.join("\n",
+            "<test = 'https://iap.uhndata.io/test/'>",
+            "<tag = 'https://iap.uhndata.io/tag/'>",
+            "<data = 'https://iap.uhndata.io/data/'>",
+            "[tag:Taggable] mixin",
+            "  - " + TAGS + " (string) multiple",
+            "[tag:Boundary] mixin",
+            "[data:Content] > tag:Taggable",
+            "[data:Entity] > data:Content",
+            "[" + CONTENT_TYPE + "] > data:Content",
+            "[" + ENTITY_TYPE + "] > data:Entity",
+            "[" + BOUNDARY_TYPE + "] > data:Content, tag:Boundary",
+            ""));
         final NodeBuilder homepage = root.child("Tags");
         homepage.setProperty(TYPE_PROPERTY, "tag/Homepage");
         define(homepage, INCOMPLETE, true, false);

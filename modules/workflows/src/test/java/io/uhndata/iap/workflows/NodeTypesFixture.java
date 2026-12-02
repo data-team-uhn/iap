@@ -18,34 +18,41 @@
 package io.uhndata.iap.workflows;
 
 import java.util.List;
+import java.util.stream.Collectors;
 
-import org.apache.jackrabbit.oak.api.Type;
 import org.apache.jackrabbit.oak.spi.state.NodeBuilder;
 
+import io.uhndata.iap.utils.testing.RegisteredNodeTypes;
+
 /**
- * The {@code /jcr:system/jcr:nodeTypes} registry a BPMN parse reads, as a plain builder tree.
+ * The node types a BPMN parse reads, registered by Oak in a repository's {@code /jcr:system/jcr:nodeTypes}.
  *
- * <p>The parser asks the registry two questions, and both have to be answerable for a parse to produce the same
- * nodes it does in a running repository. {@code rep:supertypes}, the transitively-expanded list, is how a
- * previously parsed child is recognized as a flow node worth clearing. The flattened property and child node
- * definitions tell which parameters a node can hold, and what a created node is given by default.</p>
+ * <p>The parser asks the registry whether a node is a flow node worth clearing on a reparse, which parameters a node
+ * can hold, and what a created node is given by default. The types here answer those questions the way the
+ * platform's own do. Content types take any property and any child, and autocreate their resource types and their
+ * creation stamps.</p>
  *
  * @version $Id$
  * @since 0.1.0
  */
 public final class NodeTypesFixture
 {
-    private static final String REP_SUPERTYPES = "rep:supertypes";
+    /** Declares the prefixes the types use, and {@code x} for a test's own. */
+    private static final String NAMESPACES = String.join("\n",
+        "<wf = 'https://iap.uhndata.io/wf/'>",
+        "<cond = 'https://iap.uhndata.io/cond/'>",
+        "<data = 'https://iap.uhndata.io/data/'>",
+        "<mail = 'https://iap.uhndata.io/mail/'>",
+        "<sling = 'http://sling.apache.org/jcr/sling/1.0'>",
+        "<x = 'https://iap.uhndata.io/test/x/'>",
+        "");
 
-    private static final String NAMED_PROPERTY_DEFINITIONS = "rep:namedPropertyDefinitions";
-
-    private static final String AUTO_CREATED = "jcr:autoCreated";
-
-    private static final String DEFAULT_VALUES = "jcr:defaultValues";
-
-    private static final String CONDITION_OPERAND = "cond:ConditionOperand";
-
-    private static final String ENTITY_PART = "data:EntityPart";
+    /** What a content type holds: any property, single or multiple, and any child. */
+    private static final String FREE_FORM = String.join("\n",
+        "  - * (undefined) multiple",
+        "  - * (undefined)",
+        "  + * (nt:base) = nt:unstructured",
+        "");
 
     private static final String FLOW_NODE = "wf:FlowNode";
 
@@ -57,7 +64,46 @@ public final class NodeTypesFixture
 
     private static final String FLOW_NODE_TYPE = "wf:FlowNodeType";
 
-    private static final String NT_BASE = "nt:base";
+    private static final String ENTITY_PART = "data:EntityPart";
+
+    private static final String CONDITION = "cond:Condition";
+
+    private static final String CONDITION_OPERAND = "cond:ConditionOperand";
+
+    private static final String TYPES = NAMESPACES + String.join("\n",
+        "[sling:Folder] > nt:folder",
+        FREE_FORM.replace("= nt:unstructured", "= sling:Folder"),
+        "[mail:Template] > sling:Folder",
+        free("data:Entity"),
+        free(ENTITY_PART),
+        free("wf:WorkflowDefinition"),
+        free("wf:WorkflowVersion"),
+        free("wf:Parameter"),
+        free("wf:ParameterOption"),
+        free("wf:Parameters"),
+        free(FLOW_NODE),
+        "[" + EVENT + "] > " + FLOW_NODE,
+        "[" + INTERMEDIATE_EVENT + "] > " + EVENT,
+        "[" + GATEWAY + "] > " + FLOW_NODE,
+        content("wf:StartEvent", EVENT),
+        content("wf:EndEvent", EVENT),
+        content("wf:IntermediateCatchingEvent", INTERMEDIATE_EVENT),
+        content("wf:IntermediateThrowingEvent", INTERMEDIATE_EVENT),
+        content("wf:Activity", FLOW_NODE),
+        content("wf:ExclusiveGateway", GATEWAY),
+        content("wf:InclusiveGateway", GATEWAY),
+        content("wf:ParallelGateway", GATEWAY),
+        content("wf:EventBasedGateway", GATEWAY),
+        free(FLOW_NODE_TYPE),
+        List.of("wf:CatchingEventType", "wf:ThrowingEventType", "wf:ActivityType", "wf:GatewayType",
+            "wf:SequenceFlowType").stream().map(entry -> content(entry, FLOW_NODE_TYPE))
+            .collect(Collectors.joining()),
+        content("wf:SequenceFlow", ENTITY_PART),
+        free(CONDITION),
+        content("cond:ConditionGroup", CONDITION),
+        content("cond:SingleCondition", CONDITION)
+            + "  + operandB (" + CONDITION_OPERAND + ") = " + CONDITION_OPERAND + " autocreated\n",
+        content(CONDITION_OPERAND, ENTITY_PART) + "  - source (string) = 'literal' autocreated\n");
 
     private NodeTypesFixture()
     {
@@ -65,109 +111,39 @@ public final class NodeTypesFixture
     }
 
     /**
-     * Registers every concrete {@code wf:FlowNode}/{@code wf:SequenceFlow} type a diagram can be parsed into, and
-     * the {@code wf:FlowNodeType} subtypes the vocabulary is written in. It also registers the {@code nt:file} a
-     * version's {@code bpmn.xml} is stored as, with no flow node in its supertypes, so that a reparse leaves it
-     * alone.
+     * Registers every {@code wf:FlowNode}/{@code wf:SequenceFlow} type a diagram can be parsed into, the
+     * {@code wf:FlowNodeType} subtypes the vocabulary is written in, and the types its declarations and the content
+     * around a workflow have.
      *
-     * @param root the repository root builder to register them under
+     * @param root the repository root builder to register them in
      */
     public static void register(final NodeBuilder root)
     {
-        final NodeBuilder nodeTypes = root.child("jcr:system").child("jcr:nodeTypes");
-        type(nodeTypes, "wf:StartEvent", List.of(EVENT, FLOW_NODE), EVENT);
-        type(nodeTypes, "wf:EndEvent", List.of(EVENT, FLOW_NODE), EVENT);
-        type(nodeTypes, "wf:IntermediateCatchingEvent", List.of(INTERMEDIATE_EVENT, EVENT, FLOW_NODE),
-            INTERMEDIATE_EVENT);
-        type(nodeTypes, "wf:IntermediateThrowingEvent", List.of(INTERMEDIATE_EVENT, EVENT, FLOW_NODE),
-            INTERMEDIATE_EVENT);
-        type(nodeTypes, "wf:Activity", List.of(FLOW_NODE), FLOW_NODE);
-        type(nodeTypes, "wf:ExclusiveGateway", List.of(GATEWAY, FLOW_NODE), GATEWAY);
-        type(nodeTypes, "wf:InclusiveGateway", List.of(GATEWAY, FLOW_NODE), GATEWAY);
-        type(nodeTypes, "wf:ParallelGateway", List.of(GATEWAY, FLOW_NODE), GATEWAY);
-        type(nodeTypes, "wf:EventBasedGateway", List.of(GATEWAY, FLOW_NODE), GATEWAY);
-        for (final String entry : List.of("wf:CatchingEventType", "wf:ThrowingEventType", "wf:ActivityType",
-            "wf:GatewayType", "wf:SequenceFlowType")) {
-            type(nodeTypes, entry, List.of(FLOW_NODE_TYPE), FLOW_NODE_TYPE);
-        }
-        type(nodeTypes, "wf:SequenceFlow", List.of(ENTITY_PART), ENTITY_PART);
-        type(nodeTypes, "cond:ConditionGroup", List.of("cond:Condition"), "cond:Condition");
-        type(nodeTypes, "cond:SingleCondition", List.of("cond:Condition"), "cond:Condition")
-            .child("rep:namedChildNodeDefinitions").child("operandB").child(CONDITION_OPERAND)
-            .setProperty(AUTO_CREATED, true).setProperty("jcr:defaultPrimaryType", CONDITION_OPERAND, Type.NAME);
-        autoCreated(type(nodeTypes, CONDITION_OPERAND, List.of(ENTITY_PART), ENTITY_PART), "source", "literal");
-        nodeTypes.child("nt:file").setProperty(REP_SUPERTYPES, List.of("nt:hierarchyNode"), Type.NAMES);
-        acceptingAnyChild(acceptingAnyProperty(nodeTypes.child("nt:unstructured")
-            .setProperty(REP_SUPERTYPES, List.of(NT_BASE), Type.NAMES)));
-        acceptingAnyChild(acceptingAnyProperty(nodeTypes.child("sling:Folder")
-            .setProperty(REP_SUPERTYPES, List.of("nt:folder", "nt:hierarchyNode", NT_BASE), Type.NAMES)));
+        register(root, "");
     }
 
     /**
-     * Registers one more node type, giving only its transitive supertypes.
+     * Registers the same types and a test's own besides, which may use the {@code x} prefix.
      *
-     * @param root the repository root builder
-     * @param name the node type's name
-     * @param supertypes every type it extends, directly or not
-     * @return the node type's definition builder
+     * @param root the repository root builder to register them in
+     * @param cnd the test's own node types, without namespace declarations
      */
-    public static NodeBuilder type(final NodeBuilder root, final String name, final String... supertypes)
+    public static void register(final NodeBuilder root, final String cnd)
     {
-        return root.child("jcr:system").child("jcr:nodeTypes").child(name)
-            .setProperty(REP_SUPERTYPES, List.of(supertypes), Type.NAMES);
+        RegisteredNodeTypes.register(root, TYPES + cnd);
     }
 
-    /** Registers a node type autocreating what every content node type in the platform's CNDs does. */
-    private static NodeBuilder type(final NodeBuilder nodeTypes, final String name, final List<String> supertypes,
-        final String directSupertype)
+    /** A type holding anything, which records when and by whom its nodes were created. */
+    private static String free(final String name)
     {
-        final NodeBuilder type = acceptingAnyChild(acceptingAnyProperty(nodeTypes.child(name)
-            .setProperty(REP_SUPERTYPES, supertypes, Type.NAMES)));
-        autoCreated(type, "sling:resourceType", name.replace(':', '/'));
-        autoCreated(type, "sling:resourceSuperType", directSupertype.replace(':', '/'));
-        type.child(NAMED_PROPERTY_DEFINITIONS).child("jcr:created").child("DATE").setProperty(AUTO_CREATED, true);
-        type.child(NAMED_PROPERTY_DEFINITIONS).child("jcr:createdBy").child("STRING").setProperty(AUTO_CREATED, true);
-        return type;
+        return "[" + name + "] > nt:base, mix:created\n" + FREE_FORM;
     }
 
-    /**
-     * Declares a single-valued string property a node type autocreates, as Oak flattens it.
-     *
-     * @param type the node type's definition builder
-     * @param name the property's name
-     * @param value the value it is created with
-     */
-    static void autoCreated(final NodeBuilder type, final String name, final String value)
+    /** A concrete content type, autocreating its resource type and its supertype's. */
+    private static String content(final String name, final String supertype)
     {
-        type.child(NAMED_PROPERTY_DEFINITIONS).child(name).child("STRING").setProperty(AUTO_CREATED, true)
-            .setProperty(DEFAULT_VALUES, List.of(value), Type.STRINGS);
-    }
-
-    /**
-     * Gives a node type the residual property definitions every flow node and sequence flow inherits, as Oak
-     * flattens them. They allow any property, single or multiple, of any type.
-     *
-     * @param nodeType the node type's definition builder
-     * @return the same builder
-     */
-    public static NodeBuilder acceptingAnyProperty(final NodeBuilder nodeType)
-    {
-        final NodeBuilder residual = nodeType.child("rep:residualPropertyDefinitions");
-        residual.child("UNDEFINED");
-        residual.child("UNDEFINEDS");
-        return nodeType;
-    }
-
-    /**
-     * Gives a node type the residual child node definition every flow node inherits, as Oak flattens it. It
-     * allows a child of any name and any type.
-     *
-     * @param nodeType the node type's definition builder
-     * @return the same builder
-     */
-    public static NodeBuilder acceptingAnyChild(final NodeBuilder nodeType)
-    {
-        nodeType.child("rep:residualChildNodeDefinitions").child(NT_BASE);
-        return nodeType;
+        return "[" + name + "] > " + supertype + "\n"
+            + "  - sling:resourceType (string) = '" + name.replace(':', '/') + "' autocreated\n"
+            + "  - sling:resourceSuperType (string) = '" + supertype.replace(':', '/') + "' autocreated\n";
     }
 }

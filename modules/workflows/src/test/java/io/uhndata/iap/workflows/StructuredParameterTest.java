@@ -52,19 +52,11 @@ class StructuredParameterTest
 
     private static final String NT_UNSTRUCTURED = "nt:unstructured";
 
-    private static final String NT_BASE = "nt:base";
-
     private static final String CHILD_ORDER = ":childOrder";
 
     private static final String JCR_NODE_TYPE = "jcrNodeType";
 
     private static final String PARAMETERS_TYPE = "wf:Parameters";
-
-    private static final String MANDATORY_PROPERTIES = "rep:mandatoryProperties";
-
-    private static final String MANDATORY_CHILD_NODES = "rep:mandatoryChildNodes";
-
-    private static final String CHILD_NODE_DEFINITIONS = "rep:namedChildNodeDefinitions";
 
     private static final String TASK = ParseFixture.TASK;
 
@@ -344,12 +336,13 @@ class StructuredParameterTest
     void writesAStructureWhoseMandatoryItemsItsTypeAutocreates() throws Exception
     {
         final NodeBuilder root = VocabularyFixture.repository();
-        final NodeBuilder part = NodeTypesFixture.acceptingAnyProperty(NodeTypesFixture.type(root, "x:Part", NT_BASE)
-            .setProperty(MANDATORY_PROPERTIES, List.of(PRIMARY_TYPE, "sling:resourceType"), Type.NAMES)
-            .setProperty(MANDATORY_CHILD_NODES, List.of(NOTE), Type.NAMES));
-        NodeTypesFixture.autoCreated(part, "sling:resourceType", "x/Part");
-        part.child(CHILD_NODE_DEFINITIONS).child(NOTE).child(NT_UNSTRUCTURED)
-            .setProperty("jcr:autoCreated", true).setProperty("jcr:defaultPrimaryType", NT_UNSTRUCTURED, Type.NAME);
+        NodeTypesFixture.register(root, String.join("\n",
+            "[x:Part]",
+            "  - sling:resourceType (string) = 'x/Part' mandatory autocreated",
+            "  - * (undefined) multiple",
+            "  - * (undefined)",
+            "  + note (nt:unstructured) = nt:unstructured mandatory autocreated",
+            ""));
         VocabularyFixture.parameter(fields(structure(VocabularyFixture.handler(root, "Strict", "strict"), SINGLE, 1)
             .setProperty(JCR_NODE_TYPE, "x:Part")), PATH, TEXT, 0, 1);
 
@@ -605,8 +598,7 @@ class StructuredParameterTest
     private NodeBuilder withDescribeRecords()
     {
         final NodeBuilder root = VocabularyFixture.repository();
-        NodeTypesFixture.type(root, "x:Record", NT_BASE).child("rep:namedPropertyDefinitions").child(LABEL)
-            .child("STRING");
+        NodeTypesFixture.register(root, "[x:Record]\n  - label (string)\n");
         final NodeBuilder fields = fields(keyed(structure(VocabularyFixture.handler(root, "Describe", "describe"),
             FIELDS, 0), NAME).setProperty(JCR_NODE_TYPE, "x:Record"));
         VocabularyFixture.parameter(fields, NAME, TEXT, 1, 1);
@@ -646,20 +638,23 @@ class StructuredParameterTest
     }
 
     /**
-     * Structures of node types no record can be written as, as Oak flattens each, then one of a type whose only
-     * mandatory item is its primary type, then a plain parameter.
+     * Structures of node types no record can be written as, then one of a type whose only mandatory item is its
+     * primary type, then a plain parameter.
      */
     private NodeBuilder withStrictRecords()
     {
         final NodeBuilder root = VocabularyFixture.repository();
-        NodeTypesFixture.type(root, "x:Abstract", NT_BASE).setProperty("jcr:isAbstract", true);
-        NodeTypesFixture.type(root, "x:Mixin").setProperty("jcr:isMixin", true);
-        NodeTypesFixture.type(root, "x:File", NT_BASE)
-            .setProperty(MANDATORY_CHILD_NODES, List.of("jcr:content"), Type.NAMES);
-        NodeTypesFixture.type(root, "x:Part", NT_BASE)
-            .setProperty(MANDATORY_PROPERTIES, List.of(PRIMARY_TYPE, "sling:resourceType"), Type.NAMES);
-        NodeTypesFixture.acceptingAnyProperty(NodeTypesFixture.type(root, "x:Plain", NT_BASE)
-            .setProperty(MANDATORY_PROPERTIES, List.of(PRIMARY_TYPE), Type.NAMES));
+        NodeTypesFixture.register(root, String.join("\n",
+            "[x:Abstract] abstract",
+            "[x:Mixin] mixin",
+            "[x:File]",
+            "  + jcr:content (nt:base) mandatory",
+            "[x:Part]",
+            "  - sling:resourceType (string) mandatory",
+            "[x:Plain]",
+            "  - * (undefined) multiple",
+            "  - * (undefined)",
+            ""));
         final NodeBuilder type = VocabularyFixture.handler(root, "Strict", "strict");
         for (final String name : List.of("abstract", "mixin", "file", "part", "plain")) {
             final String nodeType = "x:" + Character.toUpperCase(name.charAt(0)) + name.substring(1);
@@ -683,10 +678,14 @@ class StructuredParameterTest
     private NodeBuilder withHolders()
     {
         final NodeBuilder root = VocabularyFixture.repository();
-        final NodeBuilder holder = NodeTypesFixture.acceptingAnyProperty(
-            NodeTypesFixture.type(root, "x:Holder", NT_BASE));
-        holder.child(CHILD_NODE_DEFINITIONS).child(TARGET).child("nt:hierarchyNode");
-        holder.child(CHILD_NODE_DEFINITIONS).child(NOTE).child("x:Note");
+        NodeTypesFixture.register(root, String.join("\n",
+            "[x:Note]",
+            "[x:Holder]",
+            "  - * (undefined) multiple",
+            "  - * (undefined)",
+            "  + target (nt:hierarchyNode)",
+            "  + note (x:Note)",
+            ""));
         final NodeBuilder holders = fields(keyed(structure(VocabularyFixture.handler(root, "Hold", "hold"), "holders",
             0), NAME).setProperty(JCR_NODE_TYPE, "x:Holder"));
         VocabularyFixture.parameter(holders, NAME, TEXT, 1, 1);
