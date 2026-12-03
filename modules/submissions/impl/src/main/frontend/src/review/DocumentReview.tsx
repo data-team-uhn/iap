@@ -119,7 +119,7 @@ export default function DocumentReview({ document, data, shown, selected, onSele
     ...notes.map(note => ({ id: note.id, kind: kindInfo(adopting === note.id ? "issue" : note.kind).mark,
       quote: note.passage?.quote ?? "",
       page: note.passage?.page })),
-    // PRETOTYPE: highlights are marked in the marker pen's own neon yellow
+    // PRETOTYPE: highlights are marked in the marker pen's own colour
     ...highlights.map(one => ({ id: one.id, kind: "highlighter" as const, anchor: one.anchor })),
     // About the whole document, a note has no passage, and is listed after those that have
     ...draft === "document" ? [ { id: DRAFT, kind: "draft" as const, quote: "" } ]
