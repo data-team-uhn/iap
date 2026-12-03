@@ -63,6 +63,28 @@ const NO_TYPES: readonly FlowNodeType[] = [];
 
 const PANEL_OVERLAY_WIDTH = "min(360px, 85%)";
 
+// The bpmn.io tokens the canvas, its palette and its context pad are drawn from, set to the theme's own. The theme's
+// CSS variables follow the color scheme, so the canvas does too.
+const CANVAS_TOKENS = {
+  "--bio-surface": "var(--mui-palette-background-paper)",
+  "--bio-surface-overlay": "var(--mui-palette-background-paper)",
+  "--bio-surface-subtle": "var(--mui-palette-background-paper)",
+  "--bio-surface-medium": "var(--mui-palette-action-hover)",
+  "--bio-text": "var(--mui-palette-text-primary)",
+  "--bio-text-subtle": "var(--mui-palette-text-secondary)",
+  "--bio-text-subtlest": "var(--mui-palette-text-secondary)",
+  "--bio-border": "var(--mui-palette-divider)",
+  "--bio-primary": "var(--mui-palette-primary-main)",
+  "--bio-focus": "var(--mui-palette-primary-main)",
+} as const;
+
+// What the diagram's shapes are drawn in, where a shape declares no color of its own
+const SHAPE_COLORS = {
+  defaultFillColor: "var(--mui-palette-background-paper)",
+  defaultStrokeColor: "var(--mui-palette-text-primary)",
+  defaultLabelColor: "var(--mui-palette-text-primary)",
+};
+
 // The BPMN canvas for one workflow version, with the properties panel beside it.
 export default function BpmnEditor({
   versionPath,
@@ -101,7 +123,7 @@ export default function BpmnEditor({
       return undefined;
     }
     const top = Math.round(container.getBoundingClientRect().top);
-    const options = { container, height: `calc(100vh - ${top}px - 100px)` };
+    const options = { container, height: `calc(100vh - ${top}px - 100px)`, bpmnRenderer: SHAPE_COLORS };
     setHeight(options.height);
     const instance: BaseViewer = editable
       ? new Modeler({ ...options, additionalModules: [ panelEditsModule ] })
@@ -217,13 +239,27 @@ export default function BpmnEditor({
       { !editable && vocabularyFailure !== undefined && <Alert severity="warning">{vocabularyFailure}</Alert> }
       <Box sx={{ display: "flex", position: "relative" }}>
         {/* The canvas keeps its place even while covered: bpmn-js sizes itself against the element it is
-            given, so taking that element out of the layout would leave it measured against nothing */}
-        <Box sx={{ flex: 1, minWidth: 0, position: "relative" }}>
-          {/* The Bpmn modeler/viewer does not currently support dark mode: force a white background */}
+            given, so taking that element out of the layout would leave it measured against nothing. Its own
+            stacking context keeps the context pad's z-index from rising above the panel */}
+        <Box sx={{ flex: 1, minWidth: 0, position: "relative", zIndex: 0 }}>
           <Box
             ref={bpmnContainerRef}
             aria-hidden={!showDiagram}
-            sx={{ bgcolor: "white", visibility: showDiagram ? "visible" : "hidden" }}
+            sx={(theme) => ({
+              bgcolor: "background.paper",
+              "& .djs-parent": CANVAS_TOKENS,
+              // Panning past the canvas would otherwise select the text it passes over
+              userSelect: "none",
+              // A click focuses the canvas, which the browser outlines
+              "& .djs-container svg:focus": { outline: "none" },
+              // Above the context pad (z-index 100), as the Save control is, and below bpmn-js's popup menus (200)
+              "& .djs-palette": { zIndex: 101 },
+              // The logo is drawn in a fixed dark grey, so in dark mode it sits on a light chip to stay legible
+              "& .bjs-powered-by": theme.applyStyles("dark", {
+                backgroundColor: "#fff", padding: "2px 6px", borderRadius: "4px",
+              }),
+              visibility: showDiagram ? "visible" : "hidden",
+            })}
           />
           { !showDiagram && (
             <Box sx={{
@@ -239,7 +275,8 @@ export default function BpmnEditor({
                 : <Alert severity="error">{error}</Alert> }
             </Box>
           )}
-          { controls && <Box sx={{ position: "absolute", left: 16, bottom: 16 }}>{controls}</Box> }
+          {/* Above the context pad (z-index 100), so a pad opened beside a node near the corner does not cover it */}
+          { controls && <Box sx={{ position: "absolute", left: 16, bottom: 16, zIndex: 101 }}>{controls}</Box> }
         </Box>
         {/* The panel scrolls on its own, so a long form does not push the canvas out of view. On a narrow
             screen it lies over the canvas's right edge and folds away behind a tab */}

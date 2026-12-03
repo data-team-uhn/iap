@@ -235,6 +235,7 @@ function WorkflowEditor({ path, homepage }: WorkflowEditorProps) {
   return (
     <AdminScreen
       heading="appBar"
+      disablePanel
       title={`Version ${label}`}
       titlePrefix={workflow?.title}
       status={version && <LifecycleChip tags={version.tags} />}
