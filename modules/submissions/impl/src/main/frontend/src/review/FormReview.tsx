@@ -686,7 +686,7 @@ function FormNoteList({ entries, selected, onSelect, width, data, actions, onEvi
           if (!note) {
             const answer = data.answers.get(question.path);
             return (
-              <Box component="li" key={DRAFT} ref={place(DRAFT)}
+              <Box component="li" key={DRAFT} ref={place(DRAFT)} data-note={DRAFT}
                 sx={theme => ({ ...getPassageCardStyle(theme, "draft", 0.5), flexShrink: 0, px: 1.5, py: 1.25, outline: "2px solid",
                   outlineColor: getSelectedOutline(theme, "draft"), outlineOffset: "-2px" })}>
                 <Box sx={{ mb: 1 }}><DraftHeading /></Box>

@@ -737,6 +737,16 @@ export default function ReviewScreen({ path }: { path: string }) {
   }), [ doFetch, path, load, myGroup, consulting, sideTab, narrow, setSideTab ]);
   // PRETOTYPE: the page beside the Letter of Review shows what issues are made of, and only issues are written on it
   const lettering = letterMode;
+  // PRETOTYPE: a draft started by selecting text opens among the notes, which the review tab or a folded panel
+  // would hide: bring the notes out, and flash the editor in full view, as it opens off to the side of where the
+  // eye is
+  useEffect(() => {
+    if ((mark.id === "draft" || belowMark.id === "draft") && !lettering) {
+      setSideTab("notes");
+      setSideOpen(true);
+      pulseWhenThere(() => document.querySelector<HTMLElement>("[data-note='draft']"), "nearest");
+    }
+  }, [ mark.id, belowMark.id, lettering, setSideTab, setSideOpen ]);
   // PRETOTYPE: an older version is only read, nothing written in it
   const pageActions = useMemo(() => (viewed ? { ...actions, readOnly: true }
     : lettering ? { ...actions, kinds: LETTER_WRITTEN } : actions), [ actions, viewed, lettering ]);
