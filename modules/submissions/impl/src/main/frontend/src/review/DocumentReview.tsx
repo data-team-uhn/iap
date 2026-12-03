@@ -31,9 +31,11 @@ import ValueChange from "@iap/frontend-commons/diff/ValueChange";
 import { toFileUrl } from "../submissionForm";
 import Composer, { WRITTEN } from "./Composer";
 import { noteWrites, type ReviewActions } from "./FormReview";
+import { newHighlightId, useHighlights } from "./highlights";
 import NoteCard, { ChangeHeading, DraftHeading, NoteActions, NoteHeading, NoteSummary } from "./NoteCard";
 import { changesInPassage, kindInfo, notesAbout, type NoteKind, type ReviewData, type ReviewedDocument,
   type ReviewNote } from "./reviewData";
+import { useCurrentUser } from "./useCurrentUser";
 
 
 const DRAFT = "draft";
@@ -60,7 +62,7 @@ export default function DocumentReview({ document, data, shown, selected, onSele
   data: ReviewData;
   shown: Set<NoteKind>;
   selected?: string;
-  onSelect: (id: string) => void;
+  onSelect: (id: string | undefined) => void;
   page?: number;
   actions: ReviewActions;
   // The question an extracted answer answers, and the answer as its options call it
@@ -101,28 +103,38 @@ export default function DocumentReview({ document, data, shown, selected, onSele
   const notes = useMemo(() => notesAbout(data.notes, [ document.uuid, ...document.versions.map(one => one.uuid) ])
     .filter(note => (note.passage !== undefined || note.subjects.includes(document.uuid)) && shown.has(note.kind)),
   [ data.notes, document, shown ]);
+  // PRETOTYPE: the reviewer's own highlights on this document, kept in their browser
+  const me = useCurrentUser();
+  const [ highlights, changeHighlights ] = useHighlights(me, document.uuid);
+  const highlightIds = useMemo(() => new Set(highlights.map(one => one.id)), [ highlights ]);
   const marks: Mark[] = useMemo(() => [
     ...notes.map(note => ({ id: note.id, kind: kindInfo(adopting === note.id ? "issue" : note.kind).mark,
       quote: note.passage?.quote ?? "",
       page: note.passage?.page })),
+    // PRETOTYPE: highlights are marked in the marker pen's own neon yellow
+    ...highlights.map(one => ({ id: one.id, kind: "highlighter" as const, anchor: one.anchor })),
     // About the whole document, a note has no passage, and is listed after those that have
     ...draft === "document" ? [ { id: DRAFT, kind: "draft" as const, quote: "" } ]
       : draft ? [ { id: DRAFT, kind: "draft" as const, anchor: draft } ] : [],
-  ], [ notes, draft, adopting ]);
+  ], [ notes, highlights, draft, adopting ]);
 
   const renderMarkDetails = useCallback((mark: Mark, selected: boolean) => {
     if (mark.id === DRAFT && draft) {
       return (
-        <Box sx={{ px: 1.5, pb: 1 }}>
+        <Box data-note={DRAFT} sx={{ px: 1.5, pb: 1 }}>
           <Composer
             kinds={actions.kinds ?? WRITTEN} initialKind="issue" about={[ data.partOf.get(document.uuid) ?? "" ]}
-            onCancel={() => setDraft(undefined)}
+            onCancel={() => {
+              setDraft(undefined);
+              onSelect(undefined);
+            }}
             onSave={async (kind, text, severity, topic, nature, citation) => {
               await actions.write({ kind, text, subjects: [ document.uuid ], ...draft === "document" ? {} : {
                 source: document.version, quote: draft.quote, prefix: draft.before, suffix: draft.after,
                 page: String(draft.start.page) }, ...severity ? { severity } : {}, ...topic ? { topic } : {},
               ...nature ? { nature } : {}, ...citation ? { citation } : {} });
               setDraft(undefined);
+              onSelect(undefined);
             }}
           />
         </Box>
@@ -152,7 +164,7 @@ export default function DocumentReview({ document, data, shown, selected, onSele
         />
       </Box>
     );
-  }, [ notes, draft, actions, document, questionLabel, adopting, editing, data.partOf, onShowAnswer ]);
+  }, [ notes, draft, actions, document, questionLabel, adopting, editing, data.partOf, onShowAnswer, onSelect ]);
 
   // PRETOTYPE: as each question has, a button to write about the document as a whole, without a passage
   // PRETOTYPE: led by how to write about a passage, which nothing on the page otherwise says
@@ -229,6 +241,9 @@ export default function DocumentReview({ document, data, shown, selected, onSele
       </>
     );
   }, [ notes, document, changes ]);
+  // PRETOTYPE: highlights are only marked on the document, never listed beside it with the notes
+  const isListed = useCallback((mark: Mark) => (listed ? !highlightIds.has(mark.id) : isDraft(mark)),
+    [ listed, highlightIds ]);
   // At the end of the heading, changing or removing the reviewer's own note; changing it selects it, to open it whole
   const markHeadingActions = useCallback((mark: Mark) => {
     const note = notes.find(one => one.id === mark.id);
@@ -261,6 +276,22 @@ export default function DocumentReview({ document, data, shown, selected, onSele
           setDraft(anchor);
           onSelect(DRAFT);
         }}
+        // PRETOTYPE: the marker pen: highlights made of the selection alone, written about or removed on a click
+        highlighter={actions.readOnly ? undefined : {
+          isHighlight: mark => highlightIds.has(mark.id),
+          onHighlight: anchor => changeHighlights([ ...highlights, { id: newHighlightId(), anchor } ]),
+          onWrite: id => {
+            const highlight = highlights.find(one => one.id === id);
+            if (highlight) {
+              setDraft(highlight.anchor);
+              onSelect(DRAFT);
+            }
+          },
+          onRemove: id => {
+            changeHighlights(highlights.filter(one => one.id !== id));
+            onSelect(undefined);
+          },
+        }}
         renderMarkDetails={renderMarkDetails}
         container={place}
         condensedMarks={condensed}
@@ -275,7 +306,7 @@ export default function DocumentReview({ document, data, shown, selected, onSele
         leadEnd={writeSlot === undefined && writeButton}
         listContainer={stacked ? undefined : notesSlot} stackMarks={stacked}
         // PRETOTYPE: the notes not listed, a note being written still is, alone, where it is written
-        marksListed={listed || draft !== undefined} listMark={listed ? undefined : isDraft}
+        marksListed={listed || draft !== undefined} listMark={isListed}
         describeUnfound={describeUnfound}
         onChanges={setChanges}
         hideChanges={hideChanges} onHideChanges={onHideChanges}

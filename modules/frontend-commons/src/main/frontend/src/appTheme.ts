@@ -96,6 +96,10 @@ declare module "@mui/material/styles" {
     annotation: string;
     annotationCurrent: string;
     annotationMarker: string;
+    // PRETOTYPE: the reviewer's own marker pen, a highlight with nothing written on it
+    highlighter: string;
+    highlighterCurrent: string;
+    highlighterMarker: string;
     evidence: string;
     evidenceCurrent: string;
     evidenceMarker: string;
@@ -130,6 +134,7 @@ declare module "@mui/material/styles" {
     diff: { added: DiffColors; removed: DiffColors; moved: Omit<DiffColors, "word">; hunk: Omit<DiffColors, "word"> };
     assistant: PaletteColor;
     annotation: PaletteColor;
+    highlighter: PaletteColor;
     evidence: PaletteColor;
     issue: PaletteColor;
     otherIssue: PaletteColor;
@@ -142,6 +147,7 @@ declare module "@mui/material/styles" {
     diff?: { added: DiffColors; removed: DiffColors; moved: Omit<DiffColors, "word">; hunk: Omit<DiffColors, "word"> };
     assistant?: PaletteColorOptions;
     annotation?: PaletteColorOptions;
+    highlighter?: PaletteColorOptions;
     evidence?: PaletteColorOptions;
     issue?: PaletteColorOptions;
     otherIssue?: PaletteColorOptions;
@@ -242,6 +248,9 @@ function accent(fill: string, text: string): { light: PaletteColorOptions; dark:
     dark: { main: fill, light: lighten(fill, 0.3), dark: text, contrastText: "rgba(0, 0, 0, 0.87)" },
   };
 }
+// PRETOTYPE: the reviewer's own marker pen, in a real highlighter's neon, yellow with some green in it
+const NEON_YELLOW = "#CCFF00";
+const HIGHLIGHTER = accent(NEON_YELLOW, "#6F8A00");
 const EVIDENCE = accent(LAVENDER, "#5A4A9E");
 const ISSUE = accent(CORAL, "#9E3B2B");
 // Another reviewer's issue: the issue's coral, greyed, so it reads as an issue but not the reviewer's own
@@ -273,6 +282,10 @@ const HIGHLIGHT = {
   annotation: alpha(SOFT_YELLOW, 0.55),
   annotationCurrent: alpha(SOFT_YELLOW, 0.85),
   annotationMarker: ANNOTATION_INK,
+  // PRETOTYPE: the marker pen's neon, stronger than the soft yellow of a note to self
+  highlighter: alpha(lighten(NEON_YELLOW, 0.25), 0.75),
+  highlighterCurrent: alpha(lighten(NEON_YELLOW, 0.1), 1),
+  highlighterMarker: "#6F8A00",
   evidence: alpha(LAVENDER, 0.4),
   evidenceCurrent: alpha(LAVENDER, 0.65),
   evidenceMarker: "#5A4A9E",
@@ -383,6 +396,7 @@ const appTheme = createTheme({
         error: { main: "#C8471E" },
         assistant: ASSISTANT_LIGHT,
         annotation: ANNOTATION_LIGHT,
+        highlighter: HIGHLIGHTER.light,
         evidence: EVIDENCE.light,
         issue: ISSUE.light,
         otherIssue: OTHER_ISSUE.light,
@@ -416,6 +430,7 @@ const appTheme = createTheme({
         error: { main: "#EE5F55" },
         assistant: ASSISTANT_DARK,
         annotation: ANNOTATION_DARK,
+        highlighter: HIGHLIGHTER.dark,
         evidence: EVIDENCE.dark,
         issue: ISSUE.dark,
         otherIssue: OTHER_ISSUE.dark,

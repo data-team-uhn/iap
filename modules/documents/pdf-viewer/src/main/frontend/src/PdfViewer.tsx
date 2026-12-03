@@ -57,6 +57,17 @@ export interface PdfViewerProps {
   // Called with the anchor of the text the person selected in the document, when they press the Comment
   // button under it. Without it, the viewer offers no Comment button.
   onAnnotate?: (anchor: TextAnchor) => void;
+  // PRETOTYPE: the highlighter, offered as a toggle in the toolbar. While it is on, selecting text highlights
+  // it: the selection's anchor is given at once, with no note attached and nothing else offered. Clicking a
+  // highlight, whether it is on or off, offers to write about it or to remove it. The caller keeps the
+  // highlights and gives them among `marks`, as anchored marks `isHighlight` tells apart; they are marked on
+  // the document but never listed beside it, and never selected by default.
+  highlighter?: {
+    isHighlight: (mark: Mark) => boolean;
+    onHighlight: (anchor: TextAnchor) => void;
+    onWrite: (id: string) => void;
+    onRemove: (id: string) => void;
+  };
   // PRETOTYPE: what the button under a selected passage says; Comment when absent
   annotateLabel?: string;
   // What to show under a passage, such as the comments on it, given the mark and whether it is selected.
@@ -143,7 +154,12 @@ const NO_CHANGES: RevisionChange[] = [];
 // moving between its container and the dialog.
 function PdfViewerSession(props: PdfViewerProps) {
   const { url, page, selectedMarkId, onSelectMark, onAnnotate, renderMarkDetails, title, container, onClose } = props;
-  const { compareWith } = props;
+  const { compareWith, highlighter } = props;
+  // PRETOTYPE: whether the highlighter is on, as the toolbar toggle sets it
+  const [highlighting, setHighlighting] = useState(false);
+  // PRETOTYPE: whether the chosen highlight's actions were dismissed by a press outside them. Choosing a
+  // mark again, as clicking the highlight does, shows them again.
+  const [actionsDismissed, setActionsDismissed] = useState(false);
   const marksKey = getMarksKey(props.marks);
   const callerMarks = useMemo(() => JSON.parse(marksKey) as Mark[], [marksKey]);
   const [chosenId, setChosenId] = useState<string | undefined>(undefined);
@@ -196,7 +212,9 @@ function PdfViewerSession(props: PdfViewerProps) {
     [callerMarks, changeMarks],
   );
   const { places, read } = useMarkPlaces(pdf, marks);
-  const firstMarkable = marks.find(mark => !isUnmarkable(places[mark.id]));
+  // PRETOTYPE: a highlight is never selected by default, so its actions show only when the person clicks it
+  const choosable = highlighter === undefined ? marks : marks.filter(mark => !highlighter.isHighlight(mark));
+  const firstMarkable = choosable.find(mark => !isUnmarkable(places[mark.id]));
   // When the change the person chose is then left out as a minor change, the shown change nearest to it is
   // selected instead.
   const allChanges = drawn?.state.status === "compared" ? drawn.state.changes : undefined;
@@ -205,10 +223,11 @@ function PdfViewerSession(props: PdfViewerProps) {
     ? undefined
     : getNearestShown(allChanges, changes, chosenId)?.id;
   const selectedId = [ selectedMarkId, chosenId, nearestId ].find(id => marks.some(mark => mark.id === id))
-    ?? (firstMarkable ?? marks.at(0))?.id;
+    ?? (firstMarkable ?? choosable.at(0))?.id;
   const select = useCallback((id: string) => {
     reportedId.current = id;
     setChosenId(id);
+    setActionsDismissed(false);
     onSelectMark?.(id);
   }, [onSelectMark]);
   const selectedMark = marks.find(mark => mark.id === selectedId);
@@ -251,18 +270,49 @@ function PdfViewerSession(props: PdfViewerProps) {
     onSearch?.(foundHere);
   }, [ foundHere, onSearch ]);
   const { showMark, lead } = versions;
-  const selectedText = useSelectedText(view.shown, onAnnotate !== undefined);
+  const selectedText = useSelectedText(view.shown,
+    onAnnotate !== undefined || (highlighter !== undefined && highlighting));
   const { dismiss } = selectedText;
+  const readAnchor = pdf === undefined ? undefined : async (spans: MarkSpan[]) => {
+    const pages = await Promise.all(spans.map(span => pdf.getPageTextWithLines(span.page)));
+    return getTextAnchor(spans, page => pages[spans.findIndex(span => span.page === page)]);
+  };
   // Passes the selected text on as an anchor, then clears the selection so the mark the caller makes of it
   // shows.
-  const annotate = pdf === undefined || onAnnotate === undefined
+  const annotate = readAnchor === undefined || onAnnotate === undefined
     ? undefined
     : async (spans: MarkSpan[]) => {
-      const pages = await Promise.all(spans.map(span => pdf.getPageTextWithLines(span.page)));
-      onAnnotate(getTextAnchor(spans, page => pages[spans.findIndex(span => span.page === page)]));
+      onAnnotate(await readAnchor(spans));
       dismiss();
       document.getSelection()?.removeAllRanges();
     };
+  // PRETOTYPE: while the highlighter is on, the selection becomes a highlight as soon as it settles, with
+  // nothing else offered
+  const settledSpans = highlighter !== undefined && highlighting ? selectedText.selected?.spans : undefined;
+  useEffect(() => {
+    if (settledSpans === undefined || settledSpans.length === 0 || readAnchor === undefined) {
+      return;
+    }
+    void readAnchor(settledSpans).then(anchor => {
+      highlighter?.onHighlight(anchor);
+      dismiss();
+      document.getSelection()?.removeAllRanges();
+    });
+  }, [settledSpans]); // eslint-disable-line react-hooks/exhaustive-deps
+  // PRETOTYPE: the actions on the highlight the person clicked, whether the highlighter is on or off:
+  // writing about its passage, or removing it. They go where its passage was found.
+  const chosenHighlight = highlighter !== undefined && selectedMark !== undefined
+    && highlighter.isHighlight(selectedMark) ? selectedMark : undefined;
+  const chosenPlace = chosenHighlight === undefined ? undefined : places[chosenHighlight.id];
+  const highlightActions = highlighter !== undefined && chosenHighlight !== undefined && !actionsDismissed
+    && chosenPlace?.status === "found"
+    ? {
+      spans: chosenPlace.spans,
+      onWrite: () => highlighter.onWrite(chosenHighlight.id),
+      onRemove: () => highlighter.onRemove(chosenHighlight.id),
+      onDismiss: () => setActionsDismissed(true),
+    }
+    : undefined;
   // Another page the caller asks for takes the reader there once the document is shown. The page asked
   // for first is where the document opens. Asking for no page moves nothing, and the same page asked for
   // after it moves the reader again. A mark the caller selects at the same time wins, because its effect
@@ -324,6 +374,11 @@ function PdfViewerSession(props: PdfViewerProps) {
           renderMarkDetails={details}
           selectedText={selectedText}
           onAnnotate={annotate}
+          highlighter={highlighter === undefined ? undefined : {
+            on: highlighting,
+            onToggle: setHighlighting,
+            actions: highlightActions,
+          }}
           changeIds={changeIds}
           comparison={drawn === undefined
             ? undefined
