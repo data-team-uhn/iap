@@ -39,6 +39,7 @@ import { useNarrowerThan } from "@iap/frontend-commons/useNarrowerThan";
 import CommentButton from "./CommentButton";
 import ComparisonControls, { ChangesMenu } from "./ComparisonControls";
 import { countChanges } from "./comparisonText";
+import { HighlightActions, HighlightToggle } from "./Highlighter";
 import MarkList, { LIST_WIDTH } from "./MarkList";
 import { getMarkText, isLooking } from "./marksModel";
 import PageControls from "./PageControls";
@@ -96,6 +97,13 @@ interface ViewerBodyProps {
   renderMarkDetails: ((mark: Mark, selected: boolean) => ReactNode) | undefined;
   selectedText: ReturnType<typeof useSelectedText>;
   onAnnotate: ((spans: MarkSpan[]) => Promise<void>) | undefined;
+  // PRETOTYPE: the highlighter: whether it is on, the toggle turning it on and off, and the actions on the
+  // highlight the person clicked, once its passage is found
+  highlighter?: {
+    on: boolean;
+    onToggle: (on: boolean) => void;
+    actions?: { spans: MarkSpan[]; onWrite: () => void; onRemove: () => void; onDismiss: () => void };
+  };
   comparison: ComparisonPanes | undefined;
   // The ids of the marks that are changes.
   changeIds: Set<string>;
@@ -128,7 +136,8 @@ interface ViewerBodyProps {
 // shown one at a time on the card where the list has no room.
 export default function ViewerBody(props: ViewerBodyProps) {
   const { titleId, title, marks, markName, places, pagesRead, selectedId, onSelect, openError, onRetry, view } = props;
-  const { renderMarkDetails, selectedText, onAnnotate, comparison, placeButton, edgeToEdge, onClose } = props;
+  const { renderMarkDetails, selectedText, onAnnotate, highlighter, comparison, placeButton, edgeToEdge,
+    onClose } = props;
   const plain = useContext(PlainViewer);
   const { changeIds, searchedOutside = false, annotateLabel, condensedMarks, listWidth, onListWidth } = props;
   const { markHeading, markHeadingActions, lead, leadEnd, listContainer, describeUnfound, onChangesOff, stackMarks,
@@ -266,7 +275,8 @@ export default function ViewerBody(props: ViewerBodyProps) {
       opening={!opened && openError === undefined}
       looking={opened ? looking : undefined}
     >
-      {selectedText.selected === undefined || onAnnotate === undefined
+      {/* PRETOTYPE: while the highlighter is on, the selection highlights at once, so no button is offered */}
+      {selectedText.selected === undefined || onAnnotate === undefined || highlighter?.on === true
         ? null
         : (
           <CommentButton
@@ -276,6 +286,9 @@ export default function ViewerBody(props: ViewerBodyProps) {
             onComment={spans => void onAnnotate(spans)}
           />
         )}
+      {highlighter?.actions === undefined || view.shown === undefined
+        ? null
+        : <HighlightActions shown={view.shown} {...highlighter.actions} />}
     </PdfDocumentView>
   );
   const { older } = compared;
@@ -339,7 +352,12 @@ export default function ViewerBody(props: ViewerBodyProps) {
             ref={toolbarRef}
             start={split ? undefined : <PageControls page={page} pageCount={pageCount} onShowPage={showPage} />}
             tools={
-              <ZoomControls disabled={!opened} onZoomIn={zoomIn} onZoomOut={zoomOut} onFitWidth={fitWidth} />
+              <>
+                {highlighter === undefined
+                  ? null
+                  : <HighlightToggle on={highlighter.on} disabled={!opened} onToggle={highlighter.onToggle} />}
+                <ZoomControls disabled={!opened} onZoomIn={zoomIn} onZoomOut={zoomOut} onFitWidth={fitWidth} />
+              </>
             }
             opened={opened}
             search={search}
