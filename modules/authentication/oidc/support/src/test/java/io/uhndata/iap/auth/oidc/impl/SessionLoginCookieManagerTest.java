@@ -101,8 +101,23 @@ class SessionLoginCookieManagerTest
     void findsTheSessionCookieAmongOthers()
     {
         this.carrying("signed value");
+        when(this.sessions.read("signed value")).thenReturn(OIDC_SESSION);
 
         assertEquals("signed value", this.manager.getLoginCookie(this.request).getValue());
+    }
+
+    @Test
+    void offersNoCookieThatWouldStopASignInBeginningItsSession()
+    {
+        // The OAuth client begins no session while one is offered, so neither of these may be
+        assertNull(this.manager.getLoginCookie(this.request));
+
+        this.carrying("ended value");
+        assertNull(this.manager.getLoginCookie(this.request));
+
+        this.carrying("local value");
+        when(this.sessions.read("local value")).thenReturn(new Session("alice", "form", NOW, NOW.plusSeconds(60)));
+        assertNull(this.manager.getLoginCookie(this.request));
     }
 
     private void carrying(final String value)
