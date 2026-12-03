@@ -16,7 +16,7 @@
  * limitations under the License.
  */
 
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import AddCommentOutlined from "@mui/icons-material/AddCommentOutlined";
 import { Box, IconButton, Stack, Tooltip, Typography } from "@mui/material";
@@ -107,6 +107,14 @@ export default function DocumentReview({ document, data, shown, selected, onSele
   const me = useCurrentUser();
   const [ highlights, changeHighlights ] = useHighlights(me, document.uuid);
   const highlightIds = useMemo(() => new Set(highlights.map(one => one.id)), [ highlights ]);
+  // PRETOTYPE: the highlight a draft was written from, taken away once the note is saved: the passage then
+  // wears the note's own colour, not the marker's. The highlights as they are when it is saved, since the
+  // marker still works while the draft is open.
+  const draftedHighlight = useRef<string>(undefined);
+  const latestHighlights = useRef(highlights);
+  useEffect(() => {
+    latestHighlights.current = highlights;
+  }, [ highlights ]);
   const marks: Mark[] = useMemo(() => [
     ...notes.map(note => ({ id: note.id, kind: kindInfo(adopting === note.id ? "issue" : note.kind).mark,
       quote: note.passage?.quote ?? "",
@@ -125,6 +133,7 @@ export default function DocumentReview({ document, data, shown, selected, onSele
           <Composer
             kinds={actions.kinds ?? WRITTEN} initialKind="issue" about={[ data.partOf.get(document.uuid) ?? "" ]}
             onCancel={() => {
+              draftedHighlight.current = undefined;
               setDraft(undefined);
               onSelect(undefined);
             }}
@@ -133,6 +142,11 @@ export default function DocumentReview({ document, data, shown, selected, onSele
                 source: document.version, quote: draft.quote, prefix: draft.before, suffix: draft.after,
                 page: String(draft.start.page) }, ...severity ? { severity } : {}, ...topic ? { topic } : {},
               ...nature ? { nature } : {}, ...citation ? { citation } : {} });
+              const from = draftedHighlight.current;
+              if (from !== undefined) {
+                draftedHighlight.current = undefined;
+                changeHighlights(latestHighlights.current.filter(one => one.id !== from));
+              }
               setDraft(undefined);
               onSelect(undefined);
             }}
@@ -164,7 +178,8 @@ export default function DocumentReview({ document, data, shown, selected, onSele
         />
       </Box>
     );
-  }, [ notes, draft, actions, document, questionLabel, adopting, editing, data.partOf, onShowAnswer, onSelect ]);
+  }, [ notes, draft, actions, document, questionLabel, adopting, editing, data.partOf, onShowAnswer, onSelect,
+    changeHighlights ]);
 
   // PRETOTYPE: as each question has, a button to write about the document as a whole, without a passage
   // PRETOTYPE: led by how to write about a passage, which nothing on the page otherwise says
@@ -176,6 +191,7 @@ export default function DocumentReview({ document, data, shown, selected, onSele
       <Tooltip title="Write about this document">
         <IconButton size="small" aria-label={`Write about: ${document.title}`}
           onClick={() => {
+            draftedHighlight.current = undefined;
             setDraft("document");
             onSelect(DRAFT);
           }}>
@@ -273,6 +289,7 @@ export default function DocumentReview({ document, data, shown, selected, onSele
         selectedMarkId={draft ? DRAFT : selected}
         onSelectMark={onSelect}
         onAnnotate={actions.readOnly ? undefined : anchor => {
+          draftedHighlight.current = undefined;
           setDraft(anchor);
           onSelect(DRAFT);
         }}
@@ -283,6 +300,7 @@ export default function DocumentReview({ document, data, shown, selected, onSele
           onWrite: id => {
             const highlight = highlights.find(one => one.id === id);
             if (highlight) {
+              draftedHighlight.current = id;
               setDraft(highlight.anchor);
               onSelect(DRAFT);
             }
