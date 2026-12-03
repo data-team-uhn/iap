@@ -140,7 +140,9 @@
             "pkceEnabled":true,
             "userInfoEnabled":true,
             // The handler's cookie manager is its unnamed fourth constructor reference, which bnd names
-            // $003. Without this, it binds whichever manager starts first.
+            // $003, and CookieManagerTargetTest checks that name against the client's descriptor.
+            // Without this, the handler binds whichever manager is there when it starts, and reaches
+            // IAP's only by restarting once it registers.
             "$003.target":"(component.name=io.uhndata.iap.auth.oidc.impl.SessionLoginCookieManager)"
         },
 
