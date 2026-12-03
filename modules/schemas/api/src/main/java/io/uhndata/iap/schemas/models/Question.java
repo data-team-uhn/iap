@@ -297,7 +297,7 @@ public class Question extends FormItem implements Referenceable
     }
 
     /**
-     * The answers this question offers, as the model is shown them and as its replies are matched against.
+     * The answers this question offers, which are all an answer to it may hold.
      *
      * <p>Read from {@link #getOptionsFrom()} when that path is set, otherwise from the declared
      * {@link #getOptions() children}, sorted by {@code defaultOrder}.</p>
