@@ -16,9 +16,11 @@
  * limitations under the License.
  */
 
+import { ThemeProvider } from "@mui/material/styles";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { BpmnModdle } from "bpmn-moddle";
 
+import { appTheme } from "@iap/frontend-commons/appTheme";
 import { jsonResponse, stubFetch } from "@iap/frontend-commons/fetch.fixture";
 import BpmnEditor from "@iap/workflows/BpmnEditor";
 import type { DiagramEditor } from "@iap/workflows/BpmnEditor";
@@ -534,5 +536,41 @@ describe("BpmnEditor layout", () => {
 
     const column = await panelColumn();
     expect(getComputedStyle(column).bottom).toBe("43px");
+  });
+
+  it.each([
+    [ "dark", "rgb(255, 255, 255)" ],
+    [ "light", "rgba(0, 0, 0, 0)" ]
+  ] as const)("backs the bpmn.io logo with a light chip only in %s mode", async (mode, background) => {
+    stubDiagram();
+    const logo = document.createElement("a");
+    logo.className = "bjs-powered-by";
+    placeLogo(logo);
+
+    render(
+      <ThemeProvider theme={appTheme} defaultMode={mode}>
+        <BpmnEditor versionPath={VERSION_PATH} />
+      </ThemeProvider>
+    );
+
+    await waitFor(() => expect(instances[0].importXML).toHaveBeenCalled());
+    expect(getComputedStyle(logo).backgroundColor).toBe(background);
+  });
+
+  it("keeps the canvas from selecting text and from outlining itself when clicked", async () => {
+    stubDiagram();
+    const canvas = document.createElement("div");
+    canvas.className = "djs-container";
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("tabindex", "0");
+    canvas.append(svg);
+    placeLogo(canvas);
+
+    renderEditor();
+
+    await waitFor(() => expect(instances[0].importXML).toHaveBeenCalled());
+    svg.focus();
+    expect(getComputedStyle(svg).outlineStyle).toBe("none");
+    expect(getComputedStyle(canvas.parentElement!).userSelect).toBe("none");
   });
 });
