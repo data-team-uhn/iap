@@ -18,6 +18,7 @@
 package io.uhndata.iap.auth.oidc.impl;
 
 import java.util.Arrays;
+import java.util.Optional;
 
 import javax.jcr.Credentials;
 import javax.servlet.http.Cookie;
@@ -92,26 +93,42 @@ public class SessionLoginCookieManager implements LoginCookieManager
     @Override
     public AuthenticationInfo verifyLoginCookie(final HttpServletRequest request)
     {
-        final Cookie cookie = this.getLoginCookie(request);
-        final Session session = cookie == null ? null : this.sessions.read(cookie.getValue());
-        if (session == null || !this.kind.equals(session.kind())) {
-            return null;
-        }
+        return sessionCookie(request).flatMap(this::providerSession).map(this::authenticationInfo).orElse(null);
+    }
+
+    /**
+     * The session cookie, when it holds a live session begun through this provider. The OAuth client begins no session
+     * while this returns one, so a local-account session, or one that has ended, must not count: a sign-in through
+     * the provider would then leave the user with no session of its own.
+     */
+    @Override
+    public Cookie getLoginCookie(final HttpServletRequest request)
+    {
+        return sessionCookie(request).filter(cookie -> providerSession(cookie).isPresent()).orElse(null);
+    }
+
+    private static Optional<Cookie> sessionCookie(final HttpServletRequest request)
+    {
+        final Cookie[] cookies = request.getCookies();
+        return cookies == null ? Optional.empty() : Arrays.stream(cookies)
+            .filter(cookie -> SessionCookies.COOKIE_NAME.equals(cookie.getName()))
+            .findFirst();
+    }
+
+    /** The live session a cookie holds, if it was begun through this provider. */
+    private Optional<Session> providerSession(final Cookie cookie)
+    {
+        return Optional.ofNullable(this.sessions.read(cookie.getValue()))
+            .filter(session -> this.kind.equals(session.kind()));
+    }
+
+    private AuthenticationInfo authenticationInfo(final Session session)
+    {
         final OidcAuthCredentials credentials = new OidcAuthCredentials(session.userId(), this.idp);
         credentials.setAttribute(TOKEN_ATTRIBUTE, "");
         final AuthenticationInfo info = new AuthenticationInfo(this.idp, session.userId());
         info.put(CREDENTIALS_KEY, credentials);
         info.put(SessionCookies.SESSION_ATTRIBUTE, session);
         return info;
-    }
-
-    @Override
-    public Cookie getLoginCookie(final HttpServletRequest request)
-    {
-        final Cookie[] cookies = request.getCookies();
-        return cookies == null ? null : Arrays.stream(cookies)
-            .filter(cookie -> SessionCookies.COOKIE_NAME.equals(cookie.getName()))
-            .findFirst()
-            .orElse(null);
     }
 }
