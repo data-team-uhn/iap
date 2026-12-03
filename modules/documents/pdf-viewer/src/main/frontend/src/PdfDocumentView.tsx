@@ -121,11 +121,14 @@ const CHANGE_MARKS = {
 // The frame PDF.js shows the document in. PDF.js needs its scrolling container absolutely positioned, so
 // the box around it gives it its room. It is drawn again only when its props change. Its styles are the
 // costliest part of the viewer to draw, and the viewer draws often while it reads or searches the document.
-const DocumentFrame = memo(function DocumentFrame({ setFrame, name, edgeToEdge, outlineSelected }: {
+const DocumentFrame = memo(function DocumentFrame({ setFrame, name, edgeToEdge, outlineSelected,
+  neonSelection = false }: {
   setFrame: (frame: HTMLDivElement | null) => void;
   name: string;
   edgeToEdge: boolean;
   outlineSelected: boolean;
+  // PRETOTYPE: whether selected text shows in the marker pen's neon, as while the highlighter is on
+  neonSelection?: boolean;
 }) {
   return (
     <Box
@@ -150,6 +153,10 @@ const DocumentFrame = memo(function DocumentFrame({ setFrame, name, edgeToEdge, 
         // The marks in the text layer multiply with the page under them, tinting the paper and leaving the
         // text as dark.
         "& .textLayer": { mixBlendMode: "multiply" },
+        // PRETOTYPE: while the highlighter is on, the selection is already the marker's neon, showing what a
+        // release of the pointer will highlight
+        ...neonSelection ? { "& .textLayer ::selection": {
+          backgroundColor: (theme.vars ?? theme).palette.highlight.highlighter } } : {},
         [`& .${MARK_CLASS}`]: { borderRadius: 0.5 },
         ...getMarkColours(theme, outlineSelected),
         ...getChangeMarkStyles(theme),
@@ -170,13 +177,16 @@ const DocumentFrame = memo(function DocumentFrame({ setFrame, name, edgeToEdge, 
 // The document, filling the room left for it. A spinner shows while it opens, and a bar along its top while
 // it is read to find its marks or the changes. `children` are shown over the frame, placed in its
 // coordinates. With `edgeToEdge`, the document spans the full width of a phone screen.
-export default function PdfDocumentView({ setFrame, name, edgeToEdge, outlineSelected, opening, looking, children }: {
+export default function PdfDocumentView({ setFrame, name, edgeToEdge, outlineSelected, neonSelection,
+  opening, looking, children }: {
   setFrame: (frame: HTMLDivElement | null) => void;
   // The frame's name for a screen reader: "Document", or the version's label when shown beside another.
   name: string;
   edgeToEdge: boolean;
   // Whether the selected mark is also outlined.
   outlineSelected: boolean;
+  // PRETOTYPE: whether selected text shows in the marker pen's neon, as while the highlighter is on
+  neonSelection?: boolean;
   opening: boolean;
   // While the document is read, how far that has got, from 0 to 1, and what is being looked for, such as
   // "the passages" or "the changes".
@@ -192,7 +202,10 @@ export default function PdfDocumentView({ setFrame, name, edgeToEdge, outlineSel
         mx: edgeToEdge ? { xs: -2, sm: 0 } : 0,
       }}
     >
-      <DocumentFrame setFrame={setFrame} name={name} edgeToEdge={edgeToEdge} outlineSelected={outlineSelected} />
+      <DocumentFrame
+        setFrame={setFrame} name={name} edgeToEdge={edgeToEdge} outlineSelected={outlineSelected}
+        neonSelection={neonSelection}
+      />
       {opening
         ? (
           <CircularProgress

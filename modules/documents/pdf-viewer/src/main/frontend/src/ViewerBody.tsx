@@ -272,6 +272,7 @@ export default function ViewerBody(props: ViewerBodyProps) {
       name={split ? newerName : "Document"}
       edgeToEdge={edgeToEdge && !split}
       outlineSelected={marks.length > 1}
+      neonSelection={highlighter?.on === true}
       opening={!opened && openError === undefined}
       looking={opened ? looking : undefined}
     >
