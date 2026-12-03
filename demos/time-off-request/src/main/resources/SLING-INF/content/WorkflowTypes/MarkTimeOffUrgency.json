@@ -1,0 +1,11 @@
+{
+  "jcr:primaryType": "wf:ActivityType",
+  "label": "Mark Time Off Urgency",
+  "category": ["Service Task", "Time off"],
+  "description": "Flags a sent time off request that starts by tomorrow, and clears the flag from one that does not.",
+  "priority": 10,
+  "xmlElement": "bpmn:serviceTask",
+  "xmlExtensionElement": "markTimeOffUrgency",
+  "jcrNodeType": "wf:Activity",
+  "jcrProperties": "{\"handler\": \"markTimeOffUrgency\"}"
+}

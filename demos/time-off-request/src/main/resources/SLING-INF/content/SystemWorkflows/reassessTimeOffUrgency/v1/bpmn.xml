@@ -31,7 +31,10 @@
       <bpmn:messageEventDefinition id="reassessTimeOffUrgencyRequested" messageRef="reassessTimeOffUrgencyMessage" />
     </bpmn:startEvent>
     <bpmn:sequenceFlow id="toUrgency" sourceRef="requested" targetRef="markUrgency" />
-    <bpmn:serviceTask id="markUrgency" iap:handler="markTimeOffUrgency" name="Flag it if it starts soon">
+    <bpmn:serviceTask id="markUrgency" name="Flag it if it starts soon">
+      <bpmn:extensionElements>
+        <iap:markTimeOffUrgency />
+      </bpmn:extensionElements>
       <bpmn:incoming>toUrgency</bpmn:incoming>
       <bpmn:outgoing>toDone</bpmn:outgoing>
     </bpmn:serviceTask>

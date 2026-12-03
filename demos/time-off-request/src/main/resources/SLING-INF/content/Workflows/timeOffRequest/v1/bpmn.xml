@@ -32,7 +32,10 @@
       <bpmn:outgoing>toBudget</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:sequenceFlow id="toBudget" sourceRef="requestSubmitted" targetRef="checkBudget" />
-    <bpmn:serviceTask id="checkBudget" iap:handler="checkTimeOffBudget" name="Check the time off budget">
+    <bpmn:serviceTask id="checkBudget" name="Check the time off budget">
+      <bpmn:extensionElements>
+        <iap:checkTimeOffBudget />
+      </bpmn:extensionElements>
       <bpmn:incoming>toBudget</bpmn:incoming>
       <bpmn:outgoing>toFillIn</bpmn:outgoing>
     </bpmn:serviceTask>
@@ -52,7 +55,10 @@
     <bpmn:sequenceFlow id="toUrgency" sourceRef="markSubmitted" targetRef="markUrgency" />
     <!-- The answers are final once the request is sent, so it is judged now. The nightly sweep would only
          judge it tonight, and a request sent this morning for tomorrow needs to be seen today. -->
-    <bpmn:serviceTask id="markUrgency" name="Note how soon this starts" iap:handler="markTimeOffUrgency">
+    <bpmn:serviceTask id="markUrgency" name="Note how soon this starts">
+      <bpmn:extensionElements>
+        <iap:markTimeOffUrgency />
+      </bpmn:extensionElements>
       <bpmn:incoming>toUrgency</bpmn:incoming>
       <bpmn:outgoing>toApprovalTask</bpmn:outgoing>
     </bpmn:serviceTask>
