@@ -140,14 +140,14 @@ final class ParameterTranslation
     }
 
     /**
-     * How an extension element writes one parameter: as an attribute, or as IAP-namespaced child elements named
-     * after it.
+     * What an extension element holds for one parameter, in both forms it can take: an attribute, and IAP-namespaced
+     * child elements named after it.
      *
      * @param attribute the attribute's value, empty when there is none
      * @param elements the child elements, in diagram order
      * @since 0.1.0
      */
-    private record Written(String attribute, List<Element> elements)
+    private record ParameterMarkup(String attribute, List<Element> elements)
     {
     }
 
@@ -244,7 +244,7 @@ final class ParameterTranslation
                 context);
             return;
         }
-        final List<Element> elements = written(parameter, context).elements();
+        final List<Element> elements = markupOf(parameter, context).elements();
         if (elements.isEmpty()) {
             reportIfRequired(parameter, context);
             return;
@@ -362,27 +362,27 @@ final class ParameterTranslation
             return attributeValues(parameter,
                 context.element().getAttributeNS(WorkflowDefinitionUtils.IAP_NS, parameter.name()));
         }
-        final Written written = written(parameter, context);
-        return parameter.isMultiValued() ? texts(written.elements()) : attributeValues(parameter, written.attribute());
+        final ParameterMarkup markup = markupOf(parameter, context);
+        return parameter.isMultiValued() ? texts(markup.elements()) : attributeValues(parameter, markup.attribute());
     }
 
     /**
-     * How the extension element writes a parameter. A structure and a list are read from child elements, and a
+     * What the extension element holds for a parameter. A structure and a list are read from child elements, and a
      * single value from an attribute. A parameter written only the other way round is reported, and reads as
      * absent.
      */
-    private static Written written(final ParameterInfo parameter, final Context context)
+    private static ParameterMarkup markupOf(final ParameterInfo parameter, final Context context)
     {
-        final Written written = new Written(context.extension().getAttribute(parameter.name()),
+        final ParameterMarkup markup = new ParameterMarkup(context.extension().getAttribute(parameter.name()),
             WorkflowDefinitionUtils.childElements(context.extension(), WorkflowDefinitionUtils.IAP_NS,
                 parameter.name()).toList());
         final boolean readsElements = parameter instanceof StructureParameter || parameter.isMultiValued();
-        final boolean onlyAttribute = written.elements().isEmpty() && StringUtils.isNotBlank(written.attribute());
-        final boolean onlyElements = !written.elements().isEmpty() && StringUtils.isBlank(written.attribute());
+        final boolean onlyAttribute = markup.elements().isEmpty() && StringUtils.isNotBlank(markup.attribute());
+        final boolean onlyElements = !markup.elements().isEmpty() && StringUtils.isBlank(markup.attribute());
         if (readsElements ? onlyAttribute : onlyElements) {
             report(writtenOtherwiseProblem(parameter), about(parameter, context), context);
         }
-        return written;
+        return markup;
     }
 
     private static String writtenOtherwiseProblem(final ParameterInfo parameter)
