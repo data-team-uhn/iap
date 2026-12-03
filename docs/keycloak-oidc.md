@@ -171,7 +171,8 @@ The session lives in the signed `iap.session` cookie, which local-account sign-i
 too. The OAuth client's own cookie lasts a fixed 8 hours and is never renewed, so the
 OIDC support bundle replaces it: its `SessionLoginCookieManager` writes and reads
 `iap.session`. The client's cookie manager still starts, so the handler's configuration
-names IAP's (`$003.target`, the handler's unnamed constructor reference).
+names IAP's (`$003.target`, the handler's unnamed constructor reference). A release of the
+client can rename that reference, so a test checks the name against its descriptor.
 
 Each request renews the session, except one sent with the `X-IAP-Background` header,
 as the notification bell's poll is. A page left open therefore lets the session end. The
