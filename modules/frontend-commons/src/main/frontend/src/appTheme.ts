@@ -248,9 +248,9 @@ function accent(fill: string, text: string): { light: PaletteColorOptions; dark:
     dark: { main: fill, light: lighten(fill, 0.3), dark: text, contrastText: "rgba(0, 0, 0, 0.87)" },
   };
 }
-// PRETOTYPE: the reviewer's own marker pen, in a real highlighter's neon, yellow with some green in it
-const NEON_YELLOW = "#CCFF00";
-const HIGHLIGHTER = accent(NEON_YELLOW, "#6F8A00");
+// PRETOTYPE: the reviewer's own marker pen. Its colour lives here alone; everything draws it from the theme.
+const HIGHLIGHTER_COLOUR = "#CCFF00";
+const HIGHLIGHTER = accent(HIGHLIGHTER_COLOUR, "#6F8A00");
 const EVIDENCE = accent(LAVENDER, "#5A4A9E");
 const ISSUE = accent(CORAL, "#9E3B2B");
 // Another reviewer's issue: the issue's coral, greyed, so it reads as an issue but not the reviewer's own
@@ -282,9 +282,9 @@ const HIGHLIGHT = {
   annotation: alpha(SOFT_YELLOW, 0.55),
   annotationCurrent: alpha(SOFT_YELLOW, 0.85),
   annotationMarker: ANNOTATION_INK,
-  // PRETOTYPE: the marker pen's neon, stronger than the soft yellow of a note to self
-  highlighter: alpha(lighten(NEON_YELLOW, 0.25), 0.75),
-  highlighterCurrent: alpha(lighten(NEON_YELLOW, 0.1), 1),
+  // PRETOTYPE: the marker pen's fill, stronger than the soft yellow of a note to self
+  highlighter: alpha(lighten(HIGHLIGHTER_COLOUR, 0.25), 0.75),
+  highlighterCurrent: alpha(lighten(HIGHLIGHTER_COLOUR, 0.1), 1),
   highlighterMarker: "#6F8A00",
   evidence: alpha(LAVENDER, 0.4),
   evidenceCurrent: alpha(LAVENDER, 0.65),

@@ -259,7 +259,7 @@ function QuestionReview({ question, data, groups, myGroups, shown, onEvidence, a
               mx: -0.5, px: 0.5, borderRadius: 0.5, cursor: "pointer", bgcolor: getPassageTint(theme, tint, 0.2),
               outline: outline ? "2px solid" : "none", outlineColor: outline ? getSelectedOutline(theme, outline) : undefined,
             } : {},
-            // PRETOTYPE: the marker's neon covers the whole answer, over any note's tint
+            // PRETOTYPE: the marker's colour covers the whole answer, over any note's tint
             ...highlighted ? { mx: -0.5, px: 0.5, borderRadius: 0.5,
               bgcolor: (theme.vars ?? theme).palette.highlight.highlighter } : {} })}
           >
