@@ -36,8 +36,8 @@ import io.uhndata.iap.utils.JsonResponses;
 
 /**
  * The answers a question offers, as {@code GET <question>.offeredOptions.json}: the same list the submitter's form
- * and a model reading the documents get ({@link Question#getOfferedOptions()}), so the schema editor builds its
- * conditions on the values an answer can really hold.
+ * gets ({@link Question#getOfferedOptions()}), so the schema editor builds its conditions on the values an answer can
+ * really hold.
  *
  * {@snippet lang=json :
  * {"status": "ok", "options": [{"value": "/Categories/Prospective/Chart", "label": "Chart review", "description": ""}]}

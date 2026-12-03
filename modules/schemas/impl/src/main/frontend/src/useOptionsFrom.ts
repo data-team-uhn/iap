@@ -32,8 +32,8 @@ interface OfferedOptions {
 }
 
 // The options the version's questions take from a path, by that path. The server gives the same list the submitter
-// and a model reading the documents get, so a condition compares with values an answer can really hold. Each path is
-// read once, through one of the questions that name it. A path that cannot be read gives no options.
+// gets, so a condition compares with values an answer can really hold. Each path is read once, through one of the
+// questions that name it. A path that cannot be read gives no options.
 export function useOptionsFrom(index: QuestionIndex): ItemChoices {
   const doFetch = useAuthenticatedFetch();
   const [ items, setItems ] = useState<ItemChoices>({});

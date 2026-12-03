@@ -208,11 +208,10 @@ with values of its type: the answer to a question of the version, the submission
 or one of the submission's properties. It names a question by its `jcr:uuid`. A question
 taking its options from elsewhere (`optionsFrom`) offers the options
 `Question.getOfferedOptions` gives, read once for the version from
-`<question>.offeredOptions.json` (`OfferedOptionsServlet`). The submitter's form, the
-save check that a value is one the question offers, and a model reading the documents
-all use the same list, so a condition compares with values an answer can really hold.
-For a catalogue such as `/Categories`, that is its live leaves; for a plain folder, its
-labeled leaves.
+`<question>.offeredOptions.json` (`OfferedOptionsServlet`). The submitter's form and the
+save check that a value is one the question offers use the same list, so a condition
+compares with values an answer can really hold. For a catalogue such as `/Categories`,
+that is its live leaves; for a plain folder, its labeled leaves.
 
 A question either lists its options or takes them from elsewhere, as `optionsFrom`, but
 not both. `createSchemaPart` adds no option to a question with an `optionsFrom`: its

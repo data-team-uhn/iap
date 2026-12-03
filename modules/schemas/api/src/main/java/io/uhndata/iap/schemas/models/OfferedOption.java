@@ -24,7 +24,7 @@ import org.jetbrains.annotations.NotNull;
  * of when it applies.
  *
  * <p>Declared {@link AnswerOption} children and the items at {@link Question#getOptionsFrom()} both become this,
- * so the code that shows options to the model and matches its replies works the same for both.</p>
+ * so the code that reads a question's options works the same for both.</p>
  *
  * @param value what an answer picking this option stores, and what a condition compares against
  * @param label what a person reads
