@@ -27,10 +27,13 @@ import org.apache.jackrabbit.oak.spi.commit.Editor;
 import org.apache.jackrabbit.oak.spi.commit.EditorProvider;
 import org.apache.jackrabbit.oak.spi.state.NodeBuilder;
 import org.apache.jackrabbit.oak.spi.state.NodeState;
+import org.osgi.service.component.annotations.Activate;
 import org.osgi.service.component.annotations.Component;
+import org.osgi.service.component.annotations.Reference;
 
 import io.uhndata.iap.entities.nodetypes.NodeTypeRules;
 import io.uhndata.iap.utils.DateUtils;
+import io.uhndata.iap.utils.NodeTypeRegistries;
 
 /**
  * Records a commit that a {@link io.uhndata.iap.history.api.HistoryRecorder} described: the action, and what the
@@ -45,6 +48,19 @@ public class HistoryEditorProvider implements EditorProvider
     /** Where Oak puts the JCR user data of the session that commits. */
     static final String USER_DATA_KEY = "user-data";
 
+    private final NodeTypeRegistries nodeTypes;
+
+    /**
+     * Constructor.
+     *
+     * @param nodeTypes gives the node types of the state a commit leaves
+     */
+    @Activate
+    public HistoryEditorProvider(@Reference final NodeTypeRegistries nodeTypes)
+    {
+        this.nodeTypes = nodeTypes;
+    }
+
     @Override
     public Editor getRootEditor(final NodeState before, final NodeState after, final NodeBuilder builder,
         final CommitInfo info)
@@ -54,7 +70,7 @@ public class HistoryEditorProvider implements EditorProvider
         if (described.isEmpty()) {
             return null;
         }
-        final NodeTypeRules rules = new NodeTypeRules(after);
+        final NodeTypeRules rules = new NodeTypeRules(this.nodeTypes.of(after));
         final EntityLocator entities = new EntityLocator(rules);
         final ChangeLog log = new ChangeLog();
         final RecordWriter writer =

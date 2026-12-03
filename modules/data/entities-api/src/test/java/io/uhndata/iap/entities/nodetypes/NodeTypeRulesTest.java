@@ -32,6 +32,8 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import io.uhndata.iap.utils.testing.RegisteredNodeTypes;
+
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -72,7 +74,7 @@ class NodeTypeRulesTest
         this.session.save();
         final NodeState root = this.store.getRoot();
         this.thing = root.getChildNode("thing");
-        this.rules = new NodeTypeRules(root);
+        this.rules = new NodeTypeRules(RegisteredNodeTypes.registries().of(root));
     }
 
     @AfterEach

@@ -21,9 +21,9 @@ import java.util.Objects;
 
 import org.apache.sling.api.resource.Resource;
 
+import io.uhndata.iap.validation.spi.ValidityCheck;
 import io.uhndata.iap.workflows.models.SystemWorkflowsHomepage;
 import io.uhndata.iap.workflows.models.WorkflowVersion;
-import io.uhndata.iap.workflows.spi.ValidityCheck;
 
 /**
  * A rule a version of a system workflow must follow to do a system workflow's job: run the platform's own behaviour

@@ -24,9 +24,12 @@ import org.apache.jackrabbit.oak.spi.commit.Editor;
 import org.apache.jackrabbit.oak.spi.commit.EditorProvider;
 import org.apache.jackrabbit.oak.spi.state.NodeBuilder;
 import org.apache.jackrabbit.oak.spi.state.NodeState;
+import org.osgi.service.component.annotations.Activate;
 import org.osgi.service.component.annotations.Component;
+import org.osgi.service.component.annotations.Reference;
 
 import io.uhndata.iap.entities.nodetypes.NodeTypeRules;
+import io.uhndata.iap.utils.NodeTypeRegistries;
 
 /**
  * Gives every commit a {@link LastModifiedEditor}, with a stamp of the commit's time and of the user whose session
@@ -38,11 +41,24 @@ import io.uhndata.iap.entities.nodetypes.NodeTypeRules;
 @Component(service = EditorProvider.class)
 public class LastModifiedEditorProvider implements EditorProvider
 {
+    private final NodeTypeRegistries nodeTypes;
+
+    /**
+     * Constructor.
+     *
+     * @param nodeTypes gives the node types of the state a commit leaves
+     */
+    @Activate
+    public LastModifiedEditorProvider(@Reference final NodeTypeRegistries nodeTypes)
+    {
+        this.nodeTypes = nodeTypes;
+    }
+
     @Override
     public Editor getRootEditor(final NodeState before, final NodeState after, final NodeBuilder builder,
         final CommitInfo info)
     {
-        return new LastModifiedEditor(builder, before, after, new NodeTypeRules(after),
+        return new LastModifiedEditor(builder, before, after, new NodeTypeRules(this.nodeTypes.of(after)),
             ModificationStamp.of(ZonedDateTime.now(), info.getUserId()));
     }
 }

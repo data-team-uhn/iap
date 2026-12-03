@@ -24,7 +24,7 @@ import java.util.regex.PatternSyntaxException;
 import org.apache.sling.api.resource.Resource;
 import org.osgi.service.component.annotations.Component;
 
-import io.uhndata.iap.workflows.spi.ValidityCheck;
+import io.uhndata.iap.validation.spi.ValidityCheck;
 
 /**
  * Checks that every pattern a question's answers must match is a valid regular expression.

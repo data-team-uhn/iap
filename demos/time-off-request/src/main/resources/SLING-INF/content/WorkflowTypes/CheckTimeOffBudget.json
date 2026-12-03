@@ -1,0 +1,11 @@
+{
+  "jcr:primaryType": "wf:ActivityType",
+  "label": "Check Time Off Budget",
+  "category": ["Service Task", "Time off"],
+  "description": "Looks up how many days of time off the person raising the request has left, and records it on the request, where the budget rule reads it on every later save.",
+  "priority": 10,
+  "xmlElement": "bpmn:serviceTask",
+  "xmlExtensionElement": "checkTimeOffBudget",
+  "jcrNodeType": "wf:Activity",
+  "jcrProperties": "{\"handler\": \"checkTimeOffBudget\"}"
+}

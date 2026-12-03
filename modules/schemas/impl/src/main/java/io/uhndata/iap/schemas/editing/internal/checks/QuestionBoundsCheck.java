@@ -24,7 +24,7 @@ import org.apache.sling.api.resource.Resource;
 import org.osgi.service.component.annotations.Component;
 
 import io.uhndata.iap.schemas.models.Question;
-import io.uhndata.iap.workflows.spi.ValidityCheck;
+import io.uhndata.iap.validation.spi.ValidityCheck;
 
 /**
  * Checks that no question asks for more answers than it allows, or accepts a smallest value above its largest.

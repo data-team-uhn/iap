@@ -54,6 +54,7 @@ import io.uhndata.iap.conditions.models.ConditionGroup;
 import io.uhndata.iap.conditions.models.ConditionOperand;
 import io.uhndata.iap.conditions.models.SingleCondition;
 import io.uhndata.iap.content.models.Content;
+import io.uhndata.iap.validation.spi.ValidityCheck;
 import io.uhndata.iap.workflows.internal.checks.StartEventCheck;
 import io.uhndata.iap.workflows.internal.checks.SystemWorkflowTriggerCheck;
 import io.uhndata.iap.workflows.internal.checks.SystemWorkflowWaitCheck;
@@ -64,7 +65,6 @@ import io.uhndata.iap.workflows.internal.handlers.RetireActiveVersionsHandler;
 import io.uhndata.iap.workflows.internal.handlers.SaveDiagramHandler;
 import io.uhndata.iap.workflows.internal.handlers.SavePropertiesHandler;
 import io.uhndata.iap.workflows.models.WorkflowFixture;
-import io.uhndata.iap.workflows.spi.ValidityCheck;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;

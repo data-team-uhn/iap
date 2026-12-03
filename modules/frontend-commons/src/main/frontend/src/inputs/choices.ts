@@ -24,6 +24,8 @@ export interface Choice {
   value: string;
   /** What the list shows for it. */
   label: string;
+  /** The heading it is listed under, in a list that shows headings. */
+  group?: string;
 }
 
 /** The label of the choice holding this value, or the value itself when it is not one of the offered choices. */

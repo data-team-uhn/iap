@@ -23,8 +23,8 @@ import java.util.Objects;
 import org.apache.sling.api.resource.Resource;
 import org.osgi.service.component.annotations.Component;
 
+import io.uhndata.iap.validation.spi.ValidityCheck;
 import io.uhndata.iap.workflows.models.WorkflowVersion;
-import io.uhndata.iap.workflows.spi.ValidityCheck;
 
 /**
  * Check that a version has exactly one start event: with none, no instance can start from it, and with several, an

@@ -27,7 +27,7 @@ import org.osgi.service.component.annotations.Component;
 
 import io.uhndata.iap.schemas.models.AnswerOption;
 import io.uhndata.iap.schemas.models.Question;
-import io.uhndata.iap.workflows.spi.ValidityCheck;
+import io.uhndata.iap.validation.spi.ValidityCheck;
 
 /**
  * Checks that no answer option's value is blank, which its node type cannot prevent, and that no two options of a

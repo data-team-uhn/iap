@@ -31,6 +31,7 @@ import org.osgi.service.component.annotations.ReferenceCardinality;
 import org.osgi.service.component.annotations.ReferencePolicy;
 
 import io.uhndata.iap.tags.spi.TagProcessor;
+import io.uhndata.iap.utils.NodeTypeRegistries;
 
 /**
  * Provides a {@link TagPropagationEditor} for every commit, with the registered {@link TagProcessor} services and the
@@ -47,6 +48,10 @@ public class TagPropagationEditorProvider implements EditorProvider
         fieldOption = FieldOption.REPLACE)
     private volatile List<TagProcessor> processors;
 
+    /** Gives the node types of the state a commit leaves. */
+    @Reference
+    private NodeTypeRegistries nodeTypes;
+
     @Override
     public Editor getRootEditor(final NodeState before, final NodeState after, final NodeBuilder builder,
         final CommitInfo info)
@@ -56,6 +61,6 @@ public class TagPropagationEditorProvider implements EditorProvider
             return null;
         }
         return new TagPropagationEditor(builder, new TagPropagationConfig(current,
-            new TagDefinitionsSnapshot(after.getChildNode("Tags")), new NodeTypeInspector(after)));
+            new TagDefinitionsSnapshot(after.getChildNode("Tags")), new NodeTypeInspector(this.nodeTypes.of(after))));
     }
 }

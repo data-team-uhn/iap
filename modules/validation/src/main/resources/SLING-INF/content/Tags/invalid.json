@@ -1,0 +1,10 @@
+{
+  "jcr:primaryType": "tag:Definition",
+  "label": "Invalid",
+  "description": "Has problems to fix before it can move on.",
+  "category": ["validity"],
+  "system": true,
+  "color": "#cf222e",
+  "icon": "BlockOutlined",
+  "order": 5
+}

@@ -25,7 +25,7 @@
       "elementId": "markUrgency",
       "label": "Flag it if it starts soon",
       "handler": "markTimeOffUrgency",
-      "jcr:reference:flowNodeType": "/WorkflowTypes/ServiceTask",
+      "jcr:reference:flowNodeType": "/WorkflowTypes/MarkTimeOffUrgency",
       "toDone": {
         "jcr:primaryType": "wf:SequenceFlow",
         "elementId": "toDone",

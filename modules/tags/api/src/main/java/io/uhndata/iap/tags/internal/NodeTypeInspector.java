@@ -27,10 +27,11 @@ import org.apache.jackrabbit.oak.api.Type;
 import org.apache.jackrabbit.oak.spi.state.NodeState;
 
 import io.uhndata.iap.tags.api.TagManager;
+import io.uhndata.iap.utils.NodeTypeRegistry;
 
 /**
- * Answers the three node type questions of tag propagation, from the node type registry under
- * {@code /jcr:system/jcr:nodeTypes}. May a node store the tag properties? Is it a {@code data:Entity}, the scope of an
+ * Answers the three node type questions of tag propagation, from the node types of the state a commit leaves.
+ * May a node store the tag properties? Is it a {@code data:Entity}, the scope of an
  * {@link io.uhndata.iap.tags.spi.TagProcessor.Scope#ENTITY} computation? Is it a {@code tag:Boundary}, where
  * aggregated tags stop? The answers are cached per type name, so an instance must not outlive its commit.
  *
@@ -48,10 +49,7 @@ public final class NodeTypeInspector
 
     private static final String MIXIN_TYPES = "jcr:mixinTypes";
 
-    /** Holds every supertype of a registered node type, the supertypes of its supertypes included. */
-    private static final String SUPERTYPES_PROPERTY = "rep:supertypes";
-
-    private final NodeState registry;
+    private final NodeTypeRegistry nodeTypes;
 
     private final Map<String, Boolean> writable = new HashMap<>();
 
@@ -62,11 +60,11 @@ public final class NodeTypeInspector
     /**
      * Basic constructor.
      *
-     * @param root the repository root state holding the node type registry
+     * @param nodeTypes the node types of the state the commit leaves
      */
-    public NodeTypeInspector(final NodeState root)
+    public NodeTypeInspector(final NodeTypeRegistry nodeTypes)
     {
-        this.registry = root.getChildNode("jcr:system").getChildNode("jcr:nodeTypes");
+        this.nodeTypes = nodeTypes;
     }
 
     /**
@@ -119,12 +117,7 @@ public final class NodeTypeInspector
 
     private boolean computeEntityType(final String type)
     {
-        if (ENTITY_TYPE.equals(type)) {
-            return true;
-        }
-        final PropertyState supertypes = this.registry.getChildNode(type).getProperty(SUPERTYPES_PROPERTY);
-        return supertypes != null && StreamSupport.stream(supertypes.getValue(Type.NAMES).spliterator(), false)
-            .anyMatch(ENTITY_TYPE::equals);
+        return this.nodeTypes.isOrExtends(type, ENTITY_TYPE);
     }
 
     private static boolean anyTypeMatches(final PropertyState types, final Predicate<String> verdict)
@@ -150,30 +143,11 @@ public final class NodeTypeInspector
 
     private boolean computeBoundaryType(final String type)
     {
-        if (BOUNDARY_TYPE.equals(type)) {
-            return true;
-        }
-        final PropertyState supertypes = this.registry.getChildNode(type).getProperty(SUPERTYPES_PROPERTY);
-        return supertypes != null && StreamSupport.stream(supertypes.getValue(Type.NAMES).spliterator(), false)
-            .anyMatch(BOUNDARY_TYPE::equals);
+        return this.nodeTypes.isOrExtends(type, BOUNDARY_TYPE);
     }
 
     private boolean computeWritableType(final String type)
     {
-        final NodeState definition = this.registry.getChildNode(type);
-        if (!definition.exists()) {
-            return false;
-        }
-        if (accepts(definition)) {
-            return true;
-        }
-        final PropertyState supertypes = definition.getProperty(SUPERTYPES_PROPERTY);
-        return supertypes != null && StreamSupport.stream(supertypes.getValue(Type.NAMES).spliterator(), false)
-            .anyMatch(supertype -> accepts(this.registry.getChildNode(supertype)));
-    }
-
-    private boolean accepts(final NodeState definition)
-    {
-        return definition.getChildNode("rep:namedPropertyDefinitions").hasChildNode(TagManager.TAGS_PROPERTY);
+        return this.nodeTypes.declaresProperty(type, TagManager.TAGS_PROPERTY);
     }
 }

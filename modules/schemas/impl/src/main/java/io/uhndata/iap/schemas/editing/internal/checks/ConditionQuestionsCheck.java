@@ -29,7 +29,7 @@ import org.apache.sling.api.resource.Resource;
 import org.osgi.service.component.annotations.Component;
 
 import io.uhndata.iap.conditions.api.AnswerDependencies;
-import io.uhndata.iap.workflows.spi.ValidityCheck;
+import io.uhndata.iap.validation.spi.ValidityCheck;
 
 /**
  * Checks that every condition on an answer names a question of the same schema version, by {@code jcr:uuid} or by
