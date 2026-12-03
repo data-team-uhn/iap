@@ -22,6 +22,7 @@ import { createContext, useContext, useEffect, useRef, useState, type ReactNode 
 import AddCommentOutlined from "@mui/icons-material/AddCommentOutlined";
 import ArticleOutlined from "@mui/icons-material/ArticleOutlined";
 import DifferenceOutlined from "@mui/icons-material/DifferenceOutlined";
+import DriveFileRenameOutline from "@mui/icons-material/DriveFileRenameOutline";
 import { Box, ButtonBase, IconButton, Link, Stack, Tooltip, Typography } from "@mui/material";
 import { createPortal } from "react-dom";
 
@@ -46,11 +47,13 @@ import { fadeEdges, useScrollEdges } from "@iap/frontend-commons/useScrollEdges"
 
 import { type FormItem, type FormQuestion, isQuestion } from "../submissionForm";
 import Composer, { WRITTEN } from "./Composer";
+import { useAnswerHighlights } from "./highlights";
 import NoteCard, { DraftHeading, NoteActions, NoteHeading, NoteSummary } from "./NoteCard";
 import { GroupChip } from "./people";
 import { groupShortName, isChanged, kindInfo, raiseAsIssue, notesAbout, type NoteKind, type ReviewData,
   type Nature, type ReviewGroup, type ReviewNote } from "./reviewData";
 import { Highlighted } from "./SearchHighlight";
+import { useCurrentUser } from "./useCurrentUser";
 
 // How wide the form must be for a question's notes to go beside it, as a document's are beside its pages, rather
 // than under it; their width is the reader's, set on the whole form; and the gap between, in spacing units
@@ -80,6 +83,8 @@ interface Listing {
 // whether they are shown there or only tint its answer, as with the notes hidden
 const Stacking = createContext({ stacked: false, listed: true });
 const FormNotes = createContext<Listing | undefined>(undefined);
+// PRETOTYPE: the reviewer's marker over whole answers, offered to every question while the review is theirs
+const AnswerHighlighter = createContext<ReturnType<typeof useAnswerHighlights> | undefined>(undefined);
 
 // The notes shown for a question, of the kinds shown, where it is the first of the questions a note is about: what the
 // AI found, a mismatch then the linked answer, first, as beside a document; then whatever else is about it
@@ -192,6 +197,8 @@ function QuestionReview({ question, data, groups, myGroups, shown, onEvidence, a
 }) {
   const listing = useContext(FormNotes);
   const stacking = useContext(Stacking);
+  // PRETOTYPE: the reviewer's marker, toggling whether this whole answer is highlighted
+  const answerHighlights = useContext(AnswerHighlighter);
   const [ ownWriting, setOwnWriting ] = useState(false);
   const writing = listing ? listing.draftFor === question.path : ownWriting;
   const setWriting = (on: boolean) => {
@@ -206,6 +213,7 @@ function QuestionReview({ question, data, groups, myGroups, shown, onEvidence, a
   // The reviewer's own note being changed, whose card then shows its editor
   const [ editing, setEditing ] = useState<string>();
   const answer = data.answers.get(question.path);
+  const highlighted = answer !== undefined && answerHighlights?.has(answer.uuid) === true;
   // PRETOTYPE: what it was when the submission was last sent back, a question then unanswered having no values
   const was = data.before && data.changesShown ? data.before.get(question.path) ?? [] : undefined;
   const side = notesBeside(question, data, shown, homeOf);
@@ -250,7 +258,10 @@ function QuestionReview({ question, data, groups, myGroups, shown, onEvidence, a
             sx={theme => ({ flex: 1, minWidth: 0, ...tint ? {
               mx: -0.5, px: 0.5, borderRadius: 0.5, cursor: "pointer", bgcolor: getPassageTint(theme, tint, 0.2),
               outline: outline ? "2px solid" : "none", outlineColor: outline ? getSelectedOutline(theme, outline) : undefined,
-            } : {} })}
+            } : {},
+            // PRETOTYPE: the marker's neon covers the whole answer, over any note's tint
+            ...highlighted ? { mx: -0.5, px: 0.5, borderRadius: 0.5,
+              bgcolor: (theme.vars ?? theme).palette.highlight.highlighter } : {} })}
           >
             {was !== undefined && isChanged(was, question.value)
               ? <AnswerChange question={question} was={was} /> : (
@@ -259,6 +270,17 @@ function QuestionReview({ question, data, groups, myGroups, shown, onEvidence, a
                 </Typography>
               )}
           </Box>
+          {answerHighlights && answer && !writing && (
+            <Tooltip title={highlighted ? "Remove the highlight" : "Highlight this answer"}>
+              <IconButton
+                size="small" onClick={() => answerHighlights.toggle(answer.uuid)} sx={{ mt: -0.5 }}
+                color={highlighted ? "primary" : "default"} aria-pressed={highlighted}
+                aria-label={`Highlight: ${question.text}`}
+              >
+                <DriveFileRenameOutline fontSize="small" />
+              </IconButton>
+            </Tooltip>
+          )}
           {!writing && !actions.readOnly && (
             <Tooltip title="Write about this">
               <IconButton
@@ -479,7 +501,11 @@ export default function FormReview({ items, data, groups, myGroups, shown, onEvi
   const formWidth = useElementWidth(form);
   const width = formWidth === undefined ? notesWidth
     : Math.max(NOTES_MIN_WIDTH, Math.min(notesWidth, formWidth - QUESTIONS_MIN_WIDTH));
-  const body = (
+  // PRETOTYPE: the whole form's questions share the reviewer's marker, provided once at the top; a section
+  // within the form leaves the context to its parent's
+  const me = useCurrentUser();
+  const answerHighlights = useAnswerHighlights(depth === 0 && !actions.readOnly ? me : undefined);
+  const questionItems = (
     <>
       {items.map(item => {
         if (isQuestion(item)) {
@@ -502,6 +528,9 @@ export default function FormReview({ items, data, groups, myGroups, shown, onEvi
       })}
     </>
   );
+  const body = depth === 0 && !actions.readOnly
+    ? <AnswerHighlighter.Provider value={answerHighlights}>{questionItems}</AnswerHighlighter.Provider>
+    : questionItems;
   // The questions go side by side with their notes by the width the form has, whatever folds around it
   if (depth > 0) {
     return body;

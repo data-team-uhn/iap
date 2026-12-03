@@ -98,3 +98,53 @@ function saveHighlights(me: string, document: string, highlights: Highlight[]): 
 export function newHighlightId(): string {
   return `highlight-${crypto.randomUUID()}`;
 }
+
+// The reviewer's marker over whole answers, each kept under its own key as the seen marks are, by the
+// answer's uuid.
+const ANSWER_PREFIX = "iap.review.answerHighlight.";
+
+function loadHighlightedAnswers(prefix: string): ReadonlySet<string> {
+  try {
+    return new Set(Object.keys(localStorage)
+      .filter(key => key.startsWith(prefix))
+      .map(key => key.slice(prefix.length)));
+  } catch {
+    return new Set();
+  }
+}
+
+// The answers the reviewer highlighted whole, and a function to highlight one or take its highlight away.
+// There are none until the reviewer is known, and toggling does nothing.
+export function useAnswerHighlights(me: string | undefined): {
+  has: (answer: string) => boolean;
+  toggle: (answer: string) => void;
+} {
+  const of = me === undefined ? "" : `${ANSWER_PREFIX}${me}.`;
+  const [ state, setState ] = useState<{ of: string; highlighted: ReadonlySet<string> }>(
+    { of: "", highlighted: new Set() });
+  let current = state;
+  if (state.of !== of) {
+    current = { of, highlighted: of === "" ? new Set() : loadHighlightedAnswers(of) };
+    setState(current);
+  }
+  const { highlighted } = current;
+  const toggle = useCallback((answer: string) => {
+    if (of === "") {
+      return;
+    }
+    const next = new Set(highlighted);
+    try {
+      if (next.has(answer)) {
+        next.delete(answer);
+        localStorage.removeItem(of + answer);
+      } else {
+        next.add(answer);
+        localStorage.setItem(of + answer, "true");
+      }
+    } catch {
+      // Storage is not allowed, so the highlight lasts as long as the page
+    }
+    setState({ of, highlighted: next });
+  }, [ of, highlighted ]);
+  return { has: answer => highlighted.has(answer), toggle };
+}
