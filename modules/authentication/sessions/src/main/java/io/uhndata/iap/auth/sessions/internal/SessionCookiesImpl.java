@@ -104,7 +104,7 @@ public class SessionCookiesImpl implements SessionCookies
     {
         this.clock = clock;
         this.idle = Duration.ofMinutes(Math.max(1, config.idleMinutes()));
-        this.maximum = Duration.ofHours(Math.max(1, config.maximumHours()));
+        this.maximum = Duration.ofMinutes(Math.max(1, config.maximumMinutes()));
         final Duration fraction = this.idle.dividedBy(RENEWAL_STEPS_PER_IDLE_LIMIT);
         this.renewalStep = fraction.compareTo(LONGEST_RENEWAL_STEP) < 0 ? fraction : LONGEST_RENEWAL_STEP;
         this.signer = signer;

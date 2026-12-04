@@ -75,7 +75,7 @@ class SessionCookiesImplTest
     {
         this.context.create().resource(SessionRecords.RECORDS_ROOT);
         this.records = new SessionRecords(TestResolverFactory.serving(this.context.resourceResolver()));
-        this.sessions = this.withLimits(30, 8);
+        this.sessions = this.withLimits(30, 480);
     }
 
     @Test
@@ -147,7 +147,7 @@ class SessionCookiesImplTest
     @Test
     void writesRenewalsOfAShortIdleLimitMoreOften()
     {
-        final SessionCookiesImpl brief = this.withLimits(5, 8);
+        final SessionCookiesImpl brief = this.withLimits(5, 480);
         final Session session = brief.read(valueOf(brief.begin("alice", SessionCookies.FORM_KIND, false)));
 
         this.clock.advance(Duration.ofSeconds(30));
@@ -186,7 +186,7 @@ class SessionCookiesImplTest
         this.clock.advance(Duration.ofMinutes(25));
         // Renewed at 09:45, until 10:15
         this.sessions.renew(this.sessions.read(value));
-        final SessionCookiesImpl stricter = this.withLimits(30, 1);
+        final SessionCookiesImpl stricter = this.withLimits(30, 60);
         assertNotNull(stricter.read(value));
 
         this.clock.advance(Duration.ofMinutes(15));
@@ -216,8 +216,8 @@ class SessionCookiesImplTest
     @Test
     void sharesTheKeyWithEveryInstanceUsingTheRepository() throws KeyUnavailableException
     {
-        final SessionCookiesImpl first = new SessionCookiesImpl(keysGiving(KEY), this.records, limits(30, 8));
-        final SessionCookiesImpl second = new SessionCookiesImpl(keysGiving(KEY), this.records, limits(30, 8));
+        final SessionCookiesImpl first = new SessionCookiesImpl(keysGiving(KEY), this.records, limits(30, 480));
+        final SessionCookiesImpl second = new SessionCookiesImpl(keysGiving(KEY), this.records, limits(30, 480));
 
         final String value = valueOf(first.begin("alice", SessionCookies.FORM_KIND, false));
 
@@ -229,7 +229,7 @@ class SessionCookiesImplTest
     {
         final KeyStorage keys = mock(KeyStorage.class);
         when(keys.getSecretKey("session", "HmacSHA256")).thenThrow(new KeyUnavailableException("no key store"));
-        final SessionCookiesImpl keyless = new SessionCookiesImpl(keys, this.records, limits(30, 8));
+        final SessionCookiesImpl keyless = new SessionCookiesImpl(keys, this.records, limits(30, 480));
 
         assertNull(keyless.read(valueOf(this.sessions.begin("alice", SessionCookies.FORM_KIND, false))));
         assertThrows(IllegalStateException.class, () -> keyless.begin("alice", SessionCookies.FORM_KIND, false));
@@ -240,9 +240,9 @@ class SessionCookiesImplTest
         return this.sessions.read(valueOf(this.sessions.begin("alice", SessionCookies.FORM_KIND, false)));
     }
 
-    private SessionCookiesImpl withLimits(final int idleMinutes, final int maximumHours)
+    private SessionCookiesImpl withLimits(final int idleMinutes, final int maximumMinutes)
     {
-        return new SessionCookiesImpl(this.clock, limits(idleMinutes, maximumHours), signer(), this.records);
+        return new SessionCookiesImpl(this.clock, limits(idleMinutes, maximumMinutes), signer(), this.records);
     }
 
     private static SignedSessions signer()
@@ -254,11 +254,11 @@ class SessionCookiesImplTest
         }
     }
 
-    private static SessionLimitsConfiguration limits(final int idleMinutes, final int maximumHours)
+    private static SessionLimitsConfiguration limits(final int idleMinutes, final int maximumMinutes)
     {
         final SessionLimitsConfiguration config = mock(SessionLimitsConfiguration.class);
         when(config.idleMinutes()).thenReturn(idleMinutes);
-        when(config.maximumHours()).thenReturn(maximumHours);
+        when(config.maximumMinutes()).thenReturn(maximumMinutes);
         return config;
     }
 
