@@ -154,8 +154,7 @@ function UserMenu() {
   if (menu) {
     return (
       <>
-        { /* Sets the account apart from the entries above it, if any */ }
-        <Divider sx={{ "&:first-child": { display: "none" } }} />
+        <Divider />
         <AccountSection user={user} onChoose={menu.close} />
       </>
     );

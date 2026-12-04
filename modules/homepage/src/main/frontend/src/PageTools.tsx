@@ -18,13 +18,12 @@
 
 import { AppBarSlot } from "@iap/frontend-commons/appBarSlot";
 
-// The current page's tools, which the page puts here with AppBarTools. A screen narrower than `md` hides
-// it, and the page shows its tools itself.
+// The current page's tools that stay in the bar, which the page puts here with AppBarTools
 function PageTools() {
   return (
     <AppBarSlot
       name="tools"
-      sx={{ display: { xs: "none", md: "flex" }, alignItems: "center", gap: 1, flexShrink: 0 }}
+      sx={{ display: "flex", alignItems: "center", gap: 0.5, flexShrink: 0, "&:empty": { display: "none" } }}
     />
   );
 }
