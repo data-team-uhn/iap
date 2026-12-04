@@ -108,7 +108,7 @@ describe("AdminScreen", () => {
       </header>
     );
 
-    it("puts the title, what it belongs to, its status, the Admin chip and the description in the bar", () => {
+    it("puts what the page is of as the title, its title as the version, and its status in the bar", () => {
       renderScreen(
         <>
           {bar}
@@ -125,10 +125,11 @@ describe("AdminScreen", () => {
       );
 
       const header = screen.getByRole("banner");
-      expect(header).toContainElement(screen.getByRole("heading", { level: 1, name: "Version 1.0" }));
-      for (const text of [ "Time off", "Draft", "Admin", "The first try" ]) {
+      expect(header).toContainElement(screen.getByRole("heading", { level: 1, name: "Time off" }));
+      for (const text of [ "Version 1.0", "Draft" ]) {
         expect(header).toContainElement(screen.getByText(text));
       }
+      expect(header).not.toHaveTextContent("Admin");
       expect(header).not.toHaveTextContent("content");
     });
 

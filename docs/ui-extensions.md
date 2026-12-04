@@ -141,9 +141,15 @@ can hold a button that opens one of the page's dialogs. They render into an elem
 their own, which the slot adopts, so they keep their state as they move between the
 page and the bar. Page tools moving into the `⋮` menu or out of it remount, and lose
 their state.
-`components/AppBarTitle` lays a heading out for the bar: a line of small print (what
-the subject belongs to, its status, a short description) over an ellipsized `<h1>`.
-An admin page gets all of this with `<AdminScreen heading="appBar">`.
+`components/AppBarTitle` lays a heading out for the bar: a line of identifier, version, status chips
+and details over an ellipsized `<h1>`. A detail shows its value alone; its label is in the drop-down.
+The items wrap away from the end of the line, which clips them, and
+an `IntersectionObserver` per item reports the clipped ones. Those, the description and a title cut short
+are listed in a "More details" drop-down under the bar. Its contents stay in the page's tree, so a version
+menu works from it. Below `sm` the bar shows the identifier alone, or the title where there is none, and
+that is the drop-down's trigger.
+An admin page gets all of this with `<AdminScreen heading="appBar">`, which makes `titlePrefix` the title
+and its own title the version.
 
 The logo links to the landing page, so the breadcrumb trail has no crumb for it. Below
 `sm` it is the compact mark, `logoCompactLight` or `logoCompactDark` on

@@ -72,16 +72,12 @@ function AdminScreen({
     return (
       <>
         <AppBarHeading>
+          { /* The thing a page is of, such as a workflow, is the title, and its own title the version */ }
           <AppBarTitle
-            title={title ?? "Administration"}
-            overline={titlePrefix}
-            status={[ status, title ].some(Boolean) && (
-              <>
-                {status}
-                { title && <Chip size="small" label="Admin" sx={chipStyle(theme, ADMIN_RED)} /> }
-              </>
-            )}
-            details={description}
+            title={titlePrefix ?? title ?? "Administration"}
+            version={titlePrefix && title}
+            status={status}
+            description={description}
           />
         </AppBarHeading>
         { action && (
