@@ -1876,7 +1876,11 @@ export default function ReviewScreen({ path }: { path: string }) {
                   setLetterRail(false);
                 }
               }}
-              sx={entrySx(found === 0)}
+              // PRETOTYPE: the Submission form, while read, stays on the contents' tint, its stripe running down
+              // its forms, the one in view alone white as the page it joins
+              sx={isWhole ? theme => ({ ...entrySx(found === 0)(theme), "&&.Mui-selected": { bgcolor: "transparent" },
+                "&&.Mui-selected:hover": { bgcolor: theme.alpha(theme.palette.background.paper, 0.5) } })
+                : entrySx(found === 0)}
             >
               <ListItemIcon sx={{ minWidth: ICON_ROOM, mt: 0.5 }}>
                 <PartIcon requirement={requirement} sx={{ fontSize: "1rem" }} />
@@ -1954,15 +1958,11 @@ export default function ReviewScreen({ path }: { path: string }) {
                       setLetterRail(false);
                     }
                   }}
-                  // Indented under it, on the page's white with it while it is read, the form in view marked
+                  // Indented under it, its stripe running on while it is read, the form in view white as a tab of
+                  // the page
                   sx={theme => ({ ...entrySx(partFound === 0)(theme), pl: `${16 + ICON_ROOM}px`, py: 0.75,
-                    ...reading ? { bgcolor: "background.paper", borderColor: "primary.main",
-                      "&:hover": { bgcolor: theme.alpha(theme.palette.primary.main, 0.04) } } : {},
-                    // The one in view on the same white, marked by a second stripe its whole height, against the
-                    // block's own
+                    ...reading ? { borderColor: "primary.main" } : {},
                     "&&.Mui-selected, &&.Mui-selected:hover": { bgcolor: "background.paper", borderColor: "primary.main" },
-                    "&.Mui-selected::before": { content: "\"\"", position: "absolute", left: 0, top: 0, bottom: 0,
-                      width: 3, bgcolor: "primary.main" },
                     // Not bold, as the headings under a heading are not, but for the one in view
                     "& .requirement-name": { color: "primary.main", fontWeight: "fontWeightRegular" },
                     "&.Mui-selected .requirement-name": { fontWeight: "fontWeightMedium" } })}
