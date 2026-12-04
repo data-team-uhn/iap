@@ -1616,7 +1616,13 @@ export default function ReviewScreen({ path }: { path: string }) {
           <Tooltip key={kind} describeChild disableInteractive title={`${info.label}. ${COUNTED_ACROSS}`}>
             <ButtonBase aria-pressed={on} onClick={() => toggleKind(kind)} sx={toggleSx(on, info.mark)}>
               <NoteKindIcon kind={kind} sx={{ fontSize: "0.9rem", ...on ? {} : { opacity: 0.6 } }} />
-              {SHORT_LABELS[kind] ?? info.label} ({kindCount(kind)})
+              {/* As wide shown in bold as not, a hidden bold copy under it holding its room, so turning it on or off
+                  moves nothing */}
+              <Box component="span" data-label={`${SHORT_LABELS[kind] ?? info.label} (${kindCount(kind)})`}
+                sx={{ display: "inline-flex", flexDirection: "column", "&::after": { content: "attr(data-label)",
+                  fontWeight: "fontWeightMedium", height: 0, overflow: "hidden", visibility: "hidden" } }}>
+                {SHORT_LABELS[kind] ?? info.label} ({kindCount(kind)})
+              </Box>
             </ButtonBase>
           </Tooltip>
         );
