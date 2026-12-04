@@ -1860,11 +1860,12 @@ export default function ReviewScreen({ path }: { path: string }) {
                       )}
                     </Box>
                   )}
-                  {!focused && (
-                    <Box component="span" sx={{ display: "block", mt: 0.25 }}>
-                      <GroupChips groups={groupsOf(requirement)} mine={myGroups} />
-                    </Box>
-                  )}
+                  {/* Focused, every part listed is the reviewer's, so only the other groups reviewing it, as the
+                      questions show them */}
+                  <Box component="span" sx={{ display: "block", mt: 0.25, "&:empty": { display: "none" } }}>
+                    <GroupChips mine={myGroups} groups={focused
+                      ? groupsOf(requirement)?.filter(one => !myGroups.includes(one.group)) : groupsOf(requirement)} />
+                  </Box>
                 </>}
                 slotProps={{ primary: { variant: "body2" }, secondary: { variant: "caption", component: "div" } }}
                 sx={{ my: 0.25 }}
