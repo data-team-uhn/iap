@@ -16,58 +16,22 @@
  * limitations under the License.
  */
 
-import { useEffect, useState } from "react";
-
 import { Breadcrumbs as MuiBreadcrumbs, Link as MuiLink } from "@mui/material";
-import { matchPath, Link as RouterLink, useLocation } from "react-router";
+import { Link as RouterLink } from "react-router";
 
-import { useAddedCrumbs } from "@iap/frontend-commons/pageCrumbs";
-import { getRoutes } from "@iap/frontend-commons/routes";
+import { useAppBarBackRequest } from "@iap/frontend-commons/appBarSlot";
 import { useIsWorkspacePage } from "@iap/frontend-commons/workspacePage";
 
-// An extension on the `iap/coreUI/view` point, as getRoutes() gives it
-type View = Record<string, unknown>;
+import { useCrumbs } from "./useCrumbs";
 
-// The paths of a URL's ancestors, from the top down, without the root and the URL itself:
-// "/admin/schemas/study" gives ["/admin", "/admin/schemas"]
-const ancestorPaths = (pathname: string): string[] => {
-  const segments = pathname.replace(/\/+$/, "").split("/").filter(Boolean);
-  return segments.slice(0, -1).map((_, index) => "/" + segments.slice(0, index + 1).join("/"));
-};
-
-// The breadcrumb trail: a link to each ancestor of the current URL that a view's `ext:targetURL`
-// matches. A crumb is named by the view's `ext:name`, or by the path if it has none. The crumbs
-// the page adds with usePageCrumbs follow. A user is not served the views they cannot read, and
-// so gets no crumb for them. Nothing is rendered when there is no crumb. A workspace page gets a denser trail.
+// The breadcrumb trail: a link to each of the current URL's crumbs. Nothing is rendered when there is no crumb, or
+// while a page asks for the back arrow, which leads to the nearest one. A workspace page gets a denser trail.
 function Breadcrumbs() {
-  const [ views, setViews ] = useState<View[]>([]);
-  const { pathname } = useLocation();
-  const added = useAddedCrumbs();
+  const crumbs = useCrumbs();
   const workspace = useIsWorkspacePage();
+  const back = useAppBarBackRequest();
 
-  useEffect(() => {
-    getRoutes()
-      .then(response => setViews(response as View[]))
-      .catch((err: unknown) => console.error("Something went wrong loading the views", err));
-  }, []);
-
-  // The router matches each ancestor, so a target with a parameter, such as `:id`, names a crumb
-  // too.
-  //
-  // A target with a splat names none. /Submissions/* matches every path under /Submissions. A
-  // submission filed in a prefix tree would get a "Submission" crumb for each folder above it.
-  const crumbs = ancestorPaths(pathname)
-    .map(path => {
-      const view = views.find(candidate => {
-        const target = candidate["ext:targetURL"] as string | undefined;
-        return target && !target.includes("*") && matchPath({ path: target, end: true }, path);
-      });
-      return view && { path, label: (view["ext:name"] as string | undefined) ?? path };
-    })
-    .filter(crumb => !!crumb)
-    .concat(added);
-
-  if (crumbs.length === 0) {
+  if (crumbs.length === 0 || back) {
     return null;
   }
 

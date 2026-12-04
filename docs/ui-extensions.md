@@ -145,6 +145,13 @@ their state.
 the subject belongs to, its status, a short description) over an ellipsized `<h1>`.
 An admin page gets all of this with `<AdminScreen heading="appBar">`.
 
+The logo links to the landing page, so the breadcrumb trail has no crumb for it. Below
+`sm` it is the compact mark, `logoCompactLight` or `logoCompactDark` on
+`/libs/iap/conf/Media`, or the full logo at a smaller size where a deployment sets
+neither. IAP's own full logo comes with IAP's own compact mark. A page that leads back
+somewhere calls `useAppBarBack({ to, label })` to show a back arrow in the logo's place. The arrow leads to the nearest crumb unless `to` says
+otherwise, the breadcrumb trail is left out while it shows, and the user menu gains a Home line.
+
 Below the `md` breakpoint the bar is compact, and a page can make it compact at any
 width with `useAppBarCompact()`. An end entry whose `ext:appBarPriority` is `high`
 stays in the bar, and the others become the lines of one `⋮` menu, in their order. The

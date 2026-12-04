@@ -19,6 +19,7 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 
+import { useAppBarBack } from "@iap/frontend-commons/appBarSlot";
 import { usePageCrumbs } from "@iap/frontend-commons/pageCrumbs";
 import { getRoutes } from "@iap/frontend-commons/routes";
 import { useWorkspacePage } from "@iap/frontend-commons/workspacePage";
@@ -111,6 +112,22 @@ describe("Breadcrumbs", () => {
 
     await screen.findByRole("link", { name: "Submission categories" });
     expect(container.firstElementChild).toHaveStyle({ paddingTop: "4px", paddingBottom: "4px" });
+  });
+
+  it("gives way to the back arrow while a page asks for it", async () => {
+    function Leaving() {
+      useAppBarBack();
+      return null;
+    }
+    const { container } = render(
+      <MemoryRouter initialEntries={[ "/admin/categories" ]}>
+        <Breadcrumbs />
+        <Leaving />
+      </MemoryRouter>,
+    );
+
+    await waitFor(() => expect(mockedGetRoutes).toHaveBeenCalled());
+    expect(container).toBeEmptyDOMElement();
   });
 
   // /Submissions/* matches /Submissions and the three folders under it, and none of them is a page

@@ -25,6 +25,8 @@ import {
   AppBarSlot,
   AppBarTools,
   STORE_KEY,
+  useAppBarBack,
+  useAppBarBackRequest,
   useAppBarCompact,
   useIsAppBarCompact,
 } from "@iap/frontend-commons/appBarSlot";
@@ -238,5 +240,27 @@ describe("useAppBarCompact", () => {
 
     rerender(<Mode />);
     expect(screen.getByText("full")).toBeInTheDocument();
+  });
+});
+
+describe("useAppBarBack", () => {
+  function Arrow() {
+    return <span>{useAppBarBackRequest()?.label ?? "logo"}</span>;
+  }
+
+  function BackPage({ label }: { label: string }) {
+    useAppBarBack({ label });
+    return null;
+  }
+
+  it("asks for the back arrow of the page shown last, and for the logo once no page asks", () => {
+    const { rerender } = render(<><Arrow /><BackPage label="Back to the list" /><BackPage label="Back up" /></>);
+    expect(screen.getByText("Back up")).toBeInTheDocument();
+
+    rerender(<><Arrow /><BackPage label="Back to the list" /></>);
+    expect(screen.getByText("Back to the list")).toBeInTheDocument();
+
+    rerender(<Arrow />);
+    expect(screen.getByText("logo")).toBeInTheDocument();
   });
 });
