@@ -23,15 +23,16 @@ import { Box, TextField, Typography } from "@mui/material";
 import { getCutShortStyle } from "@iap/frontend-commons/cutShortStyle";
 import { useAuthenticatedFetch } from "@iap/frontend-commons/reLogin";
 
+import { keepComments } from "./commentVisibility";
 import { writeComment } from "./reviewApi";
 import { getMessages, type Message } from "./reviewModel";
 
-// A note to self on the submission as a whole, rather than pinned to a question or a passage
+// A private comment on the submission as a whole, rather than pinned to a question or a passage
 const general = ([ , node ]: [string, unknown]) => typeof node !== "object" || node === null
   || !("subjects" in node || "context" in node);
 
-// PRETOTYPE. A reviewer's latest note to self on a submission as a whole, written and changed right in the queue,
-// the way they kept a column of their own in a spreadsheet; the review panel lists the same notes.
+// PRETOTYPE. A reviewer's latest private comment on a submission as a whole, written and changed right in the queue,
+// the way they kept a column of their own in a spreadsheet; the review screen lists the same comments.
 export default function NotesCell({ path, me }: { path: string; me: string }) {
   const doFetch = useAuthenticatedFetch();
   const [ note, setNote ] = useState<Message>();
@@ -45,8 +46,9 @@ export default function NotesCell({ path, me }: { path: string; me: string }) {
     }
   }, [ editing ]);
 
-  const load = useCallback(() => doFetch(`${path}/notes-${me}.1.json`)
+  const load = useCallback(() => doFetch(`${path}/discussion.1.json`)
     .then(response => response.ok ? response.json() as Promise<Record<string, unknown>> : undefined)
+    .then(discussion => keepComments(discussion, me, [], "private"))
     .then(notes => setNote(getMessages(notes && Object.fromEntries(Object.entries(notes).filter(general))).at(-1))),
   [ doFetch, path, me ]);
   useEffect(() => {
@@ -64,7 +66,7 @@ export default function NotesCell({ path, me }: { path: string; me: string }) {
     } else if (note) {
       await writeComment(doFetch, path, { edit: note.path, text });
     } else if (text) {
-      await writeComment(doFetch, path, { kind: "note", text });
+      await writeComment(doFetch, path, { kind: "comment", visibility: "private", text });
     }
     await load();
   };
@@ -83,12 +85,12 @@ export default function NotesCell({ path, me }: { path: string; me: string }) {
     return (
       <TextField
         inputRef={field} multiline fullWidth size="small" maxRows={4} value={draft}
-        placeholder="A note only you will see"
+        placeholder="A comment only you will see"
         onChange={event => setDraft(event.target.value)}
         onBlur={() => void save()}
         onKeyDown={keys}
         onClick={event => event.stopPropagation()}
-        slotProps={{ htmlInput: { "aria-label": "Your note" } }}
+        slotProps={{ htmlInput: { "aria-label": "Your private comment" } }}
       />
     );
   }
@@ -113,7 +115,7 @@ export default function NotesCell({ path, me }: { path: string; me: string }) {
         variant="body2"
         sx={{ color: note ? "text.primary" : "text.disabled", whiteSpace: "normal", ...getCutShortStyle(2) }}
       >
-        {note?.text ?? "Add a note"}
+        {note?.text ?? "Add a private comment"}
       </Typography>
     </Box>
   );

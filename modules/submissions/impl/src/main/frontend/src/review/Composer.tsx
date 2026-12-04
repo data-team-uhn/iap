@@ -18,14 +18,17 @@
 
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 
-import { Button, Chip, Divider, MenuItem, Stack, TextField, type Theme } from "@mui/material";
+import { Autocomplete, Button, Chip, Divider, MenuItem, Stack, TextField, type Theme } from "@mui/material";
 
 import type { PassageKind } from "@iap/documents-pdf-viewer/marksModel";
 import { chipStyle } from "@iap/frontend-commons/chipStyle";
+import { useStoredSetting } from "@iap/frontend-commons/useStoredSetting";
 import { loadTagDefinitions, type TagDefinition } from "@iap/tags/tagDefinitions";
 
+import { CommentAudiences, isVisibilityLevel, type Visibility, type VisibilityLevel } from "./commentVisibility";
 import NoteKindIcon from "./noteIcons";
 import { kindInfo, NATURE_NAMES, NATURES, SEVERITIES, type Nature, type NoteKind, type Topic } from "./reviewData";
+import VisibilityIcon from "./VisibilityIcon";
 
 // A chip for a kind of note chosen, styled as a tag of its colour is: a soft tint, a readable shade of the colour for
 // the text, a border mixing the two; kept under the pointer. Outlined like an unchosen one, so it keeps its size.
@@ -40,7 +43,17 @@ export const ISSUE_PROMPTS: Record<Nature, string> = { "required-change": "What 
   suggestion: "What the study team could consider", question: "What you want the study team to answer" };
 
 // What a reviewer can write themselves
-export const WRITTEN: NoteKind[] = [ "issue", "discussion", "note" ];
+export const WRITTEN: NoteKind[] = [ "issue", "comment" ];
+
+// PRETOTYPE: what each visibility is called where a comment's readers are chosen, and what its text is asked for as
+const VISIBILITY_CHOICES: Record<VisibilityLevel, string> = { private: "Only me", group: "My group",
+  people: "Specific reviewers or groups", reviewers: "All reviewers" };
+const COMMENT_PROMPTS: Record<VisibilityLevel, string> = { private: "A comment only you will see",
+  group: "What you want to ask or tell your group", people: "What you want to ask or tell them",
+  reviewers: "What you want to ask or tell the other reviewers" };
+// The order from fewest readers to most, for a comment others replied to, which can only be read more widely
+const WIDER: Record<VisibilityLevel, VisibilityLevel[]> = { private: [ "private", "group", "people", "reviewers" ],
+  group: [ "group", "reviewers" ], people: [ "people", "reviewers" ], reviewers: [ "reviewers" ] };
 
 // The risks the reviewer's groups weigh, in the schema's order, which an issue can be filed under; and every risk, to
 // name one that is not theirs
@@ -51,7 +64,7 @@ export const ReviewerTopics = createContext<{ mine: Topic[]; all: Map<string, To
 // PRETOTYPE. Writing a note: which kind, for an issue its type, how serious a required change is, and under which
 // risk, and what it says. The risk is chosen for the reviewer when only one of theirs draws on what the note is about.
 export default function Composer({ kinds, initialKind, initialText = "", initialSeverity, initialNature, initialTopic,
-  initialCitation = "", about = [], saveLabel = "Add", onSave, onCancel }: {
+  initialCitation = "", initialVisibility, widenOnly = false, about = [], saveLabel = "Add", onSave, onCancel }: {
   // The kinds to choose between; none for a reply
   kinds: NoteKind[];
   initialKind?: NoteKind;
@@ -63,16 +76,20 @@ export default function Composer({ kinds, initialKind, initialText = "", initial
   initialTopic?: string;
   // PRETOTYPE: the policy an issue rests on, to start with
   initialCitation?: string;
+  // PRETOTYPE: a comment's readers to start with, as when changing it; the last chosen for a new one. Once others
+  // replied, it can only be read more widely
+  initialVisibility?: Visibility;
+  widenOnly?: boolean;
   // What the note is about: questions and documents, by schema path
   about?: string[];
   saveLabel?: string;
   // The topic is empty for none, and undefined unless the note is an issue, as its type and policy are; the severity is
   // undefined unless it is a required change
-  onSave: (kind: NoteKind, text: string, severity?: string, topic?: string, nature?: Nature, citation?: string)
-  => Promise<void>;
+  onSave: (kind: NoteKind, text: string, severity?: string, topic?: string, nature?: Nature, citation?: string,
+    visibility?: Visibility) => Promise<void>;
   onCancel: () => void;
 }) {
-  const [ kind, setKind ] = useState<NoteKind>(initialKind ?? kinds.at(0) ?? "discussion");
+  const [ kind, setKind ] = useState<NoteKind>(initialKind ?? kinds.at(0) ?? "comment");
   const [ text, setText ] = useState(initialText);
   const [ severity, setSeverity ] = useState(initialSeverity ?? "medium");
   const { mine, all, nature: usual = "required-change" } = useContext(ReviewerTopics);
@@ -80,6 +97,24 @@ export default function Composer({ kinds, initialKind, initialText = "", initial
   const fitting = mine.filter(topic => topic.sources.some(source => about.includes(source)));
   const [ topic, setTopic ] = useState(initialTopic ?? (fitting.length === 1 ? fitting[0].path : ""));
   const [ citation, setCitation ] = useState(initialCitation);
+  // PRETOTYPE: who a comment is for, as last chosen, and who was picked
+  const audience = useContext(CommentAudiences);
+  const [ lastLevel, setLastLevel ] = useStoredSetting<VisibilityLevel>("iap.review.commentVisibility", "private",
+    isVisibilityLevel);
+  const [ level, setLevel ] = useState<VisibilityLevel>(initialVisibility?.level
+    ?? (lastLevel === "group" && !audience.myGroup ? "private" : lastLevel));
+  const [ picked, setPicked ] = useState<string[]>(initialVisibility?.audience ?? []);
+  const levels = widenOnly && initialVisibility ? WIDER[initialVisibility.level] : WIDER.private;
+  const pickable = [ ...audience.groups.map(one => ({ ...one, kind: "Groups" })),
+    ...audience.people.map(one => ({ ...one, kind: "Reviewers" })) ];
+  const unpicked = kind === "comment" && level === "people" && picked.length === 0;
+  // A new comment's button says who it goes to, as the moment to notice it
+  const pickedName = pickable.find(one => one.name === picked[0])?.label;
+  const shareLabel = level === "private" ? "Save for me"
+    : level === "group" ? `Share with ${audience.myGroup?.label ?? "my group"}`
+      : level === "reviewers" ? "Share with all reviewers"
+        : picked.length === 1 && pickedName ? `Share with ${pickedName}`
+          : picked.length > 1 ? `Share with ${picked.length} reviewers or groups` : "Share";
   // Those drawing on what the note is about first; and the one it starts with, even when not the reviewer's own
   const others = mine.filter(one => !fitting.includes(one));
   const outside = topic && !mine.some(one => one.path === topic) ? topic : undefined;
@@ -95,14 +130,18 @@ export default function Composer({ kinds, initialKind, initialText = "", initial
   }, []);
 
   const save = async () => {
-    if (!text.trim()) {
+    if (!text.trim() || unpicked) {
       return;
     }
     setSaving(true);
     try {
       const issue = kind === "issue";
+      if (kind === "comment" && !initialVisibility) {
+        setLastLevel(level);
+      }
       await onSave(kind, text.trim(), issue && nature === "required-change" ? severity : undefined,
-        issue ? topic : undefined, issue ? nature : undefined, issue ? citation.trim() : undefined);
+        issue ? topic : undefined, issue ? nature : undefined, issue ? citation.trim() : undefined,
+        kind === "comment" ? { level, audience: level === "people" ? picked : [] } : undefined);
     } finally {
       setSaving(false);
     }
@@ -168,10 +207,37 @@ export default function Composer({ kinds, initialKind, initialText = "", initial
           />
         </Stack>
       )}
+      {/* PRETOTYPE: who reads a comment, and, picked among the submission's reviewers, who exactly */}
+      {kind === "comment" && kinds.length > 0 && (
+        <Stack direction="row" sx={{ gap: 1, flexWrap: "wrap" }}>
+          <TextField
+            select size="small" label="Visible to" value={level}
+            onChange={event => setLevel(event.target.value as VisibilityLevel)} sx={{ minWidth: 200 }}
+          >
+            {levels.map(one => (
+              <MenuItem key={one} value={one} disabled={one === "group" && !audience.myGroup}>
+                <VisibilityIcon level={one} fontSize="small" sx={{ mr: 1, verticalAlign: "middle",
+                  color: "text.secondary" }} />
+                {one === "group" && audience.myGroup ? `My group (${audience.myGroup.label})` : VISIBILITY_CHOICES[one]}
+              </MenuItem>
+            ))}
+          </TextField>
+          {level === "people" && (
+            <Autocomplete
+              multiple size="small" sx={{ flex: 1, minWidth: 220 }}
+              options={pickable} groupBy={one => one.kind} getOptionLabel={one => one.label}
+              value={pickable.filter(one => picked.includes(one.name))}
+              isOptionEqualToValue={(one, other) => one.name === other.name}
+              onChange={(_event, chosen) => setPicked(chosen.map(one => one.name))}
+              renderInput={params => <TextField {...params} label="Reviewers or groups" />}
+            />
+          )}
+        </Stack>
+      )}
       <TextField
         inputRef={field} multiline minRows={2} maxRows={8} fullWidth size="small" value={text}
         placeholder={kinds.length === 0 ? "Your reply" : kind === "issue" ? ISSUE_PROMPTS[nature]
-          : kind === "discussion" ? "What you want to ask or tell the other reviewers" : "A note only you will see"}
+          : COMMENT_PROMPTS[level]}
         onChange={event => setText(event.target.value)}
         onKeyDown={event => {
           event.stopPropagation();
@@ -185,8 +251,9 @@ export default function Composer({ kinds, initialKind, initialText = "", initial
       />
       <Stack direction="row" spacing={1} sx={{ justifyContent: "flex-end" }}>
         <Button size="small" onClick={onCancel}>Cancel</Button>
-        <Button size="small" variant="contained" disabled={saving || !text.trim()} onClick={() => void save()}>
-          {saveLabel}
+        <Button size="small" variant="contained" disabled={saving || !text.trim() || unpicked}
+          onClick={() => void save()}>
+          {kind === "comment" && !initialVisibility ? shareLabel : saveLabel}
         </Button>
       </Stack>
     </Stack>

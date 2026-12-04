@@ -23,15 +23,16 @@ import { Box, Button, ButtonBase, Stack, Typography } from "@mui/material";
 
 import { getPassageCardStyle } from "@iap/documents-pdf-viewer/passageStyles";
 
+import { visibilityFields } from "./commentVisibility";
 import Composer from "./Composer";
 import { CutShort, noteWrites, SelectableCard, type ReviewActions } from "./FormReview";
 import NoteCard, { NoteActions, NoteSummary } from "./NoteCard";
-import { kindInfo, type NoteKind, type ReviewNote } from "./reviewData";
+import { markOf, type NoteKind, type ReviewNote } from "./reviewData";
 
 // PRETOTYPE. What is written on the whole submission rather than on a question or passage, as the queue shows and
-// writes it: the reviewers' discussion, then the reviewer's notes to self, and the other groups' issues on none of the
-// parts, each while its kind is shown. Last, under the notes of whatever page is shown, folded under how many there
-// are, and open no more than half the panel's height, so the page's notes keep their room
+// writes it: the reviewers' comments, and the other groups' issues on none of the parts, each while its kind is
+// shown. Last, under the notes of whatever page is shown, folded under how many there are, and open no more than half
+// the panel's height, so the page's notes keep their room
 export default function WholeNotes({ notes, kinds, actions, opened }: {
   notes: ReviewNote[];
   // The kinds shown, of those written here
@@ -68,7 +69,7 @@ export default function WholeNotes({ notes, kinds, actions, opened }: {
           <Stack component="ul" spacing={1} sx={{ listStyle: "none", m: 0, p: 0 }}>
             {shown.map(note => (
               <SelectableCard
-                key={note.id} note={note} mark={kindInfo(note.kind).mark} selected={selected === note.id}
+                key={note.id} note={note} mark={markOf(note)} selected={selected === note.id}
                 onSelect={() => setSelected(selected === note.id ? undefined : note.id)}
                 label="Select the note on the whole submission"
                 actions={editing !== note.id && !actions.readOnly && (
@@ -100,8 +101,8 @@ export default function WholeNotes({ notes, kinds, actions, opened }: {
               <Composer
                 kinds={writable}
                 onCancel={() => setWriting(false)}
-                onSave={async (kind, said) => {
-                  await actions.write({ kind, text: said });
+                onSave={async (kind, said, _severity, _topic, _nature, _citation, visibility) => {
+                  await actions.write({ kind, text: said, ...visibilityFields(visibility) });
                   setWriting(false);
                 }}
               />

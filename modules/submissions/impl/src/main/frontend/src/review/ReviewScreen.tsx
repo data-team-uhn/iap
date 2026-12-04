@@ -79,6 +79,7 @@ import {
 } from "../submissionForm";
 import { CHAIR_GROUP, CHAIR_USER, chairEmail, chairLink, firstName, LETTER_VIEW, WITH_CHAIR }
   from "./chairReview";
+import { canSee, CommentAudiences, type CommentAudience } from "./commentVisibility";
 import { ReviewerTopics, WRITTEN } from "./Composer";
 import Countdown from "./Countdown";
 import DocumentChangeCount from "./DocumentChangeCount";
@@ -91,7 +92,7 @@ import { LetterBar, LetterPane, type LetterWriting } from "./LetterMode";
 import LetterPage from "./LetterPage";
 import NoteKindIcon, { KindCount } from "./noteIcons";
 import { askEmail, emailText, issuesEmail } from "./notifyEmail";
-import { GroupLabels, usePersonName } from "./people";
+import { GroupLabels, usePeopleNames, usePersonName } from "./people";
 import { pulseWhenThere } from "./pulse";
 import {
   type ApprovedDocument, approvalLetter, decisionLetter, draftLetter, letterText, localDay, oneYearFrom,
@@ -192,20 +193,20 @@ const ALWAYS: NoteKind[] = [];
 const REVIEW_MARKS = new Set<NoteKind>([ "aiIssue", "contradiction", "issue" ]);
 // PRETOTYPE: beside the Letter of Review, the reviewer's issues and what can become one, with the other groups'
 // issues as context; and only issues written
-const LETTER_MARKS = new Set<NoteKind>([ "issue", "aiIssue", "contradiction", "discussion", "note", "otherIssue" ]);
+const LETTER_MARKS = new Set<NoteKind>([ "issue", "aiIssue", "contradiction", "comment", "otherIssue" ]);
 const LETTER_WRITTEN: NoteKind[] = [ "issue" ];
 // PRETOTYPE: what the notes hold, the rest: what helps read the submission and what reviewers say about it, the AI's
-// linked answers, other groups' issues, the discussion and notes to self; the reviewer's own assessment is the review's
-const NOTES_TAB = new Set<NoteKind>([ "evidence", "otherIssue", "discussion", "note" ]);
+// linked answers, other groups' issues and the reviewers' comments; the reviewer's own assessment is the review's
+const NOTES_TAB = new Set<NoteKind>([ "evidence", "otherIssue", "comment" ]);
 
 // What the filters' counts take in, not only the part being read, as their numbers alone may suggest
 const COUNTED_ACROSS = "Counted across all the parts listed in the contents";
 // The filters, in one row, by how often they are wanted, other groups' issues last as they start hidden; each named so it
 // stands alone, the AI's saying so in words as everything of its making must, the tooltip giving each kind's full name
 // What can be on the whole submission rather than on a part, in the order it is listed
-const WHOLE_KINDS: NoteKind[] = [ "discussion", "note", "otherIssue" ];
-const FILTERS: NoteKind[] = [ "evidence", "discussion", "note", "otherIssue" ];
-const SHORT_LABELS: Partial<Record<NoteKind, string>> = { evidence: "AI linked answers", discussion: "Discussion",
+const WHOLE_KINDS: NoteKind[] = [ "comment", "otherIssue" ];
+const FILTERS: NoteKind[] = [ "evidence", "comment", "otherIssue" ];
+const SHORT_LABELS: Partial<Record<NoteKind, string>> = { evidence: "AI linked answers", comment: "Comments",
   otherIssue: "Others' issues" };
 
 // Which of two parts shown one above the other
@@ -245,8 +246,10 @@ const isWidth = (value: unknown): value is number => typeof value === "number" &
 
 function storedKinds(): Set<NoteKind> {
   try {
-    const stored = JSON.parse(localStorage.getItem(KINDS_KEY) ?? "null") as NoteKind[] | null;
-    return new Set(stored ?? DEFAULT_KINDS);
+    const stored = JSON.parse(localStorage.getItem(KINDS_KEY) ?? "null") as string[] | null;
+    // PRETOTYPE: the discussion and notes to self chosen before, now comments
+    const kinds = stored?.map(kind => (kind === "discussion" || kind === "note" ? "comment" : kind));
+    return new Set(kinds ? NOTE_KINDS.map(info => info.kind).filter(kind => kinds.includes(kind)) : DEFAULT_KINDS);
   } catch {
     return new Set(DEFAULT_KINDS);
   }
@@ -323,9 +326,12 @@ function answerTo(items: FormItem[], question: string): string {
   return asked ? answerText(asked, asked.value) : "";
 }
 
-// PRETOTYPE: the Chair reading a coordinator's review sees no one's notes to self
-function withoutOwnNotes(data: ReviewData, chairing: boolean): ReviewData {
-  return chairing ? { ...data, notes: data.notes.filter(note => note.kind !== "note") } : data;
+// PRETOTYPE: the comments the reader may read, the reader's own to change, as the Chair reading a coordinator's
+// review reads them as themselves
+function withReadableComments(data: ReviewData, reader: string, readerGroups: string[]): ReviewData {
+  return { ...data, notes: data.notes.filter(note => note.kind !== "comment" || canSee(note, reader, readerGroups))
+    .map(note => (note.kind === "comment" ? { ...note, mine: note.author === reader,
+      replies: note.replies.map(reply => ({ ...reply, mine: reply.author === reader })) } : note)) };
 }
 
 // PRETOTYPE. A submission as its reviewer works through it: its contents down the side, in the schema's order,
@@ -603,10 +609,10 @@ export default function ReviewScreen({ path }: { path: string }) {
     .filter(approval => approval.consulting === true).map(approval => text(approval.approverGroup))), [ loaded ]);
   const data: ReviewData | undefined = useMemo(() => loaded && subject
     ? withAnswerChanges({ ...withNatures(withDone(withSent(withSources(
-      withoutOwnNotes(parseReview(loaded.submission, schema, subject, topics), Boolean(chairOf)),
+      withReadableComments(parseReview(loaded.submission, schema, subject, topics), me ?? "", myGroups),
       loaded.form.requirements.filter(isFormRequirement).flatMap(one => questions(one.items))))), consultingGroups),
     before: copy && answersIn(copy, schema), changesShown: showChanges }, sentBackAt)
-    : undefined, [ loaded, schema, subject, chairOf, topics, copy, sentBackAt, showChanges, consultingGroups ]);
+    : undefined, [ loaded, schema, subject, me, myGroups, topics, copy, sentBackAt, showChanges, consultingGroups ]);
   const returnedBy = usePersonName(data?.returned?.by ?? "");
   // PRETOTYPE: the questions whose answers changed since the submission was last sent back
   const changed = data ? changedAnswers(data) : new Set<string>();
@@ -697,7 +703,7 @@ export default function ReviewScreen({ path }: { path: string }) {
         .filter(note => note.passage !== undefined || note.subjects.includes(document.uuid))
       : [];
   }, [ seen, showDone ]);
-  // The reviewers' discussion, the reviewer's notes to self and the other groups' issues on the whole submission,
+  // The reviewers' comments and the other groups' issues on the whole submission,
   // rather than on a question or passage, as the queue shows them; those done with only when the reviewer asks, as on
   // the parts
   const wholeNotes = ((viewData ?? data)?.notes ?? []).filter(note => WHOLE_KINDS.includes(note.kind)
@@ -715,6 +721,32 @@ export default function ReviewScreen({ path }: { path: string }) {
   // The reviewer group the reviewer reviews this submission for
   const myGroup = (loaded?.approvals ?? []).map(approval => text(approval.approverGroup))
     .find(group => myGroups.includes(group));
+  // PRETOTYPE: who a comment can be for: the submission's reviewer groups, and the reviewers known on it, by the
+  // reviews they opened and what they wrote, with the demo's one Chair
+  const reviewerNames = useMemo(() => {
+    const found = new Set<string>([ CHAIR_USER ]);
+    for (const node of Object.values(loaded?.submission ?? {})) {
+      if (typeof node !== "object" || node === null || Array.isArray(node)) {
+        continue;
+      }
+      const child = node as Node;
+      if (child["sling:resourceType"] === "sub/Review" && text(child.reviewer)) {
+        found.add(text(child.reviewer));
+      }
+      if (child["sling:resourceType"] === "sub/Discussion") {
+        Object.values(child).filter((one): one is Node => typeof one === "object" && one !== null)
+          .forEach(one => one.author && found.add(text(one.author)));
+      }
+    }
+    found.delete(me ?? "");
+    return [ ...found ].sort();
+  }, [ loaded, me ]);
+  const reviewerLabels = usePeopleNames(reviewerNames);
+  const commentAudience: CommentAudience = useMemo(() => ({
+    myGroup: myGroup ? { name: myGroup, label: groupLabels.get(myGroup) ?? myGroup } : undefined,
+    groups: [ ...groupLabels ].map(([ name, label ]) => ({ name, label })),
+    people: reviewerNames.map(name => ({ name, label: reviewerLabels.get(name) ?? name })),
+  }), [ myGroup, groupLabels, reviewerNames, reviewerLabels ]);
   // PRETOTYPE: whether the reviewer's group consults for the approving ones, and so what their new issues are unless
   // they say otherwise
   const consulting = consultingGroups.has(myGroup ?? "");
@@ -723,8 +755,10 @@ export default function ReviewScreen({ path }: { path: string }) {
     [ reviewerTopics, consulting ]);
   const actions: ReviewActions = useMemo(() => ({
     write: async fields => {
+      // PRETOTYPE: a comment keeps its writer's group too, for "My group" to mean it
       await writeComment(doFetch, path, fields.kind === "issue" ? { ...myGroup ? { group: myGroup } : {},
-        nature: defaultNature(consulting), ...fields } : fields);
+        nature: defaultNature(consulting), ...fields } : fields.kind === "comment" && myGroup
+        ? { group: myGroup, ...fields } : fields);
       // A new note of a kind the reviewer hides shows that kind again, rather than vanishing as it is added
       const written = WRITTEN.find(kind => kind === fields.kind);
       if (written) {
@@ -1924,7 +1958,7 @@ export default function ReviewScreen({ path }: { path: string }) {
   ];
   const tour = inLetter ? letterTour : reviewTour;
 
-  return (
+  const screen = (
     <Stack spacing={1.5}>
       <GuidedTour key={inLetter ? "letter" : "review"} steps={inLetter ? letterSteps : reviewSteps}
         open={tour.open(inLetter || Boolean(current))} onClose={tour.finish} />
@@ -2351,5 +2385,6 @@ export default function ReviewScreen({ path }: { path: string }) {
       </Stack>
     </Stack>
   );
+  // PRETOTYPE: whoever writes a comment anywhere on the screen chooses its readers among the submission's reviewers
+  return <CommentAudiences.Provider value={commentAudience}>{screen}</CommentAudiences.Provider>;
 }
-

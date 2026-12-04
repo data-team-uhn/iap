@@ -23,14 +23,16 @@ import { Badge, Box, Typography } from "@mui/material";
 
 import { useAuthenticatedFetch } from "@iap/frontend-commons/reLogin";
 
+import { keepComments } from "./commentVisibility";
 import DiscussionPanel from "./DiscussionPanel";
 import { PersonName } from "./people";
 import { countUnread, flatten, getMessages, type Message } from "./reviewModel";
 import { markSeen, seenAt } from "./seen";
 
-// PRETOTYPE. Where the reviewers' conversation on a submission stands: how much is new, and the latest
-// message, opening the whole thread beside the queue.
-export default function DiscussionCell({ path, me, title }: { path: string; me: string; title: string }) {
+// PRETOTYPE. Where the comments the reviewers share on a submission stand: how much is new, and the latest, opening
+// them all beside the queue. Only those the reader may read, by their groups.
+export default function DiscussionCell({ path, me, groups, title }: { path: string; me: string; groups: string[];
+  title: string; }) {
   const doFetch = useAuthenticatedFetch();
   const [ messages, setMessages ] = useState<Message[]>([]);
   const [ open, setOpen ] = useState(false);
@@ -38,7 +40,8 @@ export default function DiscussionCell({ path, me, title }: { path: string; me: 
 
   const load = useCallback(() => doFetch(`${path}/discussion.2.json`)
     .then(response => response.ok ? response.json() as Promise<Record<string, unknown>> : undefined)
-    .then(discussion => setMessages(getMessages(discussion))), [ doFetch, path ]);
+    .then(discussion => setMessages(getMessages(keepComments(discussion, me, groups, "shared")))),
+  [ doFetch, path, me, groups ]);
   useEffect(() => {
     void load();
   }, [ load ]);
@@ -54,7 +57,7 @@ export default function DiscussionCell({ path, me, title }: { path: string; me: 
     <>
       <Box
         role="button" tabIndex={0}
-        aria-label={latest ? `Discussion, ${unread} new` : "Start a discussion"}
+        aria-label={latest ? `Shared comments, ${unread} new` : "Share a comment"}
         onClick={event => {
           event.stopPropagation();
           openThread();
@@ -75,7 +78,7 @@ export default function DiscussionCell({ path, me, title }: { path: string; me: 
           sx={{ color: latest ? "text.primary" : "text.disabled", fontWeight: unread ? "fontWeightBold" : undefined,
             minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
         >
-          {latest ? <><PersonName user={latest.author} />: {latest.text}</> : "Start a discussion"}
+          {latest ? <><PersonName user={latest.author} />: {latest.text}</> : "Share a comment"}
         </Typography>
       </Box>
       <DiscussionPanel
