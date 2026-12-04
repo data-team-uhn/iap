@@ -104,6 +104,8 @@ interface ViewerBodyProps {
   highlighter?: {
     on: boolean;
     onToggle: (on: boolean) => void;
+    // Highlighting the selection, offered beside the Comment button while the highlighter is off
+    onHighlight?: (spans: MarkSpan[]) => Promise<void>;
     actions?: { spans: MarkSpan[]; onWrite: () => void; onRemove: () => void; onDismiss: () => void };
   };
   comparison: ComparisonPanes | undefined;
@@ -292,6 +294,7 @@ export default function ViewerBody(props: ViewerBodyProps) {
             label={annotateLabel}
             onPress={selectedText.hold}
             onComment={spans => void onAnnotate(spans)}
+            onHighlight={highlighter?.onHighlight && (spans => void highlighter.onHighlight?.(spans))}
           />
         )}
       {highlighter?.actions === undefined || view.shown === undefined
