@@ -23,9 +23,7 @@ import { useEffect, useRef, useState } from "react";
 import AddCommentOutlinedIcon from "@mui/icons-material/AddCommentOutlined";
 import DeleteOutlinedIcon from "@mui/icons-material/DeleteOutlined";
 import DriveFileRenameOutlineIcon from "@mui/icons-material/DriveFileRenameOutline";
-import { Button, Stack } from "@mui/material";
-
-import { ActionIcon } from "@iap/frontend-commons/components/EventAction";
+import { Box, Button, IconButton, Stack, Tooltip } from "@mui/material";
 
 import { getTextEnd } from "./markLayer";
 import { COMMENT_BUTTON_HEIGHT, getCommentButtonPlace, type CommentButtonPlace } from "./pdfViewerModel";
@@ -33,21 +31,30 @@ import { COMMENT_BUTTON_HEIGHT, getCommentButtonPlace, type CommentButtonPlace }
 import type { MarkSpan } from "./marksModel";
 import type { ShownDocument } from "./usePdfView";
 
-// The button turning the highlighter on and off.
+// The button turning the highlighter on and off. Pressed, it wears the marker's own colour, as the pen it is.
 export function HighlightToggle({ on, disabled, onToggle }: {
   on: boolean;
   disabled: boolean;
   onToggle: (on: boolean) => void;
 }) {
+  const label = on ? "Stop highlighting" : "Highlight text in the document";
   return (
-    <ActionIcon
-      label={on ? "Stop highlighting" : "Highlight text in the document"}
-      icon={<DriveFileRenameOutlineIcon />}
-      size="medium"
-      pressed={on}
-      disabled={disabled}
-      onClick={() => onToggle(!on)}
-    />
+    <Tooltip title={label}>
+      {/* A disabled button fires no events, so the tooltip listens on what holds it */}
+      <Box component="span" sx={{ display: "inline-flex" }}>
+        <IconButton
+          size="medium" aria-label={label} aria-pressed={on} disabled={disabled}
+          onClick={() => onToggle(!on)}
+          sx={theme => (on ? {
+            bgcolor: (theme.vars ?? theme).palette.highlight.highlighterCurrent,
+            color: (theme.vars ?? theme).palette.highlight.highlighterMarker,
+            "&:hover": { bgcolor: (theme.vars ?? theme).palette.highlight.highlighter },
+          } : {})}
+        >
+          <DriveFileRenameOutlineIcon />
+        </IconButton>
+      </Box>
+    </Tooltip>
   );
 }
 
