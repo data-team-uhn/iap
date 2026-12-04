@@ -111,6 +111,8 @@ export interface PdfViewerProps {
   onHideChanges?: (hidden: boolean) => void;
   // PRETOTYPE: shown among other parts of one scrolling page, which reaching the document's ends scrolls on
   embedded?: boolean;
+  // PRETOTYPE: offers to download the document, saved under this file name
+  downloadName?: string;
   // PRETOTYPE: what ends the line heading the document's own column, such as a button to write about the document
   leadEnd?: ReactNode;
   // PRETOTYPE: what heads the document's own column, beside the passages, such as the title of the page it is on
@@ -402,6 +404,7 @@ function PdfViewerSession(props: PdfViewerProps) {
           onChangesOff={onHideChanges && (() => onHideChanges(true))}
           edgeToEdge={inDialog}
           embedded={props.embedded}
+          download={props.downloadName === undefined ? undefined : { url, name: props.downloadName }}
           onClose={onClose}
         />
       )}

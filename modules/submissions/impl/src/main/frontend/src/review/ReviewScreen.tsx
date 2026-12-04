@@ -1393,6 +1393,9 @@ export default function ReviewScreen({ path }: { path: string }) {
     : Math.max(NOTES_LEAST, Math.min(notesWidth, workWidth - PAGE_LEAST));
   // A part of the submission, one of the two when a second is open: its title, with a button closing it then, and the
   // form or document; the one being worked in lists its notes, and, of two, is marked down its side
+  // PRETOTYPE: the submission package is the one document offered for download, under the submission's number
+  const packageDownload = (requirement: Requirement) => (requirement.name === "package"
+    ? `${text(submission.identifier)} submission package.pdf` : undefined);
   const part = (pane: Pane, requirement: Requirement) => {
     const isActive = active === pane;
     const paneMark = pane === "top" ? mark : belowMark;
@@ -1469,6 +1472,7 @@ export default function ReviewScreen({ path }: { path: string }) {
               notesSlot={lettering ? undefined : isActive ? notesSlot : null} stacked={lettering}
               listed={!lettering || letterNotes}
               writeSlot={bottom ? writeSlots[pane] : undefined}
+              downloadName={packageDownload(requirement)}
               onClose={() => close(pane)}
             />
           </Box>
@@ -1526,6 +1530,7 @@ export default function ReviewScreen({ path }: { path: string }) {
                   notesSlot={isRead ? notesSlot : null}
                   onShowAnswer={openAnswer}
                   embedded
+                  downloadName={packageDownload(requirement)}
                   onClose={() => undefined}
                 />
               </Box>
@@ -2078,6 +2083,7 @@ export default function ReviewScreen({ path }: { path: string }) {
                           notesWidth={notesWidth} onNotesWidth={setNotesWidth}
                           heading={title}
                           onShowAnswer={openAnswer}
+                          downloadName={packageDownload(current)}
                           onClose={() => go(listed.find(isFormRequirement)?.name ?? current.name)}
                         />
                       </Box>
