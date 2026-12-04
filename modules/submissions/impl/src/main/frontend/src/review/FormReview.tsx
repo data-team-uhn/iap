@@ -273,9 +273,14 @@ function QuestionReview({ question, data, groups, myGroups, shown, onEvidence, a
           {answerHighlights && answer && !writing && (
             <Tooltip title={highlighted ? "Remove the highlight" : "Highlight this answer"}>
               <IconButton
-                size="small" onClick={() => answerHighlights.toggle(answer.uuid)} sx={{ mt: -0.5 }}
-                color={highlighted ? "primary" : "default"} aria-pressed={highlighted}
+                size="small" onClick={() => answerHighlights.toggle(answer.uuid)} aria-pressed={highlighted}
                 aria-label={`Highlight: ${question.text}`}
+                // Pressed, the button wears the marker's own colour, as the pen it is
+                sx={theme => ({ mt: -0.5, ...highlighted ? {
+                  bgcolor: (theme.vars ?? theme).palette.highlight.highlighterCurrent,
+                  color: (theme.vars ?? theme).palette.highlight.highlighterMarker,
+                  "&:hover": { bgcolor: (theme.vars ?? theme).palette.highlight.highlighter },
+                } : {} })}
               >
                 <DriveFileRenameOutline fontSize="small" />
               </IconButton>
