@@ -129,6 +129,8 @@ interface ViewerBodyProps {
   onChangesOff?: () => void;
   // Whether the document spans the full width of a phone screen, past the dialog's padding.
   edgeToEdge: boolean;
+  // PRETOTYPE: shown among other parts of one scrolling page, which reaching the document's ends scrolls on
+  embedded?: boolean;
   onClose: () => void;
 }
 
@@ -137,7 +139,7 @@ interface ViewerBodyProps {
 export default function ViewerBody(props: ViewerBodyProps) {
   const { titleId, title, marks, markName, places, pagesRead, selectedId, onSelect, openError, onRetry, view } = props;
   const { renderMarkDetails, selectedText, onAnnotate, highlighter, comparison, placeButton, edgeToEdge,
-    onClose } = props;
+    embedded = false, onClose } = props;
   const plain = useContext(PlainViewer);
   const { changeIds, searchedOutside = false, annotateLabel, condensedMarks, listWidth, onListWidth } = props;
   const { markHeading, markHeadingActions, lead, leadEnd, listContainer, describeUnfound, onChangesOff, stackMarks,
@@ -273,6 +275,7 @@ export default function ViewerBody(props: ViewerBodyProps) {
       edgeToEdge={edgeToEdge && !split}
       outlineSelected={marks.length > 1}
       highlighterSelection={highlighter?.on === true}
+      embedded={embedded}
       opening={!opened && openError === undefined}
       looking={opened ? looking : undefined}
     >

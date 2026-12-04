@@ -109,6 +109,8 @@ export interface PdfViewerProps {
   // PRETOTYPE: told when the reader turns the changes off, or on again, in the menu of a plain viewer that compares;
   // without it, the menu has no Off
   onHideChanges?: (hidden: boolean) => void;
+  // PRETOTYPE: shown among other parts of one scrolling page, which reaching the document's ends scrolls on
+  embedded?: boolean;
   // PRETOTYPE: what ends the line heading the document's own column, such as a button to write about the document
   leadEnd?: ReactNode;
   // PRETOTYPE: what heads the document's own column, beside the passages, such as the title of the page it is on
@@ -399,6 +401,7 @@ function PdfViewerSession(props: PdfViewerProps) {
           changesMenu={hiddenMenu}
           onChangesOff={onHideChanges && (() => onHideChanges(true))}
           edgeToEdge={inDialog}
+          embedded={props.embedded}
           onClose={onClose}
         />
       )}

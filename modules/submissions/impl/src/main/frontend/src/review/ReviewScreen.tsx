@@ -356,6 +356,8 @@ export default function ReviewScreen({ path }: { path: string }) {
   const [ showDone, setShowDone ] = useStoredSetting("iap.review.showDone", false, isFlag);
   // PRETOTYPE: whether what changed since the submission was last sent back is shown
   const [ showChanges, setShowChanges ] = useStoredSetting("iap.review.showChanges", true, isFlag);
+  // PRETOTYPE: the whole submission in one scroll, forms and documents alike, rather than a part at a time
+  const [ onePage, setOnePage ] = useStoredSetting("iap.review.onePage", false, isFlag);
   // A note done with that a link led to, shown all the same while it is the one selected
   const [ peek, setPeek ] = useState<string>();
   // PRETOTYPE: an older version of the submission being read instead of the latest, by the path of its copy
@@ -793,7 +795,17 @@ export default function ReviewScreen({ path }: { path: string }) {
 
   // Going to a part: where it is shown already, that part is worked in; otherwise it takes the place of the one
   // being worked in, or, following a link from one part to another, opens in the other place, to compare them
+  // PRETOTYPE: whether the whole submission is laid out in one scroll: on a wide screen, outside the letter
+  const onePageActive = onePage && !narrow && !lettering;
   const go = (requirement: string, focus?: { id?: string; page?: number; question?: string }, beside = false) => {
+    // PRETOTYPE: in one scroll, going to a part scrolls to it; to a question, straight to the question
+    if (onePageActive) {
+      setSelected(requirement);
+      setMark({ id: focus?.id, page: focus?.page });
+      const target = focus?.question ? `question-${focus.question}` : `onepage-${requirement}`;
+      setTimeout(() => document.getElementById(target)?.scrollIntoView({ behavior: "smooth" }), 50);
+      return;
+    }
     const shownIn: Pane | undefined = top?.name === requirement ? "top"
       : bottom?.name === requirement ? "bottom" : undefined;
     const pane: Pane = shownIn ?? (beside && !narrow ? (active === "top" ? "bottom" : "top") : active);
@@ -1439,6 +1451,53 @@ export default function ReviewScreen({ path }: { path: string }) {
     <Typography variant="h6" component="h2" sx={{ mb: 0.5 }}>{current.label}</Typography>);
   const shownDocument = current ? seen?.documents.get(current.name) : undefined;
 
+  // PRETOTYPE: the whole submission in one scroll: every part listed, forms and documents alike, each under
+  // its title. The contents' entries scroll to them, and an embedded document hands the wheel back to the
+  // page at its ends.
+  const onePageColumn = (
+    <Box sx={{ flex: 1, minHeight: 0, overflowY: "auto", px: 4, py: 3 }}>
+      {listed.map(requirement => {
+        const document = isDocumentRequirement(requirement) ? seen?.documents.get(requirement.name) : undefined;
+        return (
+          <Box key={requirement.name} id={`onepage-${requirement.name}`} sx={{ scrollMarginTop: 8, mb: 5 }}>
+            {withChangesSwitch(requirement,
+              <Typography variant="h6" component="h2" sx={{ mb: 0.5 }}>{requirement.label}</Typography>)}
+            {isFormRequirement(requirement) && (
+              <SearchContext.Provider value={searchContext}>
+                <FormReview
+                  items={answered(requirement.items)} data={pageData} groups={focused ? othersGroups : groups}
+                  myGroups={myGroups} shown={pageShown} onEvidence={openEvidence} actions={pageActions}
+                  notesWidth={notesWidth}
+                  formLabel={requirement.label}
+                />
+              </SearchContext.Provider>
+            )}
+            {document && (
+              <Box sx={{ height: "85vh", display: "flex", flexDirection: "column" }}>
+                <DocumentReview
+                  document={document} data={pageData} shown={pageShown} selected={mark.id}
+                  compareWith={comparing(document)} hideChanges={!showChanges}
+                  onHideChanges={hidden => setShowChanges(!hidden)}
+                  onChangeCount={count => countChanges(document.uuid, count)}
+                  onSelect={id => {
+                    setMark(currentMark => ({ ...currentMark, id }));
+                    follow(id);
+                  }}
+                  actions={pageActions} questionLabel={questionLabel}
+                  search={QUIET_SEARCH} onSearch={ignore}
+                  notesWidth={notesWidth} onNotesWidth={setNotesWidth}
+                  onShowAnswer={openAnswer}
+                  embedded
+                  onClose={() => undefined}
+                />
+              </Box>
+            )}
+          </Box>
+        );
+      })}
+    </Box>
+  );
+
   const entrySx = contentsEntrySx;
   // The entry being read, pinned to the edge of the list it scrolled out by, apart from the list by a shadow and an
   // arrow pointing where it is, which a click scrolls back to; it stays the tab of the page
@@ -1899,19 +1958,37 @@ export default function ReviewScreen({ path }: { path: string }) {
           )}
           {(inLetter ? letterRail : railOpen) || narrow ? (
             <ContentsRail title="Submission contents" narrow={narrow} tour="contents" controls={
-              <ToggleButtonGroup
-                exclusive fullWidth size="small" value={focused ? "focused" : "all"} aria-label="What to show"
-                onChange={(_event, value: string | null) => value && setFocused(value === "focused")}
-                sx={{ px: 1.5, pb: 1, "& .MuiToggleButton-root": { py: 0.25, textTransform: "none" } }}
-              >
-                <Tooltip describeChild disableInteractive title={myGroupLabel ? `Only what the ${groupShortName(myGroupLabel)} review covers`
-                  : "Only what your review covers"}>
-                  <ToggleButton value="focused">Focused</ToggleButton>
-                </Tooltip>
-                <Tooltip describeChild disableInteractive title="The whole submission">
-                  <ToggleButton value="all">All</ToggleButton>
-                </Tooltip>
-              </ToggleButtonGroup>
+              <>
+                <ToggleButtonGroup
+                  exclusive fullWidth size="small" value={focused ? "focused" : "all"} aria-label="What to show"
+                  onChange={(_event, value: string | null) => value && setFocused(value === "focused")}
+                  sx={{ px: 1.5, pb: 1, "& .MuiToggleButton-root": { py: 0.25, textTransform: "none" } }}
+                >
+                  <Tooltip describeChild disableInteractive title={myGroupLabel ? `Only what the ${groupShortName(myGroupLabel)} review covers`
+                    : "Only what your review covers"}>
+                    <ToggleButton value="focused">Focused</ToggleButton>
+                  </Tooltip>
+                  <Tooltip describeChild disableInteractive title="The whole submission">
+                    <ToggleButton value="all">All</ToggleButton>
+                  </Tooltip>
+                </ToggleButtonGroup>
+                {/* PRETOTYPE: the submission a part at a time, or everything in one scroll, documents included */}
+                {!narrow && (
+                  <ToggleButtonGroup
+                    exclusive fullWidth size="small" value={onePage ? "one" : "parts"}
+                    aria-label="How the submission is laid out"
+                    onChange={(_event, value: string | null) => value && setOnePage(value === "one")}
+                    sx={{ px: 1.5, pb: 1, "& .MuiToggleButton-root": { py: 0.25, textTransform: "none" } }}
+                  >
+                    <Tooltip describeChild disableInteractive title="One part at a time">
+                      <ToggleButton value="parts" disabled={lettering}>By part</ToggleButton>
+                    </Tooltip>
+                    <Tooltip describeChild disableInteractive title="The whole submission in one scroll, documents included">
+                      <ToggleButton value="one" disabled={lettering}>One page</ToggleButton>
+                    </Tooltip>
+                  </ToggleButtonGroup>
+                )}
+              </>
             }>
               {!narrow && pinned === "above" && pinnedEntry}
               {narrow ? rail : <PanelBody follow={current?.name} noScrollbar>{rail}</PanelBody>}
@@ -1973,11 +2050,16 @@ export default function ReviewScreen({ path }: { path: string }) {
                   // right as tall as the panel
                   <Box ref={setWorkArea} sx={{ display: "flex", height: "100%", minHeight: 0 }}>
                     <Box ref={setPaneColumn} sx={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column" }}>
-                      {top && part("top", top)}
-                      {bottom && (
-                        <RowSplit at={splitAt} onAt={setSplitAt} container={() => paneColumn} label="Resize the parts" />
+                      {onePageActive ? onePageColumn : (
+                        <>
+                          {top && part("top", top)}
+                          {bottom && (
+                            <RowSplit at={splitAt} onAt={setSplitAt} container={() => paneColumn}
+                              label="Resize the parts" />
+                          )}
+                          {bottom && part("bottom", bottom)}
+                        </>
                       )}
-                      {bottom && part("bottom", bottom)}
                     </Box>
                     {inLetter ? (
                       <SidePanel width={letterShown} shown onWidth={setLetterWidth} container={() => workArea}
