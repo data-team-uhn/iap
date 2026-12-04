@@ -50,6 +50,8 @@ function AppBar() {
 
   return (
     <Toolbar
+      // The page's banner, which More details opens below
+      component="header"
       variant="dense"
       sx={{
         // 4px, so that the logo and four buttons fit a 360px phone

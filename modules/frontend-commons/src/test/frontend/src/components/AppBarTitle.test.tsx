@@ -16,27 +16,222 @@
  * limitations under the License.
  */
 
-import { render, screen } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 
 import AppBarTitle from "@iap/frontend-commons/components/AppBarTitle";
+import { FakeIntersectionObserver, stubIntersectionObserver } from "@iap/frontend-commons/intersectionObserver.fixture";
+import { stubPhone } from "@iap/frontend-commons/phone.fixture";
+import { FakeResizeObserver } from "@iap/frontend-commons/resizeObserver.fixture";
+
+function clip(items: string[]) {
+  act(() => FakeIntersectionObserver.latest?.report(items));
+}
+
+// Lays out every element as twice as wide as the room it has
+function cutShort() {
+  vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockReturnValue(200);
+  vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(100);
+}
 
 describe("AppBarTitle", () => {
-  it("heads the page with the title alone", () => {
-    const { container } = render(<AppBarTitle title="Version 1.0" />);
-
-    expect(screen.getByRole("heading", { level: 1, name: "Version 1.0" })).toBeInTheDocument();
-    expect(container.querySelectorAll(".MuiTypography-caption")).toHaveLength(0);
+  beforeEach(() => {
+    stubPhone(false);
+    stubIntersectionObserver();
+    vi.stubGlobal("ResizeObserver", FakeResizeObserver);
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+    FakeIntersectionObserver.latest = undefined;
+    FakeResizeObserver.latest = undefined;
   });
 
-  it("puts the overline, the status and the details on a line above the title", () => {
+  it("heads the page with the title alone", () => {
+    render(<AppBarTitle title="Version 1.0" />);
+
+    expect(screen.getByRole("heading", { level: 1, name: "Version 1.0" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /more details/i })).not.toBeInTheDocument();
+  });
+
+  it("lays the identifier, version, status and details on a line over the title", () => {
     render(
-      <AppBarTitle title="Version 1.0" overline="Time off" status={<span>Draft</span>} details="The first try" />
+      <AppBarTitle
+        title="A study" identifier="IA-00012" version="Version 2" status={<span>In review</span>}
+        details={[ { label: "Time left", value: "12 days" } ]}
+      />
     );
 
-    const heading = screen.getByRole("heading", { name: "Version 1.0" });
-    const line = screen.getByText("Time off").parentElement;
-    expect(line).toContainElement(screen.getByText("Draft"));
-    expect(line).toContainElement(screen.getByText("The first try"));
-    expect(line?.nextElementSibling).toBe(heading);
+    const heading = screen.getByRole("heading", { name: "A study" });
+    const line = heading.previousElementSibling as HTMLElement;
+    for (const text of [ "IA-00012", "Version 2", "In review", "12 days" ]) {
+      expect(line).toContainElement(screen.getByText(text));
+    }
+    expect(line).not.toHaveTextContent("Time left");
+    expect(screen.queryByRole("button", { name: /more details/i })).not.toBeInTheDocument();
+  });
+
+  it("offers the description under More details, with nothing clipped", async () => {
+    render(<AppBarTitle title="A study" description="The first try" />);
+
+    expect(screen.queryByText("The first try")).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "More details…" }));
+
+    expect(screen.getByRole("region", { name: "More details" })).toHaveTextContent("The first try");
+  });
+
+  it("lists only the items the line clips", async () => {
+    render(
+      <AppBarTitle
+        title="A study" version="Version 2" status={[ <span key="a">In review</span>, <span key="b">Fast track</span> ]}
+        details={[ { label: "Time left", value: "12 days" }, { label: "PI", value: "Dr. Kumbhare" } ]}
+      />
+    );
+    clip([ "status-1", "detail-1" ]);
+    await userEvent.click(screen.getByRole("button", { name: "More details…" }));
+
+    const panel = screen.getByRole("region", { name: "More details" });
+    expect(panel).toHaveTextContent("Fast track");
+    expect(panel).toHaveTextContent("PI Dr. Kumbhare");
+    expect(panel).not.toHaveTextContent("Time left");
+    expect(panel).not.toHaveTextContent("In review");
+  });
+
+  it("brings an item back when the line has room for it again", () => {
+    render(<AppBarTitle title="A study" status={<span>In review</span>} />);
+    clip([ "status-0" ]);
+    expect(screen.getByRole("button", { name: "More details…" })).toBeInTheDocument();
+
+    clip([]);
+
+    expect(screen.queryByRole("button", { name: "More details…" })).not.toBeInTheDocument();
+  });
+
+  it("takes a clipped item out of the tab order, leaving its copy under More details", async () => {
+    render(<AppBarTitle title="A study" status={<button>In review</button>} />);
+    clip([ "status-0" ]);
+    await userEvent.click(screen.getByRole("button", { name: "More details…" }));
+
+    const [ inRow, inPanel ] = screen.getAllByText("In review");
+    expect(inRow.parentElement).toHaveAttribute("inert");
+    expect(inPanel.closest("[inert]")).toBeNull();
+  });
+
+  it("adds the title to More details where it is cut short", async () => {
+    cutShort();
+    render(<AppBarTitle title="A very long title" />);
+
+    await userEvent.click(screen.getByRole("button", { name: "More details…" }));
+
+    expect(screen.getByRole("region", { name: "More details" })).toHaveTextContent("A very long title");
+  });
+
+  it("measures the title again as it resizes, after a phone's width has passed", () => {
+    stubPhone();
+    const { rerender } = render(<AppBarTitle title="A very long title" />);
+    stubPhone(false);
+    rerender(<AppBarTitle title="A very long title" />);
+    expect(screen.queryByRole("button", { name: "More details…" })).not.toBeInTheDocument();
+
+    cutShort();
+    act(() => FakeResizeObserver.latest?.resize(100));
+
+    expect(screen.getByRole("button", { name: "More details…" })).toBeInTheDocument();
+  });
+
+  it("measures the title once where the browser cannot observe resizing", () => {
+    vi.stubGlobal("ResizeObserver", undefined);
+    cutShort();
+
+    render(<AppBarTitle title="A very long title" />);
+
+    expect(screen.getByRole("button", { name: "More details…" })).toBeInTheDocument();
+  });
+
+  it("opens More details below the bar it is in", async () => {
+    render(<header><AppBarTitle title="A study" description="The first try" /></header>);
+    const bar = screen.getByRole("banner");
+    const measureBar = vi.spyOn(bar, "getBoundingClientRect");
+
+    await userEvent.click(screen.getByRole("button", { name: "More details…" }));
+
+    await waitFor(() => expect(measureBar).toHaveBeenCalled());
+  });
+
+  it("closes More details on Escape", async () => {
+    render(<AppBarTitle title="A study" description="The first try" />);
+    await userEvent.click(screen.getByRole("button", { name: "More details…" }));
+
+    await userEvent.keyboard("{Escape}");
+
+    expect(screen.queryByRole("region", { name: "More details" })).not.toBeInTheDocument();
+  });
+
+  it("keeps More details open on other keys", async () => {
+    render(<AppBarTitle title="A study" description="The first try" />);
+    await userEvent.click(screen.getByRole("button", { name: "More details…" }));
+
+    await userEvent.keyboard("a");
+
+    expect(screen.getByRole("region", { name: "More details" })).toBeInTheDocument();
+  });
+
+  it("closes More details on a click outside it", async () => {
+    render(<AppBarTitle title="A study" description="The first try" />);
+    await userEvent.click(screen.getByRole("button", { name: "More details…" }));
+
+    await userEvent.click(document.body);
+
+    expect(screen.queryByRole("region", { name: "More details" })).not.toBeInTheDocument();
+  });
+
+  it("works where the browser cannot observe intersections", () => {
+    vi.stubGlobal("IntersectionObserver", undefined);
+
+    render(<AppBarTitle title="A study" status={<span>In review</span>} />);
+
+    expect(screen.getByText("In review")).toBeInTheDocument();
+  });
+
+  describe("on a phone", () => {
+    beforeEach(() => stubPhone());
+
+    it("shows the identifier alone, and the whole of the rest under it", async () => {
+      render(
+        <AppBarTitle
+          title="A study" identifier="IA-00012" version="Version 2" status={<span>In review</span>}
+          details={[ { label: "PI", value: "Dr. Kumbhare" } ]} description="The first try"
+        />
+      );
+
+      const trigger = screen.getByRole("button", { name: "IA-00012, more details" });
+      expect(trigger).toHaveAttribute("aria-expanded", "false");
+      expect(screen.getByRole("heading", { level: 1, name: "A study" })).toBeInTheDocument();
+      expect(screen.queryByText("In review")).not.toBeInTheDocument();
+
+      await userEvent.click(trigger);
+
+      expect(trigger).toHaveAttribute("aria-expanded", "true");
+      const panel = screen.getByRole("region", { name: "More details" });
+      for (const text of [ "A study", "Version 2", "In review", "PI Dr. Kumbhare", "The first try" ]) {
+        expect(panel).toHaveTextContent(text);
+      }
+    });
+
+    it("shows the title alone as the heading, where there is no identifier and nothing more", () => {
+      render(<AppBarTitle title="A study" />);
+
+      expect(screen.getByRole("heading", { level: 1, name: "A study" })).toBeVisible();
+      expect(screen.queryByRole("button")).not.toBeInTheDocument();
+    });
+
+    it("lists a title it cuts short under it, where there is no identifier", async () => {
+      cutShort();
+      render(<AppBarTitle title="A very long title" />);
+
+      await userEvent.click(screen.getByRole("button", { name: "A very long title, more details" }));
+
+      expect(screen.getByRole("region", { name: "More details" })).toHaveTextContent("A very long title");
+    });
   });
 });
