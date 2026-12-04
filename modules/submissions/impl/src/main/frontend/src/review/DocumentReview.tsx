@@ -124,11 +124,12 @@ export default function DocumentReview({ document, data, shown, selected, onSele
       quote: note.passage?.quote ?? "",
       page: note.passage?.page })),
     // PRETOTYPE: highlights are marked in the marker pen's own colour
-    ...highlights.map(one => ({ id: one.id, kind: "highlighter" as const, anchor: one.anchor })),
+    ...actions.unhighlighted ? [] : highlights.map(one => ({ id: one.id, kind: "highlighter" as const,
+      anchor: one.anchor })),
     // About the whole document, a note has no passage, and is listed after those that have
     ...draft === "document" ? [ { id: DRAFT, kind: "draft" as const, quote: "" } ]
       : draft ? [ { id: DRAFT, kind: "draft" as const, anchor: draft } ] : [],
-  ], [ notes, highlights, draft, adopting ]);
+  ], [ notes, highlights, draft, adopting, actions.unhighlighted ]);
 
   const renderMarkDetails = useCallback((mark: Mark, selected: boolean) => {
     if (mark.id === DRAFT && draft) {
@@ -298,7 +299,7 @@ export default function DocumentReview({ document, data, shown, selected, onSele
           onSelect(DRAFT);
         }}
         // PRETOTYPE: the marker pen: highlights made of the selection alone, written about or removed on a click
-        highlighter={actions.readOnly ? undefined : {
+        highlighter={actions.readOnly || actions.unhighlighted ? undefined : {
           isHighlight: mark => highlightIds.has(mark.id),
           onHighlight: anchor => changeHighlights([ ...highlights, { id: newHighlightId(), anchor } ]),
           onWrite: id => {
