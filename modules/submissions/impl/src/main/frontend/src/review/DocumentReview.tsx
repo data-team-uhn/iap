@@ -29,11 +29,12 @@ import { getChangeInContext, type RevisionChange } from "@iap/documents-pdf-view
 import ValueChange from "@iap/frontend-commons/diff/ValueChange";
 
 import { toFileUrl } from "../submissionForm";
+import { visibilityFields } from "./commentVisibility";
 import Composer, { WRITTEN } from "./Composer";
 import { noteWrites, type ReviewActions } from "./FormReview";
 import { newHighlightId, useHighlights } from "./highlights";
 import NoteCard, { ChangeHeading, DraftHeading, NoteActions, NoteHeading, NoteSummary } from "./NoteCard";
-import { changesInPassage, kindInfo, notesAbout, type NoteKind, type ReviewData, type ReviewedDocument,
+import { changesInPassage, kindInfo, markOf, notesAbout, type NoteKind, type ReviewData, type ReviewedDocument,
   type ReviewNote } from "./reviewData";
 import { useCurrentUser } from "./useCurrentUser";
 
@@ -45,7 +46,7 @@ const isDraft = (mark: { id: string }) => mark.id === DRAFT;
 // answers, what its pre-review raised, the reviewers' issues and discussion, and the reviewer's own notes.
 // Selecting a passage offers to write about it.
 // What reviewers and the AI pre-review write, shown in brief when not selected, leading with its words
-const BRIEF_KINDS = new Set<NoteKind>([ "aiIssue", "issue", "otherIssue", "discussion", "note" ]);
+const BRIEF_KINDS = new Set<NoteKind>([ "aiIssue", "issue", "otherIssue", "comment" ]);
 
 export default function DocumentReview({ document, data, shown, selected, onSelect, page, actions, questionLabel,
   search, onSearch, notesWidth, onNotesWidth, heading, onShowAnswer, notesSlot, stacked = false, listed = true, onClose,
@@ -120,7 +121,7 @@ export default function DocumentReview({ document, data, shown, selected, onSele
     latestHighlights.current = highlights;
   }, [ highlights ]);
   const marks: Mark[] = useMemo(() => [
-    ...notes.map(note => ({ id: note.id, kind: kindInfo(adopting === note.id ? "issue" : note.kind).mark,
+    ...notes.map(note => ({ id: note.id, kind: adopting === note.id ? kindInfo("issue").mark : markOf(note),
       quote: note.passage?.quote ?? "",
       page: note.passage?.page })),
     // PRETOTYPE: highlights are marked in the marker pen's own colour
@@ -142,11 +143,11 @@ export default function DocumentReview({ document, data, shown, selected, onSele
               setDraft(undefined);
               onSelect(undefined);
             }}
-            onSave={async (kind, text, severity, topic, nature, citation) => {
+            onSave={async (kind, text, severity, topic, nature, citation, visibility) => {
               await actions.write({ kind, text, subjects: [ document.uuid ], ...draft === "document" ? {} : {
                 source: document.version, quote: draft.quote, prefix: draft.before, suffix: draft.after,
                 page: String(draft.start.page) }, ...severity ? { severity } : {}, ...topic ? { topic } : {},
-              ...nature ? { nature } : {}, ...citation ? { citation } : {} });
+              ...nature ? { nature } : {}, ...citation ? { citation } : {}, ...visibilityFields(visibility) });
               const from = draftedHighlight.current;
               if (from !== undefined) {
                 draftedHighlight.current = undefined;

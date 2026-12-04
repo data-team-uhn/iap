@@ -21,17 +21,19 @@ import { useContext, useState, type ReactNode } from "react";
 import DifferenceOutlined from "@mui/icons-material/DifferenceOutlined";
 import EditOutlined from "@mui/icons-material/EditOutlined";
 import LockOutlined from "@mui/icons-material/LockOutlined";
-import { Box, Button, IconButton, Link, Stack, Tooltip, Typography } from "@mui/material";
+import { Box, Button, Chip, IconButton, Link, Stack, Tooltip, Typography } from "@mui/material";
 
 import TagChip from "@iap/tags/TagChip";
 
-import Composer from "./Composer";
+import { CommentAudiences, visibilityLabel, type Visibility } from "./commentVisibility";
+import Composer, { kindChip } from "./Composer";
 import NoteKindIcon from "./noteIcons";
 import { GroupChip, GroupLabels, PersonName } from "./people";
 import PolicyLine from "./PolicyLine";
 import RemoveButton from "./RemoveButton";
-import { kindInfo, severityShown, type Nature, type ReviewNote } from "./reviewData";
+import { isPrivate, kindInfo, markOf, severityShown, type Nature, type ReviewNote } from "./reviewData";
 import TeamAnswer from "./TeamAnswer";
+import VisibilityIcon from "./VisibilityIcon";
 
 import type { Message } from "./reviewModel";
 
@@ -53,7 +55,25 @@ const DONE = { dismissed: "Dismissed", resolved: "Resolved", addressed: "Address
 const BY_THE_AI = new Set<ReviewNote["kind"]>([ "aiIssue", "evidence", "contradiction" ]);
 
 // A note's heading where a list heads each note, as beside a document: what kind it is, when it was written and by
-// whom, where these say something; the AI's notes are its own and undated, and the reader's notes to self theirs
+// whom, where these say something; the AI's notes are its own and undated, and the reader's private comments theirs.
+// PRETOTYPE: a comment says who reads it, by an icon and in words
+// PRETOTYPE: who reads a comment, as a small chip: plain when others read it, in the private comment's grey when only
+// its writer does
+function Readers({ note, visibility }: { note: ReviewNote; visibility: Visibility }) {
+  const audience = useContext(CommentAudiences);
+  const label = visibilityLabel(visibility, audience, note.group, note.mine);
+  return (
+    <Chip
+      size="small" variant="outlined" label={label}
+      icon={<VisibilityIcon level={visibility.level} />} aria-label={`Visible to: ${label}`}
+      sx={theme => ({ height: 18, verticalAlign: "middle", typography: "caption", lineHeight: 1, maxWidth: "100%",
+        "& .MuiChip-label": { px: 0.75 }, "& .MuiChip-icon": { fontSize: "0.8rem", ml: 0.5, mr: -0.25, color: "inherit" },
+        ...visibility.level === "private" ? kindChip(theme, "privateComment")
+          : { borderColor: "divider", color: "text.secondary" } })}
+    />
+  );
+}
+
 const headingIcon = (mark: string) => ({ fontSize: "0.9rem", color: `${mark}.main`, verticalAlign: "-0.15em", mr: 0.5 });
 
 // The heading of a note being written, before it is any kind: a pencil, and what it is
@@ -77,7 +97,7 @@ export function ChangeHeading() {
 }
 
 export function NoteHeading({ note }: { note: ReviewNote }) {
-  const info = kindInfo(note.kind);
+  const info = { ...kindInfo(note.kind), mark: markOf(note) };
   const byTheAi = BY_THE_AI.has(note.kind);
   const written = byTheAi ? "" : whenExactly(note.created);
   // Wrapped as words are, between the date and the name, each kept whole, and each dot with what comes before it,
@@ -93,9 +113,10 @@ export function NoteHeading({ note }: { note: ReviewNote }) {
       {note.answerChanged && (
         <>{dot}<Box component="span" sx={{ fontWeight: "fontWeightBold", whiteSpace: "nowrap" }}>Answer changed</Box></>
       )}
-      {!byTheAi && note.kind !== "note" && (
+      {!byTheAi && !(isPrivate(note) && note.mine) && (
         <>{dot}<Box component="span" sx={{ whiteSpace: "nowrap" }}><PersonName user={note.author} /></Box></>
       )}
+      {note.kind === "comment" && note.visibility && <>{dot}<Readers note={note} visibility={note.visibility} /></>}
     </Typography>
   );
 }
@@ -189,10 +210,10 @@ export function NoteActions({ note, onEdit, onRemove }: {
 
 // What an issue was made of, as it says
 const FROM: Partial<Record<ReviewNote["kind"], string>> = { contradiction: "an AI-found mismatch",
-  aiIssue: "the AI pre-review", discussion: "a discussion message" };
+  aiIssue: "the AI pre-review", comment: "a reviewer's comment" };
 
 // What each kind of note the reviewer writes is called, where they are asked before removing one
-const WHAT: Partial<Record<ReviewNote["kind"], string>> = { issue: "issue", discussion: "message", note: "note to self" };
+const WHAT: Partial<Record<ReviewNote["kind"], string>> = { issue: "issue", comment: "comment" };
 
 // PRETOTYPE. One note as a card: what kind it is, who wrote it and when, and what it says; for an extracted
 // answer, what the AI read and how sure it is. Discussion and issues can be answered; the reviewer's own can be
@@ -223,7 +244,8 @@ export default function NoteCard({ note, answerLabel, onReply, onEdit, onRemove,
   // The extracted answer as the question's options call it
   answerLabel?: string;
   onReply?: (text: string) => Promise<void>;
-  onEdit?: (text: string, severity?: string, topic?: string, nature?: Nature, citation?: string) => Promise<void>;
+  onEdit?: (text: string, severity?: string, topic?: string, nature?: Nature, citation?: string,
+    visibility?: Visibility) => Promise<void>;
   onRemove?: () => Promise<void>;
   onMakeIssue?: (text: string, severity?: string, topic?: string, nature?: Nature, citation?: string) => Promise<void>;
   onDismiss?: () => Promise<void>;
@@ -233,7 +255,7 @@ export default function NoteCard({ note, answerLabel, onReply, onEdit, onRemove,
   adopting?: boolean;
   onAdopting?: (adopting: boolean) => void;
 }) {
-  const info = kindInfo(note.kind);
+  const info = { ...kindInfo(note.kind), mark: markOf(note) };
   const [ replying, setReplying ] = useState(false);
   const [ ownEditing, setOwnEditing ] = useState(false);
   const isEditing = editing ?? ownEditing;
@@ -241,26 +263,28 @@ export default function NoteCard({ note, answerLabel, onReply, onEdit, onRemove,
   const [ ownAdopting, setOwnAdopting ] = useState(false);
   const isAdopting = adopting ?? ownAdopting;
   const setAdopting = onAdopting ?? setOwnAdopting;
-  // The AI's comments, the reader's notes to self and discussion entries can become issues; an entry the reader
+  // The AI's comments, the reader's private comments and shared ones can become issues; a shared comment the reader
   // already raised is not offered again
-  const canAdopt = onMakeIssue && !note.done && (note.kind === "aiIssue" || (note.kind === "note" && note.mine)
-    || ((note.kind === "discussion" || note.kind === "contradiction") && !note.raisedByMe));
-  // A discussion entry is anyone's to resolve, an issue or a note to self its author's; the AI's comments and the
-  // contradictions are dismissed instead, for the reader alone
-  const canResolve = write && !note.done
-    && (note.kind === "discussion" || ((note.kind === "issue" || note.kind === "note") && note.mine));
+  const shared = note.kind === "comment" && !isPrivate(note);
+  const canAdopt = onMakeIssue && !note.done && (note.kind === "aiIssue" || (isPrivate(note) && note.mine)
+    || ((shared || note.kind === "contradiction") && !note.raisedByMe));
+  // A shared comment is anyone's to resolve who reads it, an issue or a private comment its author's; the AI's
+  // comments and the contradictions are dismissed instead, for the reader alone
+  const canResolve = write && !note.done && (shared || ((note.kind === "issue" || note.kind === "comment") && note.mine));
   const canDismiss = onDismiss && !note.done && (note.kind === "aiIssue" || note.kind === "contradiction");
-  const canReopen = write && note.done === "resolved" && (note.kind === "discussion" || note.mine);
-  const canAnswer = onReply && (note.kind === "discussion" || note.kind === "issue" || note.kind === "otherIssue");
+  const canReopen = write && note.done === "resolved" && (shared || note.mine);
+  const canAnswer = onReply && (shared || note.kind === "issue" || note.kind === "otherIssue");
 
   if (isEditing && onEdit) {
     return (
       <Composer
         kinds={[ note.kind ]} initialText={note.text} initialSeverity={note.severity} initialNature={note.nature}
         initialTopic={note.topicPath ?? ""} initialCitation={note.citation} saveLabel="Save"
+        // PRETOTYPE: a comment others replied to can only be read more widely, as they wrote for its readers
+        initialVisibility={note.visibility} widenOnly={note.replies.some(reply => !reply.mine)}
         onCancel={() => setEditing(false)}
-        onSave={async (_kind, text, severity, topic, nature, citation) => {
-          await onEdit(text, severity, topic, nature, citation);
+        onSave={async (_kind, text, severity, topic, nature, citation, visibility) => {
+          await onEdit(text, severity, topic, nature, citation, visibility);
           setEditing(false);
         }}
       />
@@ -415,7 +439,7 @@ export default function NoteCard({ note, answerLabel, onReply, onEdit, onRemove,
 // A note in brief, as a list shows one not selected: what kind it is and how serious, whose group raised an issue,
 // how many replies it has, then its own words
 export function NoteSummary({ note, headed = false }: { note: ReviewNote; headed?: boolean }) {
-  const info = kindInfo(note.kind);
+  const info = { ...kindInfo(note.kind), mark: markOf(note) };
   return (
     <Box sx={{ px: 1.5, pb: 1, ...note.done ? { opacity: 0.65 } : {} }}>
       <Stack direction="row" sx={{ alignItems: "center", gap: 0.75, minHeight: headed ? undefined : 24 }}>

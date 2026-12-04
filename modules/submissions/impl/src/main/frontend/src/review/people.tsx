@@ -50,6 +50,22 @@ export function usePersonName(user: string): string {
   return name;
 }
 
+// PRETOTYPE: the names of several people at once, by user name, each its user name until its name is read
+export function usePeopleNames(users: string[]): Map<string, string> {
+  const key = users.join("\n");
+  const [ found, setFound ] = useState(new Map<string, string>());
+  useEffect(() => {
+    let current = true;
+    const all = key ? key.split("\n") : [];
+    void Promise.all(all.map(user => nameOf(user).then(name => [ user, name ] as const)))
+      .then(pairs => current && setFound(new Map(pairs)));
+    return () => {
+      current = false;
+    };
+  }, [ key ]);
+  return found;
+}
+
 export function PersonName({ user }: { user: string }) {
   return usePersonName(user);
 }

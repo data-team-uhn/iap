@@ -19,6 +19,8 @@
 import type { PassageKind } from "@iap/documents-pdf-viewer/marksModel";
 import type { RevisionChange } from "@iap/documents-pdf-viewer/revisionDiffModel";
 
+import { visibilityOf, type Visibility } from "./commentVisibility";
+
 import type { Message } from "./reviewModel";
 
 // PRETOTYPE. A submission as its review screen reads it: the answers and documents, which reviewer groups each
@@ -27,7 +29,8 @@ import type { Message } from "./reviewModel";
 type Node = Record<string, unknown>;
 
 // An issue is the reviewer's own, what their letter holds; another reviewer's, of their group or another, is apart
-export type NoteKind = "evidence" | "contradiction" | "aiIssue" | "issue" | "otherIssue" | "discussion" | "note";
+// PRETOTYPE: a comment is the reviewers' among themselves, read by whom its visibility says
+export type NoteKind = "evidence" | "contradiction" | "aiIssue" | "issue" | "otherIssue" | "comment";
 
 export interface NoteKindInfo {
   kind: NoteKind;
@@ -50,8 +53,7 @@ export const NOTE_KINDS: NoteKindInfo[] = [
     mark: "warning" },
   { kind: "aiIssue", label: "AI pre-review", single: "AI pre-review", choice: "AI pre-review", mark: "assistant" },
   { kind: "issue", label: "Your issues", single: "Issue", choice: "Issue", mark: "issue" },
-  { kind: "discussion", label: "Reviewer discussion", single: "Discussion", choice: "Discussion", mark: "discussion" },
-  { kind: "note", label: "Notes to self", single: "Note to self", choice: "Note to self", mark: "annotation" },
+  { kind: "comment", label: "Comments", single: "Comment", choice: "Comment", mark: "discussion" },
   { kind: "otherIssue", label: "Others' issues", single: "Issue", choice: "Issue", mark: "otherIssue" },
 ];
 
@@ -108,13 +110,15 @@ export interface ReviewNote {
   fromKind?: NoteKind;
   // An open AI comment: the issues its answers already have, made of other notes, with who raised each
   issuesOnAnswer?: { id: string; author: string }[];
-  // PRETOTYPE: who marked it resolved, a discussion entry, an issue or a note to self; whether the reader dismissed it,
+  // PRETOTYPE: who marked it resolved, a comment or an issue; whether the reader dismissed it,
   // an AI comment or a contradiction; and so whether it is done with, shown only when the reader asks
   resolvedBy?: string;
   dismissed?: boolean;
   done?: "dismissed" | "resolved" | "addressed";
-  // Another reviewer's issue: the reviewer group they raised it for, by principal name
+  // Another reviewer's issue: the reviewer group they raised it for; a comment, its writer's group; by principal name
   group?: string;
+  // PRETOTYPE: a comment's readers
+  visibility?: Visibility;
   // The risk an AI issue was raised under, or a reviewer's issue is filed under: its name, and its path
   topic?: string;
   topicPath?: string;
@@ -463,12 +467,12 @@ export function parseReview(submission: Node, schema: string, me: string, topics
       notes.push(...comments.map(one => ({ ...comment(one, one.author === me ? "issue" : "otherIssue", me, undefined,
         topics), group })));
     } else if (type === "sub/Discussion") {
-      notes.push(...childrenOf(node, "sub:Comment").map(one => comment(one, "discussion", me)));
-    } else if (type === "irv/Notes" && node.owner === me) {
-      notes.push(...childrenOf(node, "sub:Comment").map(one => comment(one, "note", me)));
+      // PRETOTYPE: every reviewer's comments, each kept to its readers by whoever shows them
+      notes.push(...childrenOf(node, "sub:Comment").map(one => ({ ...comment(one, "comment", me),
+        visibility: visibilityOf(one), group: text(one.group) || undefined })));
     }
   }
-  // Only the AI's comments are set aside once settled; a discussion entry made into an issue stays. Each says which
+  // Only the AI's comments are set aside once settled; a shared comment made into an issue stays. Each says which
   // issues were made of it.
   const withRaised = (note: ReviewNote): ReviewNote => raised.has(note.id)
     ? { ...note, raisedAs: raised.get(note.id), raisedByMe: raised.get(note.id)?.some(one => one.author === me) }
@@ -544,8 +548,8 @@ export function issueFrom(note: ReviewNote, text: string, severity?: string, top
   citation?: string): Record<string, string | string[]> {
   const passage = note.passage;
   return {
-    // A note to self gives way to the issue made of it, so the issue does not point back at it
-    kind: "issue", text, ...note.kind === "note" ? {} : { from: note.id }, subjects: note.subjects,
+    // A private comment gives way to the issue made of it, so the issue does not point back at it
+    kind: "issue", text, ...isPrivate(note) ? {} : { from: note.id }, subjects: note.subjects,
     ...severity ? { severity } : {},
     // The type the reviewer chose; what the AI said is a suggestion stays one unless they chose
     ...nature ? { nature } : note.kind === "aiIssue" && note.nature === "suggestion" ? { nature: "suggestion" } : {},
@@ -563,24 +567,35 @@ export function issueFrom(note: ReviewNote, text: string, severity?: string, top
   };
 }
 
+// PRETOTYPE: what a note is marked in: its kind's colour, but a private comment's own grey, so what only the reader
+// reads stands apart from what others read
+export function markOf(note: Pick<ReviewNote, "kind" | "visibility">): PassageKind {
+  return isPrivate(note) ? "privateComment" : kindInfo(note.kind).mark;
+}
+
+// PRETOTYPE: a comment only its writer reads
+export function isPrivate(note: Pick<ReviewNote, "kind" | "visibility">): boolean {
+  return note.kind === "comment" && (note.visibility?.level ?? "private") === "private";
+}
+
 export function groupShortName(label: string): string {
   return ({ "Research ethics": "REB", "Digital review": "Digital", "Department head": "Dept. head",
     "Research quality": "RQI", "Princess Margaret data": "CRDAC" } as Record<string, string>)[label] ?? label;
 }
 
-// Makes an issue of a note: of an AI comment, which it settles; of a discussion entry, which stays and says so; or
-// of a note to self, which it replaces
+// Makes an issue of a note: of an AI comment, which it settles; of a shared comment, which stays and says so; or
+// of a private comment, which it replaces
 export async function raiseAsIssue(write: (fields: Record<string, string | string[]>) => Promise<void>,
   note: ReviewNote, text: string, severity?: string, topic?: string, nature?: Nature, citation?: string)
   : Promise<void> {
   await write(issueFrom(note, text, severity, topic, nature, citation));
-  if (note.kind === "note") {
+  if (isPrivate(note)) {
     await write({ remove: note.id });
   }
 }
 
 // PRETOTYPE. Whether each note is done with, for the reader: an AI comment or a contradiction they dismissed, an AI
-// comment they made into an issue, which then addresses it, as does a contradiction or a discussion entry anyone made
+// comment they made into an issue, which then addresses it, as does a contradiction or a shared comment anyone made
 // into one, and anything marked resolved. The AI comments they settled come back among the notes, done, to be shown
 // when asked.
 // PRETOTYPE. The reader's issues as of their last letter asking for changes, which went with it, and the questions
@@ -600,7 +615,7 @@ export function withDone(data: ReviewData): ReviewData {
     if (note.dismissed) {
       return "dismissed";
     }
-    if ((note.kind === "contradiction" || note.kind === "discussion") && (note.raisedAs?.length ?? 0) > 0) {
+    if ((note.kind === "contradiction" || note.kind === "comment") && (note.raisedAs?.length ?? 0) > 0) {
       return "addressed";
     }
     return note.resolvedBy ? "resolved" : undefined;

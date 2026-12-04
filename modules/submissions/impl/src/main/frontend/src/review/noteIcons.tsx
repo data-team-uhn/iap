@@ -21,8 +21,7 @@ import AutoAwesome from "@mui/icons-material/AutoAwesome";
 import EditOutlined from "@mui/icons-material/EditOutlined";
 import FactCheckOutlined from "@mui/icons-material/FactCheckOutlined";
 import FlagOutlined from "@mui/icons-material/FlagOutlined";
-import ForumOutlined from "@mui/icons-material/ForumOutlined";
-import StickyNote2Outlined from "@mui/icons-material/StickyNote2Outlined";
+import ModeCommentOutlined from "@mui/icons-material/ModeCommentOutlined";
 import WarningAmberOutlined from "@mui/icons-material/WarningAmberOutlined";
 import { Box, type SvgIconProps } from "@mui/material";
 
@@ -32,16 +31,14 @@ import { kindInfo, type NoteKind } from "./reviewData";
 
 // PRETOTYPE. Each kind of note's icon, as its heading and the editor's choices show it: a linked answer the page it is
 // on, a mismatch a warning, the AI pre-review a checklist, an issue a flag, raised for the study team, the
-// reviewers' discussion speech bubbles, a note to self a sticky note, as reviewers keep on printouts, and a note being
-// written a pencil
+// reviewers' comments a speech bubble, and a note being written a pencil
 const ICONS = {
   evidence: ArticleOutlined,
   contradiction: WarningAmberOutlined,
   aiIssue: FactCheckOutlined,
   issue: FlagOutlined,
   otherIssue: FlagOutlined,
-  discussion: ForumOutlined,
-  note: StickyNote2Outlined,
+  comment: ModeCommentOutlined,
   draft: EditOutlined,
 } as const;
 

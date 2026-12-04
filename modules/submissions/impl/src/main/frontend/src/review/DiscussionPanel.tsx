@@ -47,8 +47,8 @@ function Entry({ message, onReply }: { message: Message; onReply?: () => void })
   );
 }
 
-// PRETOTYPE. The reviewers' conversation on one submission, beside whatever the reviewer was looking at: what
-// they used email for.
+// PRETOTYPE. The comments the reviewers share on one submission, beside whatever the reviewer was looking at: what
+// they used email for. Written here, a comment is for all the reviewers.
 export default function DiscussionPanel({ open, path, title, messages, onChanged, onClose }: {
   open: boolean;
   path: string;
@@ -69,7 +69,8 @@ export default function DiscussionPanel({ open, path, title, messages, onChanged
     }
     setSending(true);
     try {
-      await writeComment(doFetch, path, replyTo ? { replyTo: replyTo.path, text } : { kind: "discussion", text });
+      await writeComment(doFetch, path, replyTo ? { replyTo: replyTo.path, text }
+        : { kind: "comment", visibility: "reviewers", text });
       setDraft("");
       setReplyTo(undefined);
       await onChanged();
@@ -86,7 +87,7 @@ export default function DiscussionPanel({ open, path, title, messages, onChanged
     >
       <Stack direction="row" sx={{ alignItems: "flex-start", gap: 1, p: 2, pb: 1 }}>
         <Box sx={{ flex: 1, minWidth: 0 }}>
-          <Typography variant="h6">Discussion</Typography>
+          <Typography variant="h6">Shared comments</Typography>
           <Typography variant="body2" sx={{ color: "text.secondary" }}>{title}</Typography>
         </Box>
         <IconButton aria-label="Close" onClick={onClose}><CloseOutlined /></IconButton>
@@ -94,7 +95,7 @@ export default function DiscussionPanel({ open, path, title, messages, onChanged
       <Stack spacing={2} sx={{ flex: 1, overflowY: "auto", px: 2, py: 1 }}>
         {messages.length === 0 && (
           <Typography variant="body2" sx={{ color: "text.secondary" }}>
-            Nobody has written yet. Only reviewers see what is written here.
+            Nobody has shared a comment yet. Only reviewers see what is written here.
           </Typography>
         )}
         {messages.map(message => (
@@ -118,7 +119,7 @@ export default function DiscussionPanel({ open, path, title, messages, onChanged
         )}
         <TextField
           multiline fullWidth minRows={2} maxRows={6} value={draft}
-          placeholder={replyTo ? "Your reply" : "Write to the other reviewers"}
+          placeholder={replyTo ? "Your reply" : "Write to all the reviewers"}
           onChange={event => setDraft(event.target.value)}
           onKeyDown={event => {
             if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {

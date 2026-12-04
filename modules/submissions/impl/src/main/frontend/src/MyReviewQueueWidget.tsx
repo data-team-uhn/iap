@@ -118,11 +118,11 @@ function MyReviewQueueWidget() {
   const sentBack = approvals && approvals.length > 0 ? withTheStudyTeam(approvals) : undefined;
   const waiting = useCount(sentBack);
   const [ waitingOpen, setWaitingOpen ] = useState(false);
-  // PRETOTYPE: the reviewer's own notes and the reviewers' discussion, at a glance, as in their spreadsheets
+  // PRETOTYPE: the reviewer's private comments and those the reviewers share, at a glance, as in their spreadsheets
   const extraColumns: EntityGridColumn[] = useMemo(() => me ? [
     {
       field: "__notes__",
-      headerName: "Notes to self",
+      headerName: "Private comments",
       flex: 1.5,
       minWidth: 200,
       cardSlot: "omit",
@@ -130,16 +130,16 @@ function MyReviewQueueWidget() {
     },
     {
       field: "__discussion__",
-      headerName: "Discussion",
+      headerName: "Shared comments",
       flex: 1.5,
       minWidth: 200,
       cardSlot: "omit",
       renderCell: params => (
-        <DiscussionCell path={params.row["@path"] as string} me={me}
+        <DiscussionCell path={params.row["@path"] as string} me={me} groups={groups}
           title={typeof params.row.title === "string" ? params.row.title : ""} />
       ),
     },
-  ] : [], [ me ]);
+  ] : [], [ me, groups ]);
 
   // PRETOTYPE: listed by the clock of the reader's group, the first whose approval it decides
   const queueType = useMemo(() => approvals?.[0] && reviewQueueType(approvals[0]), [ approvals ]);

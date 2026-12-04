@@ -112,6 +112,10 @@ declare module "@mui/material/styles" {
     discussion: string;
     discussionCurrent: string;
     discussionMarker: string;
+    // PRETOTYPE: a reviewer's private comment, which only they read
+    privateComment: string;
+    privateCommentCurrent: string;
+    privateCommentMarker: string;
     draft: string;
     draftCurrent: string;
     draftMarker: string;
@@ -139,6 +143,7 @@ declare module "@mui/material/styles" {
     issue: PaletteColor;
     otherIssue: PaletteColor;
     discussion: PaletteColor;
+    privateComment: PaletteColor;
     draft: PaletteColor;
     highlight: TypeHighlight;
   }
@@ -152,6 +157,7 @@ declare module "@mui/material/styles" {
     issue?: PaletteColorOptions;
     otherIssue?: PaletteColorOptions;
     discussion?: PaletteColorOptions;
+    privateComment?: PaletteColorOptions;
     draft?: PaletteColorOptions;
     highlight?: TypeHighlight;
   }
@@ -258,6 +264,9 @@ const DUSTY_CORAL = "#D2ADA6";
 const OTHER_ISSUE = accent(DUSTY_CORAL, "#7A524B");
 const DISCUSSION = accent(SKY, "#2F5F96");
 const GREY = "#A3A8B0";
+// PRETOTYPE: a private comment, in a warm grey, apart from the cool grey of a note being written
+const WARM_GREY = "#B0ABA5";
+const PRIVATE_COMMENT = accent(WARM_GREY, "#5C5752");
 // PRETOTYPE: what a contradiction between an answer and the protocol marks, the amber of a warning
 const AMBER = "#F2A93B";
 // A draft's card is tinted as lightly as a muted surface
@@ -298,6 +307,9 @@ const HIGHLIGHT = {
   discussion: alpha(SKY, 0.35),
   discussionCurrent: alpha(SKY, 0.6),
   discussionMarker: "#2F5F96",
+  privateComment: alpha(WARM_GREY, 0.45),
+  privateCommentCurrent: alpha(WARM_GREY, 0.75),
+  privateCommentMarker: "#5C5752",
   draft: alpha(GREY, 0.35),
   draftCurrent: alpha(GREY, 0.6),
   draftMarker: "#5F6670",
@@ -401,6 +413,7 @@ const appTheme = createTheme({
         issue: ISSUE.light,
         otherIssue: OTHER_ISSUE.light,
         discussion: DISCUSSION.light,
+        privateComment: PRIVATE_COMMENT.light,
         draft: DRAFT.light,
         highlight: HIGHLIGHT,
         // A gray canvas, against which paper stands out. `muted` is translucent, so it shades
@@ -435,6 +448,7 @@ const appTheme = createTheme({
         issue: ISSUE.dark,
         otherIssue: OTHER_ISSUE.dark,
         discussion: DISCUSSION.dark,
+        privateComment: PRIVATE_COMMENT.dark,
         draft: DRAFT.dark,
         highlight: HIGHLIGHT,
         background: {

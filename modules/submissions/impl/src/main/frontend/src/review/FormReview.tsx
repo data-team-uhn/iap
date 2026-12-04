@@ -46,11 +46,12 @@ import { useElementWidth } from "@iap/frontend-commons/useElementWidth";
 import { fadeEdges, useScrollEdges } from "@iap/frontend-commons/useScrollEdges";
 
 import { type FormItem, type FormQuestion, isQuestion } from "../submissionForm";
+import { visibilityFields, type Visibility } from "./commentVisibility";
 import Composer, { WRITTEN } from "./Composer";
 import { useAnswerHighlights } from "./highlights";
 import NoteCard, { DraftHeading, NoteActions, NoteHeading, NoteSummary } from "./NoteCard";
 import { GroupChip } from "./people";
-import { groupShortName, isChanged, kindInfo, raiseAsIssue, notesAbout, type NoteKind, type ReviewData,
+import { groupShortName, isChanged, kindInfo, markOf, raiseAsIssue, notesAbout, type NoteKind, type ReviewData,
   type Nature, type ReviewGroup, type ReviewNote } from "./reviewData";
 import { Highlighted } from "./SearchHighlight";
 import { useCurrentUser } from "./useCurrentUser";
@@ -131,9 +132,10 @@ export function noteWrites(note: ReviewNote, actions: ReviewActions) {
     onReply: (text: string) => actions.write({ replyTo: note.id, text }),
     onEditReply: (reply: string, text: string) => actions.write({ edit: reply, text }),
     onRemoveReply: (reply: string) => actions.write({ remove: reply }),
-    onEdit: (text: string, severity?: string, topic?: string, nature?: Nature, citation?: string) => actions.write({
+    onEdit: (text: string, severity?: string, topic?: string, nature?: Nature, citation?: string,
+      visibility?: Visibility) => actions.write({
       edit: note.id, text, ...severity ? { severity } : {}, ...topic !== undefined ? { topic } : {},
-      ...nature ? { nature } : {}, ...citation !== undefined ? { citation } : {} }),
+      ...nature ? { nature } : {}, ...citation !== undefined ? { citation } : {}, ...visibilityFields(visibility) }),
     onRemove: () => actions.write({ remove: note.id }),
     onMakeIssue: (text: string, severity?: string, topic?: string, nature?: Nature, citation?: string) =>
       raiseAsIssue(actions.write, note, text, severity, topic, nature, citation),
@@ -224,9 +226,9 @@ function QuestionReview({ question, data, groups, myGroups, shown, onEvidence, a
   const listed = listing ? listing.notesOf(question.path) : [];
   const selectedHere = writing && listing?.selected === DRAFT ? undefined
     : listed.find(note => note.id === listing?.selected);
-  const tint = writing ? "draft" : listed.length > 0 ? kindInfo(listed[0].kind).mark : undefined;
+  const tint = writing ? "draft" : listed.length > 0 ? markOf(listed[0]) : undefined;
   const outline = writing && listing?.selected === DRAFT ? "draft"
-    : selectedHere ? kindInfo(selectedHere.kind).mark : undefined;
+    : selectedHere ? markOf(selectedHere) : undefined;
   const cycle = () => {
     if (listing && listed.length > 0) {
       const at = listed.findIndex(note => note.id === listing.selected);
@@ -329,9 +331,10 @@ function QuestionReview({ question, data, groups, myGroups, shown, onEvidence, a
               <Composer
                 kinds={actions.kinds ?? WRITTEN} initialKind="issue" about={[ question.path ]}
                 onCancel={() => setWriting(false)}
-                onSave={async (kind, text, severity, topic, nature, citation) => {
+                onSave={async (kind, text, severity, topic, nature, citation, visibility) => {
                   await actions.write({ kind, text, subjects: [ answer.uuid ], ...severity ? { severity } : {},
-                    ...topic ? { topic } : {}, ...nature ? { nature } : {}, ...citation ? { citation } : {} });
+                    ...topic ? { topic } : {}, ...nature ? { nature } : {}, ...citation ? { citation } : {},
+                    ...visibilityFields(visibility) });
                   setWriting(false);
                 }}
               />
@@ -730,17 +733,17 @@ function FormNoteList({ entries, selected, onSelect, width, data, actions, onEvi
                 <Composer
                   kinds={actions.kinds ?? WRITTEN} initialKind="issue" about={[ question.path ]}
                   onCancel={onDraftDone}
-                  onSave={async (kind, text, severity, topic, nature, citation) => {
+                  onSave={async (kind, text, severity, topic, nature, citation, visibility) => {
                     await actions.write({ kind, text, subjects: answer ? [ answer.uuid ] : [],
                       ...severity ? { severity } : {}, ...topic ? { topic } : {}, ...nature ? { nature } : {},
-                      ...citation ? { citation } : {} });
+                      ...citation ? { citation } : {}, ...visibilityFields(visibility) });
                     onDraftDone();
                   }}
                 />
               </Box>
             );
           }
-          const mark = kindInfo(adopting === note.id ? "issue" : note.kind).mark;
+          const mark = adopting === note.id ? kindInfo("issue").mark : markOf(note);
           const isSelected = selected === note.id;
           const extracted = extractedText(question, note);
           const byTheAi = note.kind === "evidence" || note.kind === "contradiction";
