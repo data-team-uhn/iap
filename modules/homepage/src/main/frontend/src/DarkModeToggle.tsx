@@ -18,8 +18,9 @@
 
 import DarkModeIcon from "@mui/icons-material/DarkMode";
 import LightModeIcon from "@mui/icons-material/LightMode";
-import { IconButton, Tooltip } from "@mui/material";
 import { useColorScheme } from "@mui/material/styles";
+
+import { ActionIcon } from "@iap/frontend-commons/components/EventAction";
 
 // A button that switches the UI between the light and dark colour schemes. MUI keeps the choice
 // in the browser for later visits.
@@ -36,15 +37,11 @@ function DarkModeToggle() {
   const otherMode = resolvedMode === "dark" ? "light" : "dark";
 
   return (
-    <Tooltip title={`Switch to ${otherMode} mode`}>
-      <IconButton
-        aria-label={`Switch to ${otherMode} mode`}
-        onClick={() => setMode(otherMode)}
-        size="small"
-      >
-        {resolvedMode === "dark" ? <LightModeIcon /> : <DarkModeIcon />}
-      </IconButton>
-    </Tooltip>
+    <ActionIcon
+      label={`Switch to ${otherMode} mode`}
+      icon={resolvedMode === "dark" ? <LightModeIcon /> : <DarkModeIcon />}
+      onClick={() => setMode(otherMode)}
+    />
   );
 }
 
