@@ -28,10 +28,12 @@ import {
   type ReactNode,
 } from "react";
 
+import FileDownloadOutlinedIcon from "@mui/icons-material/FileDownloadOutlined";
 import { Box, Typography } from "@mui/material";
 import { visuallyHidden } from "@mui/utils";
 import { createPortal } from "react-dom";
 
+import { ActionIcon } from "@iap/frontend-commons/components/EventAction";
 import LoadError from "@iap/frontend-commons/components/LoadError";
 import SplitHandle from "@iap/frontend-commons/components/SplitHandle";
 import { useNarrowerThan } from "@iap/frontend-commons/useNarrowerThan";
@@ -131,6 +133,8 @@ interface ViewerBodyProps {
   edgeToEdge: boolean;
   // PRETOTYPE: shown among other parts of one scrolling page, which reaching the document's ends scrolls on
   embedded?: boolean;
+  // PRETOTYPE: offers to download the document, saved under this name
+  download?: { url: string; name: string };
   onClose: () => void;
 }
 
@@ -139,7 +143,7 @@ interface ViewerBodyProps {
 export default function ViewerBody(props: ViewerBodyProps) {
   const { titleId, title, marks, markName, places, pagesRead, selectedId, onSelect, openError, onRetry, view } = props;
   const { renderMarkDetails, selectedText, onAnnotate, highlighter, comparison, placeButton, edgeToEdge,
-    embedded = false, onClose } = props;
+    embedded = false, download, onClose } = props;
   const plain = useContext(PlainViewer);
   const { changeIds, searchedOutside = false, annotateLabel, condensedMarks, listWidth, onListWidth } = props;
   const { markHeading, markHeadingActions, lead, leadEnd, listContainer, describeUnfound, onChangesOff, stackMarks,
@@ -357,6 +361,23 @@ export default function ViewerBody(props: ViewerBodyProps) {
             start={split ? undefined : <PageControls page={page} pageCount={pageCount} onShowPage={showPage} />}
             tools={
               <>
+                {/* PRETOTYPE: saves the document under its own name, fetched as any page asset is */}
+                {download === undefined
+                  ? null
+                  : (
+                    <ActionIcon
+                      label={`Download ${download.name}`} icon={<FileDownloadOutlinedIcon />} size="medium"
+                      disabled={!opened}
+                      onClick={() => {
+                        const link = window.document.createElement("a");
+                        link.href = download.url;
+                        link.download = download.name;
+                        window.document.body.append(link);
+                        link.click();
+                        link.remove();
+                      }}
+                    />
+                  )}
                 {highlighter === undefined
                   ? null
                   : <HighlightToggle on={highlighter.on} disabled={!opened} onToggle={highlighter.onToggle} />}

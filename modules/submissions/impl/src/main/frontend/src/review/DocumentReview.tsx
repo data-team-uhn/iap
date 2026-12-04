@@ -50,7 +50,7 @@ const BRIEF_KINDS = new Set<NoteKind>([ "aiIssue", "issue", "otherIssue", "discu
 export default function DocumentReview({ document, data, shown, selected, onSelect, page, actions, questionLabel,
   search, onSearch, notesWidth, onNotesWidth, heading, onShowAnswer, notesSlot, stacked = false, listed = true, onClose,
   compareWith,
-  hideChanges, onHideChanges, onChangeCount, writeSlot, embedded = false }: {
+  hideChanges, onHideChanges, onChangeCount, writeSlot, embedded = false, downloadName }: {
   document: ReviewedDocument;
   // PRETOTYPE: an older version to show what changed since, and what each is called; whether the changes are left
   // unshown, only told to the notes whose passage they changed
@@ -93,6 +93,8 @@ export default function DocumentReview({ document, data, shown, selected, onSele
   writeSlot?: HTMLElement | null;
   // PRETOTYPE: shown among other parts of one scrolling page, which reaching the document's ends scrolls on
   embedded?: boolean;
+  // PRETOTYPE: offers to download the document, saved under this file name, as the submission package is
+  downloadName?: string;
   onClose: () => void;
 }) {
   const [ place, setPlace ] = useState<HTMLElement | null>(null);
@@ -334,6 +336,7 @@ export default function DocumentReview({ document, data, shown, selected, onSele
         label={compareWith?.current}
         plain
         embedded={embedded}
+        downloadName={downloadName}
         onClose={onClose}
       />
     </>
