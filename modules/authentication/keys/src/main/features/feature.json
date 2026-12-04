@@ -1,0 +1,41 @@
+// Copyright 2026 DATA @ UHN. See the NOTICE file
+// distributed with this work for additional information
+// regarding copyright ownership.
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+//
+// Each bundle's keys live under /jcr:system/iap-keys/<its symbolic name>. Only this module's service user may read
+// them, and store one the first time a bundle asks for it.
+{
+  "bundles":[
+    {
+      // Before the sessions at 24 and the JWT tokens at 25, which sign with keys from here
+      "id":"${project.groupId}:${project.artifactId}:${project.version}",
+      "start-order":"23"
+    }
+  ],
+  "configurations":{
+    "org.apache.sling.jcr.repoinit.RepositoryInitializer~iap-keys":{
+      "scripts":[
+        "create path (rep:Unstructured) /jcr:system/iap-keys \n set ACL for everyone \n   deny jcr:all on /jcr:system/iap-keys \n end",
+        "create service user iap-key-keeper \n set ACL for iap-key-keeper \n   allow jcr:read,rep:write on /jcr:system/iap-keys \n end"
+      ]
+    },
+    "org.apache.sling.serviceusermapping.impl.ServiceUserMapperImpl.amended~iap-keys":{
+      "user.mapping":[
+        "io.uhndata.iap.keys=[iap-key-keeper]"
+      ]
+    }
+  }
+}
