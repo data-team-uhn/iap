@@ -18,7 +18,9 @@
 
 import { MenuList } from "@mui/material";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { MemoryRouter } from "react-router";
 
+import { STORE_KEY as SLOTS_KEY, useAppBarBack } from "@iap/frontend-commons/appBarSlot";
 import { ActionsMenuContext } from "@iap/frontend-commons/components/ActionsMenu";
 import { jsonResponse, sessionInfo, stubFetch } from "@iap/frontend-commons/fetch.fixture";
 import { SESSION_INFO_URL } from "@iap/frontend-commons/reLogin";
@@ -37,6 +39,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
   // The active persona is kept on `window`, which would carry it into the next test
   Reflect.deleteProperty(window, STORE_KEY);
+  Reflect.deleteProperty(window, SLOTS_KEY);
   Reflect.deleteProperty(window, USER_KEY);
 });
 
@@ -191,4 +194,18 @@ describe("UserMenu", () => {
       fireEvent.click(screen.getByRole("menuitemradio", { name: "Reviewer" }));
       expect(close).toHaveBeenCalled();
     });
+
+  it("leads to the landing page while a back arrow takes the logo's place", async () => {
+    stubUserEndpoints("jdoe", {});
+    function BackPage() {
+      useAppBarBack();
+      return null;
+    }
+    render(<MemoryRouter><UserMenu /><BackPage /></MemoryRouter>);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Account: jdoe" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Home" }));
+
+    await waitFor(() => { expect(screen.queryByText("Sign out")).not.toBeInTheDocument(); });
+  });
 });
