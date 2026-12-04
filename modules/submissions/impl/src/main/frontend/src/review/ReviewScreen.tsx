@@ -376,6 +376,8 @@ export default function ReviewScreen({ path }: { path: string }) {
   const [ splitAt, setSplitAt ] = useStoredSetting("iap.review.splitAt", 0.5, isShare);
   // The column the notes of the part being worked in are listed in, the parts beside it, and its width
   const [ notesSlot, setNotesSlot ] = useState<HTMLElement | null>(null);
+  // PRETOTYPE: the one scroll laying out the whole submission, watched to tell which part is being read
+  const [ onePageScroller, setOnePageScroller ] = useState<HTMLElement | null>(null);
   // PRETOTYPE: of two parts, where each one's title bar takes a document's button writing about it
   const [ writeSlots, setWriteSlots ] = useState<Record<Pane, HTMLElement | null>>({ top: null, bottom: null });
   // One callback for each, kept from one render to the next, as React calls a new one with the slot again each time
@@ -797,6 +799,33 @@ export default function ReviewScreen({ path }: { path: string }) {
   // being worked in, or, following a link from one part to another, opens in the other place, to compare them
   // PRETOTYPE: whether the whole submission is laid out in one scroll: on a wide screen, outside the letter
   const onePageActive = onePage && !narrow && !lettering;
+  // PRETOTYPE: as the one scroll moves, the part being read is the one whose start the reader last passed: it is
+  // marked in the contents, which follows it, and its notes are the ones listed beside the page
+  useEffect(() => {
+    if (!onePageActive || onePageScroller === null) {
+      return undefined;
+    }
+    let ticking = 0;
+    const spy = () => {
+      ticking = 0;
+      const line = onePageScroller.getBoundingClientRect().top + 120;
+      const sections = Array.from(onePageScroller.querySelectorAll<HTMLElement>("[data-onepage]"));
+      const read = sections.filter(one => one.getBoundingClientRect().top <= line).at(-1) ?? sections.at(0);
+      const name = read?.dataset.onepage;
+      if (name !== undefined) {
+        setSelected(name);
+      }
+    };
+    const onScroll = () => {
+      ticking ||= requestAnimationFrame(spy);
+    };
+    onePageScroller.addEventListener("scroll", onScroll, { passive: true });
+    spy();
+    return () => {
+      onePageScroller.removeEventListener("scroll", onScroll);
+      cancelAnimationFrame(ticking);
+    };
+  }, [ onePageActive, onePageScroller ]);
   const go = (requirement: string, focus?: { id?: string; page?: number; question?: string }, beside = false) => {
     // PRETOTYPE: in one scroll, going to a part scrolls to it; to a question, straight to the question
     if (onePageActive) {
@@ -1453,13 +1482,16 @@ export default function ReviewScreen({ path }: { path: string }) {
 
   // PRETOTYPE: the whole submission in one scroll: every part listed, forms and documents alike, each under
   // its title. The contents' entries scroll to them, and an embedded document hands the wheel back to the
-  // page at its ends.
+  // page at its ends. The notes stay in the panel beside the page: only the part being read lists its notes,
+  // into the panel's slot; every other part only marks and tints what they are about.
   const onePageColumn = (
-    <Box sx={{ flex: 1, minHeight: 0, overflowY: "auto", px: 4, py: 3 }}>
+    <Box ref={setOnePageScroller} sx={{ flex: 1, minHeight: 0, overflowY: "auto", px: 4, py: 3 }}>
       {listed.map(requirement => {
         const document = isDocumentRequirement(requirement) ? seen?.documents.get(requirement.name) : undefined;
+        const isRead = current?.name === requirement.name;
         return (
-          <Box key={requirement.name} id={`onepage-${requirement.name}`} sx={{ scrollMarginTop: 8, mb: 5 }}>
+          <Box key={requirement.name} id={`onepage-${requirement.name}`} data-onepage={requirement.name}
+            sx={{ scrollMarginTop: 8, mb: 5 }}>
             {withChangesSwitch(requirement,
               <Typography variant="h6" component="h2" sx={{ mb: 0.5 }}>{requirement.label}</Typography>)}
             {isFormRequirement(requirement) && (
@@ -1467,7 +1499,12 @@ export default function ReviewScreen({ path }: { path: string }) {
                 <FormReview
                   items={answered(requirement.items)} data={pageData} groups={focused ? othersGroups : groups}
                   myGroups={myGroups} shown={pageShown} onEvidence={openEvidence} actions={pageActions}
+                  selected={mark.id} onSelect={id => {
+                    setMark(currentMark => ({ ...currentMark, id }));
+                    follow(id);
+                  }}
                   notesWidth={notesWidth}
+                  notesSlot={isRead ? notesSlot : null}
                   formLabel={requirement.label}
                 />
               </SearchContext.Provider>
@@ -1486,6 +1523,7 @@ export default function ReviewScreen({ path }: { path: string }) {
                   actions={pageActions} questionLabel={questionLabel}
                   search={QUIET_SEARCH} onSearch={ignore}
                   notesWidth={notesWidth} onNotesWidth={setNotesWidth}
+                  notesSlot={isRead ? notesSlot : null}
                   onShowAnswer={openAnswer}
                   embedded
                   onClose={() => undefined}
