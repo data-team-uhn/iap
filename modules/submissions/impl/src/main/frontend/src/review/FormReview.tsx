@@ -475,7 +475,7 @@ function homes(items: FormItem[], data: ReviewData): Map<string, string> {
 // the reviewer.
 export default function FormReview({ items, data, groups, myGroups, shown, onEvidence, actions, depth = 0, homeOf,
   notesWidth = 400, onNotesWidth, selected, onSelect, heading, notesSlot, formLabel, stacked = false,
-  listed = true }: {
+  listed = true, parts = false, listedPart }: {
   items: FormItem[];
   data: ReviewData;
   groups: Map<string, ReviewGroup[]>;
@@ -503,6 +503,10 @@ export default function FormReview({ items, data, groups, myGroups, shown, onEvi
   listed?: boolean;
   // The form's title, as an issue made of a contradiction names it
   formLabel?: string;
+  // PRETOTYPE: its sections the submission's forms, read as one: each headed as a part, a place to go to, and the
+  // title its questions' issues name; the notes listed beside it those of the form `listedPart` names, being read
+  parts?: boolean;
+  listedPart?: string;
 }) {
   const home = homeOf ?? homes(items, data);
   const form = useRef<HTMLElement>(null);
@@ -527,12 +531,20 @@ export default function FormReview({ items, data, groups, myGroups, shown, onEvi
             />
           );
         }
+        const part = parts && depth === 0;
         return (
-          <Box key={item.name} sx={{ mt: 3 }}>
-            <Typography variant="subheading" component={depth === 0 ? "h3" : "h4"}>{item.label}</Typography>
+          <Box key={item.name} sx={{ mt: part ? 5 : 3, "&:first-of-type": part ? { mt: 2 } : {}, scrollMarginTop: 8 }}
+            {...part ? { id: `form-part-${item.name}`, "data-form-part": item.name } : {}}>
+            {part ? (
+              <Typography variant="h6" component="h3" sx={{ fontSize: "1.05rem", pb: 0.5, mb: 1, borderBottom: 1,
+                borderColor: "divider" }}>
+                {item.label}
+              </Typography>
+            ) : <Typography variant="subheading" component={depth === 0 ? "h3" : "h4"}>{item.label}</Typography>}
             <FormReview
               items={item.items} data={data} groups={groups} myGroups={myGroups} shown={shown}
-              onEvidence={onEvidence} actions={actions} depth={depth + 1} homeOf={home} formLabel={formLabel}
+              onEvidence={onEvidence} actions={actions} depth={depth + 1} homeOf={home}
+              formLabel={part ? item.label : formLabel}
             />
           </Box>
         );
@@ -558,8 +570,10 @@ export default function FormReview({ items, data, groups, myGroups, shown, onEvi
       },
       notesOf: question => beside.get(question) ?? [],
     };
+    const inPart = (question: FormQuestion) => !parts || listedPart === undefined
+      || question.path.split("/")[0] === listedPart;
     const entries: ListEntry[] = asked.flatMap(question => [
-      ...(beside.get(question.path) ?? []).map(note => ({ question, note })),
+      ...inPart(question) ? (beside.get(question.path) ?? []).map(note => ({ question, note })) : [],
       ...draftFor === question.path ? [ { question } ] : [],
     ]);
     const list = (
