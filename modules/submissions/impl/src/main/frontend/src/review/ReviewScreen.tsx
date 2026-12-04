@@ -20,10 +20,13 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 
 import ArrowDownwardOutlined from "@mui/icons-material/ArrowDownwardOutlined";
 import ArrowUpwardOutlined from "@mui/icons-material/ArrowUpwardOutlined";
+import AssignmentOutlined from "@mui/icons-material/AssignmentOutlined";
 import ChevronRightOutlined from "@mui/icons-material/ChevronRightOutlined";
 import CloseOutlined from "@mui/icons-material/CloseOutlined";
 import DifferenceOutlined from "@mui/icons-material/DifferenceOutlined";
 import HistoryOutlined from "@mui/icons-material/HistoryOutlined";
+import InsertDriveFileOutlined from "@mui/icons-material/InsertDriveFileOutlined";
+import LibraryBooksOutlined from "@mui/icons-material/LibraryBooksOutlined";
 import OpenInFullOutlined from "@mui/icons-material/OpenInFullOutlined";
 import SearchOutlined from "@mui/icons-material/SearchOutlined";
 import SplitscreenOutlined from "@mui/icons-material/SplitscreenOutlined";
@@ -40,6 +43,7 @@ import {
   Link,
   List,
   ListItemButton,
+  ListItemIcon,
   ListItemText,
   MenuItem,
   Paper,
@@ -54,6 +58,7 @@ import {
   useTheme,
   type Theme,
 } from "@mui/material";
+import { type SystemStyleObject } from "@mui/system";
 
 import type { MarkKind } from "@iap/documents-pdf-viewer/marksModel";
 import { getPassageCardStyle } from "@iap/documents-pdf-viewer/passageStyles";
@@ -227,6 +232,18 @@ const QUIET_SEARCH = { query: "", step: 0, previous: false };
 // PRETOTYPE: the submission's forms read as one, in the contents and on the page
 const SUBMISSION_FORM = "submission-form";
 const SUBMISSION_FORM_LABEL = "Submission form";
+// PRETOTYPE: the submission as one PDF, every part of it, which the contents tell apart from the other documents
+const PACKAGE = "package";
+// The room a part's icon takes before its name in the contents, which the Submission form's forms are indented by
+const ICON_ROOM = 26;
+
+// PRETOTYPE: what a part is, by an icon quieter than its name: the Submission form a clipboard, a document a page, the
+// package a stack of them
+function PartIcon({ requirement, sx }: { requirement: Requirement; sx?: SystemStyleObject<Theme> }) {
+  const Icon = requirement.name === SUBMISSION_FORM ? AssignmentOutlined
+    : requirement.name === PACKAGE ? LibraryBooksOutlined : InsertDriveFileOutlined;
+  return <Icon aria-hidden sx={{ color: "text.secondary", ...sx }} />;
+}
 const ignore = () => undefined;
 
 // A share of a height, as kept in the browser
@@ -1447,7 +1464,7 @@ export default function ReviewScreen({ path }: { path: string }) {
   // A part of the submission, one of the two when a second is open: its title, with a button closing it then, and the
   // form or document; the one being worked in lists its notes, and, of two, is marked down its side
   // PRETOTYPE: the submission package is the one document offered for download, under the submission's number
-  const packageDownload = (requirement: Requirement) => (requirement.name === "package"
+  const packageDownload = (requirement: Requirement) => (requirement.name === PACKAGE
     ? `${text(submission.identifier)} submission package.pdf` : undefined);
   // PRETOTYPE: a part's title; the Submission form's says the form being read after it, quieter, easing in as it
   // changes, the form's own heading having scrolled away
@@ -1455,6 +1472,7 @@ export default function ReviewScreen({ path }: { path: string }) {
     const reading = requirement.name === SUBMISSION_FORM ? formParts.find(one => one.name === formPart) : undefined;
     return (
       <>
+        <PartIcon requirement={requirement} sx={{ fontSize: "1.15rem", verticalAlign: "-0.1em", mr: 1 }} />
         {requirement.label}
         {reading && (
           <Box key={reading.name} component="span" sx={{ color: "text.secondary", fontWeight: "fontWeightRegular",
@@ -1566,6 +1584,7 @@ export default function ReviewScreen({ path }: { path: string }) {
         onClick={() => readEntry?.scrollIntoView({ block: "nearest", behavior: "smooth" })}
         sx={theme => ({ ...entrySx(false)(theme), mb: 0, alignItems: "center" })}
       >
+        <ListItemIcon sx={{ minWidth: ICON_ROOM }}><PartIcon requirement={current} sx={{ fontSize: "1rem" }} /></ListItemIcon>
         <ListItemText primary={<span className="requirement-name">{current.label}</span>}
           slotProps={{ primary: { variant: "body2" } }} sx={{ my: 0.25 }} />
         {pinned === "above"
@@ -1810,7 +1829,10 @@ export default function ReviewScreen({ path }: { path: string }) {
       {listed.flatMap(requirement => [ requirement, ...requirement.name === SUBMISSION_FORM ? formParts : [] ])
         .map(requirement => (
           <MenuItem key={requirement.name} value={requirement.name}
-            sx={formNames.has(requirement.name) ? { pl: 4 } : undefined}>
+            sx={formNames.has(requirement.name) ? { pl: `${16 + ICON_ROOM}px` } : undefined}>
+            {!formNames.has(requirement.name) && (
+              <PartIcon requirement={requirement} sx={{ fontSize: "1rem", mr: `${ICON_ROOM - 16}px` }} />
+            )}
             {requirement.label} ({terms ? `${hitCount(requirement) ?? "…"} found`
               : notesOf(requirement).filter(countedHere).length})
           </MenuItem>
@@ -1842,6 +1864,9 @@ export default function ReviewScreen({ path }: { path: string }) {
               }}
               sx={entrySx(found === 0)}
             >
+              <ListItemIcon sx={{ minWidth: ICON_ROOM, mt: 0.5 }}>
+                <PartIcon requirement={requirement} sx={{ fontSize: "1rem" }} />
+              </ListItemIcon>
               <ListItemText
                 primary={
                 // What a requirement asks for: under the one being read, on hover over the name of the others
@@ -1916,7 +1941,7 @@ export default function ReviewScreen({ path }: { path: string }) {
                     }
                   }}
                   // Indented under it, on the page's white with it while it is read, the form in view marked
-                  sx={theme => ({ ...entrySx(partFound === 0)(theme), pl: 3.5, py: 0.75,
+                  sx={theme => ({ ...entrySx(partFound === 0)(theme), pl: `${16 + ICON_ROOM}px`, py: 0.75,
                     ...reading ? { bgcolor: "background.paper", borderColor: "primary.main",
                       "&:hover": { bgcolor: theme.alpha(theme.palette.primary.main, 0.04) } } : {},
                     // The one in view on the same white, marked by a second stripe its whole height, against the
