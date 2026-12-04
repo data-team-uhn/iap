@@ -24,6 +24,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 
 import org.apache.sling.api.resource.ModifiableValueMap;
@@ -42,8 +43,10 @@ import io.uhndata.iap.workflows.spi.WorkflowTaskContext;
 
 /**
  * PRETOTYPE. What a reviewer writes on a submission, as one event: an issue for the study team, in the reviewer's open
- * review, tagged with its {@code severity} and its {@code nature}, a question or a required change; a message to the
- * other reviewers, in the submission's discussion; or a note to self, in the reviewer's own notes. The payload's
+ * review, tagged with its {@code severity} and its {@code nature}, a question or a required change; or a comment, in
+ * the submission's discussion, read by whom its {@code visibility} says: {@code private}, its writer alone,
+ * {@code group}, the writer's reviewer group, as the payload's {@code group} names it, {@code people}, the reviewers
+ * and groups its {@code audience} names, or {@code reviewers}, all of them. The payload's
  * {@code kind} says which, {@code text} what it says, {@code subjects} the answers or documents it is about, by UUID,
  * and {@code source}, {@code quote}, {@code prefix}, {@code suffix} and {@code page} the passage it points at, when it
  * points at one. With {@code replyTo} naming a comment, it is a reply to it instead; with {@code edit} naming one of
@@ -51,8 +54,9 @@ import io.uhndata.iap.workflows.spi.WorkflowTaskContext;
  * An issue made from an AI pre-review comment names it as {@code from}; with {@code dismiss} naming one, the reviewer
  * sets it aside, and it is recorded on the AI comment, in {@code dismissedBy}, since another reviewer may still want
  * it; with {@code undismiss}, the reviewer takes it back; the same goes for what the AI read of an answer that the
- * protocol contradicts. With {@code resolve}, a discussion entry, or the reviewer's own issue or note to self, is
- * marked resolved, for everyone, with who and when; {@code unresolve} reopens it. An issue is filed under the risk
+ * protocol contradicts. With {@code resolve}, a shared comment, or the reviewer's own issue or private comment, is
+ * marked resolved, for everyone, with who and when; {@code unresolve} reopens it. Editing a comment can change its
+ * {@code visibility} and {@code audience} too. An issue is filed under the risk
  * {@code topic} names, by path, when it names one; editing it with an empty one unfiles it. An issue keeps the policy
  * it rests on, {@code citation}, which an edit changes or, empty, removes, and the REB's standard question it was
  * raised from, {@code standard}, by path. The reviewer group the issues are raised for, {@code group}, is kept on the
@@ -61,8 +65,8 @@ import io.uhndata.iap.workflows.spi.WorkflowTaskContext;
  * with {@code ask} naming them, the reviewer's own questions go to the study team while the study stays in review,
  * each stamped with when, in {@code askedAt}, for the team to answer as it answers the points it is sent back with.
  *
- * <p>The notes are kept apart from the review and the discussion, in an {@code irv:Notes} node per reviewer. They
- * are not hidden from the other reviewers by an access rule yet: the pages only show a reviewer their own.</p>
+ * <p>A comment is not kept from its unintended readers by an access rule yet: the pages only show each reviewer those
+ * its visibility lets them read.</p>
  *
  * @version $Id$
  * @since 0.1.0
@@ -81,6 +85,19 @@ public class ReviewCommentHandler implements ServiceTaskHandler
     private static final String TOPIC_PROPERTY = "topic";
 
     private static final String ISSUE_KIND = "issue";
+
+    private static final String COMMENT_KIND = "comment";
+
+    private static final String VISIBILITY_PROPERTY = "visibility";
+
+    private static final String AUDIENCE_PROPERTY = "audience";
+
+    private static final String PRIVATE_VISIBILITY = "private";
+
+    private static final String GROUP_PROPERTY = "group";
+
+    private static final Set<String> ALLOWED_VISIBILITIES = Set.of(PRIVATE_VISIBILITY, GROUP_PROPERTY, "people",
+        "reviewers");
 
     private static final String SEVERITY_FIELD = "severity";
 
@@ -238,15 +255,16 @@ public class ReviewCommentHandler implements ServiceTaskHandler
         values.put(DISMISSED_PROPERTY, by.toArray(String[]::new));
     }
 
-    // PRETOTYPE: marks a note resolved, or reopens it: a discussion entry anyone's to resolve, as the reviewers'
-    // between them; an issue or a note to self only its author's
+    // PRETOTYPE: marks a note resolved, or reopens it: a shared comment anyone's to resolve, as the reviewers'
+    // between them; an issue or a private comment only its author's
     private static void resolve(final Resource submission, final String path, final String actor, final boolean done)
         throws WorkflowException
     {
         final Resource comment = within(submission, path);
         final Resource parent = comment.getParent();
-        final boolean discussion = parent != null && "sub/Discussion".equals(parent.getResourceType());
-        final ModifiableValueMap values = writable(discussion ? comment : ownComment(submission, path, actor));
+        final boolean shared = parent != null && "sub/Discussion".equals(parent.getResourceType())
+            && !PRIVATE_VISIBILITY.equals(comment.getValueMap().get(VISIBILITY_PROPERTY, PRIVATE_VISIBILITY));
+        final ModifiableValueMap values = writable(shared ? comment : ownComment(submission, path, actor));
         if (done) {
             values.put("resolvedBy", actor);
             values.put("resolvedAt", Calendar.getInstance());
@@ -260,6 +278,9 @@ public class ReviewCommentHandler implements ServiceTaskHandler
         throws PersistenceException, InvalidPayloadException
     {
         writable(comment).put(TEXT_PROPERTY, text);
+        if (Payloads.text(context.getEvent(), VISIBILITY_PROPERTY) != null) {
+            visibility(context, writable(comment));
+        }
         for (final String tagged : List.of(SEVERITY_FIELD, NATURE_FIELD)) {
             final String tag = Payloads.text(context.getEvent(), tagged);
             if (tag != null) {
@@ -311,6 +332,12 @@ public class ReviewCommentHandler implements ServiceTaskHandler
         }
         if (ISSUE_KIND.equals(kind)) {
             issueProperties(context, submission, properties);
+        } else {
+            final String group = Payloads.text(context.getEvent(), GROUP_PROPERTY);
+            if (group != null) {
+                properties.put(GROUP_PROPERTY, group);
+            }
+            visibility(context, properties);
         }
         final Resource comment = submission.getResourceResolver().create(holder, name("comment"), properties);
         for (final String tagged : List.of(SEVERITY_FIELD, NATURE_FIELD)) {
@@ -343,6 +370,28 @@ public class ReviewCommentHandler implements ServiceTaskHandler
         }
     }
 
+    // PRETOTYPE: who reads a comment, private unless the event says otherwise, and, picked, the reviewers and groups
+    private static void visibility(final WorkflowTaskContext context, final Map<String, Object> properties)
+        throws InvalidPayloadException
+    {
+        final String visibility = Objects.requireNonNullElse(Payloads.text(context.getEvent(), VISIBILITY_PROPERTY),
+            PRIVATE_VISIBILITY);
+        if (!ALLOWED_VISIBILITIES.contains(visibility)) {
+            throw new InvalidPayloadException("A comment is private, for a group, for some reviewers or for all of "
+                + "them, not " + visibility);
+        }
+        properties.put(VISIBILITY_PROPERTY, visibility);
+        final List<String> audience = values(context, AUDIENCE_PROPERTY);
+        if ("people".equals(visibility) && audience.isEmpty()) {
+            throw new InvalidPayloadException("Say which reviewers or groups the comment is for");
+        }
+        if ("people".equals(visibility)) {
+            properties.put(AUDIENCE_PROPERTY, audience.toArray(String[]::new));
+        } else {
+            properties.remove(AUDIENCE_PROPERTY);
+        }
+    }
+
     // The passage a comment points at, when it points at one
     private static void passage(final WorkflowTaskContext context, final Resource comment)
         throws PersistenceException
@@ -370,10 +419,10 @@ public class ReviewCommentHandler implements ServiceTaskHandler
     // work it out here from the reviewer's memberships.
     private static void keepGroup(final WorkflowTaskContext context, final Resource review)
     {
-        final String group = Payloads.text(context.getEvent(), "group");
+        final String group = Payloads.text(context.getEvent(), GROUP_PROPERTY);
         final ModifiableValueMap values = writable(review);
-        if (group != null && !values.containsKey("group")) {
-            values.put("group", group);
+        if (group != null && !values.containsKey(GROUP_PROPERTY)) {
+            values.put(GROUP_PROPERTY, group);
         }
     }
 
@@ -396,16 +445,12 @@ public class ReviewCommentHandler implements ServiceTaskHandler
                 properties.putAll(Map.of(PRIMARY_TYPE, "sub:Review", "reviewer", actor, "tags",
                     new String[] { "in-progress" }));
             }
-            case "discussion" -> {
+            case COMMENT_KIND -> {
                 name = "discussion";
                 properties.put(PRIMARY_TYPE, "sub:Discussion");
             }
-            case "note" -> {
-                name = "notes-" + actor;
-                properties.putAll(Map.of(PRIMARY_TYPE, "irv:Notes", "owner", actor));
-            }
             case null, default -> throw new InvalidPayloadException(
-                "A comment is an issue, a discussion or a note, not " + kind);
+                "What a reviewer writes is an issue or a comment, not " + kind);
         }
         final Resource existing = submission.getChild(name);
         return existing != null ? existing : submission.getResourceResolver().create(submission, name, properties);

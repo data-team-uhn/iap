@@ -102,8 +102,8 @@ RESUBMITTED = {
     },
 }
 
-# What reviewers already wrote on studies they started on: notes to self, and the conversations they used to have
-# by email. (author, text, replies)
+# What reviewers already wrote on studies they started on, as comments: private ones, to themselves, and the
+# conversations they used to have by email, with all the reviewers or with their own group. (author, text, replies)
 ACTIVITY = {
     "NCT04088747": {
         "notes": {"reb-reviewer": ["Waiting on Digital about the classifier before I write anything up."]},
@@ -116,6 +116,8 @@ ACTIVITY = {
         "discussion": [("reb-reviewer-2", "The overlap answer mentions a combined paper with the Jena group. If any "
                         "record-level data goes to Germany this needs a DSA and Privacy. Has anyone asked the team?",
                         [])],
+        "group": [("reb-reviewer-2", "Before I write the letter: do we still accept a waiver of consent when the "
+                   "linked cohort includes paediatric records? I would like the Chair's view.", [])],
     },
     "NCT06821139": {
         "notes": {"reb-reviewer": ["Sent back for the linkage and waiver. Check how the PHN is handled when it "
@@ -650,9 +652,13 @@ def add_activity(url, path, activity):
         return people[user]
     for user, notes in activity.get("notes", {}).items():
         for text in notes:
-            person(user).post(f"{path}.reviewComment.json", {"kind": "note", "text": text})
-    for user, text, replies in activity.get("discussion", []):
-        person(user).post(f"{path}.reviewComment.json", {"kind": "discussion", "text": text})
+            person(user).post(f"{path}.reviewComment.json", {"kind": "comment", "visibility": "private",
+                                                             "group": GROUPS[user], "text": text})
+    shared = [(entry, "reviewers") for entry in activity.get("discussion", [])] \
+        + [(entry, "group") for entry in activity.get("group", [])]
+    for (user, text, replies), visibility in shared:
+        person(user).post(f"{path}.reviewComment.json", {"kind": "comment", "visibility": visibility,
+                                                         "group": GROUPS[user], "text": text})
         discussion = admin_view(url).get(f"{path}/discussion.1.json")
         latest = sorted((node for node in discussion.values() if isinstance(node, dict)
                          and node.get("jcr:primaryType") == "sub:Comment"), key=lambda node: node["jcr:created"])[-1]
