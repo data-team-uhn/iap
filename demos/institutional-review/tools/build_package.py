@@ -16,7 +16,7 @@
 
 """Builds each submission's package on a running instance. PRETOTYPE.
 
-The package is the whole submission as one PDF: a table of contents, the application form as filled in, then
+The package is the whole submission as one PDF: a table of contents, the submission form as filled in, then
 every attached document, with a bookmark for each part. It is attached to the submission as one more document,
 under a `package` requirement this adds to the schema, so the review screen opens it in the PDF viewer with
 everything a document has there: passages, notes, the marker pen.
@@ -46,7 +46,7 @@ SCHEMA = "/Schemas/retrospectiveStudy/v1"
 SCHEMA_FILE = (pathlib.Path(__file__).resolve().parents[1]
                / "src/main/resources/SLING-INF/content/Schemas/retrospectiveStudy.json")
 PACKAGE = "package"
-FORM_LABEL = "Application form"
+FORM_LABEL = "Submission form"
 
 
 def nodes(parent):
@@ -117,7 +117,7 @@ def esc(value):
 
 
 def form_pdf(title, identifier, requirements, answers, out):
-    """The application form as filled in: each form part under its heading, with every answered question."""
+    """The submission form as filled in: each form part under its heading, with every answered question."""
     today = datetime.date.today().strftime("%B %-d, %Y")
     parts = [f"<h1>{esc(title)}</h1>",
              f"<p class='note'>{esc(identifier)} — submission package, assembled for review on {today}. "
