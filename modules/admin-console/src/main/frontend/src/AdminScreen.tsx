@@ -45,7 +45,7 @@ interface AdminScreenProps {
   description?: ReactNode;
   // Where the heading goes:
   // - page: above the content
-  // - appBar: in the app bar, with the action at its end from `md` up, for a page that needs the height
+  // - appBar: in the app bar, with the action among its tools, for a page that needs the height
   heading?: "page" | "appBar";
   // Lays the content directly on the page, not on a panel, for content with surfaces of its own such
   // as the landing page's widgets
