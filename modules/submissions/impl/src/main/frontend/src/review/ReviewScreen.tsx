@@ -404,6 +404,8 @@ export default function ReviewScreen({ path }: { path: string }) {
   const [ notesSlot, setNotesSlot ] = useState<HTMLElement | null>(null);
   // PRETOTYPE: the form of the Submission form being read, as its scroll passes them
   const [ formPart, setFormPart ] = useState<string>();
+  // Whether the scroll no longer says which form is read, as once a chosen note did, until the reader scrolls themselves
+  const formPartHeld = useRef(false);
   // PRETOTYPE: of two parts, where each one's title bar takes a document's button writing about it
   const [ writeSlots, setWriteSlots ] = useState<Record<Pane, HTMLElement | null>>({ top: null, bottom: null });
   // One callback for each, kept from one render to the next, as React calls a new one with the slot again each time
@@ -874,7 +876,7 @@ export default function ReviewScreen({ path }: { path: string }) {
     const spy = () => {
       ticking = 0;
       const parts = Array.from(document.querySelectorAll<HTMLElement>("[data-form-part]"));
-      if (parts.length === 0) {
+      if (parts.length === 0 || formPartHeld.current) {
         return;
       }
       const scroller = parts[0].closest<HTMLElement>("[data-form-scroller]");
@@ -890,10 +892,17 @@ export default function ReviewScreen({ path }: { path: string }) {
     const onScroll = () => {
       ticking ||= requestAnimationFrame(spy);
     };
+    // What the reader does to scroll, which a page scrolling itself does not
+    const reading = () => {
+      formPartHeld.current = false;
+    };
+    const touches = [ "wheel", "touchstart", "keydown", "pointerdown" ] as const;
     window.addEventListener("scroll", onScroll, { capture: true, passive: true });
+    touches.forEach(one => window.addEventListener(one, reading, { capture: true, passive: true }));
     ticking = requestAnimationFrame(spy);
     return () => {
       window.removeEventListener("scroll", onScroll, { capture: true });
+      touches.forEach(one => window.removeEventListener(one, reading, { capture: true }));
       cancelAnimationFrame(ticking);
     };
   }, [ top?.name, bottom?.name, focused, narrow ]);
@@ -1269,6 +1278,14 @@ export default function ReviewScreen({ path }: { path: string }) {
   const follow = (id: string | undefined) => {
     if (reviewing && id) {
       setRevealed({ id, at: Date.now() });
+    }
+    // PRETOTYPE: a note chosen on the Submission form says which form is read, until the reader scrolls: its question
+    // is brought to the middle of the page, which may leave that form's heading below where the scroll would tell it
+    const note = id === undefined ? undefined : data.notes.find(one => one.id === id);
+    const form = note?.subjects.map(subject => data.partOf.get(subject)?.split("/")[0]).find(one => formNames.has(one ?? ""));
+    if (form) {
+      formPartHeld.current = true;
+      setFormPart(form);
     }
   };
   const wholeKinds = WHOLE_KINDS.filter(kind => shown.has(kind));
