@@ -26,7 +26,7 @@ import CloseOutlined from "@mui/icons-material/CloseOutlined";
 import DifferenceOutlined from "@mui/icons-material/DifferenceOutlined";
 import HistoryOutlined from "@mui/icons-material/HistoryOutlined";
 import InsertDriveFileOutlined from "@mui/icons-material/InsertDriveFileOutlined";
-import LibraryBooksOutlined from "@mui/icons-material/LibraryBooksOutlined";
+import Inventory2Outlined from "@mui/icons-material/Inventory2Outlined";
 import OpenInFullOutlined from "@mui/icons-material/OpenInFullOutlined";
 import SearchOutlined from "@mui/icons-material/SearchOutlined";
 import SplitscreenOutlined from "@mui/icons-material/SplitscreenOutlined";
@@ -238,10 +238,10 @@ const PACKAGE = "package";
 const ICON_ROOM = 26;
 
 // PRETOTYPE: what a part is, by an icon quieter than its name: the Submission form a clipboard, a document a page, the
-// package a stack of them
+// package a box
 function PartIcon({ requirement, sx }: { requirement: Requirement; sx?: SystemStyleObject<Theme> }) {
   const Icon = requirement.name === SUBMISSION_FORM ? AssignmentOutlined
-    : requirement.name === PACKAGE ? LibraryBooksOutlined : InsertDriveFileOutlined;
+    : requirement.name === PACKAGE ? Inventory2Outlined : InsertDriveFileOutlined;
   return <Icon aria-hidden sx={{ color: "text.secondary", ...sx }} />;
 }
 const ignore = () => undefined;
@@ -1831,7 +1831,8 @@ export default function ReviewScreen({ path }: { path: string }) {
       </Box>
     </>
   );
-  const rail = narrow ? (
+  // PRETOTYPE: the entries given; on a wide screen the package apart, kept at the foot of the contents, under the rest
+  const railOf = (entries: Requirement[], label = "Requirements") => (narrow ? (
     <TextField
       select fullWidth size="small" label="Requirement"
       value={current?.name === SUBMISSION_FORM && formParts.some(one => one.name === formPart) ? formPart
@@ -1852,8 +1853,8 @@ export default function ReviewScreen({ path }: { path: string }) {
         ))}
     </TextField>
   ) : (
-    <List dense disablePadding aria-label="Requirements">
-      {listed.map(requirement => {
+    <List dense disablePadding aria-label={label}>
+      {entries.map(requirement => {
         const counted = notesOf(requirement).filter(countedHere);
         // While searching, how many times it has the terms instead, and greyed out when none
         const found = hitCount(requirement);
@@ -1987,7 +1988,8 @@ export default function ReviewScreen({ path }: { path: string }) {
         );
       })}
     </List>
-  );
+  ));
+  const packageEntry = listed.find(one => one.name === PACKAGE);
 
   // PRETOTYPE: the tours' steps, as the reader's role and the screen's width have them
   const tourEnd: TourStep = { target: "[data-tour='tour']", placement: "bottom-end", title: "Take the tour again",
@@ -2138,8 +2140,17 @@ export default function ReviewScreen({ path }: { path: string }) {
               </ToggleButtonGroup>
             }>
               {!narrow && pinned === "above" && pinnedEntry}
-              {narrow ? rail : <PanelBody follow={current?.name} noScrollbar>{rail}</PanelBody>}
+              {narrow ? railOf(listed) : (
+                <PanelBody follow={current?.name} noScrollbar>
+                  {railOf(listed.filter(one => one !== packageEntry))}
+                </PanelBody>
+              )}
               {!narrow && pinned === "below" && pinnedEntry}
+              {!narrow && packageEntry && (
+                <Box sx={theme => ({ flexShrink: 0, boxShadow: `0 -1px 0 ${(theme.vars ?? theme).palette.divider}` })}>
+                  {railOf([ packageEntry ], "The submission package")}
+                </Box>
+              )}
             </ContentsRail>
           ) : (
             <FoldedContents label="Submission contents" tour="contents"
