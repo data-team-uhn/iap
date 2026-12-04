@@ -1537,7 +1537,7 @@ export default function ReviewScreen({ path }: { path: string }) {
                 }}
                 heading={heading} notesSlot={lettering ? undefined : isActive ? notesSlot : null}
                 formLabel={requirement.label} stacked={lettering} listed={!lettering || letterNotes}
-                parts={requirement.name === SUBMISSION_FORM} listedPart={formPart}
+                parts={requirement.name === SUBMISSION_FORM} readPart={formPart}
               />
             </SearchContext.Provider>
           </Box>
@@ -1758,14 +1758,10 @@ export default function ReviewScreen({ path }: { path: string }) {
   // The panel beside the page: the notes on what is read, saying how many, or the review. On a narrow
   // screen, where the notes go along the page, the choice is between the page and the review
   const tabCount = (count: string) => <Box component="span" sx={{ ml: 0.75, color: "text.secondary" }}>{count}</Box>;
-  // PRETOTYPE: what the notes beside the page are listed for: the part worked in, or, of the Submission form, the form
-  // being read
-  const listedPart = current?.name === SUBMISSION_FORM ? formParts.find(one => one.name === formPart) ?? current
-    : current;
   const sideTabs = (
     <FolderTabs<SideTab> value={sideTab} onChange={setSideTab} narrow={narrow} label="What to show beside the page"
       tabs={[ { value: "notes", label: narrow ? "Submission" : <span>
-        Notes{listedPart && tabCount(String(notesOf(listedPart).filter(note => showing.has(note.kind)).length))}
+        Notes{current && tabCount(String(notesOf(current).filter(note => showing.has(note.kind)).length))}
       </span> }, { value: "review", label: "Review" } ]} />
   );
 
@@ -2230,7 +2226,7 @@ export default function ReviewScreen({ path }: { path: string }) {
                           {/* Of two parts, which one's notes these are */}
                           {bottom && current && (
                             <Typography variant="body2" sx={{ px: 1.5, pt: 1.25, color: "text.secondary" }}>
-                              Notes on <Box component="b" sx={{ color: "primary.main" }}>{listedPart?.label}</Box>
+                              Notes on <Box component="b" sx={{ color: "primary.main" }}>{current.label}</Box>
                             </Typography>
                           )}
                           <Box

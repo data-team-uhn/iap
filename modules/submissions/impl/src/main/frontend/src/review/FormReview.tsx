@@ -475,7 +475,7 @@ function homes(items: FormItem[], data: ReviewData): Map<string, string> {
 // the reviewer.
 export default function FormReview({ items, data, groups, myGroups, shown, onEvidence, actions, depth = 0, homeOf,
   notesWidth = 400, onNotesWidth, selected, onSelect, heading, notesSlot, formLabel, stacked = false,
-  listed = true, parts = false, listedPart }: {
+  listed = true, parts = false, readPart }: {
   items: FormItem[];
   data: ReviewData;
   groups: Map<string, ReviewGroup[]>;
@@ -504,9 +504,9 @@ export default function FormReview({ items, data, groups, myGroups, shown, onEvi
   // The form's title, as an issue made of a contradiction names it
   formLabel?: string;
   // PRETOTYPE: its sections the submission's forms, read as one: each headed as a part, a place to go to, and the
-  // title its questions' issues name; the notes listed beside it those of the form `listedPart` names, being read
+  // title its questions' issues name; the notes listed beside it grouped by form, following the form being read
   parts?: boolean;
-  listedPart?: string;
+  readPart?: string;
 }) {
   const home = homeOf ?? homes(items, data);
   const form = useRef<HTMLElement>(null);
@@ -570,16 +570,16 @@ export default function FormReview({ items, data, groups, myGroups, shown, onEvi
       },
       notesOf: question => beside.get(question) ?? [],
     };
-    const inPart = (question: FormQuestion) => !parts || listedPart === undefined
-      || question.path.split("/")[0] === listedPart;
     const entries: ListEntry[] = asked.flatMap(question => [
-      ...inPart(question) ? (beside.get(question.path) ?? []).map(note => ({ question, note })) : [],
+      ...(beside.get(question.path) ?? []).map(note => ({ question, note })),
       ...draftFor === question.path ? [ { question } ] : [],
     ]);
+    const partLabels = parts
+      ? new Map(items.flatMap(item => (isQuestion(item) ? [] : [ [ item.name, item.label ] as const ]))) : undefined;
     const list = (
       <FormNoteList
         entries={entries} selected={selected} onSelect={onSelect} width={notesSlot ? "100%" : width} data={data}
-        formLabel={formLabel}
+        formLabel={formLabel} partLabels={partLabels} readPart={readPart}
         actions={actions} onEvidence={onEvidence} onDraftDone={() => {
           setDraftFor(undefined);
           onSelect(undefined);
@@ -676,9 +676,14 @@ export function CutShort({ lines, onOpen, children }: { lines: number; onOpen: (
 // PRETOTYPE. The notes of a wide form listed beside it, as a document's are: in the order of the questions they are
 // about, one selected and open, the others cut short, with the note being written where its question's notes go.
 // Selecting one brings its question into view, whose answer it outlines.
-function FormNoteList({ entries, selected, onSelect, width, data, actions, onEvidence, onDraftDone, formLabel }: {
+function FormNoteList({ entries, selected, onSelect, width, data, actions, onEvidence, onDraftDone, formLabel,
+  partLabels, readPart }: {
   entries: ListEntry[];
   formLabel?: string;
+  // PRETOTYPE: of the Submission form, its forms by name, which head their notes, and the one being read, whose notes
+  // the list scrolls to unless the note selected is among them
+  partLabels?: Map<string, string>;
+  readPart?: string;
   selected?: string;
   onSelect: (id: string | undefined) => void;
   width: number | string;
@@ -704,12 +709,122 @@ function FormNoteList({ entries, selected, onSelect, width, data, actions, onEvi
       asked.scrollIntoView({ block: "center", behavior: "smooth" });
     }
   }, [ list, selected, question ]);
+  const partOf = (entry: ListEntry) => entry.question.path.split("/")[0];
+  const selectedPart = entries.find(entry => (entry.note?.id ?? DRAFT) === selected);
+  const following = partLabels && readPart && (!selectedPart || partOf(selectedPart) !== readPart) ? readPart
+    : undefined;
+  useEffect(() => {
+    const heading = following ? list?.querySelector<HTMLElement>(`[data-notes-of="${CSS.escape(following)}"]`) : null;
+    if (list && heading) {
+      list.scrollTo({ top: heading.offsetTop - list.offsetTop - 4, behavior: "smooth" });
+    }
+  }, [ list, following ]);
   const place = (id: string) => (element: HTMLElement | null) => {
     if (element) {
       placed.current.set(id, element);
     } else {
       placed.current.delete(id);
     }
+  };
+
+  // A note's card in the list, or the note being written where its question's notes go
+  const listCard = (question: FormQuestion, note: ReviewNote | undefined) => {
+    if (!note) {
+      const answer = data.answers.get(question.path);
+      return (
+        <Box component="li" key={DRAFT} ref={place(DRAFT)} data-note={DRAFT}
+          sx={theme => ({ ...getPassageCardStyle(theme, "draft", 0.5), flexShrink: 0, px: 1.5, py: 1.25, outline: "2px solid",
+            outlineColor: getSelectedOutline(theme, "draft"), outlineOffset: "-2px" })}>
+          <Box sx={{ mb: 1 }}><DraftHeading /></Box>
+          <Composer
+            kinds={actions.kinds ?? WRITTEN} initialKind="issue" about={[ question.path ]}
+            onCancel={onDraftDone}
+            onSave={async (kind, text, severity, topic, nature, citation, visibility) => {
+              await actions.write({ kind, text, subjects: answer ? [ answer.uuid ] : [],
+                ...severity ? { severity } : {}, ...topic ? { topic } : {}, ...nature ? { nature } : {},
+                ...citation ? { citation } : {}, ...visibilityFields(visibility) });
+              onDraftDone();
+            }}
+          />
+        </Box>
+      );
+    }
+    const mark = adopting === note.id ? kindInfo("issue").mark : markOf(note);
+    const isSelected = selected === note.id;
+    const extracted = extractedText(question, note);
+    const byTheAi = note.kind === "evidence" || note.kind === "contradiction";
+    return (
+      <SelectableCard
+        key={note.id} note={note} mark={mark} selected={isSelected} cardRef={place(note.id)}
+        onSelect={() => onSelect(note.id)} label={`Select the note about: ${question.text}`}
+        actions={editing !== note.id && !actions.readOnly && (
+          <NoteActions
+            note={note}
+            onEdit={() => {
+              setEditing(note.id);
+              onSelect(note.id);
+            }}
+            onRemove={() => actions.write({ remove: note.id })}
+          />
+        )}
+        // An extracted answer is also headed by the words it was read from
+        headingMore={(note.kind === "evidence" || note.kind === "contradiction") && note.passage && (
+          <Typography variant="body2" component="span" sx={{ mt: 0.5, ...isSelected ? { display: "block" }
+            : getCutShortStyle(2) }}>
+            “{note.passage.quote}”
+          </Typography>
+        )}
+      >
+        {/* What the AI found leads to where it read it, as the passage is not on the form */}
+        {(note.kind === "evidence" || note.kind === "contradiction") && note.passage && (
+          <Link component="button" variant="caption" underline="hover" onClick={() => onEvidence(note)}
+            sx={{ display: "flex", alignItems: "center", gap: 0.5, px: 1.5, pb: isSelected ? 0 : 1, mt: -0.5,
+              color: "text.secondary", textAlign: "start" }}>
+            <ArticleOutlined sx={{ fontSize: "1rem" }} />
+            In the protocol{note.passage.page ? `, page ${note.passage.page}` : ""}
+          </Link>
+        )}
+        {isSelected ? (
+          <Box data-note={note.id} sx={{ px: 1.5, pt: 1, pb: 1 }}>
+            <NoteCard
+              note={note} answerLabel={extracted} formAnswer={answerText(question, question.value)} headed
+              askedAs={{ question: question.text,
+                form: partLabels?.get(question.path.split("/")[0]) ?? formLabel }}
+              {...noteWrites(note, actions)}
+              adopting={adopting === note.id}
+              onAdopting={on => setAdopting(on ? note.id : undefined)}
+              editing={editing === note.id}
+              onEditing={on => setEditing(on ? note.id : undefined)}
+            />
+            {/* On a passage of the protocol, which the form does not show, it leads there; what the AI found says
+                so under its quote */}
+            {note.passage && note.kind !== "evidence" && note.kind !== "contradiction" && (
+              <Link
+                component="button" variant="caption" underline="hover" onClick={() => onEvidence(note)}
+                sx={{ display: "flex", alignItems: "center", gap: 0.5, mt: 0.5 }}
+              >
+                <ArticleOutlined sx={{ fontSize: "1rem" }} />
+                In the protocol{note.passage.page ? `, page ${note.passage.page}` : ""}
+              </Link>
+            )}
+          </Box>
+        ) : (
+          <Box data-note={note.id}>
+            <CutShort lines={byTheAi ? 3 : 4} onOpen={() => onSelect(note.id)}>
+              {byTheAi
+                ? (
+                  <Box sx={{ px: 1.5, pb: 1 }}>
+                    <NoteCard
+                      note={note} answerLabel={extracted} formAnswer={answerText(question, question.value)} headed
+                    />
+                  </Box>
+                )
+                : <NoteSummary note={note} headed />}
+            </CutShort>
+          </Box>
+        )}
+      </SelectableCard>
+    );
   };
 
   const count = entries.filter(entry => entry.note).length;
@@ -736,102 +851,19 @@ function FormNoteList({ entries, selected, onSelect, width, data, actions, onEvi
         sx={{ flex: "1 1 auto", minHeight: 0, overflow: "auto", listStyle: "none", m: 0, p: 0.5, display: "flex",
           flexDirection: "column", gap: 1, maskImage: fadeEdges(edges) }}
       >
-        {entries.map(({ question, note }) => {
-          if (!note) {
-            const answer = data.answers.get(question.path);
-            return (
-              <Box component="li" key={DRAFT} ref={place(DRAFT)} data-note={DRAFT}
-                sx={theme => ({ ...getPassageCardStyle(theme, "draft", 0.5), flexShrink: 0, px: 1.5, py: 1.25, outline: "2px solid",
-                  outlineColor: getSelectedOutline(theme, "draft"), outlineOffset: "-2px" })}>
-                <Box sx={{ mb: 1 }}><DraftHeading /></Box>
-                <Composer
-                  kinds={actions.kinds ?? WRITTEN} initialKind="issue" about={[ question.path ]}
-                  onCancel={onDraftDone}
-                  onSave={async (kind, text, severity, topic, nature, citation, visibility) => {
-                    await actions.write({ kind, text, subjects: answer ? [ answer.uuid ] : [],
-                      ...severity ? { severity } : {}, ...topic ? { topic } : {}, ...nature ? { nature } : {},
-                      ...citation ? { citation } : {}, ...visibilityFields(visibility) });
-                    onDraftDone();
-                  }}
-                />
-              </Box>
-            );
-          }
-          const mark = adopting === note.id ? kindInfo("issue").mark : markOf(note);
-          const isSelected = selected === note.id;
-          const extracted = extractedText(question, note);
-          const byTheAi = note.kind === "evidence" || note.kind === "contradiction";
-          return (
-            <SelectableCard
-              key={note.id} note={note} mark={mark} selected={isSelected} cardRef={place(note.id)}
-              onSelect={() => onSelect(note.id)} label={`Select the note about: ${question.text}`}
-              actions={editing !== note.id && !actions.readOnly && (
-                <NoteActions
-                  note={note}
-                  onEdit={() => {
-                    setEditing(note.id);
-                    onSelect(note.id);
-                  }}
-                  onRemove={() => actions.write({ remove: note.id })}
-                />
-              )}
-              // An extracted answer is also headed by the words it was read from
-              headingMore={(note.kind === "evidence" || note.kind === "contradiction") && note.passage && (
-                <Typography variant="body2" component="span" sx={{ mt: 0.5, ...isSelected ? { display: "block" }
-                  : getCutShortStyle(2) }}>
-                  “{note.passage.quote}”
-                </Typography>
-              )}
-            >
-              {/* What the AI found leads to where it read it, as the passage is not on the form */}
-              {(note.kind === "evidence" || note.kind === "contradiction") && note.passage && (
-                <Link component="button" variant="caption" underline="hover" onClick={() => onEvidence(note)}
-                  sx={{ display: "flex", alignItems: "center", gap: 0.5, px: 1.5, pb: isSelected ? 0 : 1, mt: -0.5,
-                    color: "text.secondary", textAlign: "start" }}>
-                  <ArticleOutlined sx={{ fontSize: "1rem" }} />
-                  In the protocol{note.passage.page ? `, page ${note.passage.page}` : ""}
-                </Link>
-              )}
-              {isSelected ? (
-                <Box data-note={note.id} sx={{ px: 1.5, pt: 1, pb: 1 }}>
-                  <NoteCard
-                    note={note} answerLabel={extracted} formAnswer={answerText(question, question.value)} headed
-                    askedAs={{ question: question.text, form: formLabel }}
-                    {...noteWrites(note, actions)}
-                    adopting={adopting === note.id}
-                    onAdopting={on => setAdopting(on ? note.id : undefined)}
-                    editing={editing === note.id}
-                    onEditing={on => setEditing(on ? note.id : undefined)}
-                  />
-                  {/* On a passage of the protocol, which the form does not show, it leads there; what the AI found says
-                      so under its quote */}
-                  {note.passage && note.kind !== "evidence" && note.kind !== "contradiction" && (
-                    <Link
-                      component="button" variant="caption" underline="hover" onClick={() => onEvidence(note)}
-                      sx={{ display: "flex", alignItems: "center", gap: 0.5, mt: 0.5 }}
-                    >
-                      <ArticleOutlined sx={{ fontSize: "1rem" }} />
-                      In the protocol{note.passage.page ? `, page ${note.passage.page}` : ""}
-                    </Link>
-                  )}
-                </Box>
-              ) : (
-                <Box data-note={note.id}>
-                  <CutShort lines={byTheAi ? 3 : 4} onOpen={() => onSelect(note.id)}>
-                    {byTheAi
-                      ? (
-                        <Box sx={{ px: 1.5, pb: 1 }}>
-                          <NoteCard
-                            note={note} answerLabel={extracted} formAnswer={answerText(question, question.value)} headed
-                          />
-                        </Box>
-                      )
-                      : <NoteSummary note={note} headed />}
-                  </CutShort>
-                </Box>
-              )}
-            </SelectableCard>
+        {entries.map(({ question, note }, index) => {
+          // PRETOTYPE: of the Submission form, each form's notes headed by its name and how many
+          const part = partOf({ question });
+          const heading = partLabels && (index === 0 || partOf(entries[index - 1]) !== part) && (
+            <Typography key={`notes-of-${part}`} component="li" variant="caption" data-notes-of={part}
+              sx={{ color: "text.secondary", fontWeight: "fontWeightMedium", px: 1, pt: index === 0 ? 0 : 1 }}>
+              {partLabels.get(part) ?? part}
+              {" · "}
+              {entries.filter(entry => entry.note && partOf(entry) === part).length}
+            </Typography>
           );
+          const card = listCard(question, note);
+          return heading ? [ heading, card ] : card;
         })}
       </Box>
     </Box>
