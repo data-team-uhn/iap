@@ -157,8 +157,10 @@ const DocumentFrame = memo(function DocumentFrame({ setFrame, name, edgeToEdge, 
         // text as dark.
         "& .textLayer": { mixBlendMode: "multiply" },
         // PRETOTYPE: while the highlighter is on, the selection is already in its colour, showing what a
-        // release of the pointer will highlight
-        ...highlighterSelection ? { "& .textLayer ::selection": {
+        // release of the pointer will highlight. The layer's own ::selection is set too: the browser paints
+        // the selection on the blended layer itself as well as on its text, and left to its native blue
+        // there, the two multiply into a murky green.
+        ...highlighterSelection ? { "& .textLayer::selection, & .textLayer ::selection": {
           backgroundColor: (theme.vars ?? theme).palette.highlight.highlighter } } : {},
         [`& .${MARK_CLASS}`]: { borderRadius: 0.5 },
         ...getMarkColours(theme, outlineSelected),
