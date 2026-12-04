@@ -17,9 +17,6 @@
  */
 package io.uhndata.iap.auth.sessions.internal;
 
-import java.util.Arrays;
-
-import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
@@ -57,6 +54,8 @@ public class SessionLimitsPostProcessor implements JakartaAuthenticationInfoPost
 
     private final SessionCookies sessions;
 
+    private final RequestSessions requestSessions;
+
     /**
      * Binds the sessions service.
      *
@@ -66,6 +65,7 @@ public class SessionLimitsPostProcessor implements JakartaAuthenticationInfoPost
     public SessionLimitsPostProcessor(@Reference final SessionCookies sessions)
     {
         this.sessions = sessions;
+        this.requestSessions = new RequestSessions(sessions);
     }
 
     @Override
@@ -73,7 +73,7 @@ public class SessionLimitsPostProcessor implements JakartaAuthenticationInfoPost
         final HttpServletResponse response) throws LoginException
     {
         if (info.get(SessionCookies.SESSION_ATTRIBUTE) instanceof final Session verified) {
-            this.renew(verified, request, response);
+            this.renew(verified, request);
         } else if (HttpServletRequest.FORM_AUTH.equals(info.getAuthType())) {
             this.limitLocalAccount(info, request, response);
         }
@@ -87,29 +87,19 @@ public class SessionLimitsPostProcessor implements JakartaAuthenticationInfoPost
                 this.sessions.begin(info.getUser(), SessionCookies.FORM_KIND, request.isSecure()));
             return;
         }
-        final Session session = this.sessions.read(sessionCookie(request));
+        final Session session = this.requestSessions.of(request);
         if (session == null || !SessionCookies.FORM_KIND.equals(session.kind())
             || !session.userId().equals(info.getUser())) {
-            response.addHeader(SET_COOKIE, this.sessions.end(request.isSecure()));
+            response.addHeader(SET_COOKIE, this.sessions.end(null, request.isSecure()));
             throw new LoginException("The session has ended");
         }
-        this.renew(session, request, response);
+        this.renew(session, request);
     }
 
-    private void renew(final Session session, final HttpServletRequest request, final HttpServletResponse response)
+    private void renew(final Session session, final HttpServletRequest request)
     {
         if (request.getHeader(SessionCookies.BACKGROUND_HEADER) == null) {
-            response.addHeader(SET_COOKIE, this.sessions.renew(session, request.isSecure()));
+            this.sessions.renew(session);
         }
-    }
-
-    private static String sessionCookie(final HttpServletRequest request)
-    {
-        final Cookie[] cookies = request.getCookies();
-        return cookies == null ? null : Arrays.stream(cookies)
-            .filter(cookie -> SessionCookies.COOKIE_NAME.equals(cookie.getName()))
-            .map(Cookie::getValue)
-            .findFirst()
-            .orElse(null);
     }
 }

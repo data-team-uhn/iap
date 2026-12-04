@@ -57,6 +57,15 @@ public class OidcLogoutAuthenticationHandlerTest
 {
     private static final String COOKIE_NAME = "iap.oidc.session";
 
+    private static final io.uhndata.iap.auth.sessions.api.Session PROVIDER_SESSION =
+        new io.uhndata.iap.auth.sessions.api.Session("id", "carol", "oidc:keycloak", Instant.now());
+
+    private static final String SET_COOKIE = "Set-Cookie";
+
+    private static final String ENDED = "iap.session=; Max-Age=0";
+
+    private static final String ENDED_SECURELY = "iap.session=; Max-Age=0; Secure";
+
     private static final String LOGOUT_PATH = OidcEndSessionConfiguration.POST_LOGOUT_URI;
 
     private static final String RESOURCE_ATTR = "resource";
@@ -80,7 +89,7 @@ public class OidcLogoutAuthenticationHandlerTest
     }
 
     @Test
-    void dropCredentialsOnOidcSessionExpiresCookieAndSteersRedirect()
+    void dropCredentialsOnOidcSessionEndsItAndSteersRedirect()
     {
         final HttpServletRequest request = Mockito.mock(HttpServletRequest.class);
         final HttpServletResponse response = Mockito.mock(HttpServletResponse.class);
@@ -88,22 +97,12 @@ public class OidcLogoutAuthenticationHandlerTest
 
         this.handler.dropCredentials(request, response);
 
-        final ArgumentCaptor<Cookie> captor = ArgumentCaptor.forClass(Cookie.class);
-        Mockito.verify(response).addCookie(captor.capture());
-        final Cookie expired = captor.getValue();
-        Assertions.assertEquals(COOKIE_NAME, expired.getName());
-        Assertions.assertEquals("", expired.getValue());
-        Assertions.assertEquals("/", expired.getPath());
-        Assertions.assertEquals(0, expired.getMaxAge());
-        Assertions.assertEquals(true, expired.isHttpOnly());
-        Assertions.assertEquals("Lax", expired.getAttribute("SameSite"));
-        // The request is not secure, so neither is the cookie
-        Assertions.assertEquals(false, expired.getSecure());
+        Mockito.verify(response).addHeader(SET_COOKIE, ENDED);
         Mockito.verify(request).setAttribute(RESOURCE_ATTR, LOGOUT_PATH);
     }
 
     @Test
-    void expiredCookieIsSecureOverHttps()
+    void endsTheSessionOverHttpsTheWayTheRequestCame()
     {
         final HttpServletRequest request = Mockito.mock(HttpServletRequest.class);
         final HttpServletResponse response = Mockito.mock(HttpServletResponse.class);
@@ -112,9 +111,7 @@ public class OidcLogoutAuthenticationHandlerTest
 
         this.handler.dropCredentials(request, response);
 
-        final ArgumentCaptor<Cookie> captor = ArgumentCaptor.forClass(Cookie.class);
-        Mockito.verify(response).addCookie(captor.capture());
-        Assertions.assertEquals(true, captor.getValue().getSecure());
+        Mockito.verify(response).addHeader(SET_COOKIE, ENDED_SECURELY);
     }
 
     @Test
@@ -286,14 +283,13 @@ public class OidcLogoutAuthenticationHandlerTest
     }
 
     @Test
-    void missingCryptoServiceStillExpiresTheCookieAndFallsBack() throws Exception
+    void missingCryptoServiceStillEndsTheSessionAndFallsBack() throws Exception
     {
         final Fixture f = new Fixture().withStoredToken(CIPHERTEXT, TOKEN).withoutCryptoService();
 
         f.logout();
 
-        Mockito.verify(f.response).addCookie(ArgumentMatchers.argThat(c -> COOKIE_NAME.equals(c.getName())
-            && c.getMaxAge() == 0));
+        Mockito.verify(f.response).addHeader(SET_COOKIE, ENDED);
         Mockito.verifyNoInteractions(f.httpRequests);
         Mockito.verify(f.request).setAttribute(RESOURCE_ATTR, LOGOUT_PATH);
     }
@@ -343,12 +339,12 @@ public class OidcLogoutAuthenticationHandlerTest
     /** Sessions in which the provider's cookie holds a sign-in through it, and the local one a local account's. */
     private static SessionCookies sessions()
     {
-        final Instant now = Instant.now();
         final SessionCookies sessions = Mockito.mock(SessionCookies.class);
-        Mockito.when(sessions.read("token")).thenReturn(
-            new io.uhndata.iap.auth.sessions.api.Session("carol", "oidc:keycloak", now, now.plusSeconds(1800)));
+        Mockito.when(sessions.read("token")).thenReturn(PROVIDER_SESSION);
         Mockito.when(sessions.read("local")).thenReturn(
-            new io.uhndata.iap.auth.sessions.api.Session("alice", "form", now, now.plusSeconds(1800)));
+            new io.uhndata.iap.auth.sessions.api.Session("id", "alice", "form", Instant.now()));
+        Mockito.when(sessions.end(PROVIDER_SESSION, false)).thenReturn(ENDED);
+        Mockito.when(sessions.end(PROVIDER_SESSION, true)).thenReturn(ENDED_SECURELY);
         return sessions;
     }
 

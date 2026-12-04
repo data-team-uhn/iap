@@ -70,11 +70,12 @@ prompt. Two pieces in the OIDC support bundle end both:
 
 - **`OidcLogoutAuthenticationHandler`**, registered at `/`. Sling calls its
   `dropCredentials` on every logout. When the session in the `iap.session` cookie began
-  with a Keycloak sign-in, rather than a local account's, the handler expires the cookie
+  with a Keycloak sign-in, rather than a local account's, the handler ends the session
   and ends Keycloak's SSO session **back-channel**: it reads the user's stored refresh
   token and posts it to Keycloak, server to server. A Keycloak that cannot be reached delays the
   logout by up to 10 seconds, and one that does not answer by up to 30, before the
-  fallback. A local logout never involves Keycloak.
+  fallback. A local logout never involves Keycloak: the sessions bundle's
+  `LocalSessionLogoutHandler` ends a local account's session.
 - **`OidcEndSessionServlet`**, at `/system/sling/oauth/logout`, which needs no
   authentication. The **fallback**, used only when the back-channel call fails. It
   redirects the browser to Keycloak's `end_session_endpoint` with `client_id` and a
@@ -89,7 +90,7 @@ client does not store the ID token, so the redirect cannot send an `id_token_hin
 ```
 Sign Out ──▶ GET /system/sling/logout
    └─ OidcLogoutAuthenticationHandler.dropCredentials  (only when the cookie was present)
-        ├─ expire iap.session
+        ├─ end the session, and expire iap.session
         ├─ read + decrypt the refresh token from the user's home
         └─ POST {BACKEND_KEYCLOAK_REALM_URL}/protocol/openid-connect/logout
              ?client_id=…&client_secret=…&refresh_token=…
@@ -168,16 +169,30 @@ however busy it is. Both are settings of the session limits module, in the PID
 | `maximumHours` | `8` | A session ends this long after signing in |
 
 The session lives in the signed `iap.session` cookie, which local-account sign-ins use
-too. The OAuth client's own cookie lasts a fixed 8 hours and is never renewed, so the
-OIDC support bundle replaces it: its `SessionLoginCookieManager` writes and reads
-`iap.session`. The client's cookie manager still starts, so the handler's configuration
-names IAP's (`$003.target`, the handler's unnamed constructor reference). A release of the
-client can rename that reference, so a test checks the name against its descriptor.
+too. The cookie is written once, at sign-in, and does not change: it holds the session's
+id, the user, how they signed in, and when. The OAuth client's own cookie lasts a fixed
+8 hours and is never renewed, so the OIDC support bundle replaces it: its
+`SessionLoginCookieManager` writes and reads `iap.session`. The client's cookie manager
+still starts, so the handler's configuration names IAP's (`$003.target`, the handler's
+unnamed constructor reference). A release of the client can rename that reference, so a
+test checks the name against its descriptor.
 
-Each request renews the session, except one sent with the `X-IAP-Background` header,
-as the notification bell's poll is. A page left open therefore lets the session end. The
-signing key is the sessions bundle's key in the key store, under `/jcr:system/iap-keys`,
-so every instance sharing the repository accepts the same cookies.
+The server keeps track of when the session ends without another request, in a record at
+`/jcr:system/iap-sessions/<session id>`. Each request renews the session there, except
+one sent with the `X-IAP-Background` header, as the notification bell's poll is. A page
+left open therefore lets the session end.
+
+| Event | Record |
+|---|---|
+| Sign-in | Created, ending one idle limit later |
+| Request | Moved to one idle limit later, written at most once a minute |
+| Sign-out | Deleted, so no copy of the cookie works again |
+| Daily sweep, at 03:41 | The records of sessions that ended unused are deleted |
+
+The cookie never changes, so requests a page sends in parallel cannot leave the browser
+holding an older one. The signing key is the sessions bundle's key in the key store,
+under `/jcr:system/iap-keys`, so every instance sharing the repository accepts the same
+cookies.
 
 **Keycloak's session must end at the same times** (see the realm setup below).
 Otherwise an IAP session that has ended sends the user to Keycloak, whose session is

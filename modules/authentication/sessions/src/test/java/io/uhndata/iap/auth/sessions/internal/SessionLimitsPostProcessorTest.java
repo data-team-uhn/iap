@@ -46,7 +46,7 @@ class SessionLimitsPostProcessorTest
 {
     private static final Instant NOW = Instant.parse("2026-11-26T09:00:00Z");
 
-    private static final Session FORM_SESSION = new Session("alice", "form", NOW, NOW.plusSeconds(1800));
+    private static final Session FORM_SESSION = new Session("id", "alice", "form", NOW);
 
     private final SessionCookies sessions = mock(SessionCookies.class);
 
@@ -73,11 +73,11 @@ class SessionLimitsPostProcessorTest
     {
         this.carrying("signed value");
         when(this.sessions.read("signed value")).thenReturn(FORM_SESSION);
-        when(this.sessions.renew(FORM_SESSION, false)).thenReturn("iap.session=renewed");
 
         this.processor.postProcess(new AuthenticationInfo("FORM", "alice"), this.request, this.response);
 
-        verify(this.response).addHeader("Set-Cookie", "iap.session=renewed");
+        verify(this.sessions).renew(FORM_SESSION);
+        verifyNoInteractions(this.response);
     }
 
     @Test
@@ -89,14 +89,14 @@ class SessionLimitsPostProcessorTest
 
         this.processor.postProcess(new AuthenticationInfo("FORM", "alice"), this.request, this.response);
 
-        verify(this.sessions, never()).renew(FORM_SESSION, false);
+        verify(this.sessions, never()).renew(FORM_SESSION);
     }
 
     @Test
     void refusesALocalAccountWhoseSessionHasEnded()
     {
         this.carrying("ended value");
-        when(this.sessions.end(false)).thenReturn("iap.session=");
+        when(this.sessions.end(null, false)).thenReturn("iap.session=");
 
         assertThrows(LoginException.class,
             () -> this.processor.postProcess(new AuthenticationInfo("FORM", "alice"), this.request, this.response));
@@ -134,7 +134,7 @@ class SessionLimitsPostProcessorTest
     {
         this.carrying("signed value");
         when(this.sessions.read("signed value"))
-            .thenReturn(new Session("alice", "oidc:keycloak", NOW, NOW.plusSeconds(1800)));
+            .thenReturn(new Session("id", "alice", "oidc:keycloak", NOW));
 
         assertThrows(LoginException.class,
             () -> this.processor.postProcess(new AuthenticationInfo("FORM", "alice"), this.request, this.response));
@@ -143,14 +143,13 @@ class SessionLimitsPostProcessorTest
     @Test
     void renewsASessionAHandlerVerified() throws LoginException
     {
-        final Session verified = new Session("carol", "oidc:keycloak", NOW, NOW.plusSeconds(1800));
+        final Session verified = new Session("id", "carol", "oidc:keycloak", NOW);
         final AuthenticationInfo info = new AuthenticationInfo("keycloak", "carol");
         info.put(SessionCookies.SESSION_ATTRIBUTE, verified);
-        when(this.sessions.renew(verified, false)).thenReturn("iap.session=renewed");
 
         this.processor.postProcess(info, this.request, this.response);
 
-        verify(this.response).addHeader("Set-Cookie", "iap.session=renewed");
+        verify(this.sessions).renew(verified);
     }
 
     @Test

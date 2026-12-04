@@ -25,6 +25,11 @@ import org.jetbrains.annotations.Nullable;
  * after a stretch without requests, and at the latest a fixed time after signing in, however often it is renewed.
  * Both lengths are configured. The cookie is signed with a key every instance sharing the repository uses.
  *
+ * <p>The cookie does not change while the session lasts: it names the session and says when the user signed in.
+ * The server keeps track of when the session ends without another request. Requests running in parallel therefore
+ * cannot leave the browser holding an older cookie. A session ended by signing out stays ended, whatever copy of the
+ * cookie still arrives.</p>
+ *
  * <p>The methods take and give strings, not servlet objects: authentication handlers hold requests of either servlet
  * API. Each method that changes the cookie answers with the value of the {@code Set-Cookie} header to send.</p>
  *
@@ -72,21 +77,20 @@ public interface SessionCookies
     Session read(@Nullable String cookieValue);
 
     /**
-     * Gives a session another stretch without requests, up to the latest it may last.
+     * Records a request in a session, which gives it another stretch without requests, up to the latest it may last.
+     * The cookie stays as it is.
      *
      * @param session a session that has not ended
-     * @param secure whether the request came over HTTPS
-     * @return the {@code Set-Cookie} header that stores the renewed session
      */
-    @NotNull
-    String renew(@NotNull Session session, boolean secure);
+    void renew(@NotNull Session session);
 
     /**
-     * Ends the session the browser holds.
+     * Ends a session, so that no request can use it again, and removes the cookie from the browser.
      *
+     * @param session the session to end; {@code null} to remove the cookie alone, when it holds no live session
      * @param secure whether the request came over HTTPS
      * @return the {@code Set-Cookie} header that removes the cookie
      */
     @NotNull
-    String end(boolean secure);
+    String end(@Nullable Session session, boolean secure);
 }
