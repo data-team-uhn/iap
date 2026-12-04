@@ -134,21 +134,31 @@ bell, and the user menu with the persona choice. No entry uses `middle`.
 
 The page heading and the page tools are empty slots that the current page fills, from
 `frontend-commons/appBarSlot`. `<AppBarHeading>` portals its children into the heading
-slot, and `<AppBarTools>` its children into the tools slot from `md` up; each renders
-its children in place where the bar has no such slot, and `AppBarTools` also on a
-narrower screen. The children stay in the page's React tree, with its state and its
-providers, so a heading can hold a button that opens one of the page's dialogs.
+slot, and `<AppBarTools>` its children into the tools slot, ahead of the bar's own
+controls. Each renders its children in place where the bar has no such slot. The
+children stay in the page's React tree, with its state and its providers, so a heading
+can hold a button that opens one of the page's dialogs. They render into an element of
+their own, which the slot adopts, so they keep their state as they move between the
+page and the bar. Page tools moving into the `⋮` menu or out of it remount, and lose
+their state.
 `components/AppBarTitle` lays a heading out for the bar: a line of small print (what
 the subject belongs to, its status, a short description) over an ellipsized `<h1>`.
 An admin page gets all of this with `<AdminScreen heading="appBar">`.
 
-Below the `md` breakpoint the bar is compact. An end entry whose `ext:appBarPriority`
-is `high` stays in the bar, and the others become the lines of one `⋮` menu, in their
-order. The default entries give only the notifications bell `high`. An entry that
-opens a menu of its own needs `high`, since a menu does not nest in a menu.
+Below the `md` breakpoint the bar is compact, and a page can make it compact at any
+width with `useAppBarCompact()`. An end entry whose `ext:appBarPriority` is `high`
+stays in the bar, and the others become the lines of one `⋮` menu, in their order. The
+default entries give only the page tools and the notifications bell `high`. An entry
+that opens a menu of its own needs `high`, since a menu does not nest in a menu.
 
-An entry tells which form to take from `ActionsMenuContext`, which is set inside the
-`⋮` menu. An icon action rendered through `ActionIcon` takes care of this itself, as
+Page tools follow the same rule: `<AppBarTools priority="high">` stays in the bar, and
+the default, `normal`, goes to the top of the `⋮` menu while the bar is compact, above
+the bar's own lines. There they are portaled inside a list of their own, which gives
+MUI's `MenuItem` the list it needs above it. The `⋮` menu moves the focus across both
+lists with the arrow keys, Home and End.
+
+An entry or a page tool tells which form to take from `ActionsMenuContext`, which is
+set inside the `⋮` menu. An icon action rendered through `ActionIcon` takes care of this itself, as
 the dark mode toggle does. The Administration entry becomes a line with an icon. The
 user menu drops its avatar and lists the account's lines last: the username, the
 persona choice and Sign out. Every control in the bar is at least 40px square on a

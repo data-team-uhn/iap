@@ -18,8 +18,9 @@
 
 import { useEffect, useState } from "react";
 
-import { Box, Toolbar, useMediaQuery, useTheme } from "@mui/material";
+import { Box, Toolbar } from "@mui/material";
 
+import { AppBarSlot, useIsAppBarCompact } from "@iap/frontend-commons/appBarSlot";
 import { ActionsMenu } from "@iap/frontend-commons/components/ActionsMenu";
 import { ExtensionList, type Extension } from "@iap/ui-extension/ExtensionList";
 import { loadExtensions } from "@iap/ui-extension/extensionManager";
@@ -30,11 +31,12 @@ import { loadExtensions } from "@iap/ui-extension/extensionManager";
 // entry without one is at the start, and an entry naming any other section is not shown. Within a
 // section, entries follow their `defaultOrder`. An entry that needs more room can grow itself.
 //
-// Below `md`, the bar is compact. The end section keeps only the entries whose `ext:appBarPriority` is `high`, and
-// the others are the lines of one `⋮` menu. An entry reads `ActionsMenuContext` to render as a line there.
+// While the bar is compact, the end section keeps only the entries whose `ext:appBarPriority` is `high`. The others
+// are the lines of one `⋮` menu, after the page's own actions. An entry reads `ActionsMenuContext` to render as a
+// line there.
 function AppBar() {
   const [ entries, setEntries ] = useState<Extension[]>([]);
-  const compact = useMediaQuery(useTheme().breakpoints.down("md"));
+  const compact = useIsAppBarCompact();
 
   useEffect(() => {
     loadExtensions("AppBarEntry")
@@ -66,7 +68,14 @@ function AppBar() {
       { compact ? (
         <>
           <ExtensionList extensions={section("end").filter(high)} />
-          <ActionsMenu label="More" collapsed>
+          <ActionsMenu label="More" collapsed iconSize="medium">
+            <AppBarSlot
+              name="menu"
+              sx={{
+                display: "none",
+                "&:has([role^='menuitem'])": { display: "block", borderBlockEnd: 1, borderColor: "divider", mb: 1 },
+              }}
+            />
             <ExtensionList extensions={section("end").filter(entry => !high(entry))} />
           </ActionsMenu>
         </>
