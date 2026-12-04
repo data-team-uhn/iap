@@ -79,6 +79,14 @@ describe("AppBar", () => {
     expectBefore(await screen.findByText("Unplaced content"), screen.getByText("End control content"));
   });
 
+  it("is the page's banner", async () => {
+    mockedLoadExtensions.mockResolvedValue([ entry("Brand") ]);
+
+    render(<AppBar />);
+
+    expect(screen.getByRole("banner")).toContainElement(await screen.findByText("Brand content"));
+  });
+
   it("renders an empty bar when nothing is registered", async () => {
     mockedLoadExtensions.mockResolvedValue([]);
 
