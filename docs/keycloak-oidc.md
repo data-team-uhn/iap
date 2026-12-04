@@ -166,7 +166,7 @@ however busy it is. Both are settings of the session limits module, in the PID
 | Setting | Default | Meaning |
 |---|---|---|
 | `idleMinutes` | `30` | A session ends this long after its last request |
-| `maximumHours` | `8` | A session ends this long after signing in |
+| `maximumMinutes` | `480` | A session ends this long after signing in |
 
 The session lives in the signed `iap.session` cookie, which local-account sign-ins use
 too. The cookie is written once, at sign-in, and does not change: it holds the session's
@@ -230,7 +230,7 @@ Run `keycloak_setup.sh --help` for its options. The steps it implements:
    > For a different claim name, change `groupsClaimName` in the OIDC support feature to
    > match.
 5. **Session lengths**: under the realm's sessions settings, set SSO Session Idle to 30
-   minutes and SSO Session Max to 8 hours, or to IAP's `idleMinutes` and `maximumHours`
+   minutes and SSO Session Max to 8 hours, or to IAP's `idleMinutes` and `maximumMinutes`
    if they were changed.
 
 ## Running locally with Docker Compose

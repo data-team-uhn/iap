@@ -44,9 +44,9 @@ public @interface SessionLimitsConfiguration
     /**
      * How long a session can last at all.
      *
-     * @return the length in hours
+     * @return the length in minutes
      */
-    @AttributeDefinition(name = "Maximum length (hours)",
+    @AttributeDefinition(name = "Maximum length (minutes)",
         description = "A session ends this long after signing in, however busy it is.")
-    int maximumHours() default 8;
+    int maximumMinutes() default 480;
 }

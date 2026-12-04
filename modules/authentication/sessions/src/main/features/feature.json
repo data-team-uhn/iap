@@ -30,7 +30,7 @@
   "configurations":{
     "io.uhndata.iap.auth.sessions.internal.SessionCookiesImpl":{
       "idleMinutes:Integer":30,
-      "maximumHours:Integer":8
+      "maximumMinutes:Integer":480
     },
     "org.apache.sling.jcr.repoinit.RepositoryInitializer~iap-sessions":{
       "scripts":[
