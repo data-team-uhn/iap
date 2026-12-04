@@ -38,13 +38,15 @@ interface ActionsMenuProps {
   label: string;
   // Leaves the actions as buttons, even on a phone
   inline?: boolean;
+  // Makes the actions the lines of a menu, or buttons, whatever the screen's width
+  collapsed?: boolean;
   children: ReactNode;
 }
 
 // Holds the actions on one thing. On a phone, they are the named lines of one menu, whose button is hidden when there
 // is nothing to offer. Elsewhere, they are shown as they are. The menu stays mounted, so that a dialog an action opens
 // outlives the menu closing.
-export function ActionsMenu({ label, inline, children }: ActionsMenuProps) {
+export function ActionsMenu({ label, inline, collapsed, children }: ActionsMenuProps) {
   const phone = usePhone();
   const [ holder, setHolder ] = useState<HTMLSpanElement | null>(null);
   const [ anchor, setAnchor ] = useState<HTMLElement | null>(null);
@@ -63,7 +65,7 @@ export function ActionsMenu({ label, inline, children }: ActionsMenuProps) {
     return () => observer.disconnect();
   }, [ list ]);
 
-  if (!phone) {
+  if (!(collapsed ?? phone)) {
     return children;
   }
   const close = () => setAnchor(null);

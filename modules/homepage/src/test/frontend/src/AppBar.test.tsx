@@ -16,8 +16,9 @@
  * limitations under the License.
  */
 
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 
+import { stubPhone } from "@iap/frontend-commons/phone.fixture";
 import AppBar from "@iap/homepage/AppBar";
 import { loadExtensions } from "@iap/ui-extension/extensionManager";
 
@@ -26,6 +27,8 @@ vi.mock("@iap/ui-extension/extensionManager", () => ({
 }));
 
 const mockedLoadExtensions = vi.mocked(loadExtensions);
+
+afterEach(() => vi.unstubAllGlobals());
 
 // An app bar entry as loadExtensions gives it, whose component shows "<name> content"
 const entry = (name: string, props: Record<string, unknown> = {}) => ({
@@ -91,5 +94,35 @@ describe("AppBar", () => {
     });
     expect(container.querySelector(".MuiToolbar-root")).not.toBeNull();
     errorSpy.mockRestore();
+  });
+
+  it("keeps every end entry in the row on a wide screen, high priority or not", async () => {
+    stubPhone(false);
+    mockedLoadExtensions.mockResolvedValue([
+      entry("Theme", { "ext:appBarSection": "end" }),
+      entry("Bell", { "ext:appBarSection": "end", "ext:appBarPriority": "high" }),
+    ]);
+
+    render(<AppBar />);
+
+    expectBefore(await screen.findByText("Theme content"), screen.getByText("Bell content"));
+    expect(screen.queryByRole("button", { name: "More" })).not.toBeInTheDocument();
+  });
+
+  it("moves the end entries without high priority into the ⋮ menu below md", async () => {
+    stubPhone(true);
+    mockedLoadExtensions.mockResolvedValue([
+      entry("Brand", { "ext:appBarSection": "start" }),
+      entry("Theme", { "ext:appBarSection": "end" }),
+      entry("Bell", { "ext:appBarSection": "end", "ext:appBarPriority": "high" }),
+    ]);
+
+    render(<AppBar />);
+
+    expect(await screen.findByText("Bell content")).toBeVisible();
+    expect(screen.getByText("Brand content")).toBeVisible();
+    expect(screen.getByText("Theme content")).not.toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "More" }));
+    expect(within(screen.getByRole("menu")).getByText("Theme content")).toBeVisible();
   });
 });

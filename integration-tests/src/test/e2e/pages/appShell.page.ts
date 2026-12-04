@@ -68,12 +68,34 @@ export class AppShell {
     return (label ?? '').replace('Account: ', '');
   }
 
+  /**
+   * Opens the administration console from the application bar. The bar offers it as a button where there is room
+   * for it, and as a line in its "More" menu where there is not, such as on a phone.
+   */
+  async openAdministration(): Promise<void> {
+    const more = this.page.getByRole('button', { name: 'More', exact: true });
+    const button = this.page.getByRole('button', { name: 'Administration' });
+    await expect(more.or(button)).toBeVisible();
+    if (await more.isVisible()) {
+      await more.click();
+      await this.page.getByRole('menuitem', { name: 'Administration' }).click();
+    } else {
+      await button.click();
+    }
+  }
+
   private accountButton(): Locator {
     return this.page.getByRole('button', { name: /^Account:/ });
   }
 
+  /**
+   * Opens the menu holding the account's lines: the avatar's where the bar has room for it, and otherwise the "More"
+   * menu, which carries them below the page's own actions.
+   */
   private async openAccountMenu(): Promise<void> {
-    await this.accountButton().click();
+    const more = this.page.getByRole('button', { name: 'More', exact: true });
+    await expect(more.or(this.accountButton())).toBeVisible();
+    await (await more.isVisible() ? more : this.accountButton()).click();
   }
 
   private async accountMenuClosed(): Promise<void> {

@@ -88,7 +88,7 @@ test.describe('stories: what becomes of something after it is deleted', () => {
 
       // Reached the way she reaches it. The console is offered on the application bar to whoever can
       // read it, which is the same grant that decides everything else in these stories.
-      await page.getByRole('button', { name: 'Administration' }).click();
+      await shell.openAdministration();
       await expect(page).toHaveURL(/\/admin$/);
 
       before = {
