@@ -122,13 +122,15 @@ const CHANGE_MARKS = {
 // the box around it gives it its room. It is drawn again only when its props change. Its styles are the
 // costliest part of the viewer to draw, and the viewer draws often while it reads or searches the document.
 const DocumentFrame = memo(function DocumentFrame({ setFrame, name, edgeToEdge, outlineSelected,
-  highlighterSelection = false }: {
+  highlighterSelection = false, embedded = false }: {
   setFrame: (frame: HTMLDivElement | null) => void;
   name: string;
   edgeToEdge: boolean;
   outlineSelected: boolean;
   // PRETOTYPE: whether selected text shows in the highlighter's own colour, as while it is on
   highlighterSelection?: boolean;
+  // PRETOTYPE: shown among other parts of one scrolling page, which reaching the document's ends scrolls on
+  embedded?: boolean;
 }) {
   return (
     <Box
@@ -142,8 +144,9 @@ const DocumentFrame = memo(function DocumentFrame({ setFrame, name, edgeToEdge, 
         position: "absolute",
         inset: 0,
         overflow: "auto",
-        // Scrolling the document stops at its ends instead of scrolling what holds it.
-        overscrollBehavior: "contain",
+        // Scrolling the document stops at its ends instead of scrolling what holds it — except embedded in
+        // one scrolling page, where its ends hand the wheel back to the page.
+        overscrollBehavior: embedded ? "auto" : "contain",
         // The scrollbar's track shows the frame under it, rather than the browser's own
         scrollbarColor: `${(theme.vars ?? theme).palette.text.disabled} transparent`,
         bgcolor: "background.paper",
@@ -178,7 +181,7 @@ const DocumentFrame = memo(function DocumentFrame({ setFrame, name, edgeToEdge, 
 // it is read to find its marks or the changes. `children` are shown over the frame, placed in its
 // coordinates. With `edgeToEdge`, the document spans the full width of a phone screen.
 export default function PdfDocumentView({ setFrame, name, edgeToEdge, outlineSelected, highlighterSelection,
-  opening, looking, children }: {
+  embedded, opening, looking, children }: {
   setFrame: (frame: HTMLDivElement | null) => void;
   // The frame's name for a screen reader: "Document", or the version's label when shown beside another.
   name: string;
@@ -187,6 +190,8 @@ export default function PdfDocumentView({ setFrame, name, edgeToEdge, outlineSel
   outlineSelected: boolean;
   // PRETOTYPE: whether selected text shows in the highlighter's own colour, as while it is on
   highlighterSelection?: boolean;
+  // PRETOTYPE: shown among other parts of one scrolling page, which reaching the document's ends scrolls on
+  embedded?: boolean;
   opening: boolean;
   // While the document is read, how far that has got, from 0 to 1, and what is being looked for, such as
   // "the passages" or "the changes".
@@ -204,7 +209,7 @@ export default function PdfDocumentView({ setFrame, name, edgeToEdge, outlineSel
     >
       <DocumentFrame
         setFrame={setFrame} name={name} edgeToEdge={edgeToEdge} outlineSelected={outlineSelected}
-        highlighterSelection={highlighterSelection}
+        highlighterSelection={highlighterSelection} embedded={embedded}
       />
       {opening
         ? (
