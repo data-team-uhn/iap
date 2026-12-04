@@ -20,7 +20,7 @@ import { expect, test } from '@playwright/test';
 
 import { AppShell } from '../../../pages/appShell.page';
 import { SchemaVersionPage } from '../../../pages/schemaVersion.page';
-import { ADMIN, signInAs } from '../../../support/auth';
+import { ADMIN, signInThroughForm } from '../../../support/auth';
 import { fitsTheScreen, PHONE } from '../../../support/phone';
 
 /**
@@ -56,7 +56,7 @@ test.describe('stories: a new version checked from a phone', () => {
     const version = new SchemaVersionPage(page);
 
     await test.step('she signs in on her phone, and starts a schema', async () => {
-      await signInAs(page, ADMIN);
+      await signInThroughForm(page, ADMIN);
       await page.goto('/');
       await page.getByRole('button', { name: 'Administration' }).click();
       await page.getByRole('link', { name: /Schemas/ }).first().click();

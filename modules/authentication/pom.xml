@@ -30,7 +30,9 @@
   <name>IAP - Authentication</name>
 
   <modules>
+    <module>keys</module>
     <module>token</module>
     <module>oidc</module>
+    <module>sessions</module>
   </modules>
 </project>

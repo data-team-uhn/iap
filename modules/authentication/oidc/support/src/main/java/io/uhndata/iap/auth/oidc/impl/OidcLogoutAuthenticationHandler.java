@@ -20,9 +20,10 @@ package io.uhndata.iap.auth.oidc.impl;
 import java.io.IOException;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
+import java.util.Optional;
 
 import javax.jcr.RepositoryException;
-import javax.jcr.Session;
 import javax.jcr.Value;
 
 import jakarta.servlet.http.Cookie;
@@ -46,19 +47,21 @@ import org.osgi.service.metatype.annotations.Designate;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import io.uhndata.iap.auth.sessions.api.Session;
+import io.uhndata.iap.auth.sessions.api.SessionCookies;
 import io.uhndata.iap.httprequests.api.HttpRequests;
 import io.uhndata.iap.httprequests.api.HttpResponse;
 
 /**
- * Completes the logout of a user who signed in through the OIDC provider: expires the session cookie, and ends the
- * provider's SSO session.
+ * Completes the logout of a user who signed in through the OIDC provider: ends the session, and the provider's SSO
+ * session.
  *
  * <p>
  * The Apache Sling OAuth client's {@code OidcAuthenticationHandler} has an empty
- * {@code dropCredentials}. A logout therefore leaves its {@code sling.oidcauth} cookie in place,
+ * {@code dropCredentials}. A logout therefore leaves the session cookie in place,
  * and the next request presenting that cookie is signed back in. Sling calls
  * {@code dropCredentials} on every authentication handler whose path covers the logout request.
- * This handler sits at {@code /} and expires the cookie. It takes no part in signing in:
+ * This handler sits at {@code /} and ends the session, which removes the cookie. It takes no part in signing in:
  * {@code extractCredentials} returns nothing and {@code requestCredentials} declines.
  * </p>
  *
@@ -84,8 +87,9 @@ public class OidcLogoutAuthenticationHandler implements JakartaAuthenticationHan
 
     private static final String FORM_CONTENT_TYPE = "application/x-www-form-urlencoded";
 
-    @Reference
-    private HttpRequests httpRequests;
+    private final HttpRequests httpRequests;
+
+    private final SessionCookies sessions;
 
     /**
      * The {@code iap-oauth} crypto service, the one the OAuth client encrypted the refresh token with. Another
@@ -101,24 +105,52 @@ public class OidcLogoutAuthenticationHandler implements JakartaAuthenticationHan
         target = "(names=iap-oauth)")
     private volatile CryptoService cryptoService;
 
-    private String cookieName;
+    private final String cookieName;
 
-    private String refreshTokenPath;
+    private final String refreshTokenPath;
 
-    private String backchannelLogoutEndpoint;
+    private final String backchannelLogoutEndpoint;
 
-    private String clientId;
+    private final String clientId;
 
-    private String clientSecret;
+    private final String clientSecret;
 
+    /**
+     * Binds the services it uses and reads its configuration.
+     *
+     * @param httpRequests posts the refresh token to the provider
+     * @param sessions reads the session cookie, which says how the user signed in, and ends the session
+     * @param config the provider's logout endpoint and credentials, and the session cookie's name
+     */
     @Activate
-    void activate(final OidcLogoutConfiguration config)
+    public OidcLogoutAuthenticationHandler(@Reference final HttpRequests httpRequests,
+        @Reference final SessionCookies sessions, final OidcLogoutConfiguration config)
     {
+        this.httpRequests = httpRequests;
+        this.sessions = sessions;
         this.cookieName = config.cookieName();
         this.refreshTokenPath = config.refreshTokenPath();
         this.backchannelLogoutEndpoint = config.backchannelLogoutEndpoint();
         this.clientId = config.clientId();
         this.clientSecret = config.clientSecret();
+    }
+
+    /**
+     * The request's session, if it began with a sign-in through the identity provider.
+     *
+     * @param request the logout request
+     * @return a provider's session that has not ended
+     */
+    private Optional<Session> providerSession(final HttpServletRequest request)
+    {
+        final Cookie[] cookies = request.getCookies();
+        final String value = cookies == null ? null : Arrays.stream(cookies)
+            .filter(cookie -> this.cookieName.equals(cookie.getName()))
+            .map(Cookie::getValue)
+            .findFirst()
+            .orElse(null);
+        return Optional.ofNullable(this.sessions.read(value))
+            .filter(session -> session.kind().startsWith(SessionLoginCookieManager.KIND_PREFIX));
     }
 
     /**
@@ -181,7 +213,7 @@ public class OidcLogoutAuthenticationHandler implements JakartaAuthenticationHan
         }
         final ResourceResolver resolver = (ResourceResolver) resolverAttribute;
         final User user = resolver.adaptTo(User.class);
-        final Session session = resolver.adaptTo(Session.class);
+        final javax.jcr.Session session = resolver.adaptTo(javax.jcr.Session.class);
         if (user == null || session == null)
         {
             return;
@@ -288,28 +320,15 @@ public class OidcLogoutAuthenticationHandler implements JakartaAuthenticationHan
     @Override
     public void dropCredentials(final HttpServletRequest request, final HttpServletResponse response)
     {
-        // Only the session cookie says the user signed in through the provider. getCookies() is null when the
-        // request carries no cookies.
-        final Cookie[] cookies = request.getCookies();
-        if (cookies == null)
-        {
-            return;
-        }
-        boolean oidcSession = false;
-        for (final Cookie cookie : cookies)
-        {
-            if (this.cookieName.equals(cookie.getName()))
-            {
-                oidcSession = true;
-                break;
-            }
-        }
-        if (!oidcSession)
+        // Only the session says the user signed in through the provider: a local account's session lives in the
+        // same cookie
+        final Optional<Session> session = this.providerSession(request);
+        if (session.isEmpty())
         {
             return;
         }
 
-        response.addCookie(expiredSessionCookie(this.cookieName, request.isSecure()));
+        response.addHeader("Set-Cookie", this.sessions.end(session.get(), request.isSecure()));
 
         boolean endedSession = endProviderSession(readRefreshToken(request));
         if (endedSession)
