@@ -109,8 +109,6 @@ export interface PdfViewerProps {
   // PRETOTYPE: told when the reader turns the changes off, or on again, in the menu of a plain viewer that compares;
   // without it, the menu has no Off
   onHideChanges?: (hidden: boolean) => void;
-  // PRETOTYPE: shown among other parts of one scrolling page, which reaching the document's ends scrolls on
-  embedded?: boolean;
   // PRETOTYPE: offers to download the document, saved under this file name
   downloadName?: string;
   // PRETOTYPE: what ends the line heading the document's own column, such as a button to write about the document
@@ -412,7 +410,6 @@ function PdfViewerSession(props: PdfViewerProps) {
           changesMenu={hiddenMenu}
           onChangesOff={onHideChanges && (() => onHideChanges(true))}
           edgeToEdge={inDialog}
-          embedded={props.embedded}
           download={props.downloadName === undefined ? undefined : { url, name: props.downloadName }}
           onClose={onClose}
         />

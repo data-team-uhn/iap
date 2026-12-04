@@ -70,12 +70,14 @@ import TagChip from "@iap/tags/TagChip";
 import {
   type FormItem,
   type FormQuestion,
+  type FormRequirement,
   type Requirement,
   type SubmissionForm,
   isDocumentRequirement,
   isApprovalRequirement,
   isFormRequirement,
   isQuestion,
+  SECTION,
 } from "../submissionForm";
 import { CHAIR_GROUP, CHAIR_USER, chairEmail, chairLink, firstName, LETTER_VIEW, WITH_CHAIR }
   from "./chairReview";
@@ -222,6 +224,9 @@ const PAGE_LEAST = 376;
 
 // A document not being searched, as the part not worked in is, and what it tells back, nothing
 const QUIET_SEARCH = { query: "", step: 0, previous: false };
+// PRETOTYPE: the submission's forms read as one, in the contents and on the page
+const SUBMISSION_FORM = "submission-form";
+const SUBMISSION_FORM_LABEL = "Submission form";
 const ignore = () => undefined;
 
 // A share of a height, as kept in the browser
@@ -362,8 +367,6 @@ export default function ReviewScreen({ path }: { path: string }) {
   const [ showDone, setShowDone ] = useStoredSetting("iap.review.showDone", false, isFlag);
   // PRETOTYPE: whether what changed since the submission was last sent back is shown
   const [ showChanges, setShowChanges ] = useStoredSetting("iap.review.showChanges", true, isFlag);
-  // PRETOTYPE: the whole submission in one scroll, forms and documents alike, rather than a part at a time
-  const [ onePage, setOnePage ] = useStoredSetting("iap.review.onePage", false, isFlag);
   // A note done with that a link led to, shown all the same while it is the one selected
   const [ peek, setPeek ] = useState<string>();
   // PRETOTYPE: an older version of the submission being read instead of the latest, by the path of its copy
@@ -382,8 +385,8 @@ export default function ReviewScreen({ path }: { path: string }) {
   const [ splitAt, setSplitAt ] = useStoredSetting("iap.review.splitAt", 0.5, isShare);
   // The column the notes of the part being worked in are listed in, the parts beside it, and its width
   const [ notesSlot, setNotesSlot ] = useState<HTMLElement | null>(null);
-  // PRETOTYPE: the one scroll laying out the whole submission, watched to tell which part is being read
-  const [ onePageScroller, setOnePageScroller ] = useState<HTMLElement | null>(null);
+  // PRETOTYPE: the form of the Submission form being read, as its scroll passes them
+  const [ formPart, setFormPart ] = useState<string>();
   // PRETOTYPE: of two parts, where each one's title bar takes a document's button writing about it
   const [ writeSlots, setWriteSlots ] = useState<Record<Pane, HTMLElement | null>>({ top: null, bottom: null });
   // One callback for each, kept from one render to the next, as React calls a new one with the slot again each time
@@ -652,8 +655,22 @@ export default function ReviewScreen({ path }: { path: string }) {
     : minePart(requirement.name), [ minePart ]);
   // Focused, each form keeps only the questions concerning the reviewer, and the contents only the requirements
   // that keep any, or the document concerning them; and the one being read, however they got there
-  const trimmed = useMemo(() => focused ? requirements.map(one => isFormRequirement(one)
+  const trimmedParts = useMemo(() => focused ? requirements.map(one => isFormRequirement(one)
     ? { ...one, items: prune(one.items, minePart) } : one) : requirements, [ focused, requirements, minePart ]);
+  // PRETOTYPE: the forms read as one, the Submission form, listed where the first of them is, each form a part of it,
+  // which the contents list under it to go to; the documents each apart
+  const formNames = useMemo(() => new Set(requirements.filter(isFormRequirement).map(one => one.name)),
+    [ requirements ]);
+  const formParts = trimmedParts.filter(isFormRequirement).filter(one => !focused || mine(one));
+  const trimmed = useMemo(() => {
+    const forms = trimmedParts.filter(isFormRequirement).filter(one => !focused || mine(one));
+    const first = trimmedParts.findIndex(isFormRequirement);
+    const whole: FormRequirement | undefined = forms.length > 0 ? { ...forms[0], name: SUBMISSION_FORM,
+      label: SUBMISSION_FORM_LABEL, description: undefined,
+      items: forms.map(one => ({ name: one.name, type: SECTION, label: one.label, items: one.items })) } : undefined;
+    return trimmedParts.flatMap((one, index) => isFormRequirement(one) ? index === first && whole ? [ whole ] : []
+      : [ one ]);
+  }, [ trimmedParts, focused, mine ]);
   // The first requirement concerning the reviewer, until they choose another
   const top = trimmed.find(one => one.name === selected) ?? trimmed.find(mine) ?? trimmed.at(0);
   const bottom = below && below !== top?.name && !narrow ? trimmed.find(one => one.name === below) : undefined;
@@ -822,7 +839,8 @@ export default function ReviewScreen({ path }: { path: string }) {
     setBelowMark({});
     setActive("top");
   };
-  const openBelow = (requirement: string) => {
+  const openBelow = (to: string) => {
+    const requirement = formNames.has(to) ? SUBMISSION_FORM : to;
     if (requirement !== top?.name) {
       setBelow(requirement);
       setBelowMark({});
@@ -832,44 +850,40 @@ export default function ReviewScreen({ path }: { path: string }) {
 
   // Going to a part: where it is shown already, that part is worked in; otherwise it takes the place of the one
   // being worked in, or, following a link from one part to another, opens in the other place, to compare them
-  // PRETOTYPE: whether the whole submission is laid out in one scroll: on a wide screen, outside the letter
-  const onePageActive = onePage && !narrow && !lettering;
-  // PRETOTYPE: as the one scroll moves, the part being read is the one whose start the reader last passed: it is
-  // marked in the contents, which follows it, and its notes are the ones listed beside the page
+  // PRETOTYPE: as the Submission form scrolls, the form being read is the one whose start the reader last passed, or
+  // the last at the end: marked in the contents, its notes the ones listed beside the page
   useEffect(() => {
-    if (!onePageActive || onePageScroller === null) {
-      return undefined;
-    }
     let ticking = 0;
     const spy = () => {
       ticking = 0;
-      const line = onePageScroller.getBoundingClientRect().top + 120;
-      const sections = Array.from(onePageScroller.querySelectorAll<HTMLElement>("[data-onepage]"));
-      const read = sections.filter(one => one.getBoundingClientRect().top <= line).at(-1) ?? sections.at(0);
-      const name = read?.dataset.onepage;
-      if (name !== undefined) {
-        setSelected(name);
+      const parts = Array.from(document.querySelectorAll<HTMLElement>("[data-form-part]"));
+      if (parts.length === 0) {
+        return;
       }
+      const scroller = parts[0].closest<HTMLElement>("[data-form-scroller]");
+      const scrolls = scroller !== null && scroller.scrollHeight > scroller.clientHeight;
+      const atEnd = scrolls ? scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 2
+        : window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2;
+      const line = (scrolls ? scroller.getBoundingClientRect().top
+        : document.querySelector("header")?.getBoundingClientRect().bottom ?? 0) + 120;
+      const read = atEnd ? parts.at(-1)
+        : parts.filter(one => one.getBoundingClientRect().top <= line).at(-1) ?? parts[0];
+      setFormPart(read?.dataset.formPart);
     };
     const onScroll = () => {
       ticking ||= requestAnimationFrame(spy);
     };
-    onePageScroller.addEventListener("scroll", onScroll, { passive: true });
-    spy();
+    window.addEventListener("scroll", onScroll, { capture: true, passive: true });
+    ticking = requestAnimationFrame(spy);
     return () => {
-      onePageScroller.removeEventListener("scroll", onScroll);
+      window.removeEventListener("scroll", onScroll, { capture: true });
       cancelAnimationFrame(ticking);
     };
-  }, [ onePageActive, onePageScroller ]);
-  const go = (requirement: string, focus?: { id?: string; page?: number; question?: string }, beside = false) => {
-    // PRETOTYPE: in one scroll, going to a part scrolls to it; to a question, straight to the question
-    if (onePageActive) {
-      setSelected(requirement);
-      setMark({ id: focus?.id, page: focus?.page });
-      const target = focus?.question ? `question-${focus.question}` : `onepage-${requirement}`;
-      setTimeout(() => document.getElementById(target)?.scrollIntoView({ behavior: "smooth" }), 50);
-      return;
-    }
+  }, [ top?.name, bottom?.name, focused, narrow ]);
+  // PRETOTYPE: a form goes to its place in the Submission form, and to the top of it unless a question is asked for
+  const go = (to: string, focus?: { id?: string; page?: number; question?: string }, beside = false) => {
+    const formPartAskedFor = formNames.has(to) ? to : undefined;
+    const requirement = formPartAskedFor ? SUBMISSION_FORM : to;
     const shownIn: Pane | undefined = top?.name === requirement ? "top"
       : bottom?.name === requirement ? "bottom" : undefined;
     const pane: Pane = shownIn ?? (beside && !narrow ? (active === "top" ? "bottom" : "top") : active);
@@ -884,6 +898,10 @@ export default function ReviewScreen({ path }: { path: string }) {
     if (focus?.question) {
       const target = focus.question;
       setTimeout(() => document.getElementById(`question-${target}`)?.scrollIntoView({ behavior: "smooth" }), 50);
+    } else if (formPartAskedFor) {
+      setFormPart(formPartAskedFor);
+      setTimeout(() => document.getElementById(`form-part-${formPartAskedFor}`)
+        ?.scrollIntoView({ behavior: shownIn ? "smooth" : "auto" }), 50);
     } else if (!shownIn) {
       window.scrollTo({ top: 0 });
       (document.querySelector(`[data-pane="${pane}"] [data-form-scroller]`)
@@ -1431,6 +1449,24 @@ export default function ReviewScreen({ path }: { path: string }) {
   // PRETOTYPE: the submission package is the one document offered for download, under the submission's number
   const packageDownload = (requirement: Requirement) => (requirement.name === "package"
     ? `${text(submission.identifier)} submission package.pdf` : undefined);
+  // PRETOTYPE: a part's title; the Submission form's says the form being read after it, quieter, easing in as it
+  // changes, the form's own heading having scrolled away
+  const partTitle = (requirement: Requirement) => {
+    const reading = requirement.name === SUBMISSION_FORM ? formParts.find(one => one.name === formPart) : undefined;
+    return (
+      <>
+        {requirement.label}
+        {reading && (
+          <Box key={reading.name} component="span" sx={{ color: "text.secondary", fontWeight: "fontWeightRegular",
+            "@keyframes formPartIn": { from: { opacity: 0, transform: "translateY(4px)" }, to: { opacity: 1 } },
+            display: "inline-block", animation: "formPartIn 200ms ease-out" }}>
+            <Box component="span" aria-hidden sx={{ mx: 1 }}>›</Box>
+            {reading.label}
+          </Box>
+        )}
+      </>
+    );
+  };
   const part = (pane: Pane, requirement: Requirement) => {
     const isActive = active === pane;
     const paneMark = pane === "top" ? mark : belowMark;
@@ -1439,13 +1475,13 @@ export default function ReviewScreen({ path }: { path: string }) {
     // in its corner. The one whose notes are listed is ringed, its bar on their tint and its title bold in its colour;
     // the other's title stays as readable, only not bold
     const title = withChangesSwitch(requirement,
-      <Typography variant="h6" component="h2" sx={{ mb: 0.5 }}>{requirement.label}</Typography>);
+      <Typography variant="h6" component="h2" sx={{ mb: 0.5 }}>{partTitle(requirement)}</Typography>);
     const bar = bottom && (
       <Stack direction="row" sx={{ alignItems: "center", gap: 1, pl: 2, pr: 1, py: 0.5, flexShrink: 0,
         borderBottom: 1, borderColor: "divider", bgcolor: "background.paper" }}>
         <Typography variant="h6" component="h2"
           sx={{ flex: 1, minWidth: 0, ...isActive ? { color: "primary.main" } : { fontWeight: "fontWeightRegular" } }}>
-          {requirement.label}
+          {partTitle(requirement)}
         </Typography>
         {changesSwitch(requirement)}
         {/* A document's button writing about it as a whole, which it puts here */}
@@ -1483,6 +1519,7 @@ export default function ReviewScreen({ path }: { path: string }) {
                 }}
                 heading={heading} notesSlot={lettering ? undefined : isActive ? notesSlot : null}
                 formLabel={requirement.label} stacked={lettering} listed={!lettering || letterNotes}
+                parts={requirement.name === SUBMISSION_FORM} listedPart={formPart}
               />
             </SearchContext.Provider>
           </Box>
@@ -1516,65 +1553,8 @@ export default function ReviewScreen({ path }: { path: string }) {
     );
   };
   const title = current && withChangesSwitch(current,
-    <Typography variant="h6" component="h2" sx={{ mb: 0.5 }}>{current.label}</Typography>);
+    <Typography variant="h6" component="h2" sx={{ mb: 0.5 }}>{partTitle(current)}</Typography>);
   const shownDocument = current ? seen?.documents.get(current.name) : undefined;
-
-  // PRETOTYPE: the whole submission in one scroll: every part listed, forms and documents alike, each under
-  // its title. The contents' entries scroll to them, and an embedded document hands the wheel back to the
-  // page at its ends. The notes stay in the panel beside the page: only the part being read lists its notes,
-  // into the panel's slot; every other part only marks and tints what they are about.
-  const onePageColumn = (
-    <Box ref={setOnePageScroller} sx={{ flex: 1, minHeight: 0, overflowY: "auto", px: 4, py: 3 }}>
-      {listed.map(requirement => {
-        const document = isDocumentRequirement(requirement) ? seen?.documents.get(requirement.name) : undefined;
-        const isRead = current?.name === requirement.name;
-        return (
-          <Box key={requirement.name} id={`onepage-${requirement.name}`} data-onepage={requirement.name}
-            sx={{ scrollMarginTop: 8, mb: 5 }}>
-            {withChangesSwitch(requirement,
-              <Typography variant="h6" component="h2" sx={{ mb: 0.5 }}>{requirement.label}</Typography>)}
-            {isFormRequirement(requirement) && (
-              <SearchContext.Provider value={searchContext}>
-                <FormReview
-                  items={answered(requirement.items)} data={pageData} groups={focused ? othersGroups : groups}
-                  myGroups={myGroups} shown={pageShown} onEvidence={openEvidence} actions={pageActions}
-                  selected={mark.id} onSelect={id => {
-                    setMark(currentMark => ({ ...currentMark, id }));
-                    follow(id);
-                  }}
-                  notesWidth={notesWidth}
-                  notesSlot={isRead ? notesSlot : null}
-                  formLabel={requirement.label}
-                />
-              </SearchContext.Provider>
-            )}
-            {document && (
-              <Box sx={{ height: "85vh", display: "flex", flexDirection: "column" }}>
-                <DocumentReview
-                  document={document} data={pageData} shown={pageShown} selected={mark.id}
-                  compareWith={comparing(document)} hideChanges={!showChanges}
-                  onHideChanges={hidden => setShowChanges(!hidden)}
-                  onChangeCount={count => countChanges(document.uuid, count)}
-                  onSelect={id => {
-                    setMark(currentMark => ({ ...currentMark, id }));
-                    follow(id);
-                  }}
-                  actions={pageActions} questionLabel={questionLabel}
-                  search={QUIET_SEARCH} onSearch={ignore}
-                  notesWidth={notesWidth} onNotesWidth={setNotesWidth}
-                  notesSlot={isRead ? notesSlot : null}
-                  onShowAnswer={openAnswer}
-                  embedded
-                  downloadName={packageDownload(requirement)}
-                  onClose={() => undefined}
-                />
-              </Box>
-            )}
-          </Box>
-        );
-      })}
-    </Box>
-  );
 
   const entrySx = contentsEntrySx;
   // The entry being read, pinned to the edge of the list it scrolled out by, apart from the list by a shadow and an
@@ -1759,10 +1739,14 @@ export default function ReviewScreen({ path }: { path: string }) {
   // The panel beside the page: the notes on what is read, saying how many, or the review. On a narrow
   // screen, where the notes go along the page, the choice is between the page and the review
   const tabCount = (count: string) => <Box component="span" sx={{ ml: 0.75, color: "text.secondary" }}>{count}</Box>;
+  // PRETOTYPE: what the notes beside the page are listed for: the part worked in, or, of the Submission form, the form
+  // being read
+  const listedPart = current?.name === SUBMISSION_FORM ? formParts.find(one => one.name === formPart) ?? current
+    : current;
   const sideTabs = (
     <FolderTabs<SideTab> value={sideTab} onChange={setSideTab} narrow={narrow} label="What to show beside the page"
       tabs={[ { value: "notes", label: narrow ? "Submission" : <span>
-        Notes{current && tabCount(String(notesOf(current).filter(note => showing.has(note.kind)).length))}
+        Notes{listedPart && tabCount(String(notesOf(listedPart).filter(note => showing.has(note.kind)).length))}
       </span> }, { value: "review", label: "Review" } ]} />
   );
 
@@ -1776,17 +1760,61 @@ export default function ReviewScreen({ path }: { path: string }) {
     </Tooltip>
   );
 
+  // What a contents entry says under its name: what changed, how many notes of each kind, and which other groups
+  const entryFacts = (requirement: Requirement, counted: ReviewNote[]) => (
+    <>
+      {/* How many notes of each kind shown, on a line of their own so the name keeps the row's width;
+          PRETOTYPE: led by what changed since the submission was last sent back */}
+      {!terms && (counted.length > 0 || changeOf(requirement)) && (
+        <Box component="span" sx={{ display: "flex", flexWrap: "wrap", gap: 0.5, mt: 0.5 }}>
+          {/* A document's, how many changes once they are counted */}
+          {changeOf(requirement)?.document ? (
+            <DocumentChangeCount {...changeOf(requirement)?.document as { older: string; newer: string }}
+              shown={changeCounts[changeOf(requirement)?.document?.uuid ?? ""]}>
+              {count => count === undefined ? changeChip(changeOf(requirement))
+                : changeChip({ shown: String(count),
+                  said: `${count === 1 ? "1 change" : `${count} changes`} since the version sent back` })}
+            </DocumentChangeCount>
+          ) : changeChip(changeOf(requirement))}
+          {counted.length > 0 && (
+            <Tooltip title={countText(counted)} placement="right">
+              <Box component="span" sx={{ display: "inline-flex", flexWrap: "wrap", gap: 0.5 }}>
+                {NOTE_KINDS.map(({ kind }) => {
+                  const many = counted.filter(note => note.kind === kind).length;
+                  return many > 0 && (
+                  // Each on its kind's tint, as its notes are, to stand out on the contents' own
+                    <KindCount key={kind} kind={kind} count={many} />
+                  );
+                })}
+              </Box>
+            </Tooltip>
+          )}
+        </Box>
+      )}
+      {/* Focused, every part listed is the reviewer's, so only the other groups reviewing it, as the
+          questions show them */}
+      <Box component="span" sx={{ display: "block", mt: 0.25, "&:empty": { display: "none" } }}>
+        <GroupChips mine={myGroups} groups={focused
+          ? groupsOf(requirement)?.filter(one => !myGroups.includes(one.group)) : groupsOf(requirement)} />
+      </Box>
+    </>
+  );
   const rail = narrow ? (
     <TextField
-      select fullWidth size="small" label="Requirement" value={current?.name ?? ""}
+      select fullWidth size="small" label="Requirement"
+      value={current?.name === SUBMISSION_FORM && formParts.some(one => one.name === formPart) ? formPart
+        : current?.name ?? ""}
       onChange={event => go(event.target.value)}
     >
-      {listed.map(requirement => (
-        <MenuItem key={requirement.name} value={requirement.name}>
-          {requirement.label} ({terms ? `${hitCount(requirement) ?? "…"} found`
-            : notesOf(requirement).filter(countedHere).length})
-        </MenuItem>
-      ))}
+      {/* PRETOTYPE: the Submission form's forms under it, indented, each going to its place */}
+      {listed.flatMap(requirement => [ requirement, ...requirement.name === SUBMISSION_FORM ? formParts : [] ])
+        .map(requirement => (
+          <MenuItem key={requirement.name} value={requirement.name}
+            sx={formNames.has(requirement.name) ? { pl: 4 } : undefined}>
+            {requirement.label} ({terms ? `${hitCount(requirement) ?? "…"} found`
+              : notesOf(requirement).filter(countedHere).length})
+          </MenuItem>
+        ))}
     </TextField>
   ) : (
     <List dense disablePadding aria-label="Requirements">
@@ -1794,11 +1822,14 @@ export default function ReviewScreen({ path }: { path: string }) {
         const counted = notesOf(requirement).filter(countedHere);
         // While searching, how many times it has the terms instead, and greyed out when none
         const found = hitCount(requirement);
+        // PRETOTYPE: the Submission form says only its name, its forms under it saying the rest
+        const isWhole = requirement.name === SUBMISSION_FORM;
         return (
           // With a second part open, both are marked, the one being worked in a tab of the page; on a wide screen, any
           // other offers to open it below the one shown, to compare them
-          <Box key={requirement.name} sx={{ position: "relative", "&:hover .open-below, & .open-below:focus-visible": {
-            opacity: 1 } }}>
+          <Box key={requirement.name} sx={{ position: "relative",
+            "&:has(> .MuiListItemButton-root:hover) .open-below, & .open-below:hover, & .open-below:focus-visible": {
+              opacity: 1 } }}>
             <ListItemButton
               ref={requirement.name === current?.name ? setReadEntry : undefined}
               selected={requirement.name === top?.name || requirement.name === bottom?.name}
@@ -1832,40 +1863,7 @@ export default function ReviewScreen({ path }: { path: string }) {
                       {`Approved by ${one.by}, version ${one.version}, until ${one.until}`}
                     </Box>
                   ))}
-                  {/* How many notes of each kind shown, on a line of their own so the name keeps the row's width;
-                      PRETOTYPE: led by what changed since the submission was last sent back */}
-                  {!terms && (counted.length > 0 || changeOf(requirement)) && (
-                    <Box component="span" sx={{ display: "flex", flexWrap: "wrap", gap: 0.5, mt: 0.5 }}>
-                      {/* A document's, how many changes once they are counted */}
-                      {changeOf(requirement)?.document ? (
-                        <DocumentChangeCount {...changeOf(requirement)?.document as { older: string; newer: string }}
-                          shown={changeCounts[changeOf(requirement)?.document?.uuid ?? ""]}>
-                          {count => count === undefined ? changeChip(changeOf(requirement))
-                            : changeChip({ shown: String(count),
-                              said: `${count === 1 ? "1 change" : `${count} changes`} since the version sent back` })}
-                        </DocumentChangeCount>
-                      ) : changeChip(changeOf(requirement))}
-                      {counted.length > 0 && (
-                        <Tooltip title={countText(counted)} placement="right">
-                          <Box component="span" sx={{ display: "inline-flex", flexWrap: "wrap", gap: 0.5 }}>
-                            {NOTE_KINDS.map(({ kind }) => {
-                              const many = counted.filter(note => note.kind === kind).length;
-                              return many > 0 && (
-                              // Each on its kind's tint, as its notes are, to stand out on the contents' own
-                                <KindCount key={kind} kind={kind} count={many} />
-                              );
-                            })}
-                          </Box>
-                        </Tooltip>
-                      )}
-                    </Box>
-                  )}
-                  {/* Focused, every part listed is the reviewer's, so only the other groups reviewing it, as the
-                      questions show them */}
-                  <Box component="span" sx={{ display: "block", mt: 0.25, "&:empty": { display: "none" } }}>
-                    <GroupChips mine={myGroups} groups={focused
-                      ? groupsOf(requirement)?.filter(one => !myGroups.includes(one.group)) : groupsOf(requirement)} />
-                  </Box>
+                  {!isWhole && entryFacts(requirement, counted)}
                 </>}
                 slotProps={{ primary: { variant: "body2" }, secondary: { variant: "caption", component: "div" } }}
                 sx={{ my: 0.25 }}
@@ -1904,6 +1902,49 @@ export default function ReviewScreen({ path }: { path: string }) {
                 </IconButton>
               </Tooltip>
             )}
+            {isWhole && <Box>{formParts.map(part => {
+              const partCounted = notesOf(part).filter(countedHere);
+              const partFound = hitCount(part);
+              const reading = current?.name === SUBMISSION_FORM;
+              return (
+                <ListItemButton
+                  key={part.name} selected={reading && formPart === part.name}
+                  onClick={() => {
+                    go(part.name);
+                    if (inLetter) {
+                      setLetterRail(false);
+                    }
+                  }}
+                  // Indented under it, on the page's white with it while it is read, the form in view marked
+                  sx={theme => ({ ...entrySx(partFound === 0)(theme), pl: 3.5, py: 0.75,
+                    ...reading ? { bgcolor: "background.paper", borderColor: "primary.main",
+                      "&:hover": { bgcolor: theme.alpha(theme.palette.primary.main, 0.04) } } : {},
+                    // The one in view on the same white, marked by a second stripe its whole height, against the
+                    // block's own
+                    "&&.Mui-selected, &&.Mui-selected:hover": { bgcolor: "background.paper", borderColor: "primary.main" },
+                    "&.Mui-selected::before": { content: "\"\"", position: "absolute", left: 0, top: 0, bottom: 0,
+                      width: 3, bgcolor: "primary.main" },
+                    // Not bold, as the headings under a heading are not, but for the one in view
+                    "& .requirement-name": { color: "primary.main", fontWeight: "fontWeightRegular" },
+                    "&.Mui-selected .requirement-name": { fontWeight: "fontWeightMedium" } })}
+                >
+                  <ListItemText
+                    primary={<span className="requirement-name">{part.label}</span>}
+                    secondary={entryFacts(part, partCounted)}
+                    slotProps={{ primary: { variant: "body2" }, secondary: { variant: "caption", component: "div" } }}
+                    sx={{ my: 0 }}
+                  />
+                  {terms && partFound !== undefined && partFound > 0 && (
+                    <Tooltip title={partFound === 1 ? "Found once" : `Found ${partFound} times`} placement="right">
+                      <Stack direction="row" sx={{ alignItems: "center", gap: 0.5, ml: 1, color: "text.secondary" }}>
+                        <SearchOutlined sx={{ fontSize: "0.9rem" }} />
+                        <Typography variant="caption">{partFound}</Typography>
+                      </Stack>
+                    </Tooltip>
+                  )}
+                </ListItemButton>
+              );
+            })}</Box>}
           </Box>
         );
       })}
@@ -1919,7 +1960,8 @@ export default function ReviewScreen({ path }: { path: string }) {
   };
   const reviewSteps: TourStep[] = [
     { target: "[data-tour='contents']", placement: "right-start", title: "The submission",
-      text: `The submission's forms and documents, with the number of notes on each. Select one to read it.${railOpen
+      text: `The submission form, its sections listed under it, and each document, with the number of notes on each. `
+        + `Select one to read it, or a section to go to it.${railOpen
         || narrow ? " The Focused / All switch picks between just the parts your review covers and the whole "
           + "submission." : ""}` },
     { target: "[data-tour='page']", placement: narrow ? "bottom" : "left-end", title: "Read and annotate",
@@ -2043,37 +2085,19 @@ export default function ReviewScreen({ path }: { path: string }) {
           )}
           {(inLetter ? letterRail : railOpen) || narrow ? (
             <ContentsRail title="Submission contents" narrow={narrow} tour="contents" controls={
-              <>
-                <ToggleButtonGroup
-                  exclusive fullWidth size="small" value={focused ? "focused" : "all"} aria-label="What to show"
-                  onChange={(_event, value: string | null) => value && setFocused(value === "focused")}
-                  sx={{ px: 1.5, pb: 1, "& .MuiToggleButton-root": { py: 0.25, textTransform: "none" } }}
-                >
-                  <Tooltip describeChild disableInteractive title={myGroupLabel ? `Only what the ${groupShortName(myGroupLabel)} review covers`
-                    : "Only what your review covers"}>
-                    <ToggleButton value="focused">Focused</ToggleButton>
-                  </Tooltip>
-                  <Tooltip describeChild disableInteractive title="The whole submission">
-                    <ToggleButton value="all">All</ToggleButton>
-                  </Tooltip>
-                </ToggleButtonGroup>
-                {/* PRETOTYPE: the submission a part at a time, or everything in one scroll, documents included */}
-                {!narrow && (
-                  <ToggleButtonGroup
-                    exclusive fullWidth size="small" value={onePage ? "one" : "parts"}
-                    aria-label="How the submission is laid out"
-                    onChange={(_event, value: string | null) => value && setOnePage(value === "one")}
-                    sx={{ px: 1.5, pb: 1, "& .MuiToggleButton-root": { py: 0.25, textTransform: "none" } }}
-                  >
-                    <Tooltip describeChild disableInteractive title="One part at a time">
-                      <ToggleButton value="parts" disabled={lettering}>By part</ToggleButton>
-                    </Tooltip>
-                    <Tooltip describeChild disableInteractive title="The whole submission in one scroll, documents included">
-                      <ToggleButton value="one" disabled={lettering}>One page</ToggleButton>
-                    </Tooltip>
-                  </ToggleButtonGroup>
-                )}
-              </>
+              <ToggleButtonGroup
+                exclusive fullWidth size="small" value={focused ? "focused" : "all"} aria-label="What to show"
+                onChange={(_event, value: string | null) => value && setFocused(value === "focused")}
+                sx={{ px: 1.5, pb: 1, "& .MuiToggleButton-root": { py: 0.25, textTransform: "none" } }}
+              >
+                <Tooltip describeChild disableInteractive title={myGroupLabel ? `Only what the ${groupShortName(myGroupLabel)} review covers`
+                  : "Only what your review covers"}>
+                  <ToggleButton value="focused">Focused</ToggleButton>
+                </Tooltip>
+                <Tooltip describeChild disableInteractive title="The whole submission">
+                  <ToggleButton value="all">All</ToggleButton>
+                </Tooltip>
+              </ToggleButtonGroup>
             }>
               {!narrow && pinned === "above" && pinnedEntry}
               {narrow ? rail : <PanelBody follow={current?.name} noScrollbar>{rail}</PanelBody>}
@@ -2105,7 +2129,7 @@ export default function ReviewScreen({ path }: { path: string }) {
                             notesWidth={notesWidth} onNotesWidth={setNotesWidth}
                             selected={mark.id} onSelect={id => setMark(currentMark => ({ ...currentMark, id }))}
                             heading={title}
-                            formLabel={current.label}
+                            formLabel={current.label} parts={current.name === SUBMISSION_FORM}
                           />
                         </SearchContext.Provider>
                       </Box>
@@ -2136,16 +2160,11 @@ export default function ReviewScreen({ path }: { path: string }) {
                   // right as tall as the panel
                   <Box ref={setWorkArea} sx={{ display: "flex", height: "100%", minHeight: 0 }}>
                     <Box ref={setPaneColumn} sx={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column" }}>
-                      {onePageActive ? onePageColumn : (
-                        <>
-                          {top && part("top", top)}
-                          {bottom && (
-                            <RowSplit at={splitAt} onAt={setSplitAt} container={() => paneColumn}
-                              label="Resize the parts" />
-                          )}
-                          {bottom && part("bottom", bottom)}
-                        </>
+                      {top && part("top", top)}
+                      {bottom && (
+                        <RowSplit at={splitAt} onAt={setSplitAt} container={() => paneColumn} label="Resize the parts" />
                       )}
+                      {bottom && part("bottom", bottom)}
                     </Box>
                     {inLetter ? (
                       <SidePanel width={letterShown} shown onWidth={setLetterWidth} container={() => workArea}
@@ -2186,7 +2205,7 @@ export default function ReviewScreen({ path }: { path: string }) {
                           {/* Of two parts, which one's notes these are */}
                           {bottom && current && (
                             <Typography variant="body2" sx={{ px: 1.5, pt: 1.25, color: "text.secondary" }}>
-                              Notes on <Box component="b" sx={{ color: "primary.main" }}>{current.label}</Box>
+                              Notes on <Box component="b" sx={{ color: "primary.main" }}>{listedPart?.label}</Box>
                             </Typography>
                           )}
                           <Box
