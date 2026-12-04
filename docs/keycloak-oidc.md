@@ -176,8 +176,8 @@ client can rename that reference, so a test checks the name against its descript
 
 Each request renews the session, except one sent with the `X-IAP-Background` header,
 as the notification bell's poll is. A page left open therefore lets the session end. The
-signing key is in the repository, at `/jcr:system/iap-sessions/SigningKey`, so every
-instance sharing it accepts the same cookies.
+signing key is the sessions bundle's key in the key store, under `/jcr:system/iap-keys`,
+so every instance sharing the repository accepts the same cookies.
 
 **Keycloak's session must end at the same times** (see the realm setup below).
 Otherwise an IAP session that has ended sends the user to Keycloak, whose session is

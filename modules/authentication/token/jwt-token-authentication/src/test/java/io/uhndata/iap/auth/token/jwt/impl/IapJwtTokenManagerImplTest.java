@@ -47,12 +47,13 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.io.Encoders;
+import io.uhndata.iap.auth.keys.api.KeyStorage;
+import io.uhndata.iap.auth.keys.api.KeyUnavailableException;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
@@ -69,8 +70,6 @@ public class IapJwtTokenManagerImplTest
     /** The one extra claim a token read back keeps. */
     private static final String SESSION_SUBJECT = "iap:sessionSubject";
 
-    private static final String KEY_PATH = "/jcr:system/iap-jwt/JWTRSA256Key";
-
     private static final String SELF_ID = "https://iap.example.org";
 
     private static final String PEER_ID = "https://peer.example.org:8443/iap/";
@@ -84,16 +83,7 @@ public class IapJwtTokenManagerImplTest
     private ResourceResolver resolver;
 
     @Mock
-    private Resource keyResource;
-
-    @Mock
-    private Node keyNode;
-
-    @Mock
-    private Property keyProperty;
-
-    @Mock
-    private Property verifyProperty;
+    private KeyStorage keys;
 
     @Mock
     private Resource peerResource;
@@ -116,20 +106,14 @@ public class IapJwtTokenManagerImplTest
     public void setUp() throws Exception
     {
         this.keyPair = Jwts.SIG.RS256.keyPair().build();
-        when(this.resolverFactory.getServiceResourceResolver(any())).thenReturn(this.resolver);
-        // A real resolver answers a missing path with a non-existing resource, never null
-        when(this.resolver.resolve(anyString()))
+        when(this.keys.getKeyPair(IapJwtTokenManagerImpl.SIGNING_KEY_NAME, "RSA")).thenReturn(this.keyPair);
+        // Only a token from a peer looks anything up, and a real resolver answers a missing path with a non-existing
+        // resource, never null
+        lenient().when(this.resolverFactory.getServiceResourceResolver(any())).thenReturn(this.resolver);
+        lenient().when(this.resolver.resolve(anyString()))
             .thenAnswer(invocation -> new NonExistingResource(this.resolver, invocation.getArgument(0)));
-        when(this.resolver.resolve(KEY_PATH)).thenReturn(this.keyResource);
-        when(this.keyResource.adaptTo(Node.class)).thenReturn(this.keyNode);
-        when(this.keyNode.hasProperty("key")).thenReturn(true);
-        when(this.keyNode.getProperty("key")).thenReturn(this.keyProperty);
-        when(this.keyNode.hasProperty("verify")).thenReturn(true);
-        when(this.keyNode.getProperty("verify")).thenReturn(this.verifyProperty);
-        when(this.keyProperty.getString()).thenReturn(Encoders.BASE64.encode(this.keyPair.getPrivate().getEncoded()));
-        when(this.verifyProperty.getString()).thenReturn(Encoders.BASE64.encode(this.keyPair.getPublic().getEncoded()));
 
-        this.manager = new IapJwtTokenManagerImpl(this.resolverFactory, configWithIdentity(SELF_ID));
+        this.manager = new IapJwtTokenManagerImpl(this.resolverFactory, this.keys, configWithIdentity(SELF_ID));
     }
 
     @Test
@@ -344,44 +328,21 @@ public class IapJwtTokenManagerImplTest
     {
         for (final String identity : new String[] {"", " https://iap.example.org", "a/b:c", "https://exa mple.org"}) {
             Assertions.assertThrows(IllegalArgumentException.class,
-                () -> new IapJwtTokenManagerImpl(this.resolverFactory, configWithIdentity(identity)),
+                () -> new IapJwtTokenManagerImpl(this.resolverFactory, this.keys, configWithIdentity(identity)),
                 "Activated with the identity '" + identity + "'");
         }
     }
 
     @Test
-    public void anUnreadableKeyNodeRefusesToActivate()
+    public void anUnavailableKeyActivatesButMintsNothing() throws Exception
     {
-        when(this.keyResource.adaptTo(Node.class)).thenReturn(null);
-
-        Assertions.assertThrows(IllegalStateException.class,
-            () -> new IapJwtTokenManagerImpl(this.resolverFactory, configWithIdentity(SELF_ID)));
-    }
-
-    @Test
-    public void undecodableKeysActivateButMintNothing() throws Exception
-    {
-        when(this.keyProperty.getString()).thenReturn("not BASE64!");
+        when(this.keys.getKeyPair(IapJwtTokenManagerImpl.SIGNING_KEY_NAME, "RSA"))
+            .thenThrow(new KeyUnavailableException("The key store cannot be read"));
 
         final IapJwtTokenManagerImpl withoutKeys =
-            new IapJwtTokenManagerImpl(this.resolverFactory, configWithIdentity(SELF_ID));
+            new IapJwtTokenManagerImpl(this.resolverFactory, this.keys, configWithIdentity(SELF_ID));
 
         Assertions.assertNull(withoutKeys.create("guest-patient", oneHourFromNow(), Map.of()));
-    }
-
-    @Test
-    public void anEmptyKeyNodeGetsANewKeyPair() throws Exception
-    {
-        when(this.keyNode.hasProperty("key")).thenReturn(false);
-
-        final IapJwtTokenManagerImpl withNewKeys =
-            new IapJwtTokenManagerImpl(this.resolverFactory, configWithIdentity(SELF_ID));
-
-        verify(this.keyNode).setProperty(eq("key"), anyString());
-        verify(this.keyNode).setProperty(eq("verify"), anyString());
-        verify(this.resolver).commit();
-        final String token = withNewKeys.create("guest-patient", oneHourFromNow(), Map.of()).getToken();
-        Assertions.assertNotNull(withNewKeys.parse(token), "A token signed with the new key pair must parse back");
     }
 
     /**

@@ -18,15 +18,10 @@
 package io.uhndata.iap.auth.sessions.internal;
 
 import java.security.GeneralSecurityException;
-import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 
-import org.apache.sling.api.resource.LoginException;
-import org.apache.sling.api.resource.PersistenceException;
-import org.apache.sling.api.resource.ResourceResolver;
-import org.apache.sling.api.resource.ResourceResolverFactory;
 import org.osgi.service.component.annotations.Activate;
 import org.osgi.service.component.annotations.Component;
 import org.osgi.service.component.annotations.Reference;
@@ -34,6 +29,8 @@ import org.osgi.service.metatype.annotations.Designate;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import io.uhndata.iap.auth.keys.api.KeyStorage;
+import io.uhndata.iap.auth.keys.api.KeyUnavailableException;
 import io.uhndata.iap.auth.sessions.api.Session;
 import io.uhndata.iap.auth.sessions.api.SessionCookies;
 import io.uhndata.iap.errortracking.api.ErrorContext;
@@ -56,6 +53,9 @@ public class SessionCookiesImpl implements SessionCookies
 {
     private static final Logger LOGGER = LoggerFactory.getLogger(SessionCookiesImpl.class);
 
+    /** The name the session signing key has in the key store. */
+    private static final String SIGNING_KEY_NAME = "session";
+
     private final Clock clock;
 
     private final Duration idle;
@@ -67,14 +67,13 @@ public class SessionCookiesImpl implements SessionCookies
     /**
      * Loads the signing key and reads the limits.
      *
-     * @param resolverFactory supplies the service user that reads and creates the signing key
+     * @param keys keeps the signing key, which every instance sharing the repository uses
      * @param config the limits
      */
     @Activate
-    public SessionCookiesImpl(@Reference final ResourceResolverFactory resolverFactory,
-        final SessionLimitsConfiguration config)
+    public SessionCookiesImpl(@Reference final KeyStorage keys, final SessionLimitsConfiguration config)
     {
-        this(Clock.systemUTC(), config, loadSigner(resolverFactory));
+        this(Clock.systemUTC(), config, loadSigner(keys));
     }
 
     /**
@@ -158,14 +157,13 @@ public class SessionCookiesImpl implements SessionCookies
             + (secure ? "; Secure" : "");
     }
 
-    private static SignedSessions loadSigner(final ResourceResolverFactory resolverFactory)
+    private static SignedSessions loadSigner(final KeyStorage keys)
     {
-        try (ResourceResolver resolver = resolverFactory.getServiceResourceResolver(null)) {
-            return new SignedSessions(new SessionKeyStore(resolver, new SecureRandom()).readOrCreate());
-        } catch (final LoginException | PersistenceException | GeneralSecurityException | IllegalStateException e) {
+        try {
+            return new SignedSessions(keys.getSecretKey(SIGNING_KEY_NAME, SignedSessions.SIGNATURE_ALGORITHM));
+        } catch (final KeyUnavailableException | GeneralSecurityException e) {
             LOGGER.error("Sessions cannot be signed, so nobody can sign in: {}", e.getMessage(), e);
-            ErrorLogger.logError(e, ErrorContext.of(SessionCookiesImpl.class, "loadSigningKey")
-                .about(SessionKeyStore.KEY_PATH));
+            ErrorLogger.logError(e, ErrorContext.of(SessionCookiesImpl.class, "loadSigningKey"));
             return null;
         }
     }

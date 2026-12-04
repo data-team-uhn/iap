@@ -28,7 +28,7 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import javax.crypto.Mac;
-import javax.crypto.spec.SecretKeySpec;
+import javax.crypto.SecretKey;
 
 import io.uhndata.iap.auth.sessions.api.Session;
 
@@ -42,7 +42,8 @@ import io.uhndata.iap.auth.sessions.api.Session;
  */
 final class SignedSessions
 {
-    private static final String SIGNATURE_ALGORITHM = "HmacSHA256";
+    /** What the key signs with, and so what it is generated for. */
+    static final String SIGNATURE_ALGORITHM = "HmacSHA256";
 
     private static final String FIELD_SEPARATOR = ".";
 
@@ -60,10 +61,10 @@ final class SignedSessions
      * @param key the signing key
      * @throws GeneralSecurityException if the platform cannot compute the signature, or the key does not suit it
      */
-    SignedSessions(final byte[] key) throws GeneralSecurityException
+    SignedSessions(final SecretKey key) throws GeneralSecurityException
     {
         this.mac = Mac.getInstance(SIGNATURE_ALGORITHM);
-        this.mac.init(new SecretKeySpec(key, SIGNATURE_ALGORITHM));
+        this.mac.init(key);
     }
 
     /**
