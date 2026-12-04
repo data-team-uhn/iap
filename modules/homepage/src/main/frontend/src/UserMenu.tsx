@@ -16,7 +16,7 @@
  * limitations under the License.
  */
 
-import { useEffect, useState } from "react";
+import { use, useEffect, useState } from "react";
 
 import LogoutIcon from "@mui/icons-material/Logout";
 import {
@@ -32,8 +32,10 @@ import {
   Typography,
 } from "@mui/material";
 
+import { ActionsMenuContext } from "@iap/frontend-commons/components/ActionsMenu";
 import { SESSION_INFO_URL } from "@iap/frontend-commons/reLogin";
 import { readJson } from "@iap/frontend-commons/requestFailure";
+import { TOUCH_TARGET } from "@iap/frontend-commons/touchTarget";
 
 import PersonaSwitcher from "./PersonaSwitcher";
 
@@ -59,36 +61,105 @@ const initialsOf = (name: string): string => {
   return initials.toUpperCase();
 };
 
-// The current user's avatar, with the initials of their full name, or of their username without
-// one. It opens a menu with the username, and the full name where it differs. The menu also has
-// the PersonaSwitcher and a link to sign out. Nothing is rendered until the user is known.
-function UserMenu() {
-  const [ anchor, setAnchor ] = useState<HTMLElement | null>(null);
-  const [ userName, setUserName ] = useState("");
-  const [ fullName, setFullName ] = useState("");
+interface AccountSectionProps {
+  userName: string;
+  fullName: string;
+  // Closes the menu the section is in
+  onChoose: () => void;
+}
+
+// The account's lines of a menu: the username, and the full name where it differs, then the PersonaSwitcher and a
+// link to sign out
+function AccountSection({ userName, fullName, onChoose }: AccountSectionProps) {
+  return (
+    <>
+      <Box sx={{ px: 2, py: 1 }}>
+        <Typography variant="subtitle2">{userName}</Typography>
+        {fullName && fullName !== userName && (
+          <Typography variant="description">{fullName}</Typography>
+        )}
+      </Box>
+      <Divider sx={{ mb: 1 }} />
+      <PersonaSwitcher onChoose={onChoose} />
+      <MenuItem component="a" href={LOGOUT_URL}>
+        <ListItemIcon><LogoutIcon fontSize="small" /></ListItemIcon>
+        <ListItemText>Sign out</ListItemText>
+      </MenuItem>
+    </>
+  );
+}
+
+interface CurrentUser {
+  userName: string;
+  fullName: string;
+}
+
+// The `window` property that holds the current user once known. The app bar mounts its entries again when it
+// crosses its breakpoint, and the new avatar shows at once.
+export const STORE_KEY = "__iapCurrentUser";
+
+const holder = () => window as unknown as Record<string, CurrentUser | undefined>;
+
+// The username from the session, and the full name from the user's properties. Without the properties, the menu
+// shows only the username.
+async function loadCurrentUser(): Promise<CurrentUser> {
+  const session = await fetch(SESSION_INFO_URL);
+  if (!session.ok) {
+    throw new Error(`Failed to load session info: ${session.status}`);
+  }
+  const userName = (await readJson<{ userID?: string }>(session)).userID ?? "";
+  if (!userName) {
+    return { userName, fullName: "" };
+  }
+  const properties = await fetch(userInfoUrl(userName))
+    .then(response => response.ok ? readJson<Record<string, unknown>>(response) : {})
+    .catch(() => ({}));
+  return { userName, fullName: fullNameOf(properties) };
+}
+
+// The current user, read from Sling once per page. Undefined until it is known.
+function useCurrentUser(): CurrentUser | undefined {
+  const [ user, setUser ] = useState(() => holder()[STORE_KEY]);
 
   useEffect(() => {
-    fetch(SESSION_INFO_URL)
-      .then(response => response.ok ? readJson<{ userID?: string }>(response) : Promise.reject(new Error(`Failed to load session info: ${response.status}`)))
-      .then(json => setUserName(json.userID ?? ""))
-      .catch((err: unknown) => console.error("Something went wrong identifying the current user", err));
-  }, []);
-
-  useEffect(() => {
-    if (!userName) {
+    if (user) {
       return;
     }
-    fetch(userInfoUrl(userName))
-      .then(response => response.ok ? readJson<Record<string, unknown>>(response) : Promise.reject(new Error(`Failed to load user info: ${response.status}`)))
-      .then(json => setFullName(fullNameOf(json)))
-      // Without the user's properties, the menu shows only the username
-      .catch(() => setFullName(""));
-  }, [ userName ]);
+    loadCurrentUser()
+      .then(loaded => {
+        if (loaded.userName) {
+          holder()[STORE_KEY] = loaded;
+        }
+        setUser(loaded);
+      })
+      .catch((err: unknown) => console.error("Something went wrong identifying the current user", err));
+  }, [ user ]);
 
-  if (!userName) {
+  return user;
+}
+
+// The current user's avatar, with the initials of their full name, or of their username without
+// one. It opens a menu with the account's lines. In the compact app bar's menu, the lines come after the other
+// entries, and there is no avatar. Nothing is rendered until the user is known.
+function UserMenu() {
+  const menu = use(ActionsMenuContext);
+  const [ anchor, setAnchor ] = useState<HTMLElement | null>(null);
+  const user = useCurrentUser();
+
+  if (!user?.userName) {
     return null;
   }
+  const { userName, fullName } = user;
 
+  if (menu) {
+    return (
+      <>
+        { /* Sets the account apart from the entries above it, if any */ }
+        <Divider sx={{ "&:first-child": { display: "none" } }} />
+        <AccountSection userName={userName} fullName={fullName} onChoose={menu.close} />
+      </>
+    );
+  }
   return (
     <>
       <Tooltip title={userName}>
@@ -96,25 +167,15 @@ function UserMenu() {
           aria-label={`Account: ${userName}`}
           onClick={event => setAnchor(event.currentTarget)}
           size="small"
+          sx={TOUCH_TARGET}
         >
-          <Avatar sx={{ width: 30, height: 30, bgcolor: "primary.main", fontSize: "0.875rem" }}>
+          <Avatar sx={{ width: 24, height: 24, bgcolor: "primary.main", fontSize: "0.75rem" }}>
             {initialsOf(fullName || userName)}
           </Avatar>
         </IconButton>
       </Tooltip>
       <Menu anchorEl={anchor} open={Boolean(anchor)} onClose={() => setAnchor(null)}>
-        <Box sx={{ px: 2, py: 1 }}>
-          <Typography variant="subtitle2">{userName}</Typography>
-          {fullName && fullName !== userName && (
-            <Typography variant="description">{fullName}</Typography>
-          )}
-        </Box>
-        <Divider sx={{ mb: 1 }} />
-        <PersonaSwitcher onChoose={() => setAnchor(null)} />
-        <MenuItem component="a" href={LOGOUT_URL}>
-          <ListItemIcon><LogoutIcon fontSize="small" /></ListItemIcon>
-          <ListItemText>Sign out</ListItemText>
-        </MenuItem>
+        <AccountSection userName={userName} fullName={fullName} onChoose={() => setAnchor(null)} />
       </Menu>
     </>
   );

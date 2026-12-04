@@ -18,8 +18,9 @@
 
 import { useEffect, useState } from "react";
 
-import { Box, Toolbar } from "@mui/material";
+import { Box, Toolbar, useMediaQuery, useTheme } from "@mui/material";
 
+import { ActionsMenu } from "@iap/frontend-commons/components/ActionsMenu";
 import { ExtensionList, type Extension } from "@iap/ui-extension/ExtensionList";
 import { loadExtensions } from "@iap/ui-extension/extensionManager";
 
@@ -28,8 +29,12 @@ import { loadExtensions } from "@iap/ui-extension/extensionManager";
 // An entry's `ext:appBarSection` puts it in the `start`, `middle` or `end` section of the row. An
 // entry without one is at the start, and an entry naming any other section is not shown. Within a
 // section, entries follow their `defaultOrder`. An entry that needs more room can grow itself.
+//
+// Below `md`, the bar is compact. The end section keeps only the entries whose `ext:appBarPriority` is `high`, and
+// the others are the lines of one `⋮` menu. An entry reads `ActionsMenuContext` to render as a line there.
 function AppBar() {
   const [ entries, setEntries ] = useState<Extension[]>([]);
+  const compact = useMediaQuery(useTheme().breakpoints.down("md"));
 
   useEffect(() => {
     loadExtensions("AppBarEntry")
@@ -39,12 +44,14 @@ function AppBar() {
 
   const section = (name: string) =>
     entries.filter(entry => (entry["ext:appBarSection"] ?? "start") === name);
+  const high = (entry: Extension) => entry["ext:appBarPriority"] === "high";
 
   return (
     <Toolbar
       variant="dense"
       sx={{
-        gap: 1,
+        // 4px, so that the logo and four buttons fit a 360px phone
+        gap: 0.5,
         bgcolor: "background.tinted",
         // 48px high below `sm`, as a dense toolbar is, and 64px from `sm` up
         minHeight: { sm: 64 },
@@ -56,7 +63,14 @@ function AppBar() {
       <Box sx={{ flexGrow: 1 }} />
       <ExtensionList extensions={section("middle")} />
       <Box sx={{ flexGrow: 1 }} />
-      <ExtensionList extensions={section("end")} />
+      { compact ? (
+        <>
+          <ExtensionList extensions={section("end").filter(high)} />
+          <ActionsMenu label="More" collapsed>
+            <ExtensionList extensions={section("end").filter(entry => !high(entry))} />
+          </ActionsMenu>
+        </>
+      ) : <ExtensionList extensions={section("end")} /> }
     </Toolbar>
   );
 }
