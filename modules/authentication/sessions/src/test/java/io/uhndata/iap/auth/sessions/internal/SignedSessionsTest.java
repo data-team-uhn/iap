@@ -21,6 +21,8 @@ import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 import java.time.Instant;
 
+import javax.crypto.spec.SecretKeySpec;
+
 import org.junit.jupiter.api.Test;
 
 import io.uhndata.iap.auth.sessions.api.Session;
@@ -40,7 +42,7 @@ class SignedSessionsTest
 
     private static SignedSessions signer(final String key) throws GeneralSecurityException
     {
-        return new SignedSessions(key.getBytes(StandardCharsets.UTF_8));
+        return new SignedSessions(new SecretKeySpec(key.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
     }
 
     @Test

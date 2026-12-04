@@ -24,18 +24,14 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
-import java.util.HashMap;
-import java.util.Map;
 
-import org.apache.sling.api.resource.LoginException;
-import org.apache.sling.api.resource.ModifiableValueMap;
-import org.apache.sling.api.resource.Resource;
-import org.apache.sling.api.resource.ResourceResolver;
-import org.apache.sling.api.resource.ResourceResolverFactory;
-import org.apache.sling.api.wrappers.ModifiableValueMapDecorator;
-import org.apache.sling.api.wrappers.ValueMapDecorator;
+import javax.crypto.SecretKey;
+import javax.crypto.spec.SecretKeySpec;
+
 import org.junit.jupiter.api.Test;
 
+import io.uhndata.iap.auth.keys.api.KeyStorage;
+import io.uhndata.iap.auth.keys.api.KeyUnavailableException;
 import io.uhndata.iap.auth.sessions.api.Session;
 import io.uhndata.iap.auth.sessions.api.SessionCookies;
 
@@ -55,6 +51,8 @@ import static org.mockito.Mockito.when;
 class SessionCookiesImplTest
 {
     private static final Instant SIGN_IN = Instant.parse("2026-11-26T09:00:00Z");
+
+    private static final SecretKey KEY = new SecretKeySpec("the key".getBytes(StandardCharsets.UTF_8), "HmacSHA256");
 
     private final MovingClock clock = new MovingClock(SIGN_IN);
 
@@ -151,11 +149,10 @@ class SessionCookiesImplTest
     }
 
     @Test
-    void sharesTheKeyWithEveryInstanceUsingTheRepository() throws LoginException
+    void sharesTheKeyWithEveryInstanceUsingTheRepository() throws KeyUnavailableException
     {
-        final Map<String, Object> keyNode = new HashMap<>();
-        final SessionCookiesImpl first = new SessionCookiesImpl(factoryOver(keyNode), limits(30, 8));
-        final SessionCookiesImpl second = new SessionCookiesImpl(factoryOver(keyNode), limits(30, 8));
+        final SessionCookiesImpl first = new SessionCookiesImpl(keysGiving(KEY), limits(30, 8));
+        final SessionCookiesImpl second = new SessionCookiesImpl(keysGiving(KEY), limits(30, 8));
 
         final String value = valueOf(first.begin("alice", SessionCookies.FORM_KIND, false));
 
@@ -163,11 +160,11 @@ class SessionCookiesImplTest
     }
 
     @Test
-    void refusesEverySessionWithoutAKey() throws LoginException
+    void refusesEverySessionWithoutAKey() throws KeyUnavailableException
     {
-        final ResourceResolverFactory factory = mock(ResourceResolverFactory.class);
-        when(factory.getServiceResourceResolver(null)).thenThrow(new LoginException("no service user"));
-        final SessionCookiesImpl keyless = new SessionCookiesImpl(factory, limits(30, 8));
+        final KeyStorage keys = mock(KeyStorage.class);
+        when(keys.getSecretKey("session", "HmacSHA256")).thenThrow(new KeyUnavailableException("no key store"));
+        final SessionCookiesImpl keyless = new SessionCookiesImpl(keys, limits(30, 8));
 
         assertNull(keyless.read(valueOf(this.sessions.begin("alice", SessionCookies.FORM_KIND, false))));
         assertThrows(IllegalStateException.class, () -> keyless.begin("alice", SessionCookies.FORM_KIND, false));
@@ -176,7 +173,7 @@ class SessionCookiesImplTest
     private static SignedSessions signer()
     {
         try {
-            return new SignedSessions("the key".getBytes(StandardCharsets.UTF_8));
+            return new SignedSessions(KEY);
         } catch (final GeneralSecurityException e) {
             throw new IllegalStateException(e);
         }
@@ -190,18 +187,12 @@ class SessionCookiesImplTest
         return config;
     }
 
-    // A factory whose service resolver shows the key node, its properties kept in the given map
-    private static ResourceResolverFactory factoryOver(final Map<String, Object> properties) throws LoginException
+    // A key store giving every instance the same session key
+    private static KeyStorage keysGiving(final SecretKey key) throws KeyUnavailableException
     {
-        final Resource node = mock(Resource.class);
-        when(node.getValueMap()).thenAnswer(invocation -> new ValueMapDecorator(properties));
-        when(node.adaptTo(ModifiableValueMap.class))
-            .thenAnswer(invocation -> new ModifiableValueMapDecorator(properties));
-        final ResourceResolver resolver = mock(ResourceResolver.class);
-        when(resolver.getResource(SessionKeyStore.KEY_PATH)).thenReturn(node);
-        final ResourceResolverFactory factory = mock(ResourceResolverFactory.class);
-        when(factory.getServiceResourceResolver(null)).thenReturn(resolver);
-        return factory;
+        final KeyStorage keys = mock(KeyStorage.class);
+        when(keys.getSecretKey("session", "HmacSHA256")).thenReturn(key);
+        return keys;
     }
 
     private static String valueOf(final String header)

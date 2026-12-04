@@ -73,6 +73,11 @@
       <artifactId>iap-error-tracking-api</artifactId>
       <version>${project.version}</version>
     </dependency>
+    <dependency>
+      <groupId>${project.groupId}</groupId>
+      <artifactId>iap-keys</artifactId>
+      <version>${project.version}</version>
+    </dependency>
     <!-- Nullability annotations -->
     <dependency>
       <groupId>org.jetbrains</groupId>
