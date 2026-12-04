@@ -753,7 +753,8 @@ export default function ReviewScreen({ path }: { path: string }) {
   }, [ mark.id, belowMark.id, lettering, setSideTab, setSideOpen ]);
   // PRETOTYPE: an older version is only read, nothing written in it
   const pageActions = useMemo(() => (viewed ? { ...actions, readOnly: true }
-    : lettering ? { ...actions, kinds: LETTER_WRITTEN } : actions), [ actions, viewed, lettering ]);
+    : lettering ? { ...actions, kinds: LETTER_WRITTEN, unhighlighted: true } : actions),
+  [ actions, viewed, lettering ]);
   // PRETOTYPE: a form's questions with their answers in the version being read
   const answered = (items: FormItem[]): FormItem[] => seen && viewed ? withValues(items, seen) : items;
 

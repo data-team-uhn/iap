@@ -117,6 +117,8 @@ export interface ReviewActions {
   readOnly?: boolean;
   // PRETOTYPE: what can be written, as only issues beside the Letter of Review; every kind if absent
   kinds?: NoteKind[];
+  // PRETOTYPE: whether the reviewer's marker pen is offered and their highlights shown; not beside the letter
+  unhighlighted?: boolean;
 }
 
 // What a note's card can do: reply, change, remove, raise as an issue, dismiss, and go to other notes; only the last
@@ -509,7 +511,8 @@ export default function FormReview({ items, data, groups, myGroups, shown, onEvi
   // PRETOTYPE: the whole form's questions share the reviewer's marker, provided once at the top; a section
   // within the form leaves the context to its parent's
   const me = useCurrentUser();
-  const answerHighlights = useAnswerHighlights(depth === 0 && !actions.readOnly ? me : undefined);
+  const highlighting = depth === 0 && !actions.readOnly && !actions.unhighlighted;
+  const answerHighlights = useAnswerHighlights(highlighting ? me : undefined);
   const questionItems = (
     <>
       {items.map(item => {
@@ -533,7 +536,7 @@ export default function FormReview({ items, data, groups, myGroups, shown, onEvi
       })}
     </>
   );
-  const body = depth === 0 && !actions.readOnly
+  const body = highlighting
     ? <AnswerHighlighter.Provider value={answerHighlights}>{questionItems}</AnswerHighlighter.Provider>
     : questionItems;
   // The questions go side by side with their notes by the width the form has, whatever folds around it
