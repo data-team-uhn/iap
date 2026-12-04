@@ -25,12 +25,16 @@ import jakarta.servlet.http.HttpServletResponse;
 
 import org.apache.sling.api.resource.LoginException;
 import org.apache.sling.auth.core.spi.AuthenticationInfo;
+import org.apache.sling.auth.core.spi.JakartaAuthenticationHandler;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 
 import io.uhndata.iap.auth.sessions.api.Session;
 import io.uhndata.iap.auth.sessions.api.SessionCookies;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -101,6 +105,26 @@ class SessionLimitsPostProcessorTest
         assertThrows(LoginException.class,
             () -> this.processor.postProcess(new AuthenticationInfo("FORM", "alice"), this.request, this.response));
         verify(this.response).addHeader("Set-Cookie", "iap.session=");
+        verify(this.request).setAttribute(JakartaAuthenticationHandler.FAILURE_REASON, "The session has ended");
+    }
+
+    @Test
+    void removesSlingsLocalAccountCookieWithTheSession()
+    {
+        this.carrying("ended value");
+        when(this.request.isSecure()).thenReturn(true);
+
+        assertThrows(LoginException.class,
+            () -> this.processor.postProcess(new AuthenticationInfo("FORM", "alice"), this.request, this.response));
+
+        final ArgumentCaptor<Cookie> removed = ArgumentCaptor.forClass(Cookie.class);
+        verify(this.response).addCookie(removed.capture());
+        assertEquals("sling.formauth", removed.getValue().getName());
+        assertEquals("", removed.getValue().getValue());
+        assertEquals("/", removed.getValue().getPath());
+        assertEquals(0, removed.getValue().getMaxAge());
+        assertTrue(removed.getValue().isHttpOnly());
+        assertTrue(removed.getValue().getSecure());
     }
 
     @Test
