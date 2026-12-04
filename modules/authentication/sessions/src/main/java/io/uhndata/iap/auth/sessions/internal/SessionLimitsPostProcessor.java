@@ -17,11 +17,13 @@
  */
 package io.uhndata.iap.auth.sessions.internal;
 
+import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
 import org.apache.sling.api.resource.LoginException;
 import org.apache.sling.auth.core.spi.AuthenticationInfo;
+import org.apache.sling.auth.core.spi.JakartaAuthenticationHandler;
 import org.apache.sling.auth.core.spi.JakartaAuthenticationInfoPostProcessor;
 import org.osgi.service.component.annotations.Activate;
 import org.osgi.service.component.annotations.Component;
@@ -36,7 +38,9 @@ import io.uhndata.iap.auth.sessions.api.SessionCookies;
  * <ul>
  * <li>Signing in with a local account's password begins a session.</li>
  * <li>A request carrying the local-account cookie needs a session too, for the same user. Without one, or once it has
- * ended, the request fails as a sign-in that failed, so the user is asked to sign in again.</li>
+ * ended, the request fails as a sign-in that failed, so the user is asked to sign in again. Both cookies are removed:
+ * Sling clears its own only when the repository refuses a sign-in, and a cookie left behind would fail the sign-in
+ * page itself.</li>
  * <li>A session an authentication handler verified itself, as the identity provider's does, comes with its
  * authentication info.</li>
  * </ul>
@@ -51,6 +55,11 @@ import io.uhndata.iap.auth.sessions.api.SessionCookies;
 public class SessionLimitsPostProcessor implements JakartaAuthenticationInfoPostProcessor
 {
     private static final String SET_COOKIE = "Set-Cookie";
+
+    /** The local-account cookie, under the name Sling's form authentication gives it by default. */
+    private static final String FORM_LOGIN_COOKIE = "sling.formauth";
+
+    private static final String SESSION_ENDED = "The session has ended";
 
     private final SessionCookies sessions;
 
@@ -91,7 +100,10 @@ public class SessionLimitsPostProcessor implements JakartaAuthenticationInfoPost
         if (session == null || !SessionCookies.FORM_KIND.equals(session.kind())
             || !session.userId().equals(info.getUser())) {
             response.addHeader(SET_COOKIE, this.sessions.end(null, request.isSecure()));
-            throw new LoginException("The session has ended");
+            response.addCookie(expiredFormLoginCookie(request.isSecure()));
+            // Sling keeps a reason already given, and passes it on to the sign-in page
+            request.setAttribute(JakartaAuthenticationHandler.FAILURE_REASON, SESSION_ENDED);
+            throw new LoginException(SESSION_ENDED);
         }
         this.renew(session, request);
     }
@@ -101,5 +113,16 @@ public class SessionLimitsPostProcessor implements JakartaAuthenticationInfoPost
         if (request.getHeader(SessionCookies.BACKGROUND_HEADER) == null) {
             this.sessions.renew(session);
         }
+    }
+
+    /** A cookie replacing Sling's local-account cookie with an expired one, with the attributes Sling sets it with. */
+    private static Cookie expiredFormLoginCookie(final boolean secure)
+    {
+        final Cookie expired = new Cookie(FORM_LOGIN_COOKIE, "");
+        expired.setPath("/");
+        expired.setMaxAge(0);
+        expired.setHttpOnly(true);
+        expired.setSecure(secure);
+        return expired;
     }
 }
