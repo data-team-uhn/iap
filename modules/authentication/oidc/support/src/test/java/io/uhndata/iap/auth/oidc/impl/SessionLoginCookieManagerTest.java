@@ -46,7 +46,7 @@ class SessionLoginCookieManagerTest
 {
     private static final Instant NOW = Instant.parse("2026-11-26T09:00:00Z");
 
-    private static final Session OIDC_SESSION = new Session("carol", "oidc:keycloak", NOW, NOW.plusSeconds(1800));
+    private static final Session OIDC_SESSION = new Session("id", "carol", "oidc:keycloak", NOW);
 
     private final SessionCookies sessions = mock(SessionCookies.class);
 
@@ -93,7 +93,7 @@ class SessionLoginCookieManagerTest
 
         // A local account's session is not a sign-in through the provider
         this.carrying("local value");
-        when(this.sessions.read("local value")).thenReturn(new Session("alice", "form", NOW, NOW.plusSeconds(60)));
+        when(this.sessions.read("local value")).thenReturn(new Session("id", "alice", "form", NOW));
         assertNull(this.manager.verifyLoginCookie(this.request));
     }
 
@@ -116,7 +116,7 @@ class SessionLoginCookieManagerTest
         assertNull(this.manager.getLoginCookie(this.request));
 
         this.carrying("local value");
-        when(this.sessions.read("local value")).thenReturn(new Session("alice", "form", NOW, NOW.plusSeconds(60)));
+        when(this.sessions.read("local value")).thenReturn(new Session("id", "alice", "form", NOW));
         assertNull(this.manager.getLoginCookie(this.request));
     }
 

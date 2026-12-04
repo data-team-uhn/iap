@@ -37,8 +37,8 @@ import static org.junit.jupiter.api.Assertions.assertNull;
  */
 class SignedSessionsTest
 {
-    private static final Session SESSION = new Session("anne.o'neil|ü.x", "oidc:keycloak",
-        Instant.parse("2026-11-26T09:00:00Z"), Instant.parse("2026-11-26T09:30:00Z"));
+    private static final Session SESSION = new Session("4f1c2a9e-0000-4000-8000-000000000001", "anne.o'neil|ü.x",
+        "oidc:keycloak", Instant.parse("2026-11-26T09:00:00Z"));
 
     private static SignedSessions signer(final String key) throws GeneralSecurityException
     {
@@ -64,10 +64,10 @@ class SignedSessionsTest
     {
         final SignedSessions signer = signer("the key");
         final String value = signer.encode(SESSION);
-        final String later = signer.encode(new Session(SESSION.userId(), SESSION.kind(), SESSION.signedIn(),
+        final String later = signer.encode(new Session(SESSION.id(), SESSION.userId(), SESSION.kind(),
             Instant.parse("2026-11-26T17:00:00Z")));
 
-        // The later deadline with the earlier signature
+        // The later sign-in with the earlier signature
         final String forged = later.substring(0, later.lastIndexOf('.')) + value.substring(value.lastIndexOf('.'));
 
         assertNull(signer.decode(forged));

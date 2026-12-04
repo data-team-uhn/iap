@@ -75,8 +75,8 @@ final class SignedSessions
      */
     String encode(final Session session)
     {
-        final String payload = Stream.of(session.userId(), session.kind(),
-            Long.toString(session.signedIn().toEpochMilli()), Long.toString(session.idleDeadline().toEpochMilli()))
+        final String payload = Stream.of(session.id(), session.userId(), session.kind(),
+            Long.toString(session.signedIn().toEpochMilli()))
             .map(field -> FIELD_ENCODER.encodeToString(field.getBytes(StandardCharsets.UTF_8)))
             .collect(Collectors.joining(FIELD_SEPARATOR));
         return payload + FIELD_SEPARATOR + FIELD_ENCODER.encodeToString(sign(payload));
@@ -99,7 +99,7 @@ final class SignedSessions
             if (!MessageDigest.isEqual(sign(payload), FIELD_DECODER.decode(parts[FIELD_COUNT]))) {
                 return null;
             }
-            return new Session(text(parts[0]), text(parts[1]), Instant.ofEpochMilli(Long.parseLong(text(parts[2]))),
+            return new Session(text(parts[0]), text(parts[1]), text(parts[2]),
                 Instant.ofEpochMilli(Long.parseLong(text(parts[3]))));
         } catch (final IllegalArgumentException e) {
             // Not Base64, or a time that is not a number: not a value this platform made

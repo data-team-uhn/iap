@@ -21,6 +21,7 @@ import java.security.GeneralSecurityException;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.UUID;
 
 import org.osgi.service.component.annotations.Activate;
 import org.osgi.service.component.annotations.Component;
@@ -37,8 +38,8 @@ import io.uhndata.iap.errortracking.api.ErrorContext;
 import io.uhndata.iap.errortracking.api.ErrorLogger;
 
 /**
- * Issues and checks session cookies with the configured limits. A session's idle deadline is the earlier of a full
- * idle stretch after now and the latest the session may last, so a renewal never carries it past that.
+ * Issues and checks session cookies with the configured limits. The cookie bounds the session's whole length, and
+ * the session's record says when it ends without another request.
  *
  * <p>Without the signing key, which a deployment fault can withhold, no session can be checked or begun: every
  * cookie is refused, and beginning a session throws. Signing in then fails, rather than letting a session last
@@ -56,24 +57,38 @@ public class SessionCookiesImpl implements SessionCookies
     /** The name the session signing key has in the key store. */
     private static final String SIGNING_KEY_NAME = "session";
 
+    /**
+     * The longest renewal left unwritten. A renewal is written once it moves the session's end by this much, or by a
+     * tenth of the idle limit when that is shorter.
+     */
+    private static final Duration LONGEST_RENEWAL_STEP = Duration.ofMinutes(1);
+
+    private static final int RENEWAL_STEPS_PER_IDLE_LIMIT = 10;
+
     private final Clock clock;
 
     private final Duration idle;
 
     private final Duration maximum;
 
+    private final Duration renewalStep;
+
     private final SignedSessions signer;
+
+    private final SessionRecords records;
 
     /**
      * Loads the signing key and reads the limits.
      *
      * @param keys keeps the signing key, which every instance sharing the repository uses
+     * @param records keeps track of when each session ends without another request
      * @param config the limits
      */
     @Activate
-    public SessionCookiesImpl(@Reference final KeyStorage keys, final SessionLimitsConfiguration config)
+    public SessionCookiesImpl(@Reference final KeyStorage keys, @Reference final SessionRecords records,
+        final SessionLimitsConfiguration config)
     {
-        this(Clock.systemUTC(), config, loadSigner(keys));
+        this(Clock.systemUTC(), config, loadSigner(keys), records);
     }
 
     /**
@@ -82,20 +97,30 @@ public class SessionCookiesImpl implements SessionCookies
      * @param clock tells the time
      * @param config the limits
      * @param signer signs and checks cookie values; {@code null} when the signing key could not be loaded
+     * @param records keeps track of when each session ends without another request
      */
-    SessionCookiesImpl(final Clock clock, final SessionLimitsConfiguration config, final SignedSessions signer)
+    SessionCookiesImpl(final Clock clock, final SessionLimitsConfiguration config, final SignedSessions signer,
+        final SessionRecords records)
     {
         this.clock = clock;
         this.idle = Duration.ofMinutes(Math.max(1, config.idleMinutes()));
         this.maximum = Duration.ofHours(Math.max(1, config.maximumHours()));
+        final Duration fraction = this.idle.dividedBy(RENEWAL_STEPS_PER_IDLE_LIMIT);
+        this.renewalStep = fraction.compareTo(LONGEST_RENEWAL_STEP) < 0 ? fraction : LONGEST_RENEWAL_STEP;
         this.signer = signer;
+        this.records = records;
     }
 
     @Override
     public String begin(final String userId, final String kind, final boolean secure)
     {
+        if (this.signer == null) {
+            throw new IllegalStateException("No session can be begun: the session signing key could not be loaded");
+        }
         final Instant now = this.clock.instant();
-        return this.store(new Session(userId, kind, now, this.deadline(now, now)), now, secure);
+        final Session session = new Session(UUID.randomUUID().toString(), userId, kind, now);
+        this.records.create(session.id(), now.plus(this.idle));
+        return header(this.signer.encode(session), this.maximum.getSeconds(), secure);
     }
 
     @Override
@@ -106,49 +131,26 @@ public class SessionCookiesImpl implements SessionCookies
         }
         final Session session = this.signer.decode(cookieValue);
         final Instant now = this.clock.instant();
-        if (session == null || !now.isBefore(session.idleDeadline())
-            || !now.isBefore(session.signedIn().plus(this.maximum))) {
+        if (session == null || !now.isBefore(session.signedIn().plus(this.maximum))) {
             return null;
         }
-        return session;
+        final Instant expires = this.records.expiry(session.id());
+        return expires != null && now.isBefore(expires) ? session : null;
     }
 
     @Override
-    public String renew(final Session session, final boolean secure)
+    public void renew(final Session session)
     {
-        final Instant now = this.clock.instant();
-        return this.store(new Session(session.userId(), session.kind(), session.signedIn(),
-            this.deadline(session.signedIn(), now)), now, secure);
+        this.records.extend(session.id(), this.clock.instant().plus(this.idle), this.renewalStep);
     }
 
     @Override
-    public String end(final boolean secure)
+    public String end(final Session session, final boolean secure)
     {
-        return header("", 0, secure);
-    }
-
-    /**
-     * When a session renewed now ends without another request: a full idle stretch away, but never after the latest
-     * it may last.
-     *
-     * @param signedIn when the session began
-     * @param now the time of the renewal
-     * @return the idle deadline
-     */
-    private Instant deadline(final Instant signedIn, final Instant now)
-    {
-        final Instant idleEnd = now.plus(this.idle);
-        final Instant latest = signedIn.plus(this.maximum);
-        return idleEnd.isBefore(latest) ? idleEnd : latest;
-    }
-
-    private String store(final Session session, final Instant now, final boolean secure)
-    {
-        if (this.signer == null) {
-            throw new IllegalStateException("No session can be begun: the session signing key could not be loaded");
+        if (session != null) {
+            this.records.delete(session.id());
         }
-        return header(this.signer.encode(session), Duration.between(now, session.idleDeadline()).getSeconds(),
-            secure);
+        return header("", 0, secure);
     }
 
     private static String header(final String value, final long maxAgeSeconds, final boolean secure)

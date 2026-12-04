@@ -22,17 +22,17 @@ import java.time.Instant;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * A browser's session: who signed in, how, when, and until when it lasts without another request.
+ * A browser's session: which one it is, who signed in, how, and when. How long it may go unused is kept by the
+ * server, never in the browser.
  *
+ * @param id identifies the session among every session the server keeps
  * @param userId the signed-in user
  * @param kind how the user signed in, such as {@link SessionCookies#FORM_KIND}, or {@code oidc:} and an identity
  *     provider's name
  * @param signedIn when the user signed in, which bounds how long renewals can keep the session going
- * @param idleDeadline when the session ends unless another request renews it
  * @version $Id$
  * @since 0.1.0
  */
-public record Session(@NotNull String userId, @NotNull String kind, @NotNull Instant signedIn,
-    @NotNull Instant idleDeadline)
+public record Session(@NotNull String id, @NotNull String userId, @NotNull String kind, @NotNull Instant signedIn)
 {
 }

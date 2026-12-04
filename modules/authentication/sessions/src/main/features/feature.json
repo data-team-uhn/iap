@@ -17,7 +17,8 @@
 // Session limits.
 //
 // The session cookie is signed with the bundle's key from the key store, which every instance sharing the repository
-// uses.
+// uses. The server keeps track of when each session ends without another request under /jcr:system/iap-sessions,
+// which only this module's service user may read and write.
 {
   "bundles":[
     {
@@ -30,6 +31,17 @@
     "io.uhndata.iap.auth.sessions.internal.SessionCookiesImpl":{
       "idleMinutes:Integer":30,
       "maximumHours:Integer":8
+    },
+    "org.apache.sling.jcr.repoinit.RepositoryInitializer~iap-sessions":{
+      "scripts":[
+        "create path (rep:Unstructured) /jcr:system/iap-sessions \n set ACL for everyone \n   deny jcr:all on /jcr:system/iap-sessions \n end",
+        "create service user iap-session-keeper \n set ACL for iap-session-keeper \n   allow jcr:read,rep:write on /jcr:system/iap-sessions \n end"
+      ]
+    },
+    "org.apache.sling.serviceusermapping.impl.ServiceUserMapperImpl.amended~iap-sessions":{
+      "user.mapping":[
+        "io.uhndata.iap.sessions=[iap-session-keeper]"
+      ]
     }
   }
 }

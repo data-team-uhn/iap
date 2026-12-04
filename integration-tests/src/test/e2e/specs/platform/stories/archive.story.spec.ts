@@ -21,7 +21,7 @@ import { expect, test } from '@playwright/test';
 import { AppShell } from '../../../pages/appShell.page';
 import { ArchiveEntryPage, ArchivePage } from '../../../pages/archive.page';
 import { CategoryManagerPage } from '../../../pages/categoryManager.page';
-import { ADMIN, basicAuth, signInAs, type Credentials } from '../../../support/auth';
+import { ADMIN, basicAuth, signInAs, signInThroughForm, type Credentials } from '../../../support/auth';
 import { ensureUser } from '../../../support/users';
 
 /**
@@ -82,7 +82,7 @@ test.describe('stories: what becomes of something after it is deleted', () => {
     let before = { total: 0, day: 0 };
 
     await test.step('she signs in, and notes what the archive holds already', async () => {
-      await signInAs(page, ADMIN);
+      await signInThroughForm(page, ADMIN);
       await page.goto('/');
       expect(await shell.signedInAs()).toBe('admin');
 
@@ -166,7 +166,7 @@ test.describe('stories: what becomes of something after it is deleted', () => {
     const entry = new ArchiveEntryPage(page);
 
     await test.step('she gives the category a subcategory', async () => {
-      await signInAs(page, ADMIN);
+      await signInThroughForm(page, ADMIN);
       await manager.openFromConsole();
       await manager.create(PHASE, PILOT);
     });
@@ -242,7 +242,7 @@ test.describe('stories: what becomes of something after it is deleted', () => {
     const entry = new ArchiveEntryPage(page);
 
     await test.step('a category is deleted', async () => {
-      await signInAs(page, ADMIN);
+      await signInThroughForm(page, ADMIN);
       await manager.openFromConsole();
       await manager.create(LEGACY);
       await manager.delete(LEGACY);
@@ -309,7 +309,7 @@ test.describe('stories: what becomes of something after it is deleted', () => {
     let before = { total: 0, day: 0 };
 
     await test.step('three categories are created in error, and cleared out in one sitting', async () => {
-      await signInAs(page, ADMIN);
+      await signInThroughForm(page, ADMIN);
       await page.goto('/admin');
       before = {
         total: await archive.count('Archived in total'),
@@ -403,7 +403,7 @@ test.describe('stories: what becomes of something after it is deleted', () => {
     let stale = '';
 
     await test.step('Miriam deletes a category people had been sent links to', async () => {
-      await signInAs(page, ADMIN);
+      await signInThroughForm(page, ADMIN);
       await manager.openFromConsole();
       await manager.create(WITHDRAWN);
       await manager.delete(WITHDRAWN);
@@ -452,7 +452,7 @@ test.describe('stories: what becomes of something after it is deleted', () => {
     await test.step('once Miriam destroys the entry, the link stops saying anything at all', async () => {
       // The proof that the archive is what the message is read from: the path is exactly as absent
       // as it was a moment ago, and the page has stopped claiming to know what became of it
-      await signInAs(page, ADMIN);
+      await signInThroughForm(page, ADMIN);
       await archive.openFromConsole();
       await archive.purge(stale);
       await expect(archive.rows()).toHaveCount(0);
@@ -470,7 +470,7 @@ test.describe('stories: what becomes of something after it is deleted', () => {
     const manager = new CategoryManagerPage(page);
 
     await test.step('Miriam deletes a category, and Nadia is given an account and nothing else', async () => {
-      await signInAs(page, ADMIN);
+      await signInThroughForm(page, ADMIN);
       await manager.openFromConsole();
       await manager.create(DUPLICATE);
       await manager.delete(DUPLICATE);
