@@ -16,71 +16,154 @@
  * limitations under the License.
  */
 
-import { useCallback, useSyncExternalStore, type ReactNode } from "react";
+import { use, useCallback, useEffect, useLayoutEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 
-import { Box, useMediaQuery, type SxProps, type Theme } from "@mui/material";
+import { Box, MenuList, useMediaQuery, type SxProps, type Theme } from "@mui/material";
 import { useTheme } from "@mui/material/styles";
 import { createPortal } from "react-dom";
 
-// A place in the app bar that the current page fills with content of its own:
+import { ActionsMenuContext, type InMenu } from "./components/ActionsMenu";
+
+// A place in the app bar that the current page fills:
 // - heading: the page's title and what goes with it, after the logo
-// - tools: the page's main actions, before the bar's own controls, from `md` up
-export type AppBarSlotName = "heading" | "tools";
+// - tools: the page's actions that stay in the bar, before the bar's own controls
+// - menu: the page's other actions while the bar is compact, at the top of its `⋮` menu
+export type AppBarSlotName = "heading" | "tools" | "menu";
 
 // The `window` property that holds the slots, so that the page and the bar share them, whichever bundles
 // they come from
 export const STORE_KEY = "__iapAppBarSlots";
 const CHANGE_EVENT = "iap:appbarslotschange";
 
-// The elements registered under each name, the latest last. A bar collapsed on a short screen renders its
-// entries again, in a drawer. While the drawer is open, its slot stands in for the hidden one.
-type Slots = Partial<Record<AppBarSlotName, HTMLElement[]>>;
+// A slot's element, and the menu it is in
+interface Slot {
+  element: HTMLElement;
+  menu: InMenu | null;
+}
 
-const holder = () => window as unknown as Record<string, Slots | undefined>;
+// The slots registered under each name, the latest last. A bar collapsed on a short screen renders its
+// entries again, in a drawer. While the drawer is open, its slot stands in for the hidden one. The count of
+// pages that ask for a compact bar is kept beside them.
+interface Store {
+  slots: Partial<Record<AppBarSlotName, Slot[]>>;
+  compactPages: number;
+}
 
-const slots = (): Slots => holder()[STORE_KEY] ?? {};
+const holder = () => window as unknown as Record<string, Store | undefined>;
 
-const registered = (name: AppBarSlotName): HTMLElement[] => slots()[name] ?? [];
+const store = (): Store => holder()[STORE_KEY] ?? { slots: {}, compactPages: 0 };
 
-const setSlots = (name: AppBarSlotName, elements: HTMLElement[]): void => {
-  holder()[STORE_KEY] = { ...slots(), [name]: elements };
+const update = (change: Partial<Store>): void => {
+  holder()[STORE_KEY] = { ...store(), ...change };
   window.dispatchEvent(new CustomEvent(CHANGE_EVENT));
 };
+
+const registered = (name: AppBarSlotName): Slot[] => store().slots[name] ?? [];
+
+const setSlots = (name: AppBarSlotName, slots: Slot[]): void =>
+  update({ slots: { ...store().slots, [name]: slots } });
 
 const subscribe = (onChange: () => void): (() => void) => {
   window.addEventListener(CHANGE_EVENT, onChange);
   return () => window.removeEventListener(CHANGE_EVENT, onChange);
 };
 
-// The element a page's content goes into, or null when the bar has no such slot, as in a test
-export const useAppBarSlot = (name: AppBarSlotName): HTMLElement | null =>
+const useSlot = (name: AppBarSlotName): Slot | null =>
   useSyncExternalStore(subscribe, () => registered(name).at(-1) ?? null);
+
+// The element a page's content goes into, or null when the bar has no such slot, as in a test
+export const useAppBarSlot = (name: AppBarSlotName): HTMLElement | null => useSlot(name)?.element ?? null;
+
+// For a page: makes the bar compact at any width while the page is shown, such as for a page whose heading
+// needs the room
+export function useAppBarCompact(): void {
+  useEffect(() => {
+    update({ compactPages: store().compactPages + 1 });
+    return () => update({ compactPages: store().compactPages - 1 });
+  }, []);
+}
+
+// Whether the bar is compact: below `md`, or while a page asks for it
+export function useIsAppBarCompact(): boolean {
+  const narrow = useMediaQuery(useTheme().breakpoints.down("md"), { noSsr: true });
+  const asked = useSyncExternalStore(subscribe, () => store().compactPages > 0);
+  return narrow || asked;
+}
 
 interface AppBarSlotProps {
   name: AppBarSlotName;
   sx?: SxProps<Theme>;
 }
 
-// For an app bar entry: an empty box that the current page fills
+// For an app bar entry: an empty box that the current page fills. A slot inside an ActionsMenu hands its
+// page content the menu.
 export function AppBarSlot({ name, sx }: AppBarSlotProps) {
+  const menu = use(ActionsMenuContext);
   const register = useCallback((element: HTMLDivElement) => {
-    setSlots(name, [ ...registered(name), element ]);
-    return () => setSlots(name, registered(name).filter(other => other !== element));
-  }, [ name ]);
+    const slot = { element, menu };
+    setSlots(name, [ ...registered(name), slot ]);
+    return () => setSlots(name, registered(name).filter(other => other !== slot));
+  }, [ name, menu ]);
   return <Box ref={register} sx={sx} />;
+}
+
+// Shows its children in a slot, or in place without one. They always render into one element of its own, which the
+// slot or a box in place adopts. A portal straight into the slot would remount them each time the slot changes, losing
+// their state, such as an open dialog.
+function SlotPortal({ slot, children }: { slot: HTMLElement | null; children: ReactNode }) {
+  const [ container ] = useState(() => {
+    const element = document.createElement("div");
+    element.style.display = "contents";
+    return element;
+  });
+  useLayoutEffect(() => {
+    if (!slot) {
+      return undefined;
+    }
+    slot.appendChild(container);
+    return () => container.remove();
+  }, [ container, slot ]);
+  const adopt = useCallback((host: HTMLElement) => {
+    host.appendChild(container);
+    return () => container.remove();
+  }, [ container ]);
+  return (
+    <>
+      { !slot && <Box ref={adopt} sx={{ display: "contents" }} /> }
+      {createPortal(children, container)}
+    </>
+  );
 }
 
 // For a page: shows its heading in the app bar, or in place when the bar has no heading slot.
 // The children stay in the page's tree, with its state and its providers.
 export function AppBarHeading({ children }: { children: ReactNode }) {
-  const slot = useAppBarSlot("heading");
-  return slot ? createPortal(children, slot) : children;
+  return <SlotPortal slot={useAppBarSlot("heading")}>{children}</SlotPortal>;
 }
 
-// For a page: shows its tools in the app bar from `md` up. On a narrower screen the bar leaves its room to
-// the heading, and the tools stay in place.
-export function AppBarTools({ children }: { children: ReactNode }) {
-  const slot = useAppBarSlot("tools");
-  const wide = useMediaQuery(useTheme().breakpoints.up("md"), { noSsr: true });
-  return slot && wide ? createPortal(children, slot) : children;
+interface AppBarToolsProps {
+  // Whether the tools stay in the bar while it is compact, as `high`, or go into its `⋮` menu
+  priority?: "high" | "normal";
+  children: ReactNode;
+}
+
+// For a page: shows its tools in the app bar, before the bar's own controls. While the bar is compact, tools
+// of normal priority are the first lines of its `⋮` menu, and render as lines through ActionsMenuContext. The
+// tools stay in place where the bar has no slot for them.
+export function AppBarTools({ priority = "normal", children }: AppBarToolsProps) {
+  const compact = useIsAppBarCompact();
+  const tools = useAppBarSlot("tools");
+  const menu = useSlot("menu");
+  const toMenu = compact && priority === "normal";
+  if (toMenu && menu?.menu) {
+    // A MenuItem needs a MenuList above it, and the portal is outside the bar's own. The tools remount as they move
+    // into the menu or out of it, and lose their state, such as an open dialog.
+    return createPortal(
+      <ActionsMenuContext value={menu.menu}>
+        <MenuList role="group" aria-label="Page actions" disablePadding>{children}</MenuList>
+      </ActionsMenuContext>,
+      menu.element,
+    );
+  }
+  return <SlotPortal slot={toMenu ? null : tools}>{children}</SlotPortal>;
 }

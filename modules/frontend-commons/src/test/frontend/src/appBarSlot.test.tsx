@@ -18,16 +18,30 @@
 
 import { createContext, use, useState } from "react";
 
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 
-import { AppBarHeading, AppBarSlot, AppBarTools } from "@iap/frontend-commons/appBarSlot";
+import {
+  AppBarHeading,
+  AppBarSlot,
+  AppBarTools,
+  STORE_KEY,
+  useAppBarCompact,
+  useIsAppBarCompact,
+} from "@iap/frontend-commons/appBarSlot";
+import { ActionsMenu } from "@iap/frontend-commons/components/ActionsMenu";
+import { ActionIcon } from "@iap/frontend-commons/components/EventAction";
 
 // A screen `md` wide or wider, or narrower, for AppBarTools
 const stubScreen = (wide: boolean) => vi.stubGlobal("matchMedia", (query: string) => ({
-  matches: wide && query.includes("min-width"), media: query, onchange: null,
+  matches: query.includes(wide ? "min-width" : "max-width"), media: query, onchange: null,
   addEventListener: () => undefined, removeEventListener: () => undefined,
   addListener: () => undefined, removeListener: () => undefined, dispatchEvent: () => false,
 }));
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  Reflect.deleteProperty(window, STORE_KEY);
+});
 
 const Page = createContext("none");
 
@@ -81,6 +95,21 @@ describe("AppBarHeading", () => {
     expect(screen.getByRole("banner")).toContainElement(screen.getByRole("heading"));
   });
 
+  it("keeps the heading's state as the slot comes", () => {
+    const page = (slot: boolean) => (
+      <>
+        { slot && <header><AppBarSlot name="heading" /></header> }
+        <main><AppBarHeading><Heading /></AppBarHeading></main>
+      </>
+    );
+    const { rerender } = render(page(false));
+    fireEvent.click(screen.getByRole("button", { name: "none heading, 0 clicks" }));
+
+    rerender(page(true));
+
+    expect(screen.getByRole("banner")).toContainElement(screen.getByRole("button", { name: "none heading, 1 clicks" }));
+  });
+
   it("returns the heading to the page when the slot goes", () => {
     const { rerender } = render(
       <>
@@ -122,5 +151,92 @@ describe("AppBarTools", () => {
     render(<main><AppBarTools><button>Save</button></AppBarTools></main>);
 
     expect(screen.getByRole("main")).toContainElement(screen.getByRole("button", { name: "Save" }));
+  });
+
+  it("keeps tools of high priority in the bar on a narrow screen", () => {
+    stubScreen(false);
+    render(
+      <>
+        <header><AppBarSlot name="tools" /></header>
+        <main><AppBarTools priority="high"><button>Save</button></AppBarTools></main>
+      </>
+    );
+
+    expect(screen.getByRole("banner")).toContainElement(screen.getByRole("button", { name: "Save" }));
+  });
+
+  it("makes the other tools the first lines of the bar's menu on a narrow screen", async () => {
+    stubScreen(false);
+    const publish = vi.fn();
+    render(
+      <>
+        <header>
+          <ActionsMenu label="More" collapsed>
+            <AppBarSlot name="menu" />
+            <ActionIcon label="Dark mode" icon={null} onClick={vi.fn()} />
+          </ActionsMenu>
+        </header>
+        <main><AppBarTools><ActionIcon label="Publish" icon={null} onClick={publish} /></AppBarTools></main>
+      </>
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "More" }));
+    const lines = within(await screen.findByRole("menu")).getAllByRole("menuitem");
+    expect(lines.map(line => line.textContent)).toEqual([ "Publish", "Dark mode" ]);
+    fireEvent.click(lines[0]);
+    expect(publish).toHaveBeenCalled();
+  });
+});
+
+describe("AppBarTools, as the bar turns compact", () => {
+  // A tool that counts its clicks
+  function Counter() {
+    const [ count, setCount ] = useState(0);
+    return <button onClick={() => setCount(count + 1)}>{`Count ${count}`}</button>;
+  }
+
+  function CompactPage() {
+    useAppBarCompact();
+    return null;
+  }
+
+  const page = (compact: boolean) => (
+    <>
+      <header><AppBarSlot name="tools" /></header>
+      <main><AppBarTools><Counter /></AppBarTools></main>
+      { compact && <CompactPage /> }
+    </>
+  );
+
+  it("keeps a tool's state as it moves from the bar into the page", () => {
+    stubScreen(true);
+    const { rerender, unmount } = render(page(false));
+    fireEvent.click(screen.getByRole("button", { name: "Count 0" }));
+
+    rerender(page(true));
+
+    expect(screen.getByRole("main")).toContainElement(screen.getByRole("button", { name: "Count 1" }));
+    // Before afterEach drops the slots, which would leave the page's count below zero for the next test
+    unmount();
+  });
+});
+
+describe("useAppBarCompact", () => {
+  function Mode() {
+    return <span>{useIsAppBarCompact() ? "compact" : "full"}</span>;
+  }
+
+  function CompactPage() {
+    useAppBarCompact();
+    return null;
+  }
+
+  it("makes the bar compact on a wide screen while the page that asks is shown", () => {
+    stubScreen(true);
+    const { rerender } = render(<><Mode /><CompactPage /></>);
+    expect(screen.getByText("compact")).toBeInTheDocument();
+
+    rerender(<Mode />);
+    expect(screen.getByText("full")).toBeInTheDocument();
   });
 });
