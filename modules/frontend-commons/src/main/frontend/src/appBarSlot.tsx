@@ -43,15 +43,24 @@ interface Slot {
 
 // The slots registered under each name, the latest last. A bar collapsed on a short screen renders its
 // entries again, in a drawer. While the drawer is open, its slot stands in for the hidden one. The count of
-// pages that ask for a compact bar is kept beside them.
+// pages that ask for a compact bar, and the back arrows pages ask for, the latest last, are kept beside them.
 interface Store {
   slots: Partial<Record<AppBarSlotName, Slot[]>>;
   compactPages: number;
+  backs: AppBarBack[];
+}
+
+// A back arrow in place of the logo
+export interface AppBarBack {
+  // Where it leads, such as "/admin/workflows"; the nearest breadcrumb by default
+  to?: string;
+  // Names it, such as "Back to the workflows"
+  label?: string;
 }
 
 const holder = () => window as unknown as Record<string, Store | undefined>;
 
-const store = (): Store => holder()[STORE_KEY] ?? { slots: {}, compactPages: 0 };
+const store = (): Store => holder()[STORE_KEY] ?? { slots: {}, compactPages: 0, backs: [] };
 
 const update = (change: Partial<Store>): void => {
   holder()[STORE_KEY] = { ...store(), ...change };
@@ -89,6 +98,19 @@ export function useIsAppBarCompact(): boolean {
   const asked = useSyncExternalStore(subscribe, () => store().compactPages > 0);
   return narrow || asked;
 }
+
+// For a page: shows a back arrow in the app bar in place of the logo while the page is shown
+export function useAppBarBack({ to, label }: AppBarBack = {}): void {
+  useEffect(() => {
+    const back = { to, label };
+    update({ backs: [ ...store().backs, back ] });
+    return () => update({ backs: store().backs.filter(other => other !== back) });
+  }, [ to, label ]);
+}
+
+// The back arrow the current page asks for, or null to show the logo
+export const useAppBarBackRequest = (): AppBarBack | null =>
+  useSyncExternalStore(subscribe, () => store().backs.at(-1) ?? null);
 
 interface AppBarSlotProps {
   name: AppBarSlotName;

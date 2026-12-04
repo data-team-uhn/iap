@@ -18,6 +18,7 @@
 
 import { use, useEffect, useState } from "react";
 
+import HomeOutlinedIcon from "@mui/icons-material/HomeOutlined";
 import LogoutIcon from "@mui/icons-material/Logout";
 import {
   Avatar,
@@ -31,7 +32,9 @@ import {
   Tooltip,
   Typography,
 } from "@mui/material";
+import { Link as RouterLink } from "react-router";
 
+import { useAppBarBackRequest } from "@iap/frontend-commons/appBarSlot";
 import { ActionsMenuContext } from "@iap/frontend-commons/components/ActionsMenu";
 import { SESSION_INFO_URL } from "@iap/frontend-commons/reLogin";
 import { readJson } from "@iap/frontend-commons/requestFailure";
@@ -69,8 +72,10 @@ interface AccountSectionProps {
 }
 
 // The account's lines of a menu: the username, and the full name where it differs, then the PersonaSwitcher and a
-// link to sign out
+// link to sign out. While a back arrow takes the logo's place in the app bar, a link to the landing page comes before
+// signing out.
 function AccountSection({ userName, fullName, onChoose }: AccountSectionProps) {
+  const back = useAppBarBackRequest();
   return (
     <>
       <Box sx={{ px: 2, py: 1 }}>
@@ -81,6 +86,12 @@ function AccountSection({ userName, fullName, onChoose }: AccountSectionProps) {
       </Box>
       <Divider sx={{ mb: 1 }} />
       <PersonaSwitcher onChoose={onChoose} />
+      { back && (
+        <MenuItem component={RouterLink} to="/" onClick={onChoose}>
+          <ListItemIcon><HomeOutlinedIcon fontSize="small" /></ListItemIcon>
+          <ListItemText>Home</ListItemText>
+        </MenuItem>
+      )}
       <MenuItem component="a" href={LOGOUT_URL}>
         <ListItemIcon><LogoutIcon fontSize="small" /></ListItemIcon>
         <ListItemText>Sign out</ListItemText>
