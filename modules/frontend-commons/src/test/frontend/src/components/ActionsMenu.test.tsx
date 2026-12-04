@@ -56,6 +56,19 @@ describe("ActionsMenu", () => {
     await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
   });
 
+  it("makes the actions the lines of a menu on a wider screen when asked", async () => {
+    stubPhone(false);
+    render(
+      <ThemeProvider theme={appTheme}>
+        <ActionsMenu label="More" collapsed><ActionIcon label="Edit" icon={null} onClick={vi.fn()} /></ActionsMenu>
+      </ThemeProvider>,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "More" }));
+
+    expect(await screen.findByRole("menuitem", { name: "Edit" })).toBeInTheDocument();
+  });
+
   it("shows no button with nothing to offer", async () => {
     stubPhone(true);
     renderMenu(null);

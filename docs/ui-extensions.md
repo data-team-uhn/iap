@@ -126,6 +126,18 @@ The entries are the logo (start), then at the end the Administration button for
 administrators, the dark mode toggle, the notifications bell, and the user menu with
 the persona choice. No entry uses `middle`.
 
+Below the `md` breakpoint the bar is compact. An end entry whose `ext:appBarPriority`
+is `high` stays in the bar, and the others become the lines of one `⋮` menu, in their
+order. The default entries give only the notifications bell `high`. An entry that
+opens a menu of its own needs `high`, since a menu does not nest in a menu.
+
+An entry tells which form to take from `ActionsMenuContext`, which is set inside the
+`⋮` menu. An icon action rendered through `ActionIcon` takes care of this itself, as
+the dark mode toggle does. The Administration entry becomes a line with an icon. The
+user menu drops its avatar and lists the account's lines last: the username, the
+persona choice and Sign out. Every control in the bar is at least 40px square on a
+touch screen (`TOUCH_TARGET`).
+
 A banner, such as a maintenance notice, is an extension on `frameTop` itself, with a
 `defaultOrder` below the app bar's 20 to sit above it. The `iap-commons.NoticeBanner`
 asset renders such a data-only extension: the markdown message in `ext:data`, and an
