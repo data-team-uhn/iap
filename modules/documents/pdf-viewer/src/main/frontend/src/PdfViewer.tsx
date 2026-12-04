@@ -290,6 +290,14 @@ function PdfViewerSession(props: PdfViewerProps) {
       dismiss();
       document.getSelection()?.removeAllRanges();
     };
+  // PRETOTYPE: the selection made a highlight, as offered beside the Comment button while the highlighter is off
+  const highlightSelection = readAnchor === undefined || highlighter === undefined
+    ? undefined
+    : async (spans: MarkSpan[]) => {
+      highlighter.onHighlight(await readAnchor(spans));
+      dismiss();
+      document.getSelection()?.removeAllRanges();
+    };
   // PRETOTYPE: while the highlighter is on, the selection becomes a highlight as soon as it settles, with
   // nothing else offered
   const settledSpans = highlighter !== undefined && highlighting ? selectedText.selected?.spans : undefined;
@@ -381,6 +389,7 @@ function PdfViewerSession(props: PdfViewerProps) {
           highlighter={highlighter === undefined ? undefined : {
             on: highlighting,
             onToggle: setHighlighting,
+            onHighlight: highlightSelection,
             actions: highlightActions,
           }}
           changeIds={changeIds}
