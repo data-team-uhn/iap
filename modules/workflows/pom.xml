@@ -104,6 +104,12 @@
   </build>
 
   <dependencies>
+    <!-- The series the serial number task numbers from -->
+    <dependency>
+      <groupId>${project.groupId}</groupId>
+      <artifactId>iap-counters</artifactId>
+      <version>${project.version}</version>
+    </dependency>
     <dependency>
       <groupId>${project.groupId}</groupId>
       <artifactId>iap-validation</artifactId>

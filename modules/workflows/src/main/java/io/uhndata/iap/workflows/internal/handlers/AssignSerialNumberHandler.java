@@ -17,17 +17,15 @@
  */
 package io.uhndata.iap.workflows.internal.handlers;
 
-import java.util.Map;
 import java.util.Objects;
-import java.util.UUID;
-import java.util.regex.Pattern;
 
 import org.apache.sling.api.resource.ModifiableValueMap;
 import org.apache.sling.api.resource.PersistenceException;
 import org.apache.sling.api.resource.Resource;
-import org.apache.sling.api.resource.ResourceResolver;
 import org.osgi.service.component.annotations.Component;
+import org.osgi.service.component.annotations.Reference;
 
+import io.uhndata.iap.counters.api.SeriesCounter;
 import io.uhndata.iap.utils.VersioningUtils;
 import io.uhndata.iap.workflows.api.WorkflowDefinitionException;
 import io.uhndata.iap.workflows.api.WorkflowException;
@@ -37,15 +35,11 @@ import io.uhndata.iap.workflows.spi.ServiceTaskHandler;
 import io.uhndata.iap.workflows.spi.WorkflowTaskContext;
 
 /**
- * The built-in service task that gives its host a serial number, such as {@code IA-00042}. The number is the
- * activity's {@code prefix}, then the next number of that prefix's series, zero-padded to {@code digits} digits when
- * the activity sets them. A host keeps the number it has, so a step run again, as when a submission comes back for
- * review, leaves it alone.
- *
- * <p>Each series is counted at {@code /Counters/<prefix>}. Two deliveries numbering at once would read the same count
- * and write the same next value, which the repository merges silently, handing out one number twice. So each also
- * writes a claim of its own: the two commits then conflict, and the engine runs the loser again on the winner's
- * count.</p>
+ * The built-in service task that gives its host a serial number, such as {@code IA-00042}: the next number of the
+ * activity's {@code series}, zero-padded to {@code digits} digits when the activity sets them, after its
+ * {@code prefix}, if it has one. Workflows numbering from one series share its count, whatever their prefixes; an
+ * activity naming no series counts in the one series without a name. A host keeps the number it has, so a step run
+ * again, as when a submission comes back for review, leaves it alone.
  *
  * @version $Id$
  * @since 0.1.0
@@ -59,21 +53,14 @@ public class AssignSerialNumberHandler implements ServiceTaskHandler
     /** The host property holding its serial number. */
     public static final String SERIAL_NUMBER_PROPERTY = "serialNumber";
 
-    /** Where the series are counted, one child per prefix. */
-    static final String COUNTERS_PATH = "/Counters";
-
-    /** The counter property holding the last number handed out. */
-    static final String LAST_PROPERTY = "last";
-
-    /** The counter property each numbering writes anew, so that two at once conflict. */
-    static final String CLAIM_PROPERTY = "claim";
+    private static final String SERIES_PARAMETER = "series";
 
     private static final String PREFIX_PARAMETER = "prefix";
 
     private static final String DIGITS_PARAMETER = "digits";
 
-    /** A prefix names its series' counter node, so it is kept to characters a node name can hold as they are. */
-    private static final Pattern PLAIN_PREFIX = Pattern.compile("[A-Za-z0-9_-]+");
+    @Reference
+    private SeriesCounter counter;
 
     @Override
     public String getName()
@@ -88,23 +75,25 @@ public class AssignSerialNumberHandler implements ServiceTaskHandler
         if (host.getValueMap().containsKey(SERIAL_NUMBER_PROPERTY)) {
             return;
         }
-        final String prefix = prefix(context.getActivity());
-        final long number = claimNext(context.getResourceResolver(), prefix);
-        final String serialNumber = prefix + String.format("%0" + width(context.getActivity()) + "d", number);
+        final Activity activity = context.getActivity();
+        final String prefix = Objects.requireNonNullElse(activity.get(PREFIX_PARAMETER, String.class), "");
+        final String serialNumber = prefix + String.format("%0" + width(activity) + "d", this.next(context));
         VersioningUtils.checkOut(host);
         Objects.requireNonNull(host.adaptTo(ModifiableValueMap.class), "The engine can write its host")
             .put(SERIAL_NUMBER_PROPERTY, serialNumber);
         context.recordRole(host, "numbered " + serialNumber);
     }
 
-    private static String prefix(final Activity activity) throws WorkflowDefinitionException
+    private long next(final WorkflowTaskContext context) throws WorkflowDefinitionException, PersistenceException
     {
-        final String prefix = activity.get(PREFIX_PARAMETER, String.class);
-        if (prefix == null || !PLAIN_PREFIX.matcher(prefix).matches()) {
-            throw new WorkflowDefinitionException("The activity " + activity.getPath() + " numbers its host with "
-                + "the prefix " + prefix + ", where it needs letters, digits, hyphens and underscores");
+        final Activity activity = context.getActivity();
+        final String series = Objects.requireNonNullElse(activity.get(SERIES_PARAMETER, String.class), "");
+        try {
+            return this.counter.next(context.getResourceResolver(), series);
+        } catch (final IllegalArgumentException e) {
+            throw new WorkflowDefinitionException("The activity " + activity.getPath() + " numbers its host in the "
+                + "series " + series + ", which is named with letters, digits, hyphens and underscores");
         }
-        return prefix;
     }
 
     // How many digits the number takes at least, zero-padded: none beyond its own unless the activity says
@@ -112,30 +101,5 @@ public class AssignSerialNumberHandler implements ServiceTaskHandler
     {
         final Long digits = activity.get(DIGITS_PARAMETER, Long.class);
         return digits == null || digits < 1 ? 1 : digits;
-    }
-
-    /**
-     * Takes the next number of a series, counting from 1.
-     *
-     * @param resolver the engine's resolver, committed with the delivery
-     * @param series the series, named by its prefix
-     * @return the number taken
-     * @throws PersistenceException when the counter cannot be written, or the counters' folder is missing
-     */
-    private static long claimNext(final ResourceResolver resolver, final String series) throws PersistenceException
-    {
-        final Resource counters = resolver.getResource(COUNTERS_PATH);
-        if (counters == null) {
-            throw new PersistenceException("There is no " + COUNTERS_PATH + " to count serial numbers in");
-        }
-        final Resource existing = counters.getChild(series);
-        final Resource counter = existing != null ? existing
-            : resolver.create(counters, series, Map.of("jcr:primaryType", "nt:unstructured"));
-        final ModifiableValueMap count = Objects.requireNonNull(counter.adaptTo(ModifiableValueMap.class),
-            "The engine can write a counter");
-        final long next = count.get(LAST_PROPERTY, 0L) + 1;
-        count.put(LAST_PROPERTY, next);
-        count.put(CLAIM_PROPERTY, UUID.randomUUID().toString());
-        return next;
     }
 }
