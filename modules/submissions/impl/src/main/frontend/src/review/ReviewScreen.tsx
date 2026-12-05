@@ -40,6 +40,7 @@ import {
   DialogContentText,
   FormControlLabel,
   IconButton,
+  InputAdornment,
   Link,
   List,
   ListItemButton,
@@ -105,6 +106,7 @@ import {
   type ApprovedDocument, approvalLetter, decisionLetter, draftLetter, letterText, localDay, oneYearFrom,
 } from "./rebLetter";
 import { writeComment } from "./reviewApi";
+import { matches } from "./ReviewCards";
 import { answersIn, changedAnswers, comparisonFor, groupShortName, isMine, kindInfo, NOTE_KINDS, notesAbout,
   askable, defaultNature, parseGroups, parseReview, parseTopics, raiseAsIssue, resubmittedAt, sentBackCopy, shortDate,
   withAnswerChanges, withNatures,
@@ -382,6 +384,8 @@ export default function ReviewScreen({ path }: { path: string }) {
   const [ shown, setShown ] = useState(storedKinds);
   // Whether notes dismissed, resolved or addressed by an issue are shown, faded, rather than left out
   const [ showDone, setShowDone ] = useStoredSetting("iap.review.showDone", false, isFlag);
+  // PRETOTYPE: what the notes beside the page are searched for, as the review's cards are
+  const [ noteQuery, setNoteQuery ] = useState("");
   // PRETOTYPE: whether what changed since the submission was last sent back is shown
   const [ showChanges, setShowChanges ] = useStoredSetting("iap.review.showChanges", true, isFlag);
   // A note done with that a link led to, shown all the same while it is the one selected
@@ -742,16 +746,19 @@ export default function ReviewScreen({ path }: { path: string }) {
   // The reviewers' comments and the other groups' issues on the whole submission,
   // rather than on a question or passage, as the queue shows them; those done with only when the reviewer asks, as on
   // the parts
+  // PRETOTYPE: a note searched for by what it says, the passage it quotes and what was replied to it
+  const noteFound = (note: ReviewNote) => !noteQuery.trim() || matches(noteQuery, note.text, note.suggestion,
+    note.passage?.quote, note.topic, note.citation, ...note.replies.map(reply => reply.text));
   const wholeNotes = ((viewData ?? data)?.notes ?? []).filter(note => WHOLE_KINDS.includes(note.kind)
-    && note.subjects.length === 0 && !note.passage && (showDone || !note.done));
+    && note.subjects.length === 0 && !note.passage && (showDone || !note.done) && noteFound(note));
   // Bumped to unfold what is on the whole submission
   const [ wholeOpened, setWholeOpened ] = useState(0);
   // What the filters count: the notes of the parts the contents list, each once though it is about two of them, as a
   // contradiction is about an answer and the protocol, and those on the whole submission
   const listedNotes = [ ...new Map([ ...listed.flatMap(one => notesOf(one, true)), ...wholeNotes ]
     .map(note => [ note.id, note ])).values() ];
-  const kindCount = (kind: NoteKind) => listedNotes.filter(note => note.kind === kind && (showDone || !note.done))
-    .length;
+  const kindCount = (kind: NoteKind) => listedNotes.filter(note => note.kind === kind && (showDone || !note.done)
+    && noteFound(note)).length;
 
 
   // The reviewer group the reviewer reviews this submission for
@@ -1268,13 +1275,15 @@ export default function ReviewScreen({ path }: { path: string }) {
     : [ ...risks.flatMap(risk => [ ...risk.aiOpen, ...risk.issues, ...risk.mismatches.map(one => one.evidence) ]),
       ...unfiled ]).map(note => note.id));
   const shownData = viewData ?? data;
+  const searchedData = noteQuery.trim() ? { ...shownData, notes: shownData.notes.filter(noteFound) } : shownData;
   const pageData = reviewing ? { ...shownData, notes: shownData.notes.filter(note => inReview.has(note.id)) }
-    : shownData;
+    : searchedData;
   const pageShown = lettering ? LETTER_MARKS : reviewing ? REVIEW_MARKS : showing;
   // On a phone, where the review is not beside the page, the page has it all
   const phoneShown = new Set([ ...showing, ...REVIEW_MARKS ]);
   // The contents count what the page marks
-  const countedHere = (note: ReviewNote) => (reviewing ? inReview.has(note.id) : showing.has(note.kind));
+  const countedHere = (note: ReviewNote) => (reviewing ? inReview.has(note.id) : showing.has(note.kind)
+    && noteFound(note));
   const follow = (id: string | undefined) => {
     if (reviewing && id) {
       setRevealed({ id, at: Date.now() });
@@ -1644,6 +1653,14 @@ export default function ReviewScreen({ path }: { path: string }) {
           </Tooltip>
         );
       })}
+      {/* PRETOTYPE: and what they say, as the review's cards are searched */}
+      <TextField
+        size="small" fullWidth value={noteQuery} onChange={event => setNoteQuery(event.target.value)}
+        placeholder="Search the notes" sx={{ mt: 0.5 }}
+        slotProps={{ htmlInput: { "aria-label": "Search the notes" }, input: {
+          startAdornment: <InputAdornment position="start"><SearchOutlined fontSize="small" /></InputAdornment>,
+        } }}
+      />
     </Stack>
   );
   // The notes done with on the part worked in, hidden unless the reviewer asks: said at the foot of its notes, where
@@ -1779,7 +1796,8 @@ export default function ReviewScreen({ path }: { path: string }) {
   const sideTabs = (
     <FolderTabs<SideTab> value={sideTab} onChange={setSideTab} narrow={narrow} label="What to show beside the page"
       tabs={[ { value: "notes", label: narrow ? "Submission" : <span>
-        Notes{current && tabCount(String(notesOf(current).filter(note => showing.has(note.kind)).length))}
+        Notes{current && tabCount(String(notesOf(current).filter(note => showing.has(note.kind) && noteFound(note))
+          .length))}
       </span> }, { value: "review", label: "Review" } ]} />
   );
 
@@ -2172,7 +2190,7 @@ export default function ReviewScreen({ path }: { path: string }) {
                       <Box sx={{ flex: { md: 1 }, minHeight: { md: 0 } }}>
                         <SearchContext.Provider value={searchContext}>
                           <FormReview
-                            items={answered(current.items)} data={viewData ?? data}
+                            items={answered(current.items)} data={searchedData}
                             groups={focused ? othersGroups : groups}
                             myGroups={myGroups} shown={phoneShown}
                             onEvidence={openEvidence} actions={pageActions}
@@ -2189,7 +2207,7 @@ export default function ReviewScreen({ path }: { path: string }) {
                         {/* Drawn again on coming back from the review, as it cannot lay out its pages while hidden */}
                         <DocumentReview
                           key={`${current.name} ${sideTab}`}
-                          document={shownDocument} data={viewData ?? data} shown={phoneShown} selected={mark.id}
+                          document={shownDocument} data={searchedData} shown={phoneShown} selected={mark.id}
                           compareWith={comparing(shownDocument)} hideChanges={!showChanges}
                           onHideChanges={hidden => setShowChanges(!hidden)}
                           onChangeCount={count => countChanges(shownDocument.uuid, count)}
