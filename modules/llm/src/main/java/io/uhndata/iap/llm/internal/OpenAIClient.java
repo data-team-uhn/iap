@@ -166,7 +166,9 @@ public class OpenAIClient extends DefaultLLMClient
                 .messages(LangChainMessages.buildMessages(systemPrompt, messages))
                 .parameters(requestParameters(settings, options))
                 .build();
-            return LangChainMessages.readReply(settings.getModelId(), ask(settings, request));
+            final ChatResponse response = ask(settings, request);
+            LangChainMessages.requireVisibleText(response);
+            return LangChainMessages.toReply(settings.getModelId(), response);
         } catch (final IOException e) {
             ErrorLogger.logError(e, ErrorContext.of(OpenAIClient.class, "doChat"));
             throw e;

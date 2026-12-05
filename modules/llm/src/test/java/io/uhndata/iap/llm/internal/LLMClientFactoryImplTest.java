@@ -66,10 +66,10 @@ class LLMClientFactoryImplTest
         }
 
         @Override
-        public LLMReply chatWithDetails(final String systemPrompt, final List<LLMMessage> messages,
+        public LLMReply chat(final String systemPrompt, final List<LLMMessage> messages,
             final LLMRequestOptions options)
         {
-            return new LLMReply(this.reply, null, null, null);
+            return new LLMReply(this.reply, "a-model", null, null);
         }
     }
 

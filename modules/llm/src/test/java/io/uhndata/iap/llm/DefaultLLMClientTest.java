@@ -36,6 +36,9 @@ import static org.junit.jupiter.api.Assertions.assertSame;
  */
 class DefaultLLMClientTest
 {
+    /** What the recording client answers. */
+    private static final LLMReply REPLY = new LLMReply("reply", "a-model", "a-model-2026-11", "fp_1");
+
     private RecordingClient client;
 
     /**
@@ -56,7 +59,7 @@ class DefaultLLMClientTest
             this.systemPrompt = system;
             this.messages = conversation;
             this.options = requestOptions;
-            return new LLMReply("reply", "a-model", "a-model-2026-11", "fp_1");
+            return REPLY;
         }
 
         LLMConfigurationService configurationService()
@@ -77,7 +80,7 @@ class DefaultLLMClientTest
         final List<LLMMessage> conversation =
             List.of(new LLMMessage("user", "Hello"), new LLMMessage("assistant", "Hi"));
 
-        assertEquals("reply", this.client.chat("Be brief", conversation, null));
+        assertEquals("reply", this.client.chat("Be brief", conversation, null).text());
 
         assertEquals("Be brief", this.client.systemPrompt);
         assertSame(conversation, this.client.messages);
@@ -90,25 +93,16 @@ class DefaultLLMClientTest
         final List<LLMMessage> conversation = List.of(new LLMMessage("user", "Hello"));
         final LLMRequestOptions options = LLMRequestOptions.builder().maxOutputTokens(42).build();
 
-        assertEquals("reply", this.client.chat("Be brief", conversation, options));
+        assertEquals("reply", this.client.chat("Be brief", conversation, options).text());
 
         assertSame(options, this.client.options);
         assertSame(conversation, this.client.messages);
     }
 
     @Test
-    void saysWhichModelAnswered() throws IOException
+    void returnsTheSubclassReplyUnchanged() throws IOException
     {
-        assertEquals(new LLMReply("reply", "a-model", "a-model-2026-11", "fp_1"),
-            this.client.chatWithDetails("Be brief", List.of(new LLMMessage("user", "Hello")), null));
-    }
-
-    @Test
-    void givesTheTextOfTheReplyToACallerThatNeedsNothingElse() throws IOException
-    {
-        final LLMClient detailed = (system, conversation, requestOptions) -> new LLMReply("reply", "a", "b", "c");
-
-        assertEquals("reply", detailed.chat(null, List.of(new LLMMessage("user", "Hello")), null));
+        assertSame(REPLY, this.client.chat("Be brief", List.of(new LLMMessage("user", "Hello")), null));
     }
 
     @Test

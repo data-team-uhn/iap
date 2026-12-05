@@ -192,14 +192,14 @@ class OpenAIClientTest
     /** One "Hello" turn, no system prompt and no per-call options, which is what most tests send. */
     private static String say(final OpenAIClient client) throws IOException
     {
-        return client.chat(null, List.of(new LLMMessage("user", HELLO)), null);
+        return client.chat(null, List.of(new LLMMessage("user", HELLO)), null).text();
     }
 
     @Test
     void saysWhichModelWasAskedForAndWhichAnswered() throws IOException
     {
         assertEquals(new LLMReply(REPLY, MODEL, SERVED_MODEL, FINGERPRINT),
-            client().chatWithDetails(null, List.of(new LLMMessage("user", HELLO)), null));
+            client().chat(null, List.of(new LLMMessage("user", HELLO)), null));
     }
 
     @Test
@@ -208,13 +208,13 @@ class OpenAIClientTest
         final ChatResponse response = ChatResponse.builder().aiMessage(AiMessage.from(REPLY))
             .metadata(ChatResponseMetadata.builder().modelName(SERVED_MODEL).build()).build();
 
-        assertEquals(new LLMReply(REPLY, MODEL, SERVED_MODEL, null), LangChainMessages.readReply(MODEL, response));
+        assertEquals(new LLMReply(REPLY, MODEL, SERVED_MODEL, null), LangChainMessages.toReply(MODEL, response));
     }
 
     @Test
     void sendsTheConversationAndReturnsTheReply() throws IOException
     {
-        assertEquals(REPLY, client().chat(BE_BRIEF, List.of(new LLMMessage("user", HELLO)), null));
+        assertEquals(REPLY, client().chat(BE_BRIEF, List.of(new LLMMessage("user", HELLO)), null).text());
 
         final JsonObject sent = request();
         assertEquals(MODEL, sent.getString("model"));

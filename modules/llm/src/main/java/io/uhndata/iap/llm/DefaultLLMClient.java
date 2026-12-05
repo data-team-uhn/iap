@@ -27,11 +27,9 @@ import org.slf4j.LoggerFactory;
 
 /**
  * Base class for {@link LLMClient} implementations. It wires {@link LLMClient#chat} to a single
- * {@link #doChat(String, List, LLMRequestOptions)} hook that the concrete client implements, and holds
- * the {@link LLMConfigurationService} used to resolve the active {@link LLMSettings}. The transport, request
- * shaping and response parsing are entirely the subclass's concern
- * — {@link io.uhndata.iap.llm.internal.OpenAIClient} builds an OpenAI-compatible request through the
- * LangChain4j SDK.
+ * {@link #doChat(String, List, LLMRequestOptions)} hook that the concrete client implements, and logs each call. It
+ * holds the {@link LLMConfigurationService} used to resolve the active {@link LLMSettings}. The transport, request
+ * shaping and response parsing are entirely the subclass's concern.
  *
  * @version $Id$
  * @since 0.1.0
@@ -61,7 +59,7 @@ public abstract class DefaultLLMClient implements LLMClient
 
     @Override
     @NotNull
-    public LLMReply chatWithDetails(@Nullable final String systemPrompt, @NotNull final List<LLMMessage> messages,
+    public LLMReply chat(@Nullable final String systemPrompt, @NotNull final List<LLMMessage> messages,
         @Nullable final LLMRequestOptions options) throws IOException
     {
         final String stage = options == null ? "none" : String.valueOf(options.getResponseSchemaName());
@@ -131,7 +129,8 @@ public abstract class DefaultLLMClient implements LLMClient
     }
 
     /**
-     * Send a conversation to the model and return its text reply. Concrete clients resolve the active settings
+     * Sends a conversation to the model and returns its reply, with the model asked for and what the provider says
+     * answered. Concrete clients resolve the active settings
      * (via {@link #getConfigurationService()}), build and dispatch the request, and extract the reply.
      *
      * @param systemPrompt the optional system prompt (may be {@code null} or blank)

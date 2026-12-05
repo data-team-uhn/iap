@@ -53,8 +53,8 @@ public final class CallBudget
     public static final int CHARS_PER_TOKEN = 4;
 
     /**
-     * The window assumed when the active model does not say what its own is. The smallest window any model in the
-     * catalog has, so a document that fits it fits whatever is actually serving the call.
+     * The window assumed when the active model does not say what its own is: the smallest window of any model the
+     * shipped catalog lists.
      */
     public static final long DEFAULT_CONTEXT_LIMIT_TOKENS = 131072;
 

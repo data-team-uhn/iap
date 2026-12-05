@@ -34,7 +34,7 @@ import io.uhndata.iap.llm.LLMMessage;
 import io.uhndata.iap.llm.LLMReply;
 
 /**
- * Translates between a conversation and its reply, and the messages LangChain4j sends and receives.
+ * Turns a conversation into the messages LangChain4j sends, and LangChain4j's response into an {@link LLMReply}.
  *
  * @version $Id$
  * @since 0.1.0
@@ -62,26 +62,33 @@ final class LangChainMessages
     }
 
     /**
-     * The reply, with the model asked for and what the provider said answered.
+     * Refuses a response with no visible text, which no caller can use.
      *
-     * @param model the model asked for, as configured
      * @param response what the provider answered
-     * @return the reply
      * @throws IOException if the provider answered with no text
      */
-    static LLMReply readReply(final String model, final ChatResponse response) throws IOException
+    static void requireVisibleText(final ChatResponse response) throws IOException
     {
-        final String text = response.aiMessage().text();
-        if (text == null) {
-            // LangChain4j leaves the text null when the provider answered with empty content, which a reasoning
-            // model that spends its whole budget before saying anything visible does
+        // LangChain4j gives empty content as a null text
+        if (response.aiMessage().text() == null) {
             throw new IOException("The LLM returned an empty answer; the model may have reached its "
                 + "output-token limit before producing any visible content");
         }
+    }
+
+    /**
+     * The reply a response holds, with the model asked for and what the provider said answered.
+     *
+     * @param requestedModel the model the request named
+     * @param response what the provider answered, with visible text
+     * @return the reply
+     */
+    static LLMReply toReply(final String requestedModel, final ChatResponse response)
+    {
         // Only an OpenAI-compatible reply carries a fingerprint
         final String fingerprint = response.metadata() instanceof final OpenAiChatResponseMetadata openAi
             ? openAi.systemFingerprint() : null;
-        return new LLMReply(text, model, response.modelName(), fingerprint);
+        return new LLMReply(response.aiMessage().text(), requestedModel, response.modelName(), fingerprint);
     }
 
     private static ChatMessage buildTurn(final LLMMessage message)
