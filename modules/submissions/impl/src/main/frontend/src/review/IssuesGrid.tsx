@@ -94,9 +94,17 @@ const rank = (kind: string) => {
 const withKind = <Row extends { nature: Nature; severity: string }>(row: Row, kind: string): Row =>
   ((SEVERITIES as readonly string[]).includes(kind) ? { ...row, nature: "required-change", severity: kind }
     : { ...row, nature: kind as Nature });
-function KindChip({ kind }: { kind: string }) {
-  return (SEVERITIES as readonly string[]).includes(kind) ? <TagChip tags={[ kind ]} category="severity" />
-    : kind ? <TagChip tags={[ kind ]} category="issue-kind" /> : null;
+// A required change says so before how important it is; the AI's concerns, which are not one yet, only how important
+function KindChip({ kind, ai = false }: { kind: string; ai?: boolean }) {
+  if (!(SEVERITIES as readonly string[]).includes(kind)) {
+    return kind ? <TagChip tags={[ kind ]} category="issue-kind" /> : null;
+  }
+  return (
+    <Stack direction="row" sx={{ gap: 0.5, flexWrap: "wrap" }}>
+      {!ai && <TagChip tags={[ "required-change" ]} category="issue-kind" />}
+      <TagChip tags={[ kind ]} category="severity" />
+    </Stack>
+  );
 }
 
 // PRETOTYPE: whether a reply to an issue can reword it for the study team instead: a colleague's, not yet sent,
@@ -112,8 +120,8 @@ function letterState(issue: ReviewNote): LetterState | "" {
 }
 
 const KIND_NAMES: Record<string, string> = {
-  ...IMPORTANCE_NAMES, suggestion: "Suggestion",
-  question: "Question",
+  ...Object.fromEntries(SEVERITIES.map(one => [ one, `Required change · ${IMPORTANCE_NAMES[one]}` ])),
+  suggestion: "Suggestion", question: "Question",
 };
 
 // PRETOTYPE. All of the reviewer's issues in one sortable grid, as they would list them in a spreadsheet: how serious,
@@ -330,14 +338,14 @@ export default function IssuesGrid({ issues, concerns = [], risks, about, onChan
     {
       // PRETOTYPE: a change the study team must make, by how serious, or a suggestion or a question; most serious
       // first, then suggestions, then questions
-      field: "severity", headerName: "Type", width: 140, editable: true, type: "singleSelect",
+      field: "severity", headerName: "Type", width: 160, editable: true, type: "singleSelect",
       valueOptions: KINDS.map(value => ({ value, label: KIND_NAMES[value] })),
       valueGetter: (_value: string, row: IssueRow) => kindOf(row),
       valueSetter: (value: string, row: IssueRow) => withKind(row, value),
       sortComparator: (a: string, b: string) => rank(a) - rank(b),
       renderEditCell: params => <ChoiceEdit {...params} />,
-      renderCell: ({ row }) => <KindChip kind={kindOf(row)} />,
-      cardSlot: "title", cardValue: row => <KindChip kind={kindOf(row)} />,
+      renderCell: ({ row }) => <KindChip kind={kindOf(row)} ai={row.ai} />,
+      cardSlot: "title", cardValue: row => <KindChip kind={kindOf(row)} ai={row.ai} />,
     },
     {
       field: "risk", headerName: "Risk", width: 150, editable: true, type: "singleSelect",

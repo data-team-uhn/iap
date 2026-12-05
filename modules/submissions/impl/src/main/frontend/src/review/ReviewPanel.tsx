@@ -47,12 +47,11 @@ import { getCutShortStyle } from "@iap/frontend-commons/cutShortStyle";
 import { useNarrowerThan } from "@iap/frontend-commons/useNarrowerThan";
 import { fadeEdges, useScrollEdges } from "@iap/frontend-commons/useScrollEdges";
 import { useStoredSetting } from "@iap/frontend-commons/useStoredSetting";
-import TagChip from "@iap/tags/TagChip";
 
 import AiGrid from "./AiGrid";
 import Composer from "./Composer";
 import IssuesGrid from "./IssuesGrid";
-import LibraryGrid, { libraryRows } from "./LibraryGrid";
+import LibraryGrid, { LibraryKind, libraryRows } from "./LibraryGrid";
 import { KindCount } from "./noteIcons";
 import PolicyCitation from "./PolicyCitation";
 import { pulseWhenThere } from "./pulse";
@@ -1113,9 +1112,7 @@ function StandardQuestions({ risk, dense, doing, onShowIssue }: {
                 </Box>
               ) : (
                 <>
-                  {entry.nature === "required-change" && entry.severity
-                    ? <TagChip tags={[ entry.severity ]} category="severity" />
-                    : <TagChip tags={[ entry.nature ]} category="issue-kind" />}
+                  <LibraryKind entry={entry} />
                   <Typography variant="body2" sx={{ mt: 0.5, ...dense ? getCutShortStyle(3) : {} }}>
                     {entry.text}
                   </Typography>
