@@ -20,13 +20,9 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 
 import ArrowDownwardOutlined from "@mui/icons-material/ArrowDownwardOutlined";
 import ArrowUpwardOutlined from "@mui/icons-material/ArrowUpwardOutlined";
-import AssignmentOutlined from "@mui/icons-material/AssignmentOutlined";
-import ChevronRightOutlined from "@mui/icons-material/ChevronRightOutlined";
 import CloseOutlined from "@mui/icons-material/CloseOutlined";
 import DifferenceOutlined from "@mui/icons-material/DifferenceOutlined";
 import HistoryOutlined from "@mui/icons-material/HistoryOutlined";
-import InsertDriveFileOutlined from "@mui/icons-material/InsertDriveFileOutlined";
-import Inventory2Outlined from "@mui/icons-material/Inventory2Outlined";
 import KeyboardDoubleArrowRightOutlined from "@mui/icons-material/KeyboardDoubleArrowRightOutlined";
 import OpenInFullOutlined from "@mui/icons-material/OpenInFullOutlined";
 import SearchOutlined from "@mui/icons-material/SearchOutlined";
@@ -43,11 +39,9 @@ import {
   IconButton,
   InputAdornment,
   Link,
-  List,
   ListItemButton,
   ListItemIcon,
   ListItemText,
-  MenuItem,
   Paper,
   Stack,
   Switch,
@@ -60,7 +54,6 @@ import {
   useTheme,
   type Theme,
 } from "@mui/material";
-import { type SystemStyleObject } from "@mui/system";
 
 import type { MarkKind } from "@iap/documents-pdf-viewer/marksModel";
 import { getPassageCardStyle } from "@iap/documents-pdf-viewer/passageStyles";
@@ -77,19 +70,19 @@ import TagChip from "@iap/tags/TagChip";
 import {
   type FormItem,
   type FormQuestion,
-  type FormRequirement,
   type Requirement,
   type SubmissionForm,
   isDocumentRequirement,
   isApprovalRequirement,
   isFormRequirement,
   isQuestion,
-  SECTION,
 } from "../submissionForm";
 import { CHAIR_GROUP, CHAIR_USER, chairEmail, chairLink, firstName, LETTER_VIEW, WITH_CHAIR }
   from "./chairReview";
 import { canSee, CommentAudiences, type CommentAudience } from "./commentVisibility";
 import { ReviewerTopics, WRITTEN } from "./Composer";
+import { ContentsList, ContentsSelect, ICON_ROOM, PACKAGE, PartIcon, PartTitle, SUBMISSION_FORM, useFormPart,
+  withSubmissionForm } from "./contents";
 import Countdown from "./Countdown";
 import DocumentChangeCount from "./DocumentChangeCount";
 import DocumentReview from "./DocumentReview";
@@ -232,21 +225,6 @@ const PAGE_LEAST = 376;
 
 // A document not being searched, as the part not worked in is, and what it tells back, nothing
 const QUIET_SEARCH = { query: "", step: 0, previous: false };
-// PRETOTYPE: the submission's forms read as one, in the contents and on the page
-const SUBMISSION_FORM = "submission-form";
-const SUBMISSION_FORM_LABEL = "Submission form";
-// PRETOTYPE: the submission as one PDF, every part of it, which the contents tell apart from the other documents
-const PACKAGE = "package";
-// The room a part's icon takes before its name in the contents, which the Submission form's forms are indented by
-const ICON_ROOM = 26;
-
-// PRETOTYPE: what a part is, by an icon quieter than its name: the Submission form a clipboard, a document a page, the
-// package a box
-function PartIcon({ requirement, sx }: { requirement: Requirement; sx?: SystemStyleObject<Theme> }) {
-  const Icon = requirement.name === SUBMISSION_FORM ? AssignmentOutlined
-    : requirement.name === PACKAGE ? Inventory2Outlined : InsertDriveFileOutlined;
-  return <Icon aria-hidden sx={{ color: "text.secondary", ...sx }} />;
-}
 const ignore = () => undefined;
 
 // A share of a height, as kept in the browser
@@ -413,10 +391,6 @@ export default function ReviewScreen({ path }: { path: string }) {
   const [ splitAt, setSplitAt ] = useStoredSetting("iap.review.splitAt", 0.5, isShare);
   // The column the notes of the part being worked in are listed in, the parts beside it, and its width
   const [ notesSlot, setNotesSlot ] = useState<HTMLElement | null>(null);
-  // PRETOTYPE: the form of the Submission form being read, as its scroll passes them
-  const [ formPart, setFormPart ] = useState<string>();
-  // Whether the scroll no longer says which form is read, as once a chosen note did, until the reader scrolls themselves
-  const formPartHeld = useRef(false);
   // PRETOTYPE: of two parts, where each one's title bar takes a document's button writing about it
   const [ writeSlots, setWriteSlots ] = useState<Record<Pane, HTMLElement | null>>({ top: null, bottom: null });
   // One callback for each, kept from one render to the next, as React calls a new one with the slot again each time
@@ -696,15 +670,8 @@ export default function ReviewScreen({ path }: { path: string }) {
   const formNames = useMemo(() => new Set(requirements.filter(isFormRequirement).map(one => one.name)),
     [ requirements ]);
   const formParts = trimmedParts.filter(isFormRequirement).filter(one => !focused || mine(one));
-  const trimmed = useMemo(() => {
-    const forms = trimmedParts.filter(isFormRequirement).filter(one => !focused || mine(one));
-    const first = trimmedParts.findIndex(isFormRequirement);
-    const whole: FormRequirement | undefined = forms.length > 0 ? { ...forms[0], name: SUBMISSION_FORM,
-      label: SUBMISSION_FORM_LABEL, description: undefined,
-      items: forms.map(one => ({ name: one.name, type: SECTION, label: one.label, items: one.items })) } : undefined;
-    return trimmedParts.flatMap((one, index) => isFormRequirement(one) ? index === first && whole ? [ whole ] : []
-      : [ one ]);
-  }, [ trimmedParts, focused, mine ]);
+  const trimmed = useMemo(() => withSubmissionForm(trimmedParts,
+    trimmedParts.filter(isFormRequirement).filter(one => !focused || mine(one))), [ trimmedParts, focused, mine ]);
   // The first requirement concerning the reviewer, until they choose another
   const top = trimmed.find(one => one.name === selected) ?? trimmed.find(mine) ?? trimmed.at(0);
   const bottom = below && below !== top?.name && !narrow ? trimmed.find(one => one.name === below) : undefined;
@@ -877,43 +844,9 @@ export default function ReviewScreen({ path }: { path: string }) {
 
   // Going to a part: where it is shown already, that part is worked in; otherwise it takes the place of the one
   // being worked in, or, following a link from one part to another, opens in the other place, to compare them
-  // PRETOTYPE: as the Submission form scrolls, the form being read is the one whose start the reader last passed, or
-  // the last at the end: marked in the contents, its notes the ones listed beside the page
-  useEffect(() => {
-    let ticking = 0;
-    const spy = () => {
-      ticking = 0;
-      const parts = Array.from(document.querySelectorAll<HTMLElement>("[data-form-part]"));
-      if (parts.length === 0 || formPartHeld.current) {
-        return;
-      }
-      const scroller = parts[0].closest<HTMLElement>("[data-form-scroller]");
-      const scrolls = scroller !== null && scroller.scrollHeight > scroller.clientHeight;
-      const atEnd = scrolls ? scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 2
-        : window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2;
-      const line = (scrolls ? scroller.getBoundingClientRect().top
-        : document.querySelector("header")?.getBoundingClientRect().bottom ?? 0) + 120;
-      const read = atEnd ? parts.at(-1)
-        : parts.filter(one => one.getBoundingClientRect().top <= line).at(-1) ?? parts[0];
-      setFormPart(read?.dataset.formPart);
-    };
-    const onScroll = () => {
-      ticking ||= requestAnimationFrame(spy);
-    };
-    // What the reader does to scroll, which a page scrolling itself does not
-    const reading = () => {
-      formPartHeld.current = false;
-    };
-    const touches = [ "wheel", "touchstart", "keydown", "pointerdown" ] as const;
-    window.addEventListener("scroll", onScroll, { capture: true, passive: true });
-    touches.forEach(one => window.addEventListener(one, reading, { capture: true, passive: true }));
-    ticking = requestAnimationFrame(spy);
-    return () => {
-      window.removeEventListener("scroll", onScroll, { capture: true });
-      touches.forEach(one => window.removeEventListener(one, reading, { capture: true }));
-      cancelAnimationFrame(ticking);
-    };
-  }, [ top?.name, bottom?.name, focused, narrow ]);
+  // PRETOTYPE: as the Submission form scrolls, the form being read: marked in the contents, its notes the ones listed
+  // beside the page
+  const { formPart, setFormPart, hold: holdFormPart } = useFormPart([ top?.name, bottom?.name, focused, narrow ]);
   // PRETOTYPE: a form goes to its place in the Submission form, and to the top of it unless a question is asked for
   const go = (to: string, focus?: { id?: string; page?: number; question?: string }, beside = false) => {
     const formPartAskedFor = formNames.has(to) ? to : undefined;
@@ -1295,7 +1228,7 @@ export default function ReviewScreen({ path }: { path: string }) {
     const note = id === undefined ? undefined : data.notes.find(one => one.id === id);
     const form = note?.subjects.map(subject => data.partOf.get(subject)?.split("/")[0]).find(one => formNames.has(one ?? ""));
     if (form) {
-      formPartHeld.current = true;
+      holdFormPart();
       setFormPart(form);
     }
   };
@@ -1497,25 +1430,11 @@ export default function ReviewScreen({ path }: { path: string }) {
   // PRETOTYPE: the submission package is the one document offered for download, under the submission's number
   const packageDownload = (requirement: Requirement) => (requirement.name === PACKAGE
     ? `${text(submission.identifier)} submission package.pdf` : undefined);
-  // PRETOTYPE: a part's title; the Submission form's says the form being read after it, quieter, easing in as it
-  // changes, the form's own heading having scrolled away
-  const partTitle = (requirement: Requirement) => {
-    const reading = requirement.name === SUBMISSION_FORM ? formParts.find(one => one.name === formPart) : undefined;
-    return (
-      <>
-        <PartIcon requirement={requirement} sx={{ fontSize: "1.15rem", verticalAlign: "-0.1em", mr: 1 }} />
-        {requirement.label}
-        {reading && (
-          <Box key={reading.name} component="span" sx={{ color: "text.secondary", fontWeight: "fontWeightRegular",
-            "@keyframes formPartIn": { from: { opacity: 0, transform: "translateY(4px)" }, to: { opacity: 1 } },
-            display: "inline-block", animation: "formPartIn 200ms ease-out" }}>
-            <Box component="span" aria-hidden sx={{ mx: 1 }}>›</Box>
-            {reading.label}
-          </Box>
-        )}
-      </>
-    );
-  };
+  // PRETOTYPE: a part's title, the Submission form's saying the form being read
+  const partTitle = (requirement: Requirement) => (
+    <PartTitle requirement={requirement}
+      reading={requirement.name === SUBMISSION_FORM ? formParts.find(one => one.name === formPart) : undefined} />
+  );
   const part = (pane: Pane, requirement: Requirement) => {
     const isActive = active === pane;
     const paneMark = pane === "top" ? mark : belowMark;
@@ -1856,163 +1775,71 @@ export default function ReviewScreen({ path }: { path: string }) {
       </Box>
     </>
   );
+  // PRETOTYPE: beside the Letter of Review, the contents fold back in once a part is chosen
+  const goFromContents = (to: string) => {
+    go(to);
+    if (inLetter) {
+      setLetterRail(false);
+    }
+  };
+  // While searching, how many times a part has the terms
+  const foundIn = (requirement: Requirement) => {
+    const found = hitCount(requirement);
+    return terms && found !== undefined && found > 0 && (
+      <Tooltip title={found === 1 ? "Found once" : `Found ${found} times`} placement="right">
+        <Stack direction="row" sx={{ alignItems: "center", gap: 0.5, color: "text.secondary" }}>
+          <SearchOutlined sx={{ fontSize: "0.9rem" }} />
+          <Typography variant="caption">{found}</Typography>
+        </Stack>
+      </Tooltip>
+    );
+  };
   // PRETOTYPE: the entries given; on a wide screen the package apart, kept at the foot of the contents, under the rest
   const railOf = (entries: Requirement[], label = "Requirements") => (narrow ? (
-    <TextField
-      select fullWidth size="small" label="Requirement"
-      value={current?.name === SUBMISSION_FORM && formParts.some(one => one.name === formPart) ? formPart
-        : current?.name ?? ""}
-      onChange={event => go(event.target.value)}
-    >
-      {/* PRETOTYPE: the Submission form's forms under it, indented, each going to its place */}
-      {listed.flatMap(requirement => [ requirement, ...requirement.name === SUBMISSION_FORM ? formParts : [] ])
-        .map(requirement => (
-          <MenuItem key={requirement.name} value={requirement.name}
-            sx={formNames.has(requirement.name) ? { pl: `${16 + ICON_ROOM}px` } : undefined}>
-            {!formNames.has(requirement.name) && (
-              <PartIcon requirement={requirement} sx={{ fontSize: "1rem", mr: `${ICON_ROOM - 16}px` }} />
-            )}
-            {requirement.label} ({terms ? `${hitCount(requirement) ?? "…"} found`
-              : notesOf(requirement).filter(countedHere).length})
-          </MenuItem>
-        ))}
-    </TextField>
+    <ContentsSelect entries={listed} forms={formParts} current={current?.name} readPart={formPart} onGo={go}
+      name={requirement => `${requirement.label} (${terms ? `${hitCount(requirement) ?? "…"} found`
+        : notesOf(requirement).filter(countedHere).length})`} />
   ) : (
-    <List dense disablePadding aria-label={label}>
-      {entries.map(requirement => {
-        const counted = notesOf(requirement).filter(countedHere);
-        // While searching, how many times it has the terms instead, and greyed out when none
-        const found = hitCount(requirement);
-        // PRETOTYPE: the Submission form says only its name, its forms under it saying the rest
-        const isWhole = requirement.name === SUBMISSION_FORM;
-        return (
-          // With a second part open, both are marked, the one being worked in a tab of the page; on a wide screen, any
-          // other offers to open it below the one shown, to compare them
-          <Box key={requirement.name} sx={{ position: "relative",
-            "&:has(> .MuiListItemButton-root:hover) .open-below, & .open-below:hover, & .open-below:focus-visible": {
-              opacity: 1 } }}>
-            <ListItemButton
-              ref={requirement.name === current?.name ? setReadEntry : undefined}
-              selected={requirement.name === top?.name || requirement.name === bottom?.name}
-              // PRETOTYPE: beside the Letter of Review, the contents fold back in once a part is chosen
-              onClick={() => {
-                go(requirement.name);
-                if (inLetter) {
-                  setLetterRail(false);
-                }
-              }}
-              // PRETOTYPE: the Submission form, while read, stays on the contents' tint, its stripe running down
-              // its forms, the one in view alone white as the page it joins
-              sx={isWhole ? theme => ({ ...entrySx(found === 0)(theme), "&&.Mui-selected": { bgcolor: "transparent" },
-                "&&.Mui-selected:hover": { bgcolor: theme.alpha(theme.palette.background.paper, 0.5) } })
-                : entrySx(found === 0)}
-            >
-              <ListItemIcon sx={{ minWidth: ICON_ROOM, mt: 0.5 }}>
-                <PartIcon requirement={requirement} sx={{ fontSize: "1rem" }} />
-              </ListItemIcon>
-              <ListItemText
-                primary={
-                // What a requirement asks for: under the one being read, on hover over the name of the others
-                  <Tooltip
-                    placement="right" describeChild disableInteractive
-                    title={requirement.name === current?.name ? "" : requirement.description ?? ""}
-                  >
-                    <span className="requirement-name">{requirement.label}</span>
-                  </Tooltip>
-                }
-                secondary={<>
-                  {requirement.name === current?.name && requirement.description}
-                  {/* PRETOTYPE: what approved this document, which version, and until when */}
-                  {approvalsOf(requirement.name).map(one => (
-                    <Box key={`${one.requirement} ${one.version}`} component="span"
-                      sx={{ display: "flex", alignItems: "flex-start", gap: 0.5, mt: 0.5, typography: "caption",
-                        color: "success.main" }}>
-                      <TaskAltOutlined sx={{ fontSize: "0.9rem", mt: "0.1em" }} />
-                      {`Approved by ${one.by}, version ${one.version}, until ${one.until}`}
-                    </Box>
-                  ))}
-                  {!isWhole && entryFacts(requirement, counted)}
-                </>}
-                slotProps={{ primary: { variant: "body2" }, secondary: { variant: "caption", component: "div" } }}
-                sx={{ my: 0.25 }}
-              />
-              <Stack direction="row" sx={{ alignItems: "center", ml: 1, flexShrink: 0 }}>
-                {terms && found !== undefined && found > 0 && (
-                  <Tooltip title={found === 1 ? "Found once" : `Found ${found} times`} placement="right">
-                    <Stack direction="row" sx={{ alignItems: "center", gap: 0.5, color: "text.secondary" }}>
-                      <SearchOutlined sx={{ fontSize: "0.9rem" }} />
-                      <Typography variant="caption">{found}</Typography>
-                    </Stack>
-                  </Tooltip>
-                )}
-                {bottom && (requirement.name === top?.name || requirement.name === bottom.name) && (
-                  <Typography variant="caption" sx={{ color: "text.secondary" }}>
-                    {requirement.name === top?.name ? "Top" : "Below"}
-                  </Typography>
-                )}
-                {/* Where the entry leads, once the pointer is on it */}
-                <ChevronRightOutlined
-                  className="requirement-go" fontSize="small"
-                  sx={{ color: "primary.main", ml: 0.25, visibility: requirement.name === current?.name ? "hidden" : undefined }}
-                />
-              </Stack>
-            </ListItemButton>
-            {requirement.name !== top?.name && requirement.name !== bottom?.name && (
-              <Tooltip title="Open below in split view" placement="right" disableInteractive>
-                <IconButton
-                  className="open-below" size="small" aria-label={`Open ${requirement.label} below in split view`}
-                  onClick={() => openBelow(requirement.name)}
-                  // Left of where the entry's caret shows on hover, clear of it
-                  sx={{ position: "absolute", top: 4, right: 44, opacity: 0, bgcolor: "background.paper",
-                    "&:hover": { bgcolor: "background.paper" } }}
-                >
-                  <SplitscreenOutlined fontSize="small" />
-                </IconButton>
-              </Tooltip>
-            )}
-            {isWhole && <Box>{formParts.map(part => {
-              const partCounted = notesOf(part).filter(countedHere);
-              const partFound = hitCount(part);
-              const reading = current?.name === SUBMISSION_FORM;
-              return (
-                <ListItemButton
-                  key={part.name} selected={reading && formPart === part.name}
-                  onClick={() => {
-                    go(part.name);
-                    if (inLetter) {
-                      setLetterRail(false);
-                    }
-                  }}
-                  // Indented under it, its stripe running on while it is read, the form in view white as a tab of
-                  // the page
-                  sx={theme => ({ ...entrySx(partFound === 0)(theme), pl: `${16 + ICON_ROOM}px`, py: 0.75,
-                    ...reading ? { borderColor: "primary.main" } : {},
-                    "&&.Mui-selected, &&.Mui-selected:hover": { bgcolor: "background.paper", borderColor: "primary.main" },
-                    // Not bold, as the headings under a heading are not, but for the one in view
-                    "& .requirement-name": { color: "primary.main", fontWeight: "fontWeightRegular" },
-                    "&.Mui-selected .requirement-name": { fontWeight: "fontWeightMedium" } })}
-                >
-                  <ListItemText
-                    primary={<span className="requirement-name">{part.label}</span>}
-                    secondary={entryFacts(part, partCounted)}
-                    slotProps={{ primary: { variant: "body2" }, secondary: { variant: "caption", component: "div" } }}
-                    sx={{ my: 0 }}
-                  />
-                  {terms && partFound !== undefined && partFound > 0 && (
-                    <Tooltip title={partFound === 1 ? "Found once" : `Found ${partFound} times`} placement="right">
-                      <Stack direction="row" sx={{ alignItems: "center", gap: 0.5, ml: 1, color: "text.secondary" }}>
-                        <SearchOutlined sx={{ fontSize: "0.9rem" }} />
-                        <Typography variant="caption">{partFound}</Typography>
-                      </Stack>
-                    </Tooltip>
-                  )}
-                </ListItemButton>
-              );
-            })}</Box>}
+    <ContentsList
+      entries={entries} forms={formParts} current={current?.name} readPart={formPart} label={label}
+      // With a second part open, both are marked, the one being worked in a tab of the page
+      open={name => name === top?.name || name === bottom?.name} onGo={goFromContents}
+      currentRef={setReadEntry} dimmed={requirement => hitCount(requirement) === 0}
+      facts={requirement => <>
+        {/* PRETOTYPE: what approved this document, which version, and until when */}
+        {approvalsOf(requirement.name).map(one => (
+          <Box key={`${one.requirement} ${one.version}`} component="span"
+            sx={{ display: "flex", alignItems: "flex-start", gap: 0.5, mt: 0.5, typography: "caption",
+              color: "success.main" }}>
+            <TaskAltOutlined sx={{ fontSize: "0.9rem", mt: "0.1em" }} />
+            {`Approved by ${one.by}, version ${one.version}, until ${one.until}`}
           </Box>
-        );
-      })}
-    </List>
+        ))}
+        {entryFacts(requirement, notesOf(requirement).filter(countedHere))}
+      </>}
+      end={requirement => <>
+        {foundIn(requirement)}
+        {bottom && (requirement.name === top?.name || requirement.name === bottom.name) && (
+          <Typography variant="caption" sx={{ color: "text.secondary" }}>
+            {requirement.name === top?.name ? "Top" : "Below"}
+          </Typography>
+        )}
+      </>}
+      // On a wide screen, any other part offers to open it below the one shown, to compare them
+      action={requirement => requirement.name !== top?.name && requirement.name !== bottom?.name && (
+        <Tooltip title="Open below in split view" placement="right" disableInteractive>
+          <IconButton
+            className="entry-action" size="small" aria-label={`Open ${requirement.label} below in split view`}
+            onClick={() => openBelow(requirement.name)}
+            // Left of where the entry's caret shows on hover, clear of it
+            sx={{ position: "absolute", top: 4, right: 44, opacity: 0, bgcolor: "background.paper",
+              "&:hover": { bgcolor: "background.paper" } }}
+          >
+            <SplitscreenOutlined fontSize="small" />
+          </IconButton>
+        </Tooltip>
+      )}
+    />
   ));
   const packageEntry = listed.find(one => one.name === PACKAGE);
 

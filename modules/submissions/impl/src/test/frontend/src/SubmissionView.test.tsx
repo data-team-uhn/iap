@@ -327,14 +327,14 @@ describe("SubmissionView", () => {
     expect(fetchMock.mock.calls.map(call => call[0])).toContain("/Submissions/demo-1.deep.json");
   });
 
-  it("lists its forms and documents, saying what the chosen one is, and reads its answers per the schema's structure", async () => {
+  it("lists its forms under the Submission form, then its documents, and reads its answers per the schema's structure", async () => {
     bothModes(DEEP_SUBMISSION, READ_ONLY);
 
     renderAt("/Submissions/demo-1");
 
     const contents = await screen.findByRole("list", { name: "Parts of the submission" });
     expect(within(contents).getAllByRole("button").map(entry => entry.textContent))
-      .toEqual([ "Basic informationGeneral information about the study", "Study protocol" ]);
+      .toEqual([ "Submission form", "Basic information", "Study protocol" ]);
     expect(screen.getByRole("heading", { name: "Basic information" })).toBeInTheDocument();
     expect(screen.getByText("Contact details")).toBeInTheDocument();
     expect(screen.getByText("A wonder drug against everything")).toBeInTheDocument();
@@ -424,7 +424,7 @@ describe("SubmissionView", () => {
       const user = userEvent.setup();
       renderAt("/Submissions/demo-1");
 
-      await user.click(await screen.findByRole("button", { name: "Fold the AI notes and review status away" }));
+      await user.click(await screen.findByRole("button", { name: "Hide the AI notes and review status" }));
       expect(screen.queryByRole("tab", { name: "Review status" })).toBeNull();
       await user.click(screen.getAllByRole("button", { name: "Show the review status" })[0]);
 

@@ -21,7 +21,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import DifferenceOutlined from "@mui/icons-material/DifferenceOutlined";
 import ErrorOutlineOutlined from "@mui/icons-material/ErrorOutlineOutlined";
 import {
-  Box, List, ListItemButton, ListItemText, MenuItem, Paper, Stack, TextField, Typography, useMediaQuery, useTheme,
+  Box, Paper, Stack, Typography, useMediaQuery, useTheme,
 } from "@mui/material";
 
 import type { Mark } from "@iap/documents-pdf-viewer/marksModel";
@@ -41,6 +41,8 @@ import { AiNoteCard, AiNoteDetails } from "./AiNotes";
 import { AnswerMarksContext, type AnswerMarks } from "./AnswerMarks";
 import { FormItems } from "./FormItems";
 import { answersDue, studyOf } from "./progressModel";
+import { ContentsList, ContentsSelect, PartTitle, SUBMISSION_FORM, useFormPart, withSubmissionForm }
+  from "./review/contents";
 import { GroupChips } from "./review/FormReview";
 import { NoteHeading } from "./review/NoteCard";
 import { pulseWhenThere } from "./review/pulse";
@@ -48,7 +50,7 @@ import { answersIn, groupsConcerning, kindInfo, parseGroups, parseReview, sentBa
   type ReviewNote } from "./review/reviewData";
 import { PANEL_HEIGHT, PanelBody } from "./review/sidePanel";
 import { withSources } from "./review/sources";
-import { ContentsRail, contentsEntrySx, FoldedContents, FoldedSide, FolderTabs, SidePanel, WorkspacePage }
+import { ContentsRail, FoldedContents, FoldedSide, FolderTabs, SidePanel, WorkspacePage }
   from "./review/workspace";
 import SubmissionEditor from "./SubmissionEditor";
 import {
@@ -236,6 +238,9 @@ export default function TeamScreen({ path, submission, reloads, queue, onChanged
     workspace: true,
   });
 
+  // PRETOTYPE: read whole, as the reviewers read it, the form of the Submission form being read as it scrolls
+  const { formPart, setFormPart, hold: holdFormPart } = useFormPart([ stored, form?.editable, narrow ]);
+
   // A part asked for from outside opens, as React adjusts state to a prop
   const [ focused, setFocused ] = useState<number>();
   if (focus && focus.at !== focused) {
@@ -252,8 +257,30 @@ export default function TeamScreen({ path, submission, reloads, queue, onChanged
   }
   const editable = form.editable;
   const parts = partsOf(form);
-  const chosen = parts.find(part => part.name === stored)?.name ?? firstPart(parts, editable);
+  // PRETOTYPE: the forms listed as one, the Submission form, as the reviewers' contents list them. Read only, as while
+  // in review, it is read whole, as they read it; while the team can change it, one form at a time
+  const forms = parts.filter(isFormRequirement);
+  const entries = withSubmissionForm(parts, forms);
+  const isForm = (name?: string | null) => forms.some(one => one.name === name);
+  const opened = stored === SUBMISSION_FORM ? (editable ? forms.find(isIncomplete) ?? forms[0] : undefined)?.name
+    ?? SUBMISSION_FORM : parts.find(one => one.name === stored)?.name ?? firstPart(parts, editable);
+  const chosen = !editable && (opened === SUBMISSION_FORM || isForm(opened)) ? SUBMISSION_FORM : opened;
   const part = parts.find(one => one.name === chosen);
+  const whole = entries.find(one => one.name === SUBMISSION_FORM);
+  // Going to a part: read whole, a form is scrolled to in the Submission form, unless what is in it is
+  const go = (to: string, scroll = true) => {
+    setTab("submission");
+    if (editable || !isForm(to)) {
+      setStored(to);
+      return;
+    }
+    setStored(SUBMISSION_FORM);
+    setFormPart(to);
+    holdFormPart();
+    if (scroll) {
+      setTimeout(() => document.getElementById(`form-part-${to}`)?.scrollIntoView({ behavior: "smooth" }), 50);
+    }
+  };
   const approvals = form.requirements.filter(isApprovalRequirement);
   const sent = Boolean(submission.submittedAt) && approvals.length > 0;
 
@@ -268,8 +295,7 @@ export default function TeamScreen({ path, submission, reloads, queue, onChanged
   const questionOf = (note: ReviewNote) => (note.question ? ai?.questions.get(note.question) : undefined);
   // A question, opened and pointed out, editable or not
   const pointTo = (question: string) => {
-    setStored(question.split("/")[0]);
-    setTab("submission");
+    go(question.split("/")[0], false);
     pulseWhenThere(() => document.querySelector<HTMLElement>(
       `[data-question="${question}"], [data-question$="/${question}"]`), "center");
   };
@@ -299,8 +325,7 @@ export default function TeamScreen({ path, submission, reloads, queue, onChanged
       if (place && ai?.questions.has(place)) {
         pointTo(place);
       } else if (place) {
-        setStored(place);
-        setTab("submission");
+        go(place);
       }
     },
   };
@@ -308,7 +333,7 @@ export default function TeamScreen({ path, submission, reloads, queue, onChanged
   const showPassage = (note: ReviewNote) => {
     const where = documentOf(note);
     if (where) {
-      setStored(where);
+      go(where);
       setSelectedNote(note.id);
       setTab("submission");
       setSideTab("notes");
@@ -341,45 +366,64 @@ export default function TeamScreen({ path, submission, reloads, queue, onChanged
   };
 
   const list = narrow ? (
-    <TextField select fullWidth size="small" label="Part" value={chosen ?? ""} sx={{ px: 1.5, pb: 1 }}
-      onChange={event => setStored(event.target.value)}>
-      {parts.map(one => <MenuItem key={one.name} value={one.name}>{one.label}</MenuItem>)}
-    </TextField>
+    <Box sx={{ px: 1.5, pb: 1 }}>
+      <ContentsSelect entries={entries} forms={forms} current={chosen} readPart={formPart} onGo={go} />
+    </Box>
   ) : (
     <PanelBody follow={chosen} noScrollbar>
-      <List dense disablePadding aria-label="Parts of the submission">
-        {parts.map(one => (
-          <ListItemButton key={one.name} selected={one.name === chosen} onClick={() => setStored(one.name)}
-            sx={contentsEntrySx(false)}>
-            <ListItemText primary={<span className="requirement-name">{one.label}</span>}
-              secondary={<>
-                {one.name === chosen && one.description}{marks(one)}
-                {/* PRETOTYPE: the reviewer groups looking at it, all alike, none of them the team's */}
-                <Box component="span" sx={{ display: "block", mt: 0.25, "&:empty": { display: "none" } }}>
-                  <GroupChips mine={[]} groups={groupsConcerning(one, groups)} />
-                </Box>
-              </>} />
-          </ListItemButton>
-        ))}
-      </List>
+      <ContentsList
+        entries={entries} forms={forms} current={chosen} readPart={formPart} onGo={go} label="Parts of the submission"
+        facts={one => <>
+          {marks(one)}
+          {/* PRETOTYPE: the reviewer groups looking at it, all alike, none of them the team's */}
+          <Box component="span" sx={{ display: "block", mt: 0.25, "&:empty": { display: "none" } }}>
+            <GroupChips mine={[]} groups={groupsConcerning(one, groups)} />
+          </Box>
+        </>}
+      />
     </PanelBody>
   );
 
   const file = part && isDocumentRequirement(part) ? fileFor(submission, part) : undefined;
-  const container = part && !isDocumentRequirement(part) && isNode(submission.schemaVersion)
-    ? childrenOfType(submission.schemaVersion, "sch/FormRequirement").find(one => one["@path"] === part.path)
-    : undefined;
-  const page = part && (
-    <Box sx={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", ...narrow ? {}
-      : { px: 2, py: 1.5, overflowY: "auto" } }}>
-      <Typography variant="h6" component="h2" sx={{ mb: 0.5 }}>{part.label}</Typography>
-      {editable
-        ? <SubmissionEditor key={part.name} path={path} queueSave={queue} onChanged={onChanged} only={part.name} />
-        : container && <FormItems container={container} answers={childrenOfType(submission, "sub/Answer")} level={0} />}
-      {file && (
-        <DocumentShown key={file.url} file={file} notes={notesOn(part)} selected={selectedNote}
-          onSelect={setSelectedNote} listContainer={narrow ? undefined : notesSlot} details={details} />
-      )}
+  const containerOf = (requirement: Requirement) => (isNode(submission.schemaVersion)
+    ? childrenOfType(submission.schemaVersion, "sch/FormRequirement").find(one => one["@path"] === requirement.path)
+    : undefined);
+  const container = part && !isDocumentRequirement(part) ? containerOf(part) : undefined;
+  const answers = childrenOfType(submission, "sub/Answer");
+  const readWhole = chosen === SUBMISSION_FORM && whole;
+  const page = (part ?? readWhole) && (
+    <Box sx={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", ...narrow ? {} : { minHeight: 0 } }}>
+      {/* PRETOTYPE: a form is headed as a part of the Submission form, as the reviewers' are, the heading staying put
+          as what is under it scrolls */}
+      <Typography variant="h6" component="h2" sx={{ mb: 0.5, ...narrow ? {} : { px: 2, pt: 1.5 } }}>
+        {readWhole ? <PartTitle requirement={readWhole} reading={forms.find(one => one.name === formPart)} />
+          : part && whole && isFormRequirement(part) ? <PartTitle requirement={whole} reading={part} />
+            : part && <PartTitle requirement={part} />}
+      </Typography>
+      <Box data-form-scroller sx={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column",
+        ...narrow ? {} : { px: 2, pb: 1.5, overflowY: "auto" } }}>
+        {/* PRETOTYPE: read whole, every form one after another, each headed by its name, which the contents go to */}
+        {readWhole ? forms.map(one => {
+          const items = containerOf(one);
+          return (
+            <Box key={one.name} id={`form-part-${one.name}`} data-form-part={one.name} sx={{ mt: 2.5, scrollMarginTop: 8 }}>
+              <Typography variant="subtitle1" component="h3"
+                sx={{ color: "primary.main", pb: 0.5, mb: 2, borderBottom: 1, borderColor: "divider" }}>
+                {one.label}
+              </Typography>
+              {items && <FormItems container={items} answers={answers} level={0} />}
+            </Box>
+          );
+        }) : part && <>
+          {editable
+            ? <SubmissionEditor key={part.name} path={path} queueSave={queue} onChanged={onChanged} only={part.name} />
+            : container && <FormItems container={container} answers={answers} level={0} />}
+          {file && (
+            <DocumentShown key={file.url} file={file} notes={notesOn(part)} selected={selectedNote}
+              onSelect={setSelectedNote} listContainer={narrow ? undefined : notesSlot} details={details} />
+          )}
+        </>}
+      </Box>
     </Box>
   );
 
@@ -388,7 +432,7 @@ export default function TeamScreen({ path, submission, reloads, queue, onChanged
   );
   // While the team can change the study, or before it has a status, the AI's notes come first
   const side = progress ? sideTab ?? (editable ? "notes" : "progress") : "notes";
-  const partNotes = part ? notesOn(part) : [];
+  const partNotes = readWhole ? forms.flatMap(notesOn) : part ? notesOn(part) : [];
   const notesLabel = <span>AI notes<Box component="span" sx={{ ml: 0.75, color: "text.secondary" }}>
     {partNotes.length}</Box></span>;
   const sideTabs = narrow ? (
