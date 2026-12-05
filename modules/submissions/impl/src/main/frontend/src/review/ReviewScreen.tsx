@@ -1297,6 +1297,7 @@ export default function ReviewScreen({ path }: { path: string }) {
   }));
   // What the reviewer can do from their review
   const doing: ReviewDoing = {
+    actions: pageActions,
     // On a narrow screen, the review is shown instead of the page, so going to where something was raised leaves it
     open: note => {
       if (narrow) {

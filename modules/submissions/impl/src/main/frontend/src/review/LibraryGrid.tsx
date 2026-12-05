@@ -42,7 +42,7 @@ import type { ReviewDoing, RiskReview } from "./ReviewPanel";
 
 type Status = "mine" | "ai" | "open";
 
-interface LibraryRow {
+export interface LibraryRow {
   id: string;
   risk: string;
   riskPath: string;
