@@ -18,7 +18,7 @@
 
 import { useMemo, useState } from "react";
 
-import { Box, Link, Stack, Typography } from "@mui/material";
+import { Box, Chip, Link, Stack, Typography } from "@mui/material";
 import {
   DataGridPro, GRID_TREE_DATA_GROUPING_FIELD, GridTreeDataGroupingCell, type GridGroupNode,
   type GridRenderCellParams, type GridSortModel,
@@ -30,9 +30,11 @@ import useColumnVisibility from "@iap/frontend-commons/entityGrid/useColumnVisib
 import { useNarrowerThan } from "@iap/frontend-commons/useNarrowerThan";
 import TagChip from "@iap/tags/TagChip";
 
+import { kindChip } from "./Composer";
 import { CARDS_BELOW, type CardColumn, WhereLink, cardOf } from "./IssuesGrid";
+import NoteKindIcon from "./noteIcons";
 import PolicyLine from "./PolicyLine";
-import { SEVERITIES, type ReviewNote } from "./reviewData";
+import { kindInfo, SEVERITIES, type ReviewNote } from "./reviewData";
 import TeamAnswer from "./TeamAnswer";
 
 import type { RiskReview } from "./ReviewPanel";
@@ -54,6 +56,23 @@ interface AiRow {
 const KIND_NAMES: Record<Kind, string> = {
   risk: "", contradiction: "Mismatch", concern: "Concern", dismissed: "Dismissed", adopted: "Made an issue",
 };
+
+// PRETOTYPE: what kind of finding a row is, as a chip in its kind's colour with its icon, as the notes' cards show it;
+// one settled, quiet and grey, being done with
+function FindingChip({ kind }: { kind: Kind }) {
+  if (kind === "risk") {
+    return null;
+  }
+  const noted = kind === "contradiction" ? "contradiction" : kind === "concern" ? "aiIssue" : undefined;
+  return (
+    <Chip
+      size="small" variant="outlined" label={KIND_NAMES[kind]}
+      icon={noted ? <NoteKindIcon kind={noted} /> : undefined}
+      sx={theme => ({ "& .MuiChip-icon": { color: "inherit", fontSize: "1rem" },
+        ...noted ? kindChip(theme, kindInfo(noted).mark) : { borderColor: "divider", color: "text.secondary" } })}
+    />
+  );
+}
 
 // PRETOTYPE. Everything the AI pre-review found, as a table: grouped by risk, each risk's row carrying the AI's read
 // of it and folding over what it found under it, the answers the protocol contradicts and its concerns; or, not
@@ -117,15 +136,16 @@ export default function AiGrid({ risks, grouped, settled, fitRows = false, about
       cardValue: row => (
         <Stack direction="row" sx={{ alignItems: "center", gap: 1 }}>
           <Severity row={row} />
-          <Typography variant="caption" sx={{ color: "text.secondary" }}>{KIND_NAMES[row.kind]}</Typography>
+          <FindingChip kind={row.kind} />
         </Stack>
       ),
       sortComparator: (a: string, b: string) => rank(a) - rank(b),
       renderCell: ({ row }) => <Severity row={row} />,
     },
     ...grouped ? [] : [ {
-      field: "kind", headerName: "Finding", width: 110,
+      field: "kind", headerName: "Finding", width: 150,
       valueFormatter: (value: Kind) => KIND_NAMES[value],
+      renderCell: ({ row }: GridRenderCellParams<AiRow>) => <FindingChip kind={row.kind} />,
       cardSlot: "omit" as const,
     } ],
     {
