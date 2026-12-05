@@ -282,7 +282,7 @@ function FindingActions({ kind, note, onCard = false, onMakeIssue, onDismiss, on
 }) {
   return (
     <Stack direction={onCard ? "row" : "column"} sx={onCard ? { gap: 1.5 } : { alignItems: "flex-end", width: "100%" }}>
-      {kind === "concern" && (
+      {(kind === "concern" || kind === "contradiction") && (
         <>
           <Link component="button" variant="body2" onClick={() => void onMakeIssue(note)}>Make it an issue</Link>
           <Link component="button" variant="body2" onClick={() => void onDismiss(note)}>Dismiss</Link>

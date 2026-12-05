@@ -325,7 +325,8 @@ export default function ReviewPanel(props: ReviewProps & {
                 {chosen === AI_TAB && (
                   <Box sx={{ px: 1.5, pb: 1.5 }}>
                     <AiCards open={aiOpen} settled={aiSettled} actions={doing.actions} about={props.about}
-                      onShow={show} empty={searching ? "Nothing open matches" : undefined} />
+                      onShow={show} empty={searching ? "Nothing open matches" : undefined}
+                      mismatched={note => mismatchOf(risks, note.id)?.mismatch} />
                   </Box>
                 )}
               </Box>
@@ -722,6 +723,18 @@ function openFindingsOf(risks: RiskReview[]): number {
     + new Set(risks.flatMap(one => one.mismatches.map(mismatch => mismatch.evidence.id))).size;
 }
 
+// PRETOTYPE: an issue made of an answer the protocol contradicts, in the words a note's card prepares: what each says,
+// and where, asking the study team to make them agree; and the mismatch an AI finding is, with the risk it is under
+function mismatchIssue(mismatch: Mismatch): string {
+  const page = mismatch.evidence.passage?.page;
+  return `"${mismatch.question}" is answered ${mismatch.answer}, but the protocol says ${mismatch.protocol}`
+    + `${page ? ` (page ${page})` : ""}. Please make them agree, or explain why they differ.`;
+}
+function mismatchOf(risks: RiskReview[], id: string): { mismatch: Mismatch; topic: string } | undefined {
+  return risks.flatMap(risk => risk.mismatches.map(mismatch => ({ mismatch, topic: risk.topic.path })))
+    .find(one => one.mismatch.evidence.id === id);
+}
+
 // PRETOTYPE: what the AI found that is still open, as cards list it: the answers the protocol contradicts first, each
 // once though two risks draw on it, then its concerns, most serious first; and what the reviewer settled
 function aiOpenOf(risks: RiskReview[]): ReviewNote[] {
@@ -747,9 +760,12 @@ function AiPreReview({ risks, about, doing, onShow, heading, trailing, fitRows =
   const grid = (
     <AiGrid
       risks={risks} grouped={grouped} settled={withSettled} fitRows={fitRows} about={about} onShow={onShow}
-      onMakeIssue={concern => doing.makeIssue(concern,
-        concern.suggestion ? `${concern.text}\n\n${concern.suggestion}` : concern.text,
-        concern.severity, concern.topicPath)}
+      onMakeIssue={concern => {
+        const found = concern.kind === "contradiction" ? mismatchOf(risks, concern.id) : undefined;
+        return found ? doing.makeIssue(concern, mismatchIssue(found.mismatch), undefined, found.topic)
+          : doing.makeIssue(concern, concern.suggestion ? `${concern.text}\n\n${concern.suggestion}` : concern.text,
+            concern.severity, concern.topicPath);
+      }}
       onDismiss={concern => doing.dismiss(concern)} onUndismiss={concern => doing.undismiss(concern)}
     />
   );
@@ -929,7 +945,16 @@ function RiskDetail({ risk, dense = false, about, doing, onShow }: {
               <Typography variant={dense ? "caption" : "body2"}>
                 {mismatch.question} The form says {mismatch.answer}; the protocol says {mismatch.protocol}.{" "}
                 <Link component="button" variant="inherit" onClick={() => onShow(mismatch.evidence)}>Show where</Link>
-
+                {" · "}
+                <Link component="button" variant="inherit"
+                  onClick={() => void doing.makeIssue(mismatch.evidence, mismatchIssue(mismatch), undefined,
+                    risk.topic.path)}>
+                  Make it an issue
+                </Link>
+                {" · "}
+                <Link component="button" variant="inherit" onClick={() => void doing.dismiss(mismatch.evidence)}>
+                  Dismiss
+                </Link>
               </Typography>
             </Stack>
           ))}
@@ -960,7 +985,7 @@ function RiskDetail({ risk, dense = false, about, doing, onShow }: {
         {risk.assessment && <AiBlock dense><Typography variant="caption">{risk.assessment}</Typography></AiBlock>}
         {(risk.mismatches.length > 0 || risk.aiOpen.length > 0 || risk.aiSettled.length > 0) && (
           <AiCards open={aiOpenOf([ risk ])} settled={risk.aiSettled} actions={doing.actions} about={about}
-            onShow={onShow} />
+            onShow={onShow} mismatched={note => mismatchOf([ risk ], note.id)?.mismatch} />
         )}
         {standards}
         <IssuesTitle count={risk.issues.length} />
