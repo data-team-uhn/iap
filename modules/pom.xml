@@ -36,6 +36,7 @@
     <module>autodoc</module>
     <module>categories</module>
     <module>conditions</module>
+    <module>counters</module>
     <module>data</module>
     <module>data-requirement</module>
     <module>deletion</module>

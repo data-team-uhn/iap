@@ -1,0 +1,33 @@
+{
+  "jcr:primaryType": "wf:ActivityType",
+  "label": "Assign Serial Number",
+  "category": ["Service Task", "Content"],
+  "description": "Gives the item this step works on (the one an earlier step created, or else the one this request is about) a serial number, such as IA-00042: the prefix, if any, then the next number of the series. An item that already has one keeps it.",
+  "priority": 10,
+  "xmlElement": "bpmn:serviceTask",
+  "xmlExtensionElement": "assignSerialNumber",
+  "jcrNodeType": "wf:Activity",
+  "jcrProperties": "{\"handler\": \"assignSerialNumber\"}",
+  "series": {
+    "jcr:primaryType": "wf:Parameter",
+    "label": "Series",
+    "description": "Which count the number comes from, e.g. \"requests\": letters, digits, hyphens and underscores. Workflows naming the same series share its count. Default: the series without a name."
+  },
+  "prefix": {
+    "jcr:primaryType": "wf:Parameter",
+    "label": "Prefix",
+    "description": "What comes before the number, e.g. \"IA-\". Default: none."
+  },
+  "digits": {
+    "jcr:primaryType": "wf:Parameter",
+    "label": "Digits",
+    "description": "How many digits the number takes at least, zero-padded, e.g. 5 for IA-00042. Default: no padding.",
+    "dataType": "long"
+  },
+  "subject": {
+    "jcr:primaryType": "wf:Parameter",
+    "label": "Subject",
+    "description": "Which resource the handler works on: \"created\" for what the execution created, if anything, or else the event's target (the default); \"target\" for the event's target even after a creation.",
+    "xmlLocation": "attribute"
+  }
+}

@@ -50,6 +50,7 @@ How content is shaped, related, and moved through its process.
 | [workflows.md](workflows.md) | The process content is put through: BPMN 2.0 diagrams stored as a graph of nodes, instances, tokens, tasks and the engine that moves them |
 | [categories.md](categories.md) | The tree submitters choose from, in their own language, so nobody has to know which schema applies; a category carries the schema version that governs what they are asked for |
 | [conditions.md](conditions.md) | The shared vocabulary for content that only applies *sometimes* — a question shown only when an earlier answer calls for it, a review needed only when a submission is sensitive |
+| [counters.md](counters.md) | Numbered series, such as the serial numbers given to requests, each number handed out once |
 | [tags.md](tags.md) | Named markers like `incomplete` or `sensitive`, defined under `/Tags` before they may be used, and propagated up and down the tree |
 | [links.md](links.md) | Ad-hoc typed connections between resources, for the relations that are not part of a node type's own shape |
 | [history.md](history.md) | The record of the changes made to the content: who requested each, what it did to each resource, and snapshots of the content at the milestones a workflow declares |
