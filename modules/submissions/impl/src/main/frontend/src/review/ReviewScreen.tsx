@@ -1439,7 +1439,7 @@ export default function ReviewScreen({ path }: { path: string }) {
       setAsking(toAsk);
       setAskChosen(new Set(toAsk.map(note => note.id)));
     },
-    askBlocked: toAsk.length === 0 ? "You have no open questions to ask" : undefined,
+    askBlocked: toAsk.length === 0 ? "You have no open questions to send" : undefined,
     sendBlocked: openIssues.length === 0 ? "You have no open issues to send" : undefined,
     approveLabel: consulting ? "Finish my review" : viaChair ? "Recommend approval" : "Approve",
     approve: chairOf ? undefined : () => setDialog(viaChair ? "recommend" : "approve"),
@@ -2035,9 +2035,11 @@ export default function ReviewScreen({ path }: { path: string }) {
         + "viewing by source and by risk.", before: showSide("review") },
     { target: "[data-tour='decision']", placement: "top-end", title: chairOf ? "Deciding" : "Asking and deciding",
       text: chairOf ? "Open the Letter of Review to read it, change it and decide."
-        : lettered ? "Ask the study team your questions while you keep reviewing. When your issues are ready, draft "
+        : lettered ? "Send the study team a pre-screen of your questions while you keep reviewing. When the issues are "
+          + "ready, draft "
           + "the Letter of Review, which goes to the Chair. If nothing needs changing, recommend approval instead."
-          : <>Ask the study team your questions while you keep reviewing. <b>Request changes</b> sends all your
+          : <>Send the study team a pre-screen of your questions while you keep reviewing. <b>Request changes</b> sends
+            all your
             issues to the study team and pauses the clock until they answer. <b>{reviewActions.approveLabel}</b> when
             nothing&apos;s left.</> },
     tourEnd,
@@ -2299,8 +2301,8 @@ export default function ReviewScreen({ path }: { path: string }) {
                 {asking && (
                   // PRETOTYPE: the questions to ask, all ticked to start with, and what the study team will read
                   <ConfirmActionDialog
-                    title="Ask the study team" width="md" onClose={() => setAsking(undefined)}
-                    confirmLabel={askingChosen.length === 1 ? "Ask 1 question" : `Ask ${askingChosen.length} questions`}
+                    title="Send pre-screen" width="md" onClose={() => setAsking(undefined)}
+                    confirmLabel={askingChosen.length === 1 ? "Send 1 question" : `Send ${askingChosen.length} questions`}
                     workingLabel="Sending…"
                     onConfirm={askChosenQuestions}
                   >
