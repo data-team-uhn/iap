@@ -55,11 +55,13 @@ import NoteKindIcon, { KindCount } from "./noteIcons";
 import PolicyCitation from "./PolicyCitation";
 import PolicyLine from "./PolicyLine";
 import { pulseWhenThere } from "./pulse";
+import { AiCards, IssueCards, LibraryCards } from "./ReviewCards";
 import { severityShown, SEVERITIES, type Nature, type NoteKind, type ReviewNote,
   type Topic } from "./reviewData";
 import { FOLD_SIZE, FoldButton, PanelBody } from "./sidePanel";
 import { FoldedContents } from "./workspace";
 
+import type { ReviewActions } from "./FormReview";
 import type { LetterWriting } from "./LetterMode";
 
 // An answer the protocol contradicts, by the extracted answer read from it
@@ -114,6 +116,8 @@ export interface ReviewDoing {
   // Where another group's issues are, by the group's name
   showOthers: (group: string) => void;
   decision?: DecisionActions;
+  // PRETOTYPE: what the cards beside the page write with, as the notes' do
+  actions: ReviewActions;
 }
 
 export interface DecisionActions {
@@ -164,6 +168,8 @@ const rankOf = (note: ReviewNote) => {
 const bySeverity = (notes: ReviewNote[]) => notes.toSorted((one, other) => rankOf(one) - rankOf(other));
 
 const plural = (count: number, one: string, many = `${one}s`) => `${count} ${count === 1 ? one : many}`;
+// The risk an issue is filed under, none when it is left empty
+const filed = (topic?: string) => (topic === "" ? undefined : topic);
 
 const anchored = (note: ReviewNote) => note.subjects.length > 0 || Boolean(note.passage);
 
@@ -295,7 +301,10 @@ export default function ReviewPanel(props: ReviewProps & {
                   </Typography>
                 </PanelEntry>
                 {chosen === AI_TAB && (
-                  <Box sx={{ px: 1.5, pb: 1.5 }}><AiPreReview {...props} fitRows onShow={show} /></Box>
+                  <Box sx={{ px: 1.5, pb: 1.5 }}>
+                    <AiCards open={aiOpenOf(risks)} settled={aiSettledOf(risks)} actions={doing.actions}
+                      about={props.about} onShow={show} />
+                  </Box>
                 )}
               </Box>
               {library && (
@@ -306,7 +315,12 @@ export default function ReviewPanel(props: ReviewProps & {
                     <LibraryName {...props} />
                   </PanelEntry>
                   {chosen === LIBRARY && (
-                    <Box sx={{ px: 1.5, pb: 1.5 }}><IssueLibrary {...props} fitRows onOpenNote={openNote} /></Box>
+                    <Box sx={{ px: 1.5, pb: 1.5 }}>
+                      <LibraryCards rows={libraryRows(risks, [ ...risks.flatMap(one => one.issues), ...props.unfiled ])}
+                        onOpen={openNote} onRaise={(row, text, severity, topic, nature, citation) =>
+                          doing.addIssue(filed(topic), text, severity, nature,
+                            { citation, standard: row.entry.path })} />
+                    </Box>
                   )}
                 </Box>
               )}
@@ -319,7 +333,12 @@ export default function ReviewPanel(props: ReviewProps & {
                   </Typography>
                 </PanelEntry>
                 {chosen === ALL_ISSUES && (
-                  <Box sx={{ px: 1.5, pb: 1.5 }}><AllIssues {...props} fitRows onShow={show} /></Box>
+                  <Box sx={{ px: 1.5, pb: 1.5 }}>
+                    <IssueCards issues={bySeverity([ ...risks.flatMap(one => one.issues), ...props.unfiled ])}
+                      actions={doing.actions} about={props.about} onShow={show}
+                      onAdd={(text, severity, topic, nature, citation) =>
+                        doing.addIssue(filed(topic), text, severity, nature, { citation })} />
+                  </Box>
                 )}
               </Box>
             </> : <>
@@ -345,7 +364,11 @@ export default function ReviewPanel(props: ReviewProps & {
                   <OtherName count={props.unfiled.length} counted={chosen !== UNFILED} />
                 </PanelEntry>
                 {chosen === UNFILED && (
-                  <Box sx={{ px: 1.5, pb: 1.5 }}><OtherIssues {...props} fitRows onShow={show} /></Box>
+                  <Box sx={{ px: 1.5, pb: 1.5 }}>
+                    <IssueCards issues={bySeverity(props.unfiled)} actions={doing.actions} about={props.about}
+                      onShow={show} onAdd={(text, severity, topic, nature, citation) =>
+                        doing.addIssue(filed(topic), text, severity, nature, { citation })} />
+                  </Box>
                 )}
               </Box>
             </>}
@@ -673,6 +696,17 @@ function openFindingsOf(risks: RiskReview[]): number {
     + new Set(risks.flatMap(one => one.mismatches.map(mismatch => mismatch.evidence.id))).size;
 }
 
+// PRETOTYPE: what the AI found that is still open, as cards list it: the answers the protocol contradicts first, each
+// once though two risks draw on it, then its concerns, most serious first; and what the reviewer settled
+function aiOpenOf(risks: RiskReview[]): ReviewNote[] {
+  const mismatches = [ ...new Map(risks.flatMap(one => one.mismatches.map(mismatch => mismatch.evidence))
+    .map(note => [ note.id, note ])).values() ];
+  return [ ...mismatches, ...bySeverity(risks.flatMap(one => one.aiOpen)) ];
+}
+function aiSettledOf(risks: RiskReview[]): ReviewNote[] {
+  return risks.flatMap(one => one.aiSettled);
+}
+
 // Everything the AI pre-review found, in a table: filling the height beside the list, or, unfolded in the list, as
 // tall as its rows
 function AiPreReview({ risks, about, doing, onShow, heading, trailing, fitRows = false }: ReviewProps & {
@@ -869,6 +903,7 @@ function RiskDetail({ risk, dense = false, about, doing, onShow }: {
               <Typography variant={dense ? "caption" : "body2"}>
                 {mismatch.question} The form says {mismatch.answer}; the protocol says {mismatch.protocol}.{" "}
                 <Link component="button" variant="inherit" onClick={() => onShow(mismatch.evidence)}>Show where</Link>
+
               </Typography>
             </Stack>
           ))}
@@ -891,6 +926,24 @@ function RiskDetail({ risk, dense = false, about, doing, onShow }: {
   );
   // PRETOTYPE: the REB's standard questions nobody has raised yet
   const standards = <StandardQuestions risk={risk} dense={dense} doing={doing} />;
+  // PRETOTYPE: beside the page, what the AI raised under the risk and the reviewer's issues are cards, as the notes are
+  if (dense) {
+    return (
+      <Stack spacing={1.25}>
+        {guidance}
+        {risk.assessment && <AiBlock dense><Typography variant="caption">{risk.assessment}</Typography></AiBlock>}
+        {(risk.mismatches.length > 0 || risk.aiOpen.length > 0 || risk.aiSettled.length > 0) && (
+          <AiCards open={aiOpenOf([ risk ])} settled={risk.aiSettled} actions={doing.actions} about={about}
+            onShow={onShow} />
+        )}
+        {standards}
+        <IssuesTitle count={risk.issues.length} />
+        <IssueCards issues={bySeverity(risk.issues)} actions={doing.actions} about={about} onShow={onShow}
+          defaultRisk={risk.topic.path} onAdd={(text, severity, topic, nature, citation) =>
+            doing.addIssue(filed(topic), text, severity, nature, { citation })} />
+      </Stack>
+    );
+  }
   // The reviewer's own, in the grid of all their issues, narrowed to the risk
   const yours = (
     <IssueTable
@@ -899,16 +952,6 @@ function RiskDetail({ risk, dense = false, about, doing, onShow }: {
       heading={<IssuesTitle count={risk.issues.length} />}
     />
   );
-  if (dense) {
-    return (
-      <Stack spacing={1.25}>
-        {guidance}
-        {ai}
-        {standards}
-        {yours}
-      </Stack>
-    );
-  }
   // In full, what the reviewer reads first, the app's guidance and what is commonly raised, beside the AI's pre-review
   // where the room allows; then, the whole width, what they write
   return (
@@ -1029,7 +1072,7 @@ function IssueTable({ heading, trailing, note, issues, risks, defaultRisk, compa
       adding={adding} defaultRisk={defaultRisk} defaultNature={doing.defaultNature}
       onAddingDone={() => setAdding(false)}
       onAdd={(text, severity, topic, nature, citation) =>
-        doing.addIssue(topic || undefined, text, severity, nature, { citation })}
+        doing.addIssue(filed(topic), text, severity, nature, { citation })}
     />
   );
   return (
