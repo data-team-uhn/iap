@@ -183,7 +183,9 @@ export function GroupChips({ groups, mine }: { groups: ReviewGroup[] | undefined
   }
   return (
     <Stack direction="row" sx={{ gap: 0.5, flexWrap: "wrap" }}>
-      {[ ...groups ].sort((a, b) => Number(mine.includes(b.group)) - Number(mine.includes(a.group))).map(group => (
+      {/* The reader's own first, then by name, so every entry lists them in the same order */}
+      {[ ...groups ].sort((a, b) => Number(mine.includes(b.group)) - Number(mine.includes(a.group))
+        || groupShortName(a.label).localeCompare(groupShortName(b.label))).map(group => (
         <GroupChip key={group.name} label={groupShortName(group.label)} mine={mine.includes(group.group)} />
       ))}
     </Stack>

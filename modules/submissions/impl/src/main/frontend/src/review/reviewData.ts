@@ -19,6 +19,7 @@
 import type { PassageKind } from "@iap/documents-pdf-viewer/marksModel";
 import type { RevisionChange } from "@iap/documents-pdf-viewer/revisionDiffModel";
 
+import { isFormRequirement, isQuestion, type FormItem, type Requirement } from "../submissionForm";
 import { visibilityOf, type Visibility } from "./commentVisibility";
 
 import type { Message } from "./reviewModel";
@@ -541,6 +542,17 @@ export function parseGroups(approvals: Node[], schema: string): Map<string, Revi
     }
   }
   return groups;
+}
+
+// The reviewer groups a requirement concerns: those any of its questions, or the document, matters to
+export function groupsConcerning(requirement: Requirement,
+  groups: Map<string, ReviewGroup[]>): ReviewGroup[] | undefined {
+  const paths = (items: FormItem[]): string[] => items.flatMap(item => (isQuestion(item) ? [ item.path ]
+    : paths(item.items)));
+  const parts = isFormRequirement(requirement) ? paths(requirement.items) : [ requirement.name ];
+  const found = new Map<string, ReviewGroup>();
+  parts.forEach(part => groups.get(part)?.forEach(group => found.set(group.name, group)));
+  return found.size > 0 ? [ ...found.values() ] : undefined;
 }
 
 // Whether a question or document is the reviewer's to look at: one of their groups' risks draws on it. What every

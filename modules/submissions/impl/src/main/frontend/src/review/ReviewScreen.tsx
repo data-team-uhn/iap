@@ -110,7 +110,7 @@ import { writeComment } from "./reviewApi";
 import { matches } from "./ReviewCards";
 import { answersIn, changedAnswers, comparisonFor, groupShortName, isMine, kindInfo, NOTE_KINDS, notesAbout,
   askable, defaultNature, parseGroups, parseReview, parseTopics, raiseAsIssue, resubmittedAt, sentBackCopy, shortDate,
-  withAnswerChanges, withNatures,
+  withAnswerChanges, withNatures, groupsConcerning,
   withDone, withSent, keptVersions, asOfVersion, wordingOf,
   type NoteKind, type ReviewData, type ReviewedDocument, type ReviewGroup, type ReviewNote, type Topic } from "./reviewData";
 import { clockOf } from "./reviewModel";
@@ -712,14 +712,7 @@ export default function ReviewScreen({ path }: { path: string }) {
   const current = active === "bottom" && bottom ? bottom : top;
   const listed = focused ? trimmed.filter(one => one === top || one === bottom || mine(one)) : trimmed;
 
-  // The reviewer groups a requirement concerns: those any of its questions, or the document, matters to
-  const groupsOf = (requirement: Requirement): ReviewGroup[] | undefined => {
-    const parts = isFormRequirement(requirement) ? questions(requirement.items).map(question => question.path)
-      : [ requirement.name ];
-    const found = new Map<string, ReviewGroup>();
-    parts.forEach(part => groups.get(part)?.forEach(group => found.set(group.name, group)));
-    return found.size > 0 ? [ ...found.values() ] : undefined;
-  };
+  const groupsOf = (requirement: Requirement) => groupsConcerning(requirement, groups);
 
   // PRETOTYPE: what changed in a part since the submission was last sent back, as its contents entry says it: a document's
   // new version, with the versions to count its changes by, or how many of a form's answers changed

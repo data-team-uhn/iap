@@ -41,9 +41,11 @@ import { AiNoteCard, AiNoteDetails } from "./AiNotes";
 import { AnswerMarksContext, type AnswerMarks } from "./AnswerMarks";
 import { FormItems } from "./FormItems";
 import { answersDue, studyOf } from "./progressModel";
+import { GroupChips } from "./review/FormReview";
 import { NoteHeading } from "./review/NoteCard";
 import { pulseWhenThere } from "./review/pulse";
-import { answersIn, kindInfo, parseReview, sentBackCopy, type ReviewNote } from "./review/reviewData";
+import { answersIn, groupsConcerning, kindInfo, parseGroups, parseReview, sentBackCopy, type ReviewGroup,
+  type ReviewNote } from "./review/reviewData";
 import { PANEL_HEIGHT, PanelBody } from "./review/sidePanel";
 import { withSources } from "./review/sources";
 import { ContentsRail, contentsEntrySx, FoldedContents, FoldedSide, FolderTabs, SidePanel, WorkspacePage }
@@ -176,6 +178,24 @@ export default function TeamScreen({ path, submission, reloads, queue, onChanged
       cancelled = true;
     };
   }, [ copy, doFetch, schema ]);
+  // PRETOTYPE: the reviewer groups each question and document concerns, read from the approvals' risks, to name them
+  // in the contents as the reviewers' do
+  const [ groups, setGroups ] = useState(new Map<string, ReviewGroup[]>());
+  const approvalPaths = form ? form.requirements.filter(isApprovalRequirement).map(one => one.path).join("\n") : "";
+  useEffect(() => {
+    if (!approvalPaths) {
+      return undefined;
+    }
+    let cancelled = false;
+    void Promise.all(approvalPaths.split("\n").map(one => doFetch(`${one}.2.json`)
+      .then(response => (response.ok ? response.json() as Promise<Record<string, unknown>> : {}))))
+      .then(nodes => !cancelled && setGroups(parseGroups(nodes, schema)))
+      // Groups that cannot be read only go unnamed
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [ approvalPaths, doFetch, schema ]);
   const changed = useMemo(() => (form && before && before.path === copy?.path
     ? changedCounts(form, answersIn(submission, schema), before.answers) : new Map<string, number>()),
   [ form, before, copy, submission, schema ]);
@@ -332,7 +352,13 @@ export default function TeamScreen({ path, submission, reloads, queue, onChanged
           <ListItemButton key={one.name} selected={one.name === chosen} onClick={() => setStored(one.name)}
             sx={contentsEntrySx(false)}>
             <ListItemText primary={<span className="requirement-name">{one.label}</span>}
-              secondary={<>{one.name === chosen && one.description}{marks(one)}</>} />
+              secondary={<>
+                {one.name === chosen && one.description}{marks(one)}
+                {/* PRETOTYPE: the reviewer groups looking at it, all alike, none of them the team's */}
+                <Box component="span" sx={{ display: "block", mt: 0.25, "&:empty": { display: "none" } }}>
+                  <GroupChips mine={[]} groups={groupsConcerning(one, groups)} />
+                </Box>
+              </>} />
           </ListItemButton>
         ))}
       </List>
