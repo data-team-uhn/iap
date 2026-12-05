@@ -40,6 +40,12 @@ import { kindInfo, markOf, type Nature, type ReviewNote } from "./reviewData";
 
 const anchored = (note: ReviewNote) => note.subjects.length > 0 || Boolean(note.passage);
 
+// Whether what an item says holds every word searched for, whatever their case
+export function matches(query: string, ...said: (string | undefined)[]): boolean {
+  const text = said.filter(Boolean).join(" ").toLowerCase();
+  return query.trim().toLowerCase().split(/\s+/).every(word => text.includes(word));
+}
+
 export function ReviewCards({ notes, actions, about, onShow }: {
   notes: ReviewNote[];
   actions: ReviewActions;
@@ -99,8 +105,10 @@ export function ReviewCards({ notes, actions, about, onShow }: {
 }
 
 // What the AI pre-review raised and is still open, then, on asking, what the reviewer settled
-export function AiCards({ open, settled, actions, about, onShow }: {
+export function AiCards({ open, settled, actions, about, onShow, empty = "Nothing the AI raised is still open" }: {
   open: ReviewNote[];
+  // What is said when there is nothing open, as when nothing matches a search
+  empty?: string;
   settled: ReviewNote[];
   actions: ReviewActions;
   about: (note: ReviewNote) => string;
@@ -110,7 +118,7 @@ export function AiCards({ open, settled, actions, about, onShow }: {
   return (
     <Stack spacing={1}>
       {open.length > 0 ? <ReviewCards notes={open} actions={actions} about={about} onShow={onShow} />
-        : <EmptyBox>Nothing the AI raised is still open</EmptyBox>}
+        : <EmptyBox>{empty}</EmptyBox>}
       {withSettled && settled.length > 0 && (
         <ReviewCards notes={settled} actions={actions} about={about} onShow={onShow} />
       )}
@@ -129,8 +137,9 @@ export function AiCards({ open, settled, actions, about, onShow }: {
 }
 
 // The reviewer's issues, with a way to add one at the top, written where it is asked for as on the page
-export function IssueCards({ issues, actions, about, onShow, defaultRisk, onAdd }: {
+export function IssueCards({ issues, actions, about, onShow, defaultRisk, onAdd, empty = "No issues yet" }: {
   issues: ReviewNote[];
+  empty?: string;
   actions: ReviewActions;
   about: (note: ReviewNote) => string;
   onShow: (note: ReviewNote) => void;
@@ -158,15 +167,16 @@ export function IssueCards({ issues, actions, about, onShow, defaultRisk, onAdd 
         </Button>
       ))}
       {issues.length > 0 ? <ReviewCards notes={issues} actions={actions} about={about} onShow={onShow} />
-        : !adding && <EmptyBox>No issues yet</EmptyBox>}
+        : !adding && <EmptyBox>{empty}</EmptyBox>}
     </Stack>
   );
 }
 
 // PRETOTYPE: the REB's issue library as cards: the board's standard wording, each under its risk, to raise as an issue
 // as it is or reworded; those raised already, on asking, leading to what raised them
-export function LibraryCards({ rows, onRaise, onOpen }: {
+export function LibraryCards({ rows, onRaise, onOpen, empty = "Every standard question has been raised" }: {
   rows: LibraryRow[];
+  empty?: string;
   onRaise: (row: LibraryRow, text: string, severity?: string, topic?: string, nature?: Nature, citation?: string)
   => Promise<void>;
   onOpen: (id: string) => void;
@@ -178,7 +188,7 @@ export function LibraryCards({ rows, onRaise, onOpen }: {
   const shown = withRaised ? rows : open;
   return (
     <Stack spacing={1}>
-      {shown.length === 0 && <EmptyBox>Every standard question has been raised</EmptyBox>}
+      {shown.length === 0 && <EmptyBox>{empty}</EmptyBox>}
       <Stack component="ul" spacing={1} sx={{ listStyle: "none", m: 0, p: 0 }}>
         {shown.map(row => (
           <Box component="li" key={row.id}
