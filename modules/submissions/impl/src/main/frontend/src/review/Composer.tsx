@@ -18,7 +18,9 @@
 
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 
-import { Autocomplete, Button, Chip, Divider, MenuItem, Stack, TextField, type Theme } from "@mui/material";
+import EditNoteOutlined from "@mui/icons-material/EditNoteOutlined";
+import ReplyOutlined from "@mui/icons-material/ReplyOutlined";
+import { Autocomplete, Button, Chip, Divider, MenuItem, Stack, TextField, Typography, type Theme } from "@mui/material";
 
 import type { PassageKind } from "@iap/documents-pdf-viewer/marksModel";
 import { chipStyle } from "@iap/frontend-commons/chipStyle";
@@ -64,7 +66,8 @@ export const ReviewerTopics = createContext<{ mine: Topic[]; all: Map<string, To
 // PRETOTYPE. Writing a note: which kind, for an issue its type, how serious a required change is, and under which
 // risk, and what it says. The risk is chosen for the reviewer when only one of theirs draws on what the note is about.
 export default function Composer({ kinds, initialKind, initialText = "", initialSeverity, initialNature, initialTopic,
-  initialCitation = "", initialVisibility, widenOnly = false, about = [], saveLabel = "Add", onSave, onCancel }: {
+  initialCitation = "", initialVisibility, widenOnly = false, about = [], saveLabel = "Add", reword, onSave,
+  onCancel }: {
   // The kinds to choose between; none for a reply
   kinds: NoteKind[];
   initialKind?: NoteKind;
@@ -83,6 +86,9 @@ export default function Composer({ kinds, initialKind, initialText = "", initial
   // What the note is about: questions and documents, by schema path
   about?: string[];
   saveLabel?: string;
+  // PRETOTYPE: a reply to a colleague's issue going to the study team can instead reword it for them, starting from
+  // the wording they would get now; first, when asked
+  reword?: { wording: string; first?: boolean; onSave: (text: string) => Promise<void> };
   // The topic is empty for none, and undefined unless the note is an issue, as its type and policy are; the severity is
   // undefined unless it is a required change
   onSave: (kind: NoteKind, text: string, severity?: string, topic?: string, nature?: Nature, citation?: string,
@@ -90,7 +96,18 @@ export default function Composer({ kinds, initialKind, initialText = "", initial
   onCancel: () => void;
 }) {
   const [ kind, setKind ] = useState<NoteKind>(initialKind ?? kinds.at(0) ?? "comment");
-  const [ text, setText ] = useState(initialText);
+  const [ rewording, setRewording ] = useState(Boolean(reword?.first));
+  const [ text, setText ] = useState(reword?.first ? reword.wording : initialText);
+  // Rewording starts from the letter's wording, unless something is written already; and a reply from nothing, unless
+  // the wording was changed
+  const rewordOrReply = (now: boolean) => {
+    if (reword && now && !text.trim()) {
+      setText(reword.wording);
+    } else if (reword && !now && text === reword.wording) {
+      setText("");
+    }
+    setRewording(now);
+  };
   const [ severity, setSeverity ] = useState(initialSeverity ?? "medium");
   const { mine, all, nature: usual = "required-change" } = useContext(ReviewerTopics);
   const [ nature, setNature ] = useState<Nature>(initialNature ?? usual);
@@ -135,6 +152,10 @@ export default function Composer({ kinds, initialKind, initialText = "", initial
     }
     setSaving(true);
     try {
+      if (reword && rewording) {
+        await reword.onSave(text.trim());
+        return;
+      }
       const issue = kind === "issue";
       if (kind === "comment" && kinds.length > 0 && !initialVisibility) {
         setLastLevel(level);
@@ -168,6 +189,27 @@ export default function Composer({ kinds, initialKind, initialText = "", initial
             );
           })}
         </Stack>
+      )}
+      {/* PRETOTYPE: a reply, or the issue reworded for the study team, as the kinds are chosen */}
+      {reword && (
+        <Stack direction="row" role="radiogroup" aria-label="What to write" sx={{ gap: 0.75, flexWrap: "wrap" }}>
+          {([ [ false, "Reply", <ReplyOutlined key="reply" />, "discussion" ],
+            [ true, "Reword for the study team", <EditNoteOutlined key="reword" />, "issue" ] ] as const)
+            .map(([ value, label, icon, mark ]) => (
+              <Chip
+                key={label} size="small" label={label} role="radio" aria-checked={rewording === value} icon={icon}
+                variant="outlined" onClick={() => rewordOrReply(value)}
+                sx={theme => ({ "& .MuiChip-icon": { color: "inherit" },
+                  ...rewording === value ? { ...kindChip(theme, mark), cursor: "default" }
+                    : { borderColor: "divider", color: "text.secondary" } })}
+              />
+            ))}
+        </Stack>
+      )}
+      {reword && rewording && (
+        <Typography variant="caption" sx={{ color: "text.secondary" }}>
+          The study team will get this wording. The issue itself stays as its author wrote it.
+        </Typography>
       )}
       {kind === "issue" && (
         <Stack direction="row" sx={{ gap: 1, flexWrap: "wrap" }}>
@@ -236,7 +278,7 @@ export default function Composer({ kinds, initialKind, initialText = "", initial
       )}
       <TextField
         inputRef={field} multiline minRows={2} maxRows={8} fullWidth size="small" value={text}
-        placeholder={kinds.length === 0 ? "Your reply" : kind === "issue" ? ISSUE_PROMPTS[nature]
+        placeholder={rewording ? "How the study team should read it" : kinds.length === 0 ? "Your reply" : kind === "issue" ? ISSUE_PROMPTS[nature]
           : COMMENT_PROMPTS[level]}
         onChange={event => setText(event.target.value)}
         onKeyDown={event => {
@@ -253,7 +295,8 @@ export default function Composer({ kinds, initialKind, initialText = "", initial
         <Button size="small" onClick={onCancel}>Cancel</Button>
         <Button size="small" variant="contained" disabled={saving || !text.trim() || unpicked}
           onClick={() => void save()}>
-          {kind === "comment" && kinds.length > 0 && !initialVisibility ? shareLabel : saveLabel}
+          {rewording ? "Use this wording" : kind === "comment" && kinds.length > 0 && !initialVisibility ? shareLabel
+            : saveLabel}
         </Button>
       </Stack>
     </Stack>

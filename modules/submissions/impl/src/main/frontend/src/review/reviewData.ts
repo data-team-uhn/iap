@@ -151,10 +151,10 @@ export interface ReviewNote {
   teamStatus?: string;
 }
 
-// PRETOTYPE: what can be asked of the study team while the study stays in review: one of the reviewer's own open
+// PRETOTYPE: what can be asked of the study team while the study stays in review: one of the group's open
 // questions, not yet asked nor sent
-export const askable = (issue: ReviewNote) => issue.kind === "issue" && issue.mine && issue.nature === "question"
-  && !issue.sent && !issue.done;
+export const askable = (issue: ReviewNote) => issue.kind === "issue" && issue.nature === "question" && !issue.sent
+  && !issue.done;
 
 export interface IssueChange {
   by: string;

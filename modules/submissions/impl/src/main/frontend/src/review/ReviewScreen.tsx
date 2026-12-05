@@ -350,9 +350,9 @@ function answerTo(items: FormItem[], question: string): string {
   return asked ? answerText(asked, asked.value) : "";
 }
 
-// PRETOTYPE: what goes into the group's letter: its open issues not asked already nor left out, in the words a
-// colleague suggested where one did
-function letterIssuesOf(issues: ReviewNote[]): ReviewNote[] {
+// PRETOTYPE: what goes to the study team, in the group's letter or email: its open issues not asked already nor left
+// out, in a colleague's rewording where there is one
+function sentIssuesOf(issues: ReviewNote[]): ReviewNote[] {
   return issues.filter(note => !note.asked && !note.leftOutBy).map(note => ({ ...note, text: wordingOf(note).text }));
 }
 
@@ -1371,7 +1371,7 @@ export default function ReviewScreen({ path }: { path: string }) {
   const letterInput = { title: text(submission.title), identifier: text(submission.identifier),
     remarks: data.letterRemarks,
     // PRETOTYPE: a question already asked of the study team is answered there, not in the letter
-    pi: text(submission.pi), about, issues: letterIssuesOf(openIssues),
+    pi: text(submission.pi), about, issues: sentIssuesOf(openIssues),
     risks: reviewerTopics.mine.map(topic => ({ path: topic.path, label: topic.label })),
     // The letter says "the … review", which some groups' names already end with
     reviewer: myName, group: myGroupLabel.toLowerCase().replace(/ review$/, ""),
@@ -1392,6 +1392,8 @@ export default function ReviewScreen({ path }: { path: string }) {
   // questions and changes, in an email from the platform; a group consulting for the approving ones finishes its
   // review rather than approving
   const lettered = letterInput.template !== undefined;
+  // PRETOTYPE: the group's issues go to the study team together, any of them left out or a colleague's reworded
+  const together = lettered || Boolean(myGroup);
   // PRETOTYPE: what the REB's approval approves, as it approves documents rather than the submission: the documents the
   // schema says its approval approves, such as the protocol and the consent form, in the submission's order, each in
   // its latest version, and the letter saying so, with the reviewer's suggestions
@@ -1425,7 +1427,7 @@ export default function ReviewScreen({ path }: { path: string }) {
           : waiting ? `${wrote} on ${decidedOn}, and the study team has answered.`
             : `${wrote} on ${decidedOn}. It's with the study team now.`;
   const email = issuesEmail({ review: myGroupLabel, identifier: text(submission.identifier),
-    title: text(submission.title), pi: text(submission.pi), issues: openIssues.filter(note => !note.asked), about });
+    title: text(submission.title), pi: text(submission.pi), issues: sentIssuesOf(openIssues), about });
   const lastLetter = data.letters.at(-1);
   const reviewActions = {
     waiting,
@@ -1447,8 +1449,8 @@ export default function ReviewScreen({ path }: { path: string }) {
       setAsking(toAsk);
       setAskChosen(new Set(toAsk.map(note => note.id)));
     },
-    askBlocked: toAsk.length === 0 ? "You have no open questions to send" : undefined,
-    sendBlocked: letterIssuesOf(openIssues).length === 0 ? "There are no open issues to send" : undefined,
+    askBlocked: toAsk.length === 0 ? "There are no open questions to send" : undefined,
+    sendBlocked: sentIssuesOf(openIssues).length === 0 ? "There are no open issues to send" : undefined,
     approveLabel: consulting ? "Finish my review" : viaChair ? "Recommend approval" : "Approve",
     approve: chairOf ? undefined : () => setDialog(viaChair ? "recommend" : "approve"),
     approveBlocked: chairOf ? (blocking.length > 0 ? `${blocking.length === 1 ? "A required change is"
@@ -1722,7 +1724,7 @@ export default function ReviewScreen({ path }: { path: string }) {
                   + "marked as considered."}</li>
           )}
           {aiOpen > 0 && <li>{aiOpen === 1 ? "1 concern" : `${aiOpen} concerns`} the AI raised, not
-            made into issues or dismissed.</li>}
+            raised as issues or dismissed.</li>}
           {contradicted > 0 && <li>{contradicted === 1 ? "1 AI-found mismatch"
             : `${contradicted} AI-found mismatches`} between the answers and the protocol.</li>}
           {unsentQuestions.length > 0 && <li>{unsentQuestions.length === 1 ? "1 question"
@@ -1793,7 +1795,7 @@ export default function ReviewScreen({ path }: { path: string }) {
           risks={risks} unfiled={unfiled} issueCount={myIssues.length} group={myGroupName}
           others={othersRaised} about={about} reveal={revealed} storedAs={`iap.review.entry.${path}`}
           listFolded={listFolded} onListFolded={setListFolded}
-          doing={{ ...doing, decision: reviewActions, actions: { ...pageActions, lettered } }}
+          doing={{ ...doing, decision: reviewActions, actions: { ...pageActions, together } }}
           full={reviewFull} onFull={spreadReview} headed={reviewFull || narrow}
           letter={letterWriting}
         />

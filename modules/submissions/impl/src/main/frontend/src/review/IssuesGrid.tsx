@@ -22,7 +22,7 @@ import {
 
 import AutoAwesomeOutlined from "@mui/icons-material/AutoAwesomeOutlined";
 import EditOutlined from "@mui/icons-material/EditOutlined";
-import { Box, Button, IconButton, InputBase, Link, MenuItem, Stack, TextField, Tooltip, Typography } from "@mui/material";
+import { Box, Button, Checkbox, IconButton, InputBase, Link, MenuItem, Stack, TextField, Tooltip, Typography } from "@mui/material";
 import {
   DataGridPro, GRID_DETAIL_PANEL_TOGGLE_FIELD, GridCellModes, GridEditSingleSelectCell, type GridCellModesModel,
   type GridCellParams, type GridColDef, type GridColumnVisibilityModel, type GridRenderCellParams,
@@ -39,11 +39,12 @@ import { useNarrowerThan } from "@iap/frontend-commons/useNarrowerThan";
 import TagChip from "@iap/tags/TagChip";
 
 import Composer, { ISSUE_PROMPTS } from "./Composer";
-import { SentLock, Thread } from "./NoteCard";
+import { RewordingInUse, SentLock, Thread } from "./NoteCard";
+import { PersonName, usePeopleNames } from "./people";
 import PolicyLine from "./PolicyLine";
 import { pulseWhenThere } from "./pulse";
 import RemoveButton from "./RemoveButton";
-import { NATURE_NAMES, NATURES, SEVERITIES, type Nature, type ReviewNote } from "./reviewData";
+import { SEVERITIES, wordingOf, type Nature, type ReviewNote } from "./reviewData";
 
 
 interface IssueRow {
@@ -56,10 +57,15 @@ interface IssueRow {
   about: string;
   text: string;
   replies: number;
-  // When it was raised
+  // Who raised it, by name, and when
+  author: string;
   created: Date | undefined;
+  // PRETOTYPE: how it goes into the group's letter, when it goes into one
+  letter: LetterState | "";
   issue: ReviewNote;
 }
+
+type LetterState = "in" | "reworded" | "out";
 
 // A column, and where it goes on the card a row becomes when the grid is too narrow for its columns
 export type CardColumn<Row extends GridValidRowModel> = GridColDef<Row> & Pick<EntityGridColumn, "cardSlot"> & {
@@ -74,18 +80,40 @@ export function cardOf<Row extends GridValidRowModel>(row: Row, columns: CardCol
   return <EntityListItem row={row} columns={columns as unknown as EntityGridColumn[]} />;
 }
 
-// How serious an issue is, for a required change, or as the AI said of a concern
-const severityOf = (row: IssueRow) => (row.ai ? row.issue.severity
-  : row.nature === "required-change" ? row.severity : undefined);
-// What an issue is, said beside how serious; an AI concern only when the AI said it is a suggestion
-const kindShown = (row: IssueRow) => (!row.ai || row.issue.nature === "suggestion" ? row.nature : undefined);
-const rank = (severity: string) => {
-  const at = SEVERITIES.indexOf(severity as typeof SEVERITIES[number]);
-  return at < 0 ? SEVERITIES.length : at;
+// What an issue is and how serious, in one: a required change by its severity, else a suggestion or a question, as
+// its heading says on a card
+const KINDS = [ ...SEVERITIES, "suggestion", "question" ] as const;
+const kindOf = (row: { ai: boolean; nature: Nature; severity: string; issue: ReviewNote }) =>
+  (row.ai ? row.issue.nature === "suggestion" ? "suggestion" : row.issue.severity ?? ""
+    : row.nature === "required-change" ? row.severity : row.nature);
+const rank = (kind: string) => {
+  const at = (KINDS as readonly string[]).indexOf(kind);
+  return at < 0 ? KINDS.length : at;
 };
+// A kind chosen, as what the issue is and how serious; a severity kept as it was for a suggestion or a question
+const withKind = <Row extends { nature: Nature; severity: string }>(row: Row, kind: string): Row =>
+  ((SEVERITIES as readonly string[]).includes(kind) ? { ...row, nature: "required-change", severity: kind }
+    : { ...row, nature: kind as Nature });
+function KindChip({ kind }: { kind: string }) {
+  return (SEVERITIES as readonly string[]).includes(kind) ? <TagChip tags={[ kind ]} category="severity" />
+    : kind ? <TagChip tags={[ kind ]} category="issue-kind" /> : null;
+}
 
-const SEVERITY_NAMES: Record<string, string> = {
-  critical: "Critical", major: "Major", medium: "Medium", minor: "Minor",
+// PRETOTYPE: whether a reply to an issue can reword it for the study team instead: a colleague's, not yet sent,
+// whether in the review or not
+const rewordable = (row: IssueRow) => !row.issue.mine && row.letter !== "";
+
+// PRETOTYPE: how an issue goes into the group's letter; nothing once it is sent, settled or asked of the study team
+function letterState(issue: ReviewNote): LetterState | "" {
+  if (issue.kind !== "issue" || issue.sent || issue.done || issue.asked) {
+    return "";
+  }
+  return issue.leftOutBy ? "out" : wordingOf(issue).reword ? "reworded" : "in";
+}
+
+const KIND_NAMES: Record<string, string> = {
+  critical: "Critical", major: "Major", medium: "Medium", minor: "Minor", suggestion: "Suggestion",
+  question: "Question",
 };
 
 // PRETOTYPE. All of the reviewer's issues in one sortable grid, as they would list them in a spreadsheet: how serious,
@@ -95,8 +123,9 @@ const SEVERITY_NAMES: Record<string, string> = {
 // concerns can be listed among them, greyed, to triage everything in one list: made issues of as they are, or
 // dismissed.
 export default function IssuesGrid({ issues, concerns = [], risks, about, onChange, onShow, onMakeIssue, onDismiss,
-  onRemove, onReply, onEditReply, onRemoveReply, compact = false, keepRisk = false, fitRows = compact,
-  sayEmpty = true, adding = false, defaultRisk = "", defaultNature = "required-change", onAdd, onAddingDone }: {
+  onRemove, onReply, onEditReply, onRemoveReply, together = false, onLeaveOut, onReword, compact = false,
+  keepRisk = false, fitRows = compact, sayEmpty = true, adding = false, defaultRisk = "",
+  defaultNature = "required-change", onAdd, onAddingDone }: {
   issues: ReviewNote[];
   concerns?: ReviewNote[];
   // The risks issues can be filed under, by path
@@ -112,6 +141,11 @@ export default function IssuesGrid({ issues, concerns = [], risks, about, onChan
   onReply?: (issue: ReviewNote, text: string) => Promise<void>;
   onEditReply?: (reply: string, text: string) => Promise<void>;
   onRemoveReply?: (reply: string) => Promise<void>;
+  // PRETOTYPE: whether the group's issues go to the study team together, any of them left out or a colleague's
+  // reworded for it
+  together?: boolean;
+  onLeaveOut?: (issue: ReviewNote, out: boolean) => Promise<void>;
+  onReword?: (issue: ReviewNote, text: string) => Promise<void>;
   // Narrowed to one risk, under it: no toolbar nor risk column, and only as tall as its rows; the risk column kept
   // where the issues are under none, to file them
   compact?: boolean;
@@ -128,13 +162,15 @@ export default function IssuesGrid({ issues, concerns = [], risks, about, onChan
   onAdd?: (text: string, severity: string, topic: string, nature: Nature, citation?: string) => Promise<void>;
   onAddingDone?: () => void;
 }) {
+  const names = usePeopleNames([ ...new Set(issues.map(issue => issue.author)) ]);
   const rows: IssueRow[] = useMemo(() => [ ...issues, ...concerns ].map(issue => ({
     id: issue.id, ai: issue.kind === "aiIssue", severity: issue.severity ?? "medium",
     nature: issue.nature ?? (issue.kind === "aiIssue" ? "required-change" : defaultNature),
     risk: risks.some(risk => risk.path === issue.topicPath) ? issue.topicPath ?? "" : "",
     about: about(issue), text: issue.text, replies: issue.replies.length,
-    created: issue.created ? new Date(issue.created) : undefined, issue,
-  })), [ issues, concerns, risks, about, defaultNature ]);
+    author: issue.kind === "aiIssue" ? "AI" : names.get(issue.author) ?? issue.author,
+    created: issue.created ? new Date(issue.created) : undefined, letter: together ? letterState(issue) : "", issue,
+  })), [ issues, concerns, risks, about, defaultNature, names, together ]);
   // A single click starts changing a cell, as in a spreadsheet, and leaves any other cell being changed
   const [ cellModes, setCellModes ] = useState<GridCellModesModel>({});
   const startEditing = useCallback((params: GridCellParams, event: MouseEvent) => {
@@ -154,8 +190,10 @@ export default function IssuesGrid({ issues, concerns = [], risks, about, onChan
   }, []);
   // The issues whose thread is unfolded under them; one with no reply yet unfolds to write the first
   const [ expanded, setExpanded ] = useState<Set<GridRowId>>(new Set());
+  // PRETOTYPE: or a colleague's issue reworded for the letter
   const [ writingTo, setWritingTo ] = useState<GridRowId>();
-  const toggleThread = (id: GridRowId, write = false) => {
+  const [ rewording, setRewording ] = useState(false);
+  const toggleThread = (id: GridRowId, write = false, reword = false) => {
     setExpanded(previous => {
       const next = new Set(previous);
       if (next.has(id) && !write) {
@@ -166,25 +204,33 @@ export default function IssuesGrid({ issues, concerns = [], risks, about, onChan
       return next;
     });
     setWritingTo(write ? id : undefined);
+    setRewording(write && reword);
   };
+  // PRETOTYPE: the author makes the rewording the letter uses their issue's own text, as changing it would
+  const adopter = useCallback((row: IssueRow) => (row.issue.mine && !row.issue.sent
+    ? (text: string) => onChange(row.issue, text, row.severity, row.risk, row.nature) : undefined), [ onChange ]);
   const thread = useCallback(({ row }: { row: IssueRow }) => (
     <ThreadPanel
-      issue={row.issue} writing={writingTo === row.id} onWrite={() => setWritingTo(row.id)}
-      onStop={() => setWritingTo(undefined)} onReply={onReply} onEditReply={onEditReply} onRemoveReply={onRemoveReply}
+      issue={row.issue} writing={writingTo === row.id} rewording={rewording && writingTo === row.id}
+      onWrite={() => setWritingTo(row.id)}
+      onStop={() => setWritingTo(undefined)} onReply={onReply} onReword={rewordable(row) ? onReword : undefined}
+      onEditReply={onEditReply} onRemoveReply={onRemoveReply} onAdopt={adopter(row)}
     />
-  ), [ writingTo, onReply, onEditReply, onRemoveReply ]);
+  ), [ writingTo, rewording, onReply, onReword, onEditReply, onRemoveReply, adopter ]);
   const riskLabel = (path: string) => risks.find(risk => risk.path === path)?.label ?? "Other";
   // Where the grid is too narrow for its columns, each issue is a card, changed on the card as the new one is written
   const [ element, setElement ] = useState<HTMLDivElement | null>(null);
   const cards = useNarrowerThan(element, CARDS_BELOW);
   // The issue being changed on its card, by id
   const [ onCard, setOnCard ] = useState<string>();
-  const canChange = (row: IssueRow) => !row.ai && row.id !== DRAFT && !row.issue.sent;
+  // PRETOTYPE: only the reviewer's own; a colleague's is reworded for the letter instead
+  const canChange = (row: IssueRow) => !row.ai && row.id !== DRAFT && !row.issue.sent && row.issue.mine;
   const changeOnCard = (row: IssueRow) => setOnCard(row.id);
   // The columns the reviewer chose, in this browser; the thread's toggle is never one, nor, under one risk, the risk
   const [ chosenColumns, chooseColumns ] = useColumnVisibility("review/issues");
   const forced: GridColumnVisibilityModel = { [GRID_DETAIL_PANEL_TOGGLE_FIELD]: false,
-    ...compact && !keepRisk ? { risk: false } : {} };
+    ...compact && !keepRisk ? { risk: false } : {}, ...rows.every(row => !row.about) ? { about: false } : {},
+    ...together ? {} : { letter: false } };
   const visibility = { ...chosenColumns, ...forced };
   const choose = (model: GridColumnVisibilityModel) =>
     chooseColumns(Object.fromEntries(Object.entries(model).filter(([ field ]) => !(field in forced))));
@@ -192,18 +238,25 @@ export default function IssuesGrid({ issues, concerns = [], risks, about, onChan
     [ { field: "severity", sort: "asc" }, { field: "risk", sort: "asc" } ]);
   // Under an issue's text, its replies, unfolding under the issue, and, while they are folded, a way to add one
   const replyLinks = (row: IssueRow) => !row.ai && (onReply !== undefined || row.replies > 0) && (
-    <Stack direction="row" sx={{ gap: 1.5, mt: 0.25 }}>
-      {row.replies > 0 && (
-        <Link component="button" variant="caption" aria-expanded={expanded.has(row.id)}
-          onClick={() => toggleThread(row.id)}>
-          {`${expanded.has(row.id) ? "Hide" : "Show"} ${row.replies === 1 ? "1 reply" : `${row.replies} replies`}`}
-        </Link>
-      )}
-      {/* Unfolded, the thread has its own, under the last reply */}
-      {onReply && !expanded.has(row.id) && (
-        <Link component="button" variant="caption" onClick={() => toggleThread(row.id, true)}>Reply</Link>
-      )}
-    </Stack>
+    <>
+      {/* PRETOTYPE: a colleague's rewording the study team will get instead of the issue's words */}
+      <RewordedBy issue={row.issue} />
+      <Stack direction="row" sx={{ gap: 1.5, mt: 0.25 }}>
+        {row.replies > 0 && (
+          <Link component="button" variant="caption" aria-expanded={expanded.has(row.id)}
+            onClick={() => toggleThread(row.id)}>
+            {`${expanded.has(row.id) ? "Hide" : "Show"} ${row.replies === 1 ? "1 reply" : `${row.replies} replies`}`}
+          </Link>
+        )}
+        {/* Unfolded, the thread has its own, under the last reply */}
+        {onReply && !expanded.has(row.id) && (
+          <Link component="button" variant="caption" onClick={() => toggleThread(row.id, true)}>Reply</Link>
+        )}
+        {rewordable(row) && onReword && (
+          <Link component="button" variant="caption" onClick={() => toggleThread(row.id, true, true)}>Reword</Link>
+        )}
+      </Stack>
+    </>
   );
   // What can be done with an issue: removing it, or nothing once sent; with an AI concern, making it an issue or
   // dismissing it. On a card, also changing it, which the grid does in its cells
@@ -220,11 +273,12 @@ export default function IssuesGrid({ issues, concerns = [], risks, about, onChan
       {!row.ai && (
         <Stack direction="row">
           {row.issue.sent ? <SentLock sent={row.issue.sent} />
-            : onRemove && <RemoveButton what="issue" text={row.text} onRemove={() => onRemove(row.issue)} />}
+            : onRemove && row.issue.mine
+              && <RemoveButton what="issue" text={row.text} onRemove={() => onRemove(row.issue)} />}
         </Stack>
       )}
       {row.ai && onMakeIssue && (
-        <Link component="button" variant="body2" onClick={() => void onMakeIssue(row.issue)}>Make it an issue</Link>
+        <Button size="small" variant="outlined" onClick={() => void onMakeIssue(row.issue)}>Raise as an issue</Button>
       )}
       {row.ai && onDismiss && (
         <Link component="button" variant="body2" onClick={() => void onDismiss(row.issue)}>Dismiss</Link>
@@ -232,69 +286,19 @@ export default function IssuesGrid({ issues, concerns = [], risks, about, onChan
     </Stack>
   );
   const day = (date: Date) => date.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+  // PRETOTYPE: how an issue goes into the group's letter, and changing that: a colleague's reworded, any left out or
+  // put back
+  // PRETOTYPE: whether an issue is in the review the study team gets, ticked by default
+  const includeCell = (row: IssueRow) => row.letter && (
+    <Checkbox size="small" checked={row.letter !== "out"} disabled={!onLeaveOut}
+      onChange={(_event, checked) => void onLeaveOut?.(row.issue, !checked)}
+      slotProps={{ input: { "aria-label": "Include in review" } }} />
+  );
 
   const columns: CardColumn<IssueRow>[] = [
     {
-      // PRETOTYPE: a question, or a change the study team must make; changed in its cell as the severity is
-      field: "nature", headerName: "Type", width: 160, editable: true, type: "singleSelect",
-      valueOptions: NATURES.map(value => ({ value, label: NATURE_NAMES[value] })),
-      renderEditCell: params => <ChoiceEdit {...params} />,
-      renderCell: ({ row }) => kindShown(row) && <TagChip tags={[ row.nature ]} category="issue-kind" />,
-      // On a card, before how serious
-      cardSlot: "omit",
-    },
-    {
-      field: "severity", headerName: "Severity", width: 130, editable: true, type: "singleSelect",
-      // What it is and how serious lead the card, in that order, as the columns are
-      cardSlot: "title", cardValue: row => (
-        <Stack direction="row" sx={{ gap: 0.75, flexWrap: "wrap" }}>
-          {kindShown(row) && <TagChip tags={[ row.nature ]} category="issue-kind" />}
-          {severityOf(row) && <TagChip tags={[ severityOf(row) ?? "" ]} category="severity" />}
-        </Stack>
-      ),
-      valueOptions: SEVERITIES.map(value => ({ value, label: SEVERITY_NAMES[value] })),
-      renderEditCell: params => <ChoiceEdit {...params} />,
-      // By how serious, not by name; what has no severity, as a question or a suggestion, after
-      valueGetter: (_value: string, row: IssueRow) => severityOf(row) ?? "",
-      sortComparator: (a: string, b: string) => rank(a) - rank(b),
-      renderCell: ({ row }) => {
-        const severity = severityOf(row);
-        return severity && <TagChip tags={[ severity ]} category="severity" />;
-      },
-    },
-    {
-      field: "risk", headerName: "Risk", width: 160, editable: true, type: "singleSelect",
-      cardSlot: "caption", cardValue: row => riskLabel(row.risk),
-      valueOptions: [ { value: "", label: "Other" }, ...risks.map(risk => ({ value: risk.path, label: risk.label })) ],
-      valueFormatter: (value: string) => riskLabel(value),
-      renderEditCell: params => <ChoiceEdit {...params} />,
-    },
-    {
-      field: "created", headerName: "Raised", type: "date", width: 90,
-      valueFormatter: (value: Date | undefined) => (value ? day(value) : ""),
-      cardSlot: "caption", cardValue: row => row.created && `Raised ${day(row.created)}`,
-    },
-    ...concerns.length > 0 ? [ {
-      field: "ai", headerName: "Raised by", width: 100, type: "singleSelect" as const,
-      valueOptions: [ { value: false, label: "You" }, { value: true, label: "AI" } ],
-      valueFormatter: (value: boolean) => (value ? "AI" : "You"),
-      renderCell: ({ row }: { row: IssueRow }) => (row.ai ? <AiMark /> : "You"),
-      // On a card, only the AI's say who raised them
-      cardSlot: "badge" as const, cardValue: (row: IssueRow) => row.ai && <AiMark />,
-    } ] : [],
-    {
-      // What an issue is about leads to it, so it reads as a way there, not as something to change
-      field: "about", headerName: "About", width: 170,
-      renderCell: ({ row }) => onShow && (row.issue.subjects.length > 0 || row.issue.passage)
-        ? <WhereLink text={row.about} onClick={() => onShow(row.issue)} />
-        : row.about,
-      cardSlot: "caption",
-      cardValue: row => onShow && (row.issue.subjects.length > 0 || row.issue.passage)
-        ? <WhereLink text={row.about} variant="inherit" onClick={() => onShow(row.issue)} />
-        : row.about,
-    },
-    {
-      field: "text", headerName: "Issue", flex: 1, minWidth: 220, editable: true,
+      // What it says leads, the widest
+      field: "text", headerName: "Issue", flex: 1, minWidth: 280, editable: true,
       renderCell: ({ row, value }) => (
         <>
           <Box sx={{ whiteSpace: "pre-wrap" }}>{String(value)}</Box>
@@ -313,14 +317,65 @@ export default function IssuesGrid({ issues, concerns = [], risks, about, onChan
           {expanded.has(row.id) && (
             <Box sx={{ mt: 1 }}>
               <ThreadBody
-                issue={row.issue} writing={writingTo === row.id} onWrite={() => setWritingTo(row.id)}
-                onStop={() => setWritingTo(undefined)} onReply={onReply} onEditReply={onEditReply}
-                onRemoveReply={onRemoveReply}
+                issue={row.issue} writing={writingTo === row.id} rewording={rewording && writingTo === row.id}
+                onWrite={() => setWritingTo(row.id)} onStop={() => setWritingTo(undefined)} onReply={onReply}
+                onReword={rewordable(row) ? onReword : undefined} onEditReply={onEditReply}
+                onRemoveReply={onRemoveReply} onAdopt={adopter(row)}
               />
             </Box>
           )}
         </>
       ),
+    },
+    {
+      // PRETOTYPE: a change the study team must make, by how serious, or a suggestion or a question; most serious
+      // first, then suggestions, then questions
+      field: "severity", headerName: "Type", width: 140, editable: true, type: "singleSelect",
+      valueOptions: KINDS.map(value => ({ value, label: KIND_NAMES[value] })),
+      valueGetter: (_value: string, row: IssueRow) => kindOf(row),
+      valueSetter: (value: string, row: IssueRow) => withKind(row, value),
+      sortComparator: (a: string, b: string) => rank(a) - rank(b),
+      renderEditCell: params => <ChoiceEdit {...params} />,
+      renderCell: ({ row }) => <KindChip kind={kindOf(row)} />,
+      cardSlot: "title", cardValue: row => <KindChip kind={kindOf(row)} />,
+    },
+    {
+      field: "risk", headerName: "Risk", width: 150, editable: true, type: "singleSelect",
+      cardSlot: "caption", cardValue: row => riskLabel(row.risk),
+      valueOptions: [ { value: "", label: "Other" }, ...risks.map(risk => ({ value: risk.path, label: risk.label })) ],
+      valueFormatter: (value: string) => riskLabel(value),
+      renderEditCell: params => <ChoiceEdit {...params} />,
+    },
+    {
+      // Who, and under it when
+      field: "author", headerName: "Raised by", width: 130,
+      renderCell: ({ row }) => (
+        <Stack>
+          {row.ai ? <AiMark /> : row.author}
+          {row.created && <Typography variant="caption">{day(row.created)}</Typography>}
+        </Stack>
+      ),
+      cardSlot: "caption", cardValue: row => (row.ai ? <AiMark />
+        : `Raised by ${row.author}${row.created ? `, ${day(row.created)}` : ""}`),
+    },
+    {
+      field: "letter", headerName: "Include in review", width: 150, type: "boolean" as const, align: "center",
+      headerAlign: "center", valueGetter: (_value: string, row: IssueRow) => row.letter !== "out",
+      renderCell: ({ row }) => includeCell(row),
+      cardSlot: "caption", cardValue: row => row.letter && (
+        <Stack direction="row" sx={{ alignItems: "center" }}>{includeCell(row)}Include in review</Stack>
+      ),
+    },
+    {
+      // What an issue is about leads to it, so it reads as a way there, not as something to change
+      field: "about", headerName: "About", width: 160,
+      renderCell: ({ row }) => onShow && (row.issue.subjects.length > 0 || row.issue.passage)
+        ? <WhereLink text={row.about} onClick={() => onShow(row.issue)} />
+        : row.about,
+      cardSlot: "caption",
+      cardValue: row => onShow && (row.issue.subjects.length > 0 || row.issue.passage)
+        ? <WhereLink text={row.about} variant="inherit" onClick={() => onShow(row.issue)} />
+        : row.about,
     },
     {
       field: "where", headerName: "", width: concerns.length > 0 ? 150 : 64, sortable: false, filterable: false,
@@ -365,12 +420,10 @@ export default function IssuesGrid({ issues, concerns = [], risks, about, onChan
     }
   }, [ rows ]);
   const draftRow: IssueRow = { id: DRAFT, ai: false, severity: draft.severity, nature: draft.nature, risk: draft.risk,
-    about: "",
-    text: draft.text, replies: 0, created: undefined, issue: DRAFT_NOTE };
+    about: "", text: draft.text, replies: 0, author: "", created: undefined, letter: "", issue: DRAFT_NOTE };
   // The new issue's cells read it from one place, since the grid redraws a cell only when its own value changes
   const drafting = { draft, setDraft, save, stop: stopAdding, saving,
-    severities: SEVERITIES.map(value => ({ value, label: SEVERITY_NAMES[value] })),
-    natures: NATURES.map(value => ({ value, label: NATURE_NAMES[value] })),
+    kinds: KINDS.map(value => ({ value, label: KIND_NAMES[value] })),
     risks: [ { value: "", label: "Other" }, ...risks.map(risk => ({ value: risk.path, label: risk.label })) ] };
   const draftCell = (field: string) => <DraftCell field={field} />;
   // A column absent from the model is shown; the model's index type hides the undefined
@@ -378,6 +431,7 @@ export default function IssuesGrid({ issues, concerns = [], risks, about, onChan
   // A card being changed, or the new one, is written in the composer the notes are written in
   const card = (row: IssueRow) => (onCard === row.id ? (
     <Box sx={{ py: 1, width: "100%" }}>
+      <RewordingInUse issue={row.issue} />
       <Composer
         kinds={[ "issue" ]} initialText={row.text} initialSeverity={row.severity} initialNature={row.nature}
         initialTopic={row.risk} initialCitation={row.issue.citation} saveLabel="Save"
@@ -440,21 +494,19 @@ export default function IssuesGrid({ issues, concerns = [], risks, about, onChan
             pinnedRows={{ top: adding && !cards ? [ draftRow ] : [] }}
             showToolbar={!compact} slots={{ toolbar: EntityGridToolbar }}
             // Cards have no headers to sort by, so the toolbar has a sort menu instead
-            slotProps={{ toolbar: { searchLabel: "Search your issues", showSortMenu: cards, sortModel,
+            slotProps={{ toolbar: { searchLabel: "Search the issues", showSortMenu: cards, sortModel,
               onSortModelChange: setSortModel, sortableColumns: shownColumns.filter(column => column.sortable !== false)
                 .map(column => ({ field: column.field, headerName: column.headerName })) } }}
             autoHeight={fitRows} getRowHeight={() => "auto"}
             // The AI's concerns are greyed, and are not changed in place: they become issues first
             // The new issue's row has its own editors, which the grid's must not take over
-            // Only a required change is as serious as its severity
-            isCellEditable={({ row, field }: { row: IssueRow; field: string }) => canChange(row)
-              && (field !== "severity" || row.nature === "required-change")}
+            isCellEditable={({ row }: { row: IssueRow }) => canChange(row)}
             getDetailPanelContent={cards ? undefined : thread} getDetailPanelHeight={() => "auto"}
             detailPanelExpandedRowIds={expanded} onDetailPanelExpandedRowIdsChange={setExpanded}
             columnVisibilityModel={visibility} onColumnVisibilityModelChange={choose}
             sortModel={sortModel} onSortModelChange={setSortModel}
             cellModesModel={cellModes} onCellModesModelChange={setCellModes} onCellClick={startEditing}
-            getRowClassName={({ row }) => (row.ai ? "ai-concern" : "")}
+            getRowClassName={({ row }) => (row.ai ? "ai-concern" : row.letter === "out" ? "not-included" : "")}
             initialState={{ pinnedColumns: { right: [ "where" ] } }}
             processRowUpdate={async (next: IssueRow, before: IssueRow) => {
               if (!next.text.trim()) {
@@ -471,7 +523,12 @@ export default function IssuesGrid({ issues, concerns = [], risks, about, onChan
             onProcessRowUpdateError={() => undefined}
             localeText={{ noRowsLabel: "No issues raised yet", noResultsOverlayLabel: "No issue matches" }}
             sx={{ "& .MuiDataGrid-cell": { py: 0.75, alignItems: "center" }, bgcolor: "background.paper",
+              // What an issue says stands out of what is said of it
+              "& .MuiDataGrid-cell:is([data-field='risk'], [data-field='author'], [data-field='about'])": {
+                color: "text.secondary" },
               "& .ai-concern": { color: "text.secondary", bgcolor: "background.muted" },
+              // PRETOTYPE: an issue not in the review the study team gets, greyed
+              "& .not-included": { color: "text.secondary" },
               // A cell that changes on a click says so under the pointer, as a spreadsheet's does
               "& .MuiDataGrid-cell--editable": { cursor: "pointer" },
               // The text being changed stays where it was read, at the top, however tall the row
@@ -494,7 +551,7 @@ export default function IssuesGrid({ issues, concerns = [], risks, about, onChan
 
 // An issue's text changed in its cell, over as many lines as it needs: Enter keeps it, Shift and Enter starts a new
 // line, Escape leaves it as it was
-function TextEdit({ id, field, value }: GridRenderEditCellParams<IssueRow, string>) {
+function TextEdit({ id, field, value, row }: GridRenderEditCellParams<IssueRow, string>) {
   const api = useGridApiContext();
   const input = useRef<HTMLTextAreaElement>(null);
   // Into the text, at its end, as soon as the cell opens for it
@@ -504,31 +561,27 @@ function TextEdit({ id, field, value }: GridRenderEditCellParams<IssueRow, strin
     field?.setSelectionRange(field.value.length, field.value.length);
   }, []);
   return (
-    <InputBase
-      multiline fullWidth inputRef={input} value={value ?? ""}
-      onChange={event => void api.current.setEditCellValue({ id, field, value: event.target.value })}
-      onKeyDown={event => {
-        if (event.key === "Enter" && event.shiftKey) {
-          event.stopPropagation();
-        }
-      }}
-      inputProps={{ "aria-label": "The issue" }}
-      sx={{ px: 1.25, py: 0.75, alignSelf: "stretch", alignItems: "flex-start", typography: "body2" }}
-    />
+    // PRETOTYPE: under it, to its author, that their change replaces a colleague's rewording in the letter
+    <Stack sx={{ alignSelf: "stretch", width: "100%" }}>
+      <InputBase
+        multiline fullWidth inputRef={input} value={value ?? ""}
+        onChange={event => void api.current.setEditCellValue({ id, field, value: event.target.value })}
+        onKeyDown={event => {
+          if (event.key === "Enter" && event.shiftKey) {
+            event.stopPropagation();
+          }
+        }}
+        inputProps={{ "aria-label": "The issue" }}
+        sx={{ px: 1.25, py: 0.75, alignSelf: "stretch", alignItems: "flex-start", typography: "body2" }}
+      />
+      <Box sx={{ px: 1.25, pb: 0.75 }}><RewordingInUse issue={row.issue} /></Box>
+    </Stack>
   );
 }
 
 // An issue's thread, unfolded under it in the grid, lined up under the issue's text wherever that column is: its
 // replies, and a reply being written or a way to write one
-function ThreadPanel({ issue, writing, onWrite, onStop, onReply, onEditReply, onRemoveReply }: {
-  issue: ReviewNote;
-  writing: boolean;
-  onWrite: () => void;
-  onStop: () => void;
-  onReply?: (issue: ReviewNote, text: string) => Promise<void>;
-  onEditReply?: (reply: string, text: string) => Promise<void>;
-  onRemoveReply?: (reply: string) => Promise<void>;
-}) {
+function ThreadPanel(props: ThreadProps) {
   const api = useGridApiContext();
   const positions = useGridSelector(api, gridColumnPositionsSelector);
   const shown = useGridSelector(api, gridVisibleColumnDefinitionsSelector);
@@ -536,29 +589,42 @@ function ThreadPanel({ issue, writing, onWrite, onStop, onReply, onEditReply, on
   return (
     // The cell's own padding, less the thread's line and its gap, so the replies' words start where the issue's do
     <Box sx={{ pr: 2, pb: 1.5, bgcolor: "background.muted", pl: `${left + 10 - 12}px` }}>
-      <ThreadBody issue={issue} writing={writing} onWrite={onWrite} onStop={onStop} onReply={onReply}
-        onEditReply={onEditReply} onRemoveReply={onRemoveReply} />
+      <ThreadBody {...props} />
     </Box>
   );
 }
 
 // An issue's replies, and a reply being written or a way to write one
-function ThreadBody({ issue, writing, onWrite, onStop, onReply, onEditReply, onRemoveReply }: {
+interface ThreadProps {
   issue: ReviewNote;
   writing: boolean;
+  // PRETOTYPE: writing the issue's wording for the letter rather than a reply
+  rewording?: boolean;
   onWrite: () => void;
   onStop: () => void;
   onReply?: (issue: ReviewNote, text: string) => Promise<void>;
+  onReword?: (issue: ReviewNote, text: string) => Promise<void>;
   onEditReply?: (reply: string, text: string) => Promise<void>;
   onRemoveReply?: (reply: string) => Promise<void>;
-}) {
+  // PRETOTYPE: to the issue's author, the rewording the letter uses made the issue's own text
+  onAdopt?: (text: string) => Promise<void>;
+}
+
+function ThreadBody({ issue, writing, rewording = false, onWrite, onStop, onReply, onReword, onEditReply,
+  onRemoveReply, onAdopt }: ThreadProps) {
   return (
     <>
-      <Thread replies={issue.replies} onEdit={onEditReply} onRemove={onRemoveReply} />
+      <Thread replies={issue.replies} onEdit={onEditReply} onRemove={onRemoveReply}
+        usedWording={wordingOf(issue).reword} onAdopt={onAdopt} />
       {writing && onReply ? (
         <Box sx={{ mt: 1, maxWidth: 720 }}>
           <Composer
             kinds={[]} saveLabel="Reply" onCancel={onStop}
+            // PRETOTYPE: or, to a colleague's issue going into the letter, a rewording of it
+            reword={onReword && { wording: wordingOf(issue).text, first: rewording, onSave: async text => {
+              await onReword(issue, text);
+              onStop();
+            } }}
             onSave={async (_kind, text) => {
               await onReply(issue, text);
               onStop();
@@ -653,8 +719,7 @@ const Drafting = createContext<{
   save: () => Promise<void>;
   stop: () => void;
   saving: boolean;
-  severities: { value: string; label: string }[];
-  natures: { value: string; label: string }[];
+  kinds: { value: string; label: string }[];
   risks: { value: string; label: string }[];
 } | undefined>(undefined);
 
@@ -667,11 +732,8 @@ function DraftCell({ field }: { field: string }) {
   const { draft, setDraft, save, stop, saving } = drafting;
   switch (field) {
     case "severity":
-      return draft.nature === "required-change" && <DraftSelect label="Severity" value={draft.severity}
-        options={drafting.severities} onChange={severity => setDraft({ ...draft, severity })} />;
-    case "nature":
-      return <DraftSelect label="Type" value={draft.nature} options={drafting.natures}
-        onChange={nature => setDraft({ ...draft, nature: nature as Nature })} />;
+      return <DraftSelect label="Type" value={draft.nature === "required-change" ? draft.severity : draft.nature}
+        options={drafting.kinds} onChange={kind => setDraft(withKind(draft, kind))} />;
     case "risk":
       return <DraftSelect label="Risk" value={draft.risk} options={drafting.risks}
         onChange={risk => setDraft({ ...draft, risk })} />;
@@ -680,8 +742,9 @@ function DraftCell({ field }: { field: string }) {
         <DraftText value={draft.text} placeholder={ISSUE_PROMPTS[draft.nature]}
           onChange={text => setDraft({ ...draft, text })} onSave={save} onCancel={stop} />
       );
-    case "created":
-      return new Date().toLocaleDateString(undefined, { month: "short", day: "numeric" });
+    case "author":
+      return <Typography variant="caption">{new Date().toLocaleDateString(undefined, { month: "short",
+        day: "numeric" })}</Typography>;
     case "where":
       return (
         <Stack sx={{ gap: 0.5, alignItems: "flex-end", width: "100%" }}>
@@ -694,6 +757,17 @@ function DraftCell({ field }: { field: string }) {
     default:
       return null;
   }
+}
+
+// PRETOTYPE: who reworded an issue for the study team, under its words
+function RewordedBy({ issue }: { issue: ReviewNote }) {
+  const reword = wordingOf(issue).reword;
+  const by = issue.replies.find(reply => reply.path === reword)?.author;
+  return by ? (
+    <Typography variant="caption" component="div" sx={{ color: "issue.main", mt: 0.25 }}>
+      Reworded by <PersonName user={by} />
+    </Typography>
+  ) : null;
 }
 
 // Raised by the AI, in its colour

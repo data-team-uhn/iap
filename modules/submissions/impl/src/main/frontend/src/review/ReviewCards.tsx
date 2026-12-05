@@ -85,7 +85,7 @@ export function ReviewCards({ notes, actions, about, onShow, mismatched, settled
                 {note.text}
               </Typography>
               <Typography variant="caption" component="div" sx={{ mt: 0.5, fontWeight: "fontWeightMedium" }}>
-                {how === "issue" ? "Made into an issue." : "Dismissed."}{" "}
+                {how === "issue" ? "Raised as an issue." : "Dismissed."}{" "}
                 {how === "issue" ? showIssue && (
                   <Link component="button" variant="caption" sx={{ verticalAlign: "baseline" }} onClick={showIssue}>
                     Show it
@@ -204,7 +204,7 @@ export function AiCards({ open, settled, actions, about, onShow, mismatched, onS
       )}
       {settled.length > 0 && (
         <Typography variant="caption" sx={{ color: "text.secondary" }}>
-          {withSettled ? "Showing what you made into issues or dismissed. "
+          {withSettled ? "Showing what you raised as issues or dismissed. "
             : `${settled.length === 1 ? "1 settled concern" : `${settled.length} settled concerns`} hidden. `}
           <Link component="button" variant="caption" sx={{ verticalAlign: "baseline" }}
             onClick={() => setWithSettled(!withSettled)}>

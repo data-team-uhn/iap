@@ -227,8 +227,9 @@ public class ReviewCommentHandler implements ServiceTaskHandler
         return true;
     }
 
-    // PRETOTYPE: the reviewer's own questions asked of the study team, with ask naming them, each once; only a
-    // question, which the team can answer without changing the submission
+    // PRETOTYPE: the group's questions asked of the study team, by any of its reviewers, with ask naming them, each
+    // once; only a question, which the team can answer without changing the submission. Whose group the question is
+    // is not checked here: only the group's screens offer it
     private static boolean asking(final WorkflowTaskContext context, final Resource submission, final String actor)
         throws WorkflowException
     {
@@ -238,7 +239,7 @@ public class ReviewCommentHandler implements ServiceTaskHandler
         }
         final String[] paths = named instanceof final String[] many ? many : new String[] { named.toString() };
         for (final String path : paths) {
-            final ModifiableValueMap values = writable(ownComment(submission, path, actor));
+            final ModifiableValueMap values = writable(within(submission, path));
             if (!Arrays.asList(values.get(TAGS_PROPERTY, new String[0])).contains(QUESTION_TAG)) {
                 throw new InvalidPayloadException("Only a question is asked of the study team, not " + path);
             }
