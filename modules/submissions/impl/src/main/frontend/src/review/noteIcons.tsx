@@ -66,12 +66,13 @@ export default function NoteKindIcon({ kind, sx, fontSize, ...props }: { kind: N
 
 // PRETOTYPE. How many notes of a kind something holds, on the kind's tint with its icon, as the contents and the
 // review's risks count them
-export function KindCount({ kind, count }: { kind: NoteKind; count: number }) {
+// PRETOTYPE: with a word after the count, such as how serious the most serious issue is
+export function KindCount({ kind, count, extra }: { kind: NoteKind; count: number; extra?: string }) {
   const mark = kindInfo(kind).mark;
   return (
     <Box component="span" sx={theme => ({ ...getPassageCardStyle(theme, mark, 0.5), display: "inline-flex",
       alignItems: "center", gap: 0.25, px: 0.5, lineHeight: 1.6, typography: "caption", color: `${mark}.main` })}>
-      <NoteKindIcon kind={kind} sx={{ fontSize: "0.9rem" }} />{count}
+      <NoteKindIcon kind={kind} sx={{ fontSize: "0.9rem" }} />{count}{extra && ` · ${extra}`}
     </Box>
   );
 }

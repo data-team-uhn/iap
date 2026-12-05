@@ -37,7 +37,7 @@ import { TEAM_STATUS_COLOURS, TEAM_STATUS_NAMES, TEAM_STATUSES } from "../progre
 import Composer from "./Composer";
 import { EmptyBox } from "./IssuesGrid";
 import LetterPage from "./LetterPage";
-import { SentLock, Thread } from "./NoteCard";
+import { IncludeCheck, RewordingInUse, SentLock, Thread } from "./NoteCard";
 import { PersonName, usePersonName } from "./people";
 import { remarksOf } from "./rebLetter";
 import RemoveButton from "./RemoveButton";
@@ -101,14 +101,14 @@ export function LetterBar({ letter, onClose, notesShown, onNotesShown }: {
       <Typography variant="h6" component="h2" sx={{ lineHeight: 1.2 }}>Letter of Review</Typography>
       <Typography variant="body2" sx={{ color: "text.secondary" }}>
         {points === 1 ? "1 issue" : `${points} issues`}
-        {/* PRETOTYPE: and how many of the group's issues are left out, leading to where they are put back */}
+        {/* PRETOTYPE: and how many of the group's issues are not in the review, leading to where they are put in again */}
         {(letter.leftOut?.length ?? 0) > 0 && (
           <>
             {" · "}
             <Link component="button" variant="body2" sx={{ verticalAlign: "baseline" }}
               onClick={() => document.getElementById("letter-left-out")
                 ?.scrollIntoView({ block: "start", behavior: "smooth" })}>
-              {letter.leftOut?.length} left out
+              {letter.leftOut?.length} not in review
             </Link>
           </>
         )}
@@ -215,8 +215,8 @@ export function LetterPane({ letter, issues, doing, pick, onShowIssue }: {
           <RemoveButton what="issue" text={issue.text} onRemove={() => doing.removeIssue(issue)} />
         )}
         {removable && (
-          <Tooltip disableInteractive title="Leave out of the letter" placement="right">
-            <IconButton size="small" aria-label="Leave out of the letter"
+          <Tooltip disableInteractive title="Take out of the review" placement="right">
+            <IconButton size="small" aria-label="Take out of the review"
               onClick={() => void doing.actions.write({ leaveOut: id })}>
               <VisibilityOffOutlined fontSize="small" />
             </IconButton>
@@ -287,6 +287,7 @@ export function LetterPane({ letter, issues, doing, pick, onShowIssue }: {
     }
     return (
       <Box sx={{ fontFamily: "fontFamily", py: 0.5 }}>
+        <RewordingInUse issue={issue} />
         <Composer
           kinds={[ "issue" ]} initialText={issue.text} initialSeverity={issue.severity} initialNature={issue.nature}
           initialTopic={issue.topicPath ?? ""} initialCitation={issue.citation} saveLabel="Save"
@@ -347,11 +348,11 @@ export function LetterPane({ letter, issues, doing, pick, onShowIssue }: {
           </>}
         />
       </Box>
-      {/* PRETOTYPE: the group's issues left out of it, under it, each put back from here */}
+      {/* PRETOTYPE: the group's issues not in the review, under it, each ticked back in from here */}
       {removable && (letter.leftOut?.length ?? 0) > 0 && (
         <Stack id="letter-left-out" spacing={1} sx={{ px: { xs: 1, sm: 2 }, pb: 2, scrollMarginTop: 8 }}>
           <Typography variant="subtitle2" component="h3">
-            Left out of the letter ({letter.leftOut?.length})
+            Not in review ({letter.leftOut?.length})
           </Typography>
           {letter.leftOut?.map(issue => (
             <Stack key={issue.id} direction="row" sx={{ gap: 1, alignItems: "flex-start", p: 1, borderRadius: 1,
@@ -359,10 +360,10 @@ export function LetterPane({ letter, issues, doing, pick, onShowIssue }: {
               <Box sx={{ flex: 1, minWidth: 0 }}>
                 <Typography variant="body2" sx={{ color: "text.secondary" }}>{wordingOf(issue).text}</Typography>
                 <Typography variant="caption" sx={{ color: "text.secondary" }}>
-                  Left out by <PersonName user={issue.leftOutBy ?? ""} />
+                  Taken out by <PersonName user={issue.leftOutBy ?? ""} />
                 </Typography>
               </Box>
-              <Button size="small" onClick={() => void doing.actions.write({ putBack: issue.id })}>Put back</Button>
+              <IncludeCheck included={false} onChange={() => doing.actions.write({ putBack: issue.id })} />
             </Stack>
           ))}
         </Stack>

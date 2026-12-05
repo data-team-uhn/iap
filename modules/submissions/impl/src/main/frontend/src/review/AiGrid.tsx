@@ -18,7 +18,7 @@
 
 import { useMemo, useState } from "react";
 
-import { Box, Chip, DialogContent, Link, Stack, Typography } from "@mui/material";
+import { Box, Button, Chip, DialogContent, Link, Stack, Typography } from "@mui/material";
 import {
   DataGridPro, GRID_TREE_DATA_GROUPING_FIELD, GridTreeDataGroupingCell, type GridGroupNode,
   type GridRenderCellParams, type GridSortModel,
@@ -55,7 +55,7 @@ interface AiRow {
 }
 
 const KIND_NAMES: Record<Kind, string> = {
-  risk: "", contradiction: "Mismatch", concern: "Concern", dismissed: "Dismissed", adopted: "Made an issue",
+  risk: "", contradiction: "Mismatch", concern: "Concern", dismissed: "Dismissed", adopted: "Raised as an issue",
 };
 
 // PRETOTYPE: what kind of finding a row is, as a chip in its kind's colour with its icon, as the notes' cards show it;
@@ -211,7 +211,7 @@ export default function AiGrid({ risks, grouped, settled, fitRows = false, about
       ),
     },
     {
-      field: "actions", headerName: "", width: 140, sortable: false, filterable: false, cardSlot: "actions",
+      field: "actions", headerName: "", width: 170, sortable: false, filterable: false, cardSlot: "actions",
       renderCell: ({ row }) => row.note && (
         <FindingActions kind={row.kind} note={row.note} onMakeIssue={makeIssue} onDismiss={dismiss}
           onUndismiss={undismiss} onShowIssue={onShowIssue} />
@@ -284,7 +284,7 @@ export default function AiGrid({ risks, grouped, settled, fitRows = false, about
       {/* PRETOTYPE: the issue a finding makes, prepared from it, changed before it is added; the finding then stays
           where it was, saying so */}
       {raising && (
-        <ResponsiveDialog open width="sm" title="Make it an issue" withCloseButton onClose={() => setRaising(undefined)}>
+        <ResponsiveDialog open width="sm" title="Raise as an issue" withCloseButton onClose={() => setRaising(undefined)}>
           <DialogContent>
             <Typography variant="body2" sx={{ color: "text.secondary", mb: 1.5 }}>
               Prepared from what the AI found. Change anything before adding it.
@@ -343,10 +343,13 @@ function FindingActions({ kind, note, onCard = false, onMakeIssue, onDismiss, on
 }) {
   const showIssue = kind === "adopted" ? onShowIssue?.(note) : undefined;
   return (
-    <Stack direction={onCard ? "row" : "column"} sx={onCard ? { gap: 1.5 } : { alignItems: "flex-end", width: "100%" }}>
+    <Stack direction={onCard ? "row" : "column"} sx={onCard ? { gap: 1.5, alignItems: "center" }
+      : { alignItems: "flex-end", width: "100%", gap: 0.75 }}>
       {(kind === "concern" || kind === "contradiction") && (
         <>
-          <Link component="button" variant="body2" onClick={() => onMakeIssue(note)}>Make it an issue</Link>
+          <Button size="small" variant="outlined" sx={{ whiteSpace: "nowrap" }} onClick={() => onMakeIssue(note)}>
+            Raise as an issue
+          </Button>
           <Link component="button" variant="body2" onClick={() => void onDismiss(note)}>Dismiss</Link>
         </>
       )}

@@ -36,6 +36,7 @@ import OpenInFullOutlined from "@mui/icons-material/OpenInFullOutlined";
 import RateReviewOutlined from "@mui/icons-material/RateReviewOutlined";
 import SearchOutlined from "@mui/icons-material/SearchOutlined";
 import SendOutlined from "@mui/icons-material/SendOutlined";
+import SpaceDashboardOutlined from "@mui/icons-material/SpaceDashboardOutlined";
 import TaskAltOutlined from "@mui/icons-material/TaskAltOutlined";
 import {
   Box, Button, ButtonBase, Checkbox, FormControlLabel, IconButton, InputAdornment, LinearProgress, Link, Stack,
@@ -58,6 +59,7 @@ import { pulseWhenThere } from "./pulse";
 import { AiCards, IssueCards, LibraryCards, matches } from "./ReviewCards";
 import { NATURE_NAMES, severityShown, SEVERITIES, type Nature, type NoteKind, type ReviewNote,
   type Topic } from "./reviewData";
+import ReviewSummary from "./ReviewSummary";
 import { FOLD_SIZE, FoldButton, PanelBody } from "./sidePanel";
 import { FoldedContents } from "./workspace";
 
@@ -178,10 +180,16 @@ const filed = (topic?: string) => (topic === "" ? undefined : topic);
 
 // What is under a risk, kind by kind, as the contents count what is in a part: the AI's open concerns, the answers the
 // protocol contradicts, the reviewer's issues; and the same said in words
-function countsOf(risk: RiskReview): { kind: NoteKind; count: number }[] {
+// PRETOTYPE: the issues' with how serious the most serious of them is, if any is a required change
+function countsOf(risk: RiskReview): { kind: NoteKind; count: number; worst?: string }[] {
+  const worst = bySeverity(risk.issues.filter(issue => !issue.done)).map(severityShown).at(0);
   return ([ [ "aiIssue", risk.aiOpen.length ], [ "contradiction", risk.mismatches.length ],
-    [ "issue", risk.issues.length ] ] as const).filter(([ , count ]) => count > 0).map(([ kind, count ]) => ({ kind, count }));
+    [ "issue", risk.issues.length ] ] as const).filter(([ , count ]) => count > 0)
+    .map(([ kind, count ]) => ({ kind, count, ...kind === "issue" && worst ? { worst: SEVERITY_WORDS[worst] } : {} }));
 }
+const SEVERITY_WORDS: Record<string, string> = { critical: "Critical", major: "Major", medium: "Medium",
+  minor: "Minor" };
+
 const COUNTED: Record<string, [ string, string ]> = { aiIssue: [ "open AI concern", "open AI concerns" ],
   contradiction: [ "AI-found mismatch", "AI-found mismatches" ], issue: [ "issue", "issues" ] };
 
@@ -221,7 +229,7 @@ export default function ReviewPanel(props: ReviewProps & {
   const [ grouping, setGrouping ] = useStoredSetting<Grouping>("iap.review.grouping", "source", isGrouping);
   const bySource = grouping === "source";
   const library = hasLibrary(risks);
-  const known = [ ...bySource ? [ AI_TAB, ...library ? [ LIBRARY ] : [], ALL_ISSUES ]
+  const known = [ SUMMARY, ...bySource ? [ AI_TAB, ...library ? [ LIBRARY ] : [], ALL_ISSUES ]
     : [ ...risks.map(one => one.topic.path), UNFILED ] ];
   const chosen = stored !== null && known.includes(stored) ? stored : undefined;
   const setChosen = (entry: string | undefined) => setStored(entry ?? null);
@@ -440,13 +448,8 @@ function WideReview(props: ReviewProps & {
   const setListFolded = props.onListFolded;
   const [ sideElement, setSideElement ] = useState<HTMLDivElement | null>(null);
   const sideEdges = useScrollEdges(sideElement);
-  // Whether the AI pre-review found anything: it may have failed, or the submission left it nothing to say
-  const aiFound = risks.some(one => Boolean(one.assessment) || one.aiOpen.length > 0 || one.mismatches.length > 0
-    || one.aiSettled.length > 0);
-  // Until the reviewer has chosen a page: by source, what the AI found while they have raised nothing yet, to triage
-  // first, their issues once they have, or when the AI found nothing; by risk, the first risk
-  const chosen = props.chosen ?? (!bySource ? risks[0]?.topic.path ?? UNFILED
-    : aiFound && props.issueCount === 0 ? AI_TAB : ALL_ISSUES);
+  // PRETOTYPE: until the reviewer has chosen a page, where the review stands
+  const chosen = props.chosen ?? SUMMARY;
   const setChosen = props.onChosen;
   const openFindings = openFindingsOf(risks);
   const risk = risks.find(one => one.topic.path === chosen);
@@ -468,7 +471,12 @@ function WideReview(props: ReviewProps & {
   }, [ chosenElement, sideElement ]);
   const chosenRef = (page: string) => (chosen === page ? setChosenElement : undefined);
   // What the pinned copy says: the entry's mark and name, without what it counts
-  const chosenName = chosen === AI_TAB ? (
+  const chosenName = chosen === SUMMARY ? (
+    <>
+      <SpaceDashboardOutlined sx={{ fontSize: "1rem", color: "primary.main" }} />
+      <Typography variant="body2" sx={{ color: "primary.main", fontWeight: "fontWeightMedium" }}>Summary</Typography>
+    </>
+  ) : chosen === AI_TAB ? (
     <>
       <AutoAwesomeOutlined sx={{ fontSize: "1rem", color: "assistant.main" }} />
       <Typography variant="body2" sx={{ color: "assistant.main", fontWeight: "fontWeightMedium" }}>
@@ -531,6 +539,12 @@ function WideReview(props: ReviewProps & {
           {/* No scrollbar between the list and the page beside it, as in the contents panel: the fade says there is more */}
           <Box ref={setSideElement} sx={{ flex: 1, minHeight: 0, overflowY: "auto", scrollbarWidth: "none",
             maskImage: fadeEdges(sideEdges) }}>
+            <ButtonBase ref={chosenRef(SUMMARY)} onClick={() => setChosen(SUMMARY)} sx={entrySx(SUMMARY)}>
+              <SpaceDashboardOutlined sx={{ fontSize: "1rem", color: "primary.main" }} />
+              <Typography variant="body2" sx={{ color: "primary.main", fontWeight: "fontWeightMedium" }}>
+                Summary
+              </Typography>
+            </ButtonBase>
             {bySource ? <>
               <ButtonBase ref={chosenRef(AI_TAB)} onClick={() => setChosen(AI_TAB)} sx={entrySx(AI_TAB)}>
                 <AutoAwesomeOutlined sx={{ fontSize: "1rem", color: "assistant.main" }} />
@@ -576,7 +590,24 @@ function WideReview(props: ReviewProps & {
         </Stack>
       )}
       <Box sx={{ flex: 1, minWidth: 0, overflowY: "auto", px: { xs: 2, md: 3 }, py: 2.5, containerType: "inline-size",
-        bgcolor: "background.paper" }}>
+        bgcolor: "background.paper", borderTop: 3, borderTopColor: bandOf(chosen) }}>
+        {chosen === SUMMARY && (
+          <ReviewSummary
+            risks={risks} unfiled={props.unfiled} issuesName={issuesName(props.group)} openFindings={openFindings}
+            settledFindings={risks.reduce((sum, one) => sum + one.aiSettled.length, 0)}
+            libraryOpen={hasLibrary(risks) ? libraryRows(risks, [ ...risks.flatMap(one => one.issues),
+              ...props.unfiled ]).filter(one => one.status === "open").length : undefined}
+            together={Boolean(doing.actions.together)} onLetter={doing.decision?.letter?.onOpen}
+            onEntry={entry => {
+              props.onGrouping("source");
+              setChosen(entry);
+            }}
+            onRisk={path => {
+              props.onGrouping("risk");
+              setChosen(path);
+            }}
+          />
+        )}
         {risk && (
           <Stack spacing={2}>
             <Stack direction="row" sx={{ alignItems: "center", gap: 1 }}>
@@ -622,6 +653,10 @@ function WideReview(props: ReviewProps & {
 }
 
 const UNFILED = "unfiled";
+const SUMMARY = "summary";
+// PRETOTYPE: the colour along the top of a page, its source's, as its name in the list is
+const bandOf = (page: string) => (page === AI_TAB ? "assistant.main" : page === ALL_ISSUES ? "issue.main"
+  : page === SUMMARY ? "transparent" : "primary.main");
 const isFlag = (value: unknown): value is boolean => typeof value === "boolean";
 const isEntry = (value: unknown): value is string | null => typeof value === "string" || value === null;
 const ALL_ISSUES = "all";
@@ -878,10 +913,11 @@ function EntryName({ label, done = false, counts }: {
         {label}
       </Typography>
       {counts.length > 0 && (
-        <Tooltip disableInteractive placement="right" title={counts.map(({ kind, count }) =>
-          plural(count, COUNTED[kind][0], COUNTED[kind][1])).join(", ")}>
+        <Tooltip disableInteractive placement="right" title={counts.map(({ kind, count, worst }) =>
+          `${plural(count, COUNTED[kind][0], COUNTED[kind][1])}${worst ? `, the most serious ${worst.toLowerCase()}`
+            : ""}`).join(", ")}>
           <Box component="span" sx={{ display: "flex", flexWrap: "wrap", gap: 0.5, mt: 0.5 }}>
-            {counts.map(({ kind, count }) => <KindCount key={kind} kind={kind} count={count} />)}
+            {counts.map(({ kind, count, worst }) => <KindCount key={kind} kind={kind} count={count} extra={worst} />)}
           </Box>
         </Tooltip>
       )}
@@ -1000,19 +1036,13 @@ function RiskDetail({ risk, dense = false, about, doing, onShow, onShowIssue }: 
       heading={<IssuesTitle count={risk.issues.length} />}
     />
   );
-  // In full, what the reviewer reads first, the app's guidance and what is commonly raised, beside the AI's pre-review
-  // where the room allows; then, the whole width, what they write
+  // In full, one under another, in the order the reviewer goes through them: what to look at, what is commonly
+  // raised, what the AI found, then what they write
   return (
     <Stack spacing={3}>
-      <Box sx={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 3, alignItems: "start",
-        "@container (min-width: 900px)": { gridTemplateColumns: "minmax(0, 5fr) minmax(0, 7fr)", columnGap: 4 } }}>
-        {/* What reviewers commonly raise under it, right under what to look at */}
-        <Stack spacing={2}>
-          {guidance}
-          {standards}
-        </Stack>
-        {ai || <Box />}
-      </Box>
+      {guidance}
+      {standards}
+      {ai}
       {yours}
     </Stack>
   );
@@ -1141,6 +1171,9 @@ function IssueTable({ heading, trailing, note, issues, risks, defaultRisk, compa
       onEditReply={(reply, text) => doing.editReply(reply, text)} onRemoveReply={reply => doing.removeReply(reply)}
       onChange={(issue, text, severity, topic, nature, citation) =>
         doing.editIssue(issue, text, severity, topic, nature, citation)}
+      together={doing.actions.together && !doing.actions.readOnly}
+      onLeaveOut={(issue, out) => doing.actions.write(out ? { leaveOut: issue.id } : { putBack: issue.id })}
+      onReword={(issue, text) => doing.actions.write({ replyTo: issue.id, text, reword: "true" })}
       adding={adding} defaultRisk={defaultRisk} defaultNature={doing.defaultNature}
       onAddingDone={() => setAdding(false)}
       onAdd={(text, severity, topic, nature, citation) =>
