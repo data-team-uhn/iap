@@ -107,7 +107,7 @@ export default function Composer({ kinds, initialKind, initialText = "", initial
   const levels = widenOnly && initialVisibility ? WIDER[initialVisibility.level] : WIDER.private;
   const pickable = [ ...audience.groups.map(one => ({ ...one, kind: "Groups" })),
     ...audience.people.map(one => ({ ...one, kind: "Reviewers" })) ];
-  const unpicked = kind === "comment" && level === "people" && picked.length === 0;
+  const unpicked = kind === "comment" && kinds.length > 0 && level === "people" && picked.length === 0;
   // A new comment's button says who it goes to, as the moment to notice it
   const pickedName = pickable.find(one => one.name === picked[0])?.label;
   const shareLabel = level === "private" ? "Save for me"
@@ -136,12 +136,12 @@ export default function Composer({ kinds, initialKind, initialText = "", initial
     setSaving(true);
     try {
       const issue = kind === "issue";
-      if (kind === "comment" && !initialVisibility) {
+      if (kind === "comment" && kinds.length > 0 && !initialVisibility) {
         setLastLevel(level);
       }
       await onSave(kind, text.trim(), issue && nature === "required-change" ? severity : undefined,
         issue ? topic : undefined, issue ? nature : undefined, issue ? citation.trim() : undefined,
-        kind === "comment" ? { level, audience: level === "people" ? picked : [] } : undefined);
+        kind === "comment" && kinds.length > 0 ? { level, audience: level === "people" ? picked : [] } : undefined);
     } finally {
       setSaving(false);
     }
@@ -253,7 +253,7 @@ export default function Composer({ kinds, initialKind, initialText = "", initial
         <Button size="small" onClick={onCancel}>Cancel</Button>
         <Button size="small" variant="contained" disabled={saving || !text.trim() || unpicked}
           onClick={() => void save()}>
-          {kind === "comment" && !initialVisibility ? shareLabel : saveLabel}
+          {kind === "comment" && kinds.length > 0 && !initialVisibility ? shareLabel : saveLabel}
         </Button>
       </Stack>
     </Stack>

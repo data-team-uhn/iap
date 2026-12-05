@@ -1328,7 +1328,7 @@ function Decision({ decision, wide = false }: {
           <span>
             <Button variant="outlined" size="small" fullWidth={!wide} startIcon={<SendOutlined />}
               disabled={Boolean(decision.blocked ?? decision.askBlocked)} onClick={decision.ask}>
-              Ask the study team
+              Send pre-screen
             </Button>
           </span>
         </Tooltip>
