@@ -59,7 +59,7 @@ import { AiCards, IssueCards, LibraryCards, matches } from "./ReviewCards";
 import { IMPORTANCE_NAMES, NATURE_NAMES, severityShown, SEVERITIES, type Nature, type NoteKind, type ReviewNote,
   type Topic } from "./reviewData";
 import ReviewSummary from "./ReviewSummary";
-import { FOLD_SIZE, FoldButton, PanelBody } from "./sidePanel";
+import { FoldButton, PanelBody } from "./sidePanel";
 import { FoldedContents } from "./workspace";
 
 import type { ReviewActions } from "./FormReview";
@@ -527,11 +527,13 @@ function WideReview(props: ReviewProps & {
       {!folded && (
         <Stack sx={{ width: row ? (props.roomy ? 340 : 280) : undefined, flexShrink: 0, minHeight: 0,
           maxHeight: row ? undefined : 240, position: "relative" }}>
-          {row && (
-            <FoldButton side="left" label="Fold the review contents away" place={{ right: -FOLD_SIZE / 2 }}
-              onClick={() => setListFolded(true)} />
-          )}
-          <GroupingSwitch grouping={props.grouping} onGrouping={props.onGrouping} />
+          {/* PRETOTYPE: laid out side by side, the button folding the list away at the end of the switch's line */}
+          <Stack direction="row" sx={{ alignItems: "center", pr: row ? 0.5 : 0 }}>
+            <Box sx={{ flex: 1, minWidth: 0 }}>
+              <GroupingSwitch grouping={props.grouping} onGrouping={props.onGrouping} />
+            </Box>
+            {row && <FoldButton side="left" label="Hide the review contents" onClick={() => setListFolded(true)} />}
+          </Stack>
           {pinned === "above" && pinnedEntry}
           {/* No scrollbar between the list and the page beside it, as in the contents panel: the fade says there is more */}
           <Box ref={setSideElement} sx={{ flex: 1, minHeight: 0, overflowY: "auto", scrollbarWidth: "none",

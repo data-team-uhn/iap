@@ -441,16 +441,16 @@ export default function TeamScreen({ path, submission, reloads, queue, onChanged
           sx={{ gap: 1.5, alignItems: { xs: "stretch", md: "stretch" }, flex: { md: 1 }, minHeight: { md: 0 },
             ...narrow && tab !== "submission" ? { display: "none" } : {} }}>
           {railOpen || narrow
-            ? <ContentsRail title="Submission contents" narrow={narrow}>{list}</ContentsRail>
+            ? <ContentsRail title="Submission contents" narrow={narrow} onFold={() => setRailOpen(false)}>{list}</ContentsRail>
             : <FoldedContents label="Submission contents" onOpen={() => setRailOpen(true)} />}
-          <WorkspacePage narrow={narrow} joined={railOpen} onFoldContents={() => setRailOpen(false)}>
+          <WorkspacePage narrow={narrow} joined={railOpen}>
             {narrow ? page : (
               <Box ref={setWorkArea} sx={{ display: "flex", height: "100%", minHeight: 0 }}>
                 {page}
                 <SidePanel width={sideWidth} shown={progressOpen} onWidth={setSideWidth} container={() => workArea}
                   least={SIDE_LEAST} pageLeast={PAGE_LEAST} onReset={() => setSideWidth(SIDE_WIDTH)}
                   resizeLabel="Resize the panel beside the page" header={sideTabs}
-                  onFold={() => setProgressOpen(false)} foldLabel="Fold the AI notes and review status away">
+                  onFold={() => setProgressOpen(false)} foldLabel="Hide the AI notes and review status">
                   {/* Both kept, the inactive one hidden, so the document's list of passages stays in step */}
                   <Box sx={{ flex: 1, minHeight: 0, flexDirection: "column", display: side === "notes" ? "flex" : "none" }}>
                     {notesPanel}

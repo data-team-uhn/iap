@@ -23,13 +23,13 @@
 
 import { type ReactNode } from "react";
 
-import ChevronLeftOutlined from "@mui/icons-material/ChevronLeftOutlined";
-import ChevronRightOutlined from "@mui/icons-material/ChevronRightOutlined";
+import KeyboardDoubleArrowLeftOutlined from "@mui/icons-material/KeyboardDoubleArrowLeftOutlined";
+import KeyboardDoubleArrowRightOutlined from "@mui/icons-material/KeyboardDoubleArrowRightOutlined";
 import { Box, ButtonBase, IconButton, Paper, Stack, Tab, Tabs, Tooltip, Typography, type Theme } from "@mui/material";
 
 import SplitHandle from "@iap/frontend-commons/components/SplitHandle";
 
-import { FOLD_SIZE, FOLDED_WIDTH, FoldButton } from "./sidePanel";
+import { FOLDED_WIDTH, FoldButton } from "./sidePanel";
 
 // A contents entry: navigation, so it looks it, names in the link colour, a tint under the pointer, and the one
 // being read marked by a bar down its side, on the white of the page it is the tab of. Its name is the element of
@@ -53,9 +53,11 @@ export const contentsEntrySx = (dimmed: boolean) => (theme: Theme) => ({
 // The contents, open: part of the frame, tinted like the app bar, the requirement being read a tab of the white page
 // beside it; on a narrow screen, a block of its own above the page. Its title, what chooses what it lists, and the
 // list, which scrolls on its own
-export function ContentsRail({ title, narrow, controls, tour, children }: {
+export function ContentsRail({ title, narrow, controls, tour, onFold, children }: {
   title: string;
   narrow: boolean;
+  // Folding it away, from the end of its title's line
+  onFold?: () => void;
   controls?: ReactNode;
   // PRETOTYPE: what a guided tour knows it by
   tour?: string;
@@ -71,6 +73,7 @@ export function ContentsRail({ title, narrow, controls, tour, children }: {
       <Stack direction="row" sx={{ alignItems: "center", minHeight: 34, pl: 1.5, pr: 0.5, pt: 0.75, pb: 0.5,
         boxSizing: "content-box" }}>
         <Typography variant="panelTitle" sx={{ flex: 1 }}>{title}</Typography>
+        {!narrow && onFold && <FoldButton side="left" label="Hide the contents" onClick={onFold} />}
       </Stack>
       {controls}
       {children}
@@ -96,7 +99,7 @@ export function FoldedContents({ label, onOpen, openLabel = "Show the submission
         : { bgcolor: "background.tinted" } }}>
       <Tooltip title="Show the contents" placement="right" disableInteractive>
         <IconButton size="small" aria-label={openLabel} onClick={onOpen}>
-          <ChevronRightOutlined />
+          <KeyboardDoubleArrowRightOutlined />
         </IconButton>
       </Tooltip>
       <Typography
@@ -124,7 +127,7 @@ export function FoldedSide<T extends string>({ label, tabs, current, onOpen }: {
       flexDirection: "column", alignItems: "center", gap: 1 }}>
       <Tooltip title={label} placement="left" disableInteractive>
         <IconButton size="small" aria-label={label} onClick={() => onOpen(current)}>
-          <ChevronLeftOutlined />
+          <KeyboardDoubleArrowLeftOutlined />
         </IconButton>
       </Tooltip>
       {tabs.map(([ tab, name ]) => (
@@ -140,23 +143,18 @@ export function FoldedSide<T extends string>({ label, tabs, current, onOpen }: {
   );
 }
 
-// The page beside the contents: white, joined to the contents open beside it, with the tag on its edge folding them
-// away. `static` leaves it unpositioned, for something laid over the whole workspace to place itself by the workspace
-export function WorkspacePage({ narrow, joined, onFoldContents, positioned = true, tour, children }: {
+// The page beside the contents: white, joined to the contents open beside it. `static` leaves it unpositioned, for
+// something laid over the whole workspace to place itself by the workspace
+export function WorkspacePage({ narrow, joined, positioned = true, tour, children }: {
   narrow: boolean;
   // Whether the contents are open beside it, its tab
   joined: boolean;
-  onFoldContents?: () => void;
   positioned?: boolean;
   tour?: string;
   children: ReactNode;
 }) {
   return (
     <Box sx={{ position: positioned ? "relative" : "static", flex: 1, minWidth: 0, width: "100%", display: "flex" }}>
-      {!narrow && joined && onFoldContents && (
-        <FoldButton side="left" label="Fold the submission contents away" place={{ left: -FOLD_SIZE / 2 }}
-          onClick={onFoldContents} />
-      )}
       <Paper data-tour={tour} sx={{ px: 2, py: 1.5, flex: 1, minWidth: 0, width: "100%",
         ...narrow ? {} : { p: 0, height: "100%", display: "flex", flexDirection: "column",
           overflow: "hidden" },
@@ -238,10 +236,13 @@ export function SidePanel({ width, shown, onWidth, container, least, pageLeast, 
           top: 0, right: 0, bottom: 0, left: (theme: Theme) => `calc(${FOLDED_WIDTH}px + ${theme.spacing(1.5)})`,
           width: "auto", zIndex: 2, borderRadius: 1, border: 1, borderColor: "divider",
           overflow: "hidden" } : {} }}>
-        {header && <Box sx={{ pl: 0.5, bgcolor: halfwayTint, flexShrink: 0, position: "relative" }}>{header}</Box>}
-        {/* On the line of the handle beside it, half the handle's width before the panel */}
-        {onFold && foldLabel && (
-          <FoldButton side="right" label={foldLabel} place={{ left: -8 - FOLD_SIZE / 2 }} onClick={onFold} />
+        {/* PRETOTYPE: its header, after the button folding it away on its inner edge */}
+        {(header ?? (onFold && foldLabel)) && (
+          <Stack direction="row" sx={{ pl: 0.5, bgcolor: halfwayTint, flexShrink: 0, position: "relative",
+            alignItems: "center" }}>
+            {onFold && foldLabel && <FoldButton side="right" label={foldLabel} onClick={onFold} />}
+            <Box sx={{ flex: 1, minWidth: 0 }}>{header}</Box>
+          </Stack>
         )}
         {children}
       </Box>
