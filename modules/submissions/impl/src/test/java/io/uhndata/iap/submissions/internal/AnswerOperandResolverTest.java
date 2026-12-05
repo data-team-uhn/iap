@@ -32,12 +32,16 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mockito;
 
+import io.uhndata.iap.conditions.api.ConditionEvaluator;
 import io.uhndata.iap.conditions.api.Operand;
 import io.uhndata.iap.conditions.api.OperandType;
 import io.uhndata.iap.conditions.models.ConditionOperand;
 import io.uhndata.iap.content.models.Content;
 import io.uhndata.iap.entities.models.EntityPart;
+import io.uhndata.iap.schemas.models.FormRequirement;
+import io.uhndata.iap.schemas.models.Question;
 import io.uhndata.iap.schemas.models.SchemaVersion;
+import io.uhndata.iap.schemas.models.Section;
 import io.uhndata.iap.submissions.models.Submission;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -54,6 +58,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class AnswerOperandResolverTest
 {
     private static final String SLING_RESOURCE_TYPE = "sling:resourceType";
+
+    private static final String SLING_RESOURCE_SUPER_TYPE = "sling:resourceSuperType";
 
     private static final String ENTITY_TYPE = "data/Entity";
 
@@ -75,7 +81,7 @@ class AnswerOperandResolverTest
     void setUp()
     {
         this.context.addModelsForClasses(Content.class, EntityPart.class, ConditionOperand.class, Submission.class,
-            SchemaVersion.class);
+            SchemaVersion.class, FormRequirement.class, Section.class, Question.class);
         this.context.create().resource(VERSION_PATH, SLING_RESOURCE_TYPE, SchemaVersion.RESOURCE_TYPE);
     }
 
@@ -114,6 +120,95 @@ class AnswerOperandResolverTest
     private void createAnswer(final String path, final String question, final String value)
     {
         this.context.create().resource(path, Map.of("question", question, "value", new String[] { value }));
+    }
+
+    /** Creates the question form/details/q1, in a section of a form, and its answer in a submission. */
+    private Content createAskedQuestion()
+        throws RepositoryException
+    {
+        this.makeTheVersionReachable();
+        this.context.create().resource(VERSION_PATH + "/form", SLING_RESOURCE_TYPE, FormRequirement.RESOURCE_TYPE,
+            SLING_RESOURCE_SUPER_TYPE, "sch/Requirement", "label", "Form");
+        this.context.create().resource(VERSION_PATH + "/form/details", SLING_RESOURCE_TYPE, Section.RESOURCE_TYPE,
+            SLING_RESOURCE_SUPER_TYPE, "sch/FormItem", "title", "Details");
+        this.context.create().resource(VERSION_PATH + "/form/details/q1", Map.of(SLING_RESOURCE_TYPE,
+            Question.RESOURCE_TYPE, SLING_RESOURCE_SUPER_TYPE, "sch/FormItem", "jcr:uuid", QUESTION_ID,
+            "text", "How many?", "dataType", "long"));
+        final Content submission = this.createSubmission("/Submissions/sub");
+        this.createAnswer("/Submissions/sub/a1", QUESTION_ID, "42");
+        return submission;
+    }
+
+    /** Registers a condition evaluator for submissions to decide what they are asked with. */
+    private ConditionEvaluator registerEvaluator()
+    {
+        final ConditionEvaluator evaluator = Mockito.mock(ConditionEvaluator.class);
+        Mockito.when(evaluator.applies(Mockito.any(), Mockito.any())).thenReturn(true);
+        this.context.registerService(ConditionEvaluator.class, evaluator);
+        return evaluator;
+    }
+
+    @Test
+    void readsTheAnswerToAQuestionTheSubmissionIsAsked()
+        throws RepositoryException
+    {
+        this.registerEvaluator();
+        final Content submission = this.createAskedQuestion();
+
+        final Operand resolved = this.resolver.resolve(this.createOperand("form/details/q1"), submission);
+
+        assertEquals(1, resolved.size());
+        assertEquals("42", resolved.get(0));
+    }
+
+    @Test
+    void ignoresTheAnswerToAQuestionTheSubmissionIsNoLongerAsked()
+        throws RepositoryException
+    {
+        final ConditionEvaluator evaluator = this.registerEvaluator();
+        Mockito.when(evaluator.applies(Mockito.argThat(Question.class::isInstance), Mockito.any())).thenReturn(false);
+        final Content submission = this.createAskedQuestion();
+
+        final Operand resolved = this.resolver.resolve(this.createOperand("form/details/q1"), submission);
+
+        assertEquals(0, resolved.size());
+        assertEquals(OperandType.LONG, resolved.getType());
+    }
+
+    @Test
+    void ignoresTheAnswerToAQuestionInASectionTheSubmissionIsNotAsked()
+        throws RepositoryException
+    {
+        final ConditionEvaluator evaluator = this.registerEvaluator();
+        Mockito.when(evaluator.applies(Mockito.argThat(Section.class::isInstance), Mockito.any())).thenReturn(false);
+        final Content submission = this.createAskedQuestion();
+
+        assertEquals(0, this.resolver.resolve(this.createOperand("form/details/q1"), submission).size());
+    }
+
+    @Test
+    void ignoresTheAnswerToAQuestionInAFormTheSubmissionIsNotAsked()
+        throws RepositoryException
+    {
+        final ConditionEvaluator evaluator = this.registerEvaluator();
+        Mockito.when(evaluator.applies(Mockito.argThat(FormRequirement.class::isInstance), Mockito.any()))
+            .thenReturn(false);
+        final Content submission = this.createAskedQuestion();
+
+        assertEquals(0, this.resolver.resolve(this.createOperand("form/details/q1"), submission).size());
+    }
+
+    @Test
+    void takesAQuestionAskedOnlyThroughItsOwnAnswerAsNotAsked()
+        throws RepositoryException
+    {
+        final ConditionEvaluator evaluator = this.registerEvaluator();
+        final Content submission = this.createAskedQuestion();
+        final ConditionOperand operand = this.createOperand("form/details/q1");
+        Mockito.when(evaluator.applies(Mockito.argThat(Question.class::isInstance), Mockito.any()))
+            .thenAnswer(invocation -> this.resolver.resolve(operand, submission).size() > 0);
+
+        assertEquals(0, this.resolver.resolve(operand, submission).size());
     }
 
     @Test
