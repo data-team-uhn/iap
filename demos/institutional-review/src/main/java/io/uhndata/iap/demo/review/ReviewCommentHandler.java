@@ -49,13 +49,17 @@ import io.uhndata.iap.workflows.spi.WorkflowTaskContext;
  * and groups its {@code audience} names, or {@code reviewers}, all of them. The payload's
  * {@code kind} says which, {@code text} what it says, {@code subjects} the answers or documents it is about, by UUID,
  * and {@code source}, {@code quote}, {@code prefix}, {@code suffix} and {@code page} the passage it points at, when it
- * points at one. With {@code replyTo} naming a comment, it is a reply to it instead; with {@code edit} naming one of
+ * points at one. With {@code replyTo} naming a comment, it is a reply to it instead, PRETOTYPE: with {@code reword}, a
+ * wording suggested for a colleague's issue, which their group's letter then uses; with {@code edit} naming one of
  * the writer's own comments, it changes that comment's text, severity and nature; with {@code remove}, it removes it.
  * An issue made from an AI pre-review comment names it as {@code from}; with {@code dismiss} naming one, the reviewer
  * sets it aside, and it is recorded on the AI comment, in {@code dismissedBy}, since another reviewer may still want
  * it; with {@code undismiss}, the reviewer takes it back; the same goes for what the AI read of an answer that the
  * protocol contradicts. With {@code resolve}, a shared comment, or the reviewer's own issue or private comment, is
- * marked resolved, for everyone, with who and when; {@code unresolve} reopens it. Editing a comment can change its
+ * marked resolved, for everyone, with who and when; {@code unresolve} reopens it. PRETOTYPE: with {@code leaveOut},
+ * any issue of the group is left out of its letter, with who and when; {@code putBack} puts it back. Editing a
+ * comment's text records when, {@code editedAt}, for the letter to tell it from a wording suggested before. Editing
+ * a comment can change its
  * {@code visibility} and {@code audience} too. An issue is filed under the risk
  * {@code topic} names, by path, when it names one; editing it with an empty one unfiles it. An issue keeps the policy
  * it rests on, {@code citation}, which an edit changes or, empty, removes, and the REB's standard question it was
@@ -147,8 +151,12 @@ public class ReviewCommentHandler implements ServiceTaskHandler
         if (edited != null) {
             edit(context, editable(submission, edited, actor), text);
         } else if (replyTo != null) {
-            submission.getResourceResolver().create(within(submission, replyTo), name("reply"),
-                Map.of(PRIMARY_TYPE, "sub:Reply", TEXT_PROPERTY, text, AUTHOR_PROPERTY, actor));
+            final Map<String, Object> reply = new HashMap<>(Map.of(PRIMARY_TYPE, "sub:Reply", TEXT_PROPERTY, text,
+                AUTHOR_PROPERTY, actor));
+            if ("true".equals(Payloads.text(context.getEvent(), "reword"))) {
+                reply.put("reword", true);
+            }
+            submission.getResourceResolver().create(within(submission, replyTo), name("reply"), reply);
         } else {
             write(context, submission, actor, text);
         }
@@ -195,7 +203,28 @@ public class ReviewCommentHandler implements ServiceTaskHandler
             resolve(submission, resolved != null ? resolved : reopened, actor, resolved != null);
             return true;
         }
-        return false;
+        return leavingOut(context, submission, actor);
+    }
+
+    // PRETOTYPE: any issue of the group left out of its letter, with leaveOut, by whom and when, or put back, with
+    // putBack. Whose group the issue is is not checked here: only the group's screens offer it
+    private static boolean leavingOut(final WorkflowTaskContext context, final Resource submission, final String actor)
+        throws WorkflowException
+    {
+        final String leftOut = Payloads.text(context.getEvent(), "leaveOut");
+        final String putBack = Payloads.text(context.getEvent(), "putBack");
+        if (leftOut == null && putBack == null) {
+            return false;
+        }
+        final ModifiableValueMap values = writable(within(submission, leftOut != null ? leftOut : putBack));
+        if (leftOut != null) {
+            values.put("leftOutBy", actor);
+            values.put("leftOutAt", Calendar.getInstance());
+        } else {
+            values.remove("leftOutBy");
+            values.remove("leftOutAt");
+        }
+        return true;
     }
 
     // PRETOTYPE: the reviewer's own questions asked of the study team, with ask naming them, each once; only a
@@ -277,7 +306,11 @@ public class ReviewCommentHandler implements ServiceTaskHandler
     private static void edit(final WorkflowTaskContext context, final Resource comment, final String text)
         throws PersistenceException, InvalidPayloadException
     {
-        writable(comment).put(TEXT_PROPERTY, text);
+        final ModifiableValueMap edited = writable(comment);
+        if (!text.equals(edited.get(TEXT_PROPERTY, String.class))) {
+            edited.put("editedAt", Calendar.getInstance());
+        }
+        edited.put(TEXT_PROPERTY, text);
         if (Payloads.text(context.getEvent(), VISIBILITY_PROPERTY) != null) {
             visibility(context, writable(comment));
         }
@@ -475,7 +508,7 @@ public class ReviewCommentHandler implements ServiceTaskHandler
         return comment;
     }
 
-    // PRETOTYPE: an issue its author may change, and, while its review's letter is with the Chair, the Chair. Who
+    // PRETOTYPE: an issue its author may change, and, while its group's letter is with the Chair, the Chair. Who
     // performs the Chair's task is not checked here: only the Chair's screen offers it
     private static Resource editable(final Resource submission, final String path, final String actor)
         throws WorkflowException, PersistenceException
@@ -485,8 +518,8 @@ public class ReviewCommentHandler implements ServiceTaskHandler
         if (actor.equals(author)) {
             return comment;
         }
-        final Resource review = comment.getParent();
-        final Taggable tags = review == null ? null : review.adaptTo(Taggable.class);
+        // PRETOTYPE: the letter with the Chair is drawn from the whole group's issues, so the submission says so
+        final Taggable tags = submission.adaptTo(Taggable.class);
         if (tags == null || !tags.hasTag(ChairDecisionHandler.WITH_CHAIR)) {
             throw new NotAuthorizedException("Only its author can change a comment");
         }

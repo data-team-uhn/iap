@@ -120,6 +120,9 @@ export interface ReviewActions {
   kinds?: NoteKind[];
   // PRETOTYPE: whether the reviewer's marker pen is offered and their highlights shown; not beside the letter
   unhighlighted?: boolean;
+  // PRETOTYPE: whether the group's issues go into a letter, which any of them can be left out of, and a colleague's
+  // reworded for
+  lettered?: boolean;
 }
 
 // What a note's card can do: reply, change, remove, raise as an issue, dismiss, and go to other notes; only the last
@@ -141,6 +144,7 @@ export function noteWrites(note: ReviewNote, actions: ReviewActions) {
       raiseAsIssue(actions.write, note, text, severity, topic, nature, citation),
     onDismiss: () => actions.write({ dismiss: note.id }),
     write: actions.write,
+    lettered: actions.lettered,
     onShowNote: actions.show,
   };
 }

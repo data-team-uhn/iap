@@ -110,7 +110,7 @@ import { matches } from "./ReviewCards";
 import { answersIn, changedAnswers, comparisonFor, groupShortName, isMine, kindInfo, NOTE_KINDS, notesAbout,
   askable, defaultNature, parseGroups, parseReview, parseTopics, raiseAsIssue, resubmittedAt, sentBackCopy, shortDate,
   withAnswerChanges, withNatures,
-  withDone, withSent, keptVersions, asOfVersion,
+  withDone, withSent, keptVersions, asOfVersion, wordingOf,
   type NoteKind, type ReviewData, type ReviewedDocument, type ReviewGroup, type ReviewNote, type Topic } from "./reviewData";
 import { clockOf } from "./reviewModel";
 import ReviewPanel, { type Mismatch, type OthersRaised, type ReviewDoing, type RiskReview } from "./ReviewPanel";
@@ -348,6 +348,12 @@ async function readAll(doFetch: ReturnType<typeof useAuthenticatedFetch>, path: 
 function answerTo(items: FormItem[], question: string): string {
   const asked = questions(items).find(item => item.path === question);
   return asked ? answerText(asked, asked.value) : "";
+}
+
+// PRETOTYPE: what goes into the group's letter: its open issues not asked already nor left out, in the words a
+// colleague suggested where one did
+function letterIssuesOf(issues: ReviewNote[]): ReviewNote[] {
+  return issues.filter(note => !note.asked && !note.leftOutBy).map(note => ({ ...note, text: wordingOf(note).text }));
 }
 
 // PRETOTYPE: the comments the reader may read, the reader's own to change, as the Chair reading a coordinator's
@@ -633,12 +639,16 @@ export default function ReviewScreen({ path }: { path: string }) {
   // PRETOTYPE: the groups consulting for the approving ones, asking questions rather than requiring changes
   const consultingGroups = useMemo(() => new Set((loaded?.approvals ?? [])
     .filter(approval => approval.consulting === true).map(approval => text(approval.approverGroup))), [ loaded ]);
+  // The reviewer group the reviewer reviews this submission for, whose reviews are read as one
+  const myGroup = useMemo(() => (loaded?.approvals ?? []).map(approval => text(approval.approverGroup))
+    .find(group => myGroups.includes(group)), [ loaded, myGroups ]);
   const data: ReviewData | undefined = useMemo(() => loaded && subject
     ? withAnswerChanges({ ...withNatures(withDone(withSent(withSources(
-      withReadableComments(parseReview(loaded.submission, schema, subject, topics), me ?? "", myGroups),
+      withReadableComments(parseReview(loaded.submission, schema, subject, topics, myGroup), me ?? "", myGroups),
       loaded.form.requirements.filter(isFormRequirement).flatMap(one => questions(one.items))))), consultingGroups),
     before: copy && answersIn(copy, schema), changesShown: showChanges }, sentBackAt)
-    : undefined, [ loaded, schema, subject, me, myGroups, topics, copy, sentBackAt, showChanges, consultingGroups ]);
+    : undefined, [ loaded, schema, subject, me, myGroups, myGroup, topics, copy, sentBackAt, showChanges,
+    consultingGroups ]);
   const returnedBy = usePersonName(data?.returned?.by ?? "");
   // PRETOTYPE: the questions whose answers changed since the submission was last sent back
   const changed = data ? changedAnswers(data) : new Set<string>();
@@ -761,9 +771,6 @@ export default function ReviewScreen({ path }: { path: string }) {
     && noteFound(note)).length;
 
 
-  // The reviewer group the reviewer reviews this submission for
-  const myGroup = (loaded?.approvals ?? []).map(approval => text(approval.approverGroup))
-    .find(group => myGroups.includes(group));
   // PRETOTYPE: who a comment can be for: the submission's reviewer groups, and the reviewers known on it, by the
   // reviews they opened and what they wrote, with the demo's one Chair
   const reviewerNames = useMemo(() => {
@@ -1237,7 +1244,8 @@ export default function ReviewScreen({ path }: { path: string }) {
   }
   const submission = loaded.submission;
   // The reviewer's own issues: what their panel lists, and what their letter and escalation are made of
-  const myIssues = data.notes.filter(note => note.kind === "issue" && note.mine);
+  // PRETOTYPE: the issues of the reviewer's group, theirs and their colleagues', which the group's letter is drawn from
+  const myIssues = data.notes.filter(note => note.kind === "issue");
   // The review, risk by risk: the AI's read and open concerns, the reviewer's issues, and whether considered
   const asked = requirements.filter(isFormRequirement).flatMap(one => questions(one.items));
   // The answers a risk draws on that the protocol contradicts, by what was read from it
@@ -1270,7 +1278,7 @@ export default function ReviewScreen({ path }: { path: string }) {
   // PRETOTYPE: while the review is open, the page marks only what it lists, and a mark followed leads there; beside
   // the Letter of Review, the reviewer's open issues and what is open that can become one, and the other groups' issues
   const reviewing = sideTab === "review" || lettering;
-  const inReview = new Set((lettering ? data.notes.filter(note => !note.done && (note.kind === "issue" ? note.mine
+  const inReview = new Set((lettering ? data.notes.filter(note => !note.done && (note.kind === "issue" ? true
     : letterNotes && LETTER_MARKS.has(note.kind)))
     : [ ...risks.flatMap(risk => [ ...risk.aiOpen, ...risk.issues, ...risk.mismatches.map(one => one.evidence) ]),
       ...unfiled ]).map(note => note.id));
@@ -1363,7 +1371,7 @@ export default function ReviewScreen({ path }: { path: string }) {
   const letterInput = { title: text(submission.title), identifier: text(submission.identifier),
     remarks: data.letterRemarks,
     // PRETOTYPE: a question already asked of the study team is answered there, not in the letter
-    pi: text(submission.pi), about, issues: openIssues.filter(note => !note.asked),
+    pi: text(submission.pi), about, issues: letterIssuesOf(openIssues),
     risks: reviewerTopics.mine.map(topic => ({ path: topic.path, label: topic.label })),
     // The letter says "the … review", which some groups' names already end with
     reviewer: myName, group: myGroupLabel.toLowerCase().replace(/ review$/, ""),
@@ -1440,7 +1448,7 @@ export default function ReviewScreen({ path }: { path: string }) {
       setAskChosen(new Set(toAsk.map(note => note.id)));
     },
     askBlocked: toAsk.length === 0 ? "You have no open questions to send" : undefined,
-    sendBlocked: openIssues.length === 0 ? "You have no open issues to send" : undefined,
+    sendBlocked: letterIssuesOf(openIssues).length === 0 ? "There are no open issues to send" : undefined,
     approveLabel: consulting ? "Finish my review" : viaChair ? "Recommend approval" : "Approve",
     approve: chairOf ? undefined : () => setDialog(viaChair ? "recommend" : "approve"),
     approveBlocked: chairOf ? (blocking.length > 0 ? `${blocking.length === 1 ? "A required change is"
@@ -1742,6 +1750,8 @@ export default function ReviewScreen({ path }: { path: string }) {
     onRemarks: chairOf ? undefined : remarks => actions.write({ letterRemarks: remarks }),
     replyLabel: chairOf ? `Comment for ${coordinator}` : undefined,
     removable: !chairOf,
+    // PRETOTYPE: the group's issues left out of it, any of them put back from there
+    leftOut: openIssues.filter(note => note.leftOutBy && !note.asked),
     description: chairOf ? `Drawn from ${coordinator}'s open issues. What you change in a point, ${coordinator} `
       + "sees as your change. To ask them to change something instead, comment on it, and return the letter."
       : undefined,
@@ -1783,7 +1793,7 @@ export default function ReviewScreen({ path }: { path: string }) {
           risks={risks} unfiled={unfiled} issueCount={myIssues.length} group={myGroupName}
           others={othersRaised} about={about} reveal={revealed} storedAs={`iap.review.entry.${path}`}
           listFolded={listFolded} onListFolded={setListFolded}
-          doing={{ ...doing, decision: reviewActions }}
+          doing={{ ...doing, decision: reviewActions, actions: { ...pageActions, lettered } }}
           full={reviewFull} onFull={spreadReview} headed={reviewFull || narrow}
           letter={letterWriting}
         />

@@ -16,7 +16,7 @@
  * limitations under the License.
  */
 
-import { useEffect, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 
 import AddOutlined from "@mui/icons-material/AddOutlined";
 import ArrowDownwardOutlined from "@mui/icons-material/ArrowDownwardOutlined";
@@ -168,6 +168,11 @@ const rankOf = (note: ReviewNote) => {
 const bySeverity = (notes: ReviewNote[]) => notes.toSorted((one, other) => rankOf(one) - rankOf(other));
 
 const plural = (count: number, one: string, many = `${one}s`) => `${count} ${count === 1 ? one : many}`;
+// PRETOTYPE: what the issues are called, the reviewer group's they are, theirs and their colleagues', or else the
+// reviewer's own
+const issuesName = (group?: string) => (group ? `${group} issues` : "Your issues");
+const IssuesName = createContext("Your issues");
+
 // The risk an issue is filed under, none when it is left empty
 const filed = (topic?: string) => (topic === "" ? undefined : topic);
 
@@ -281,7 +286,7 @@ export default function ReviewPanel(props: ReviewProps & {
     doing.open(note);
   };
 
-  return (
+  const panel = (
     <Box ref={setRoot} data-review-panel sx={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column" }}>
       {(props.headed ?? true) && <Stack direction="row" sx={{ alignItems: "center", gap: 2, pl: 1.5, pr: 0.5, py: 1,
         ...wide ? { borderBottom: 1, borderColor: "divider" } : {} }}>
@@ -356,7 +361,7 @@ export default function ReviewPanel(props: ReviewProps & {
                   onClick={() => setChosen(chosen === ALL_ISSUES ? undefined : ALL_ISSUES)}
                   icon={<RateReviewOutlined sx={{ fontSize: "1rem", color: "issue.main" }} />}>
                   <Typography variant="body2" sx={{ color: "issue.main", fontWeight: "fontWeightMedium" }}>
-                    {counted("Your issues", props.issueCount, issues.length)}
+                    {counted(issuesName(props.group), props.issueCount, issues.length)}
                   </Typography>
                 </PanelEntry>
                 {chosen === ALL_ISSUES && (
@@ -406,6 +411,7 @@ export default function ReviewPanel(props: ReviewProps & {
       <Decision decision={doing.decision} wide={wide} />
     </Box>
   );
+  return <IssuesName.Provider value={issuesName(props.group)}>{panel}</IssuesName.Provider>;
 }
 
 // The review laid out wide: the risks down the side, after what cuts across them, the AI pre-review and the reviewer's
@@ -473,7 +479,7 @@ function WideReview(props: ReviewProps & {
     <>
       <RateReviewOutlined sx={{ fontSize: "1rem", color: "issue.main" }} />
       <Typography variant="body2" sx={{ color: "issue.main", fontWeight: "fontWeightMedium" }}>
-        Your issues ({props.issueCount})
+        {issuesName(props.group)} ({props.issueCount})
       </Typography>
     </>
   ) : chosen === LIBRARY ? (
@@ -541,7 +547,7 @@ function WideReview(props: ReviewProps & {
               <ButtonBase ref={chosenRef(ALL_ISSUES)} onClick={() => setChosen(ALL_ISSUES)} sx={entrySx(ALL_ISSUES)}>
                 <RateReviewOutlined sx={{ fontSize: "1rem", color: "issue.main" }} />
                 <Typography variant="body2" sx={{ color: "issue.main", fontWeight: "fontWeightMedium" }}>
-                  Your issues ({props.issueCount})
+                  {issuesName(props.group)} ({props.issueCount})
                 </Typography>
               </ButtonBase>
             </> : <>
@@ -590,7 +596,9 @@ function WideReview(props: ReviewProps & {
         {chosen === ALL_ISSUES && (
           <AllIssues {...props} onShow={onShow} heading={<>
             <RateReviewOutlined sx={{ color: "issue.main" }} />
-            <Typography variant="h6" component="h3" sx={{ flex: 1, color: "issue.main" }}>Your issues</Typography>
+            <Typography variant="h6" component="h3" sx={{ flex: 1, color: "issue.main" }}>
+              {issuesName(props.group)}
+            </Typography>
           </>} />
         )}
         {chosen === LIBRARY && (
@@ -1231,11 +1239,12 @@ function Links({ children }: { children: ReactNode }) {
 // The reviewer's issues under an entry, titled as the AI's block over them is: its mark and its name, in the issues'
 // colour
 function IssuesTitle({ count }: { count: number }) {
+  const name = useContext(IssuesName);
   return (
     <Stack direction="row" sx={{ alignItems: "center", gap: 0.75, flex: 1, color: "issue.main" }}>
       <RateReviewOutlined sx={{ fontSize: "1.125rem" }} />
       <Typography variant="subtitle2" component="h4" sx={{ fontWeight: "fontWeightBold" }}>
-        Your issues ({count})
+        {name} ({count})
       </Typography>
     </Stack>
   );
