@@ -18,9 +18,9 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 
-import ChevronLeftOutlined from "@mui/icons-material/ChevronLeftOutlined";
-import ChevronRightOutlined from "@mui/icons-material/ChevronRightOutlined";
-import { Box, ButtonBase, Tooltip } from "@mui/material";
+import KeyboardDoubleArrowLeftOutlined from "@mui/icons-material/KeyboardDoubleArrowLeftOutlined";
+import KeyboardDoubleArrowRightOutlined from "@mui/icons-material/KeyboardDoubleArrowRightOutlined";
+import { Box, IconButton, Tooltip } from "@mui/material";
 
 import { fadeEdges, useScrollEdges } from "@iap/frontend-commons/useScrollEdges";
 
@@ -58,31 +58,22 @@ export function PanelBody({ children, follow, noScrollbar, fadeTop = true }: {
   );
 }
 
-// How wide a round fold button is, and a panel folded to its rail
-export const FOLD_SIZE = 24;
+// How wide a panel folded to its rail is
 export const FOLDED_WIDTH = 48;
 
-// A round button on the edge between the page and a panel open beside it, near the top of that edge, folding the panel
-// away, its chevron pointing that way; folded, the panel brings itself back from its own rail
-export function FoldButton({ side, label, place, onClick }: {
+// PRETOTYPE: the button folding a panel away, in its header: a double chevron pointing the way it folds, so it is not
+// taken for the single ones paging through what is read; folded, the panel brings itself back from its own rail
+export function FoldButton({ side, label, onClick }: {
   side: "left" | "right";
   label: string;
-  // Where on the edge, as absolute offsets in the panel
-  place: Record<string, number | string>;
   onClick: () => void;
 }) {
   return (
     <Tooltip title={label} placement={side === "left" ? "right" : "left"} disableInteractive>
-      <ButtonBase aria-label={label} onClick={onClick}
-        sx={theme => ({ position: "absolute", top: 10, zIndex: 3, ...place, width: FOLD_SIZE, height: FOLD_SIZE,
-          borderRadius: "50%", bgcolor: "background.paper", color: "text.secondary", border: 1, borderColor: "divider",
-          boxShadow: 1, transition: theme.transitions.create([ "background-color", "color" ]),
-          "&:hover": { bgcolor: "primary.main", color: "primary.contrastText", borderColor: "primary.main" },
-          "&.Mui-focusVisible": { outline: `2px solid ${(theme.vars ?? theme).palette.primary.main}`,
-            outlineOffset: 2 } })}>
-        {side === "left" ? <ChevronLeftOutlined sx={{ fontSize: "1.1rem" }} />
-          : <ChevronRightOutlined sx={{ fontSize: "1.1rem" }} />}
-      </ButtonBase>
+      <IconButton size="small" aria-label={label} onClick={onClick} sx={{ color: "text.secondary", flexShrink: 0 }}>
+        {side === "left" ? <KeyboardDoubleArrowLeftOutlined fontSize="small" />
+          : <KeyboardDoubleArrowRightOutlined fontSize="small" />}
+      </IconButton>
     </Tooltip>
   );
 }

@@ -27,6 +27,7 @@ import DifferenceOutlined from "@mui/icons-material/DifferenceOutlined";
 import HistoryOutlined from "@mui/icons-material/HistoryOutlined";
 import InsertDriveFileOutlined from "@mui/icons-material/InsertDriveFileOutlined";
 import Inventory2Outlined from "@mui/icons-material/Inventory2Outlined";
+import KeyboardDoubleArrowRightOutlined from "@mui/icons-material/KeyboardDoubleArrowRightOutlined";
 import OpenInFullOutlined from "@mui/icons-material/OpenInFullOutlined";
 import SearchOutlined from "@mui/icons-material/SearchOutlined";
 import SplitscreenOutlined from "@mui/icons-material/SplitscreenOutlined";
@@ -2152,7 +2153,7 @@ export default function ReviewScreen({ path }: { path: string }) {
                 <Tooltip title="Back beside the page" placement="right" disableInteractive>
                   <IconButton size="small" aria-label="Show the submission beside the review"
                     onClick={() => spreadReview(false)}>
-                    <ChevronRightOutlined />
+                    <KeyboardDoubleArrowRightOutlined />
                   </IconButton>
                 </Tooltip>
                 <Typography variant="caption" sx={{ writingMode: "vertical-rl", transform: "rotate(180deg)",
@@ -2177,7 +2178,7 @@ export default function ReviewScreen({ path }: { path: string }) {
                   <ToggleButton value="all">All</ToggleButton>
                 </Tooltip>
               </ToggleButtonGroup>
-            }>
+            } onFold={full ? undefined : () => (inLetter ? setLetterRail(false) : setRailOpen(false))}>
               {!narrow && pinned === "above" && pinnedEntry}
               {narrow ? railOf(listed) : (
                 <PanelBody follow={current?.name} noScrollbar>
@@ -2202,8 +2203,7 @@ export default function ReviewScreen({ path }: { path: string }) {
             <ReviewerTopics.Provider value={topicsWritten}>
               {/* The page, with tags on its edges folding the panels beside it away, or bringing them back */}
               {/* Not where the review spread over the whole workspace is laid, which covers the contents too */}
-              <WorkspacePage narrow={narrow} tour="page" joined={inLetter ? letterRail : railOpen} positioned={!full}
-                onFoldContents={full ? undefined : () => (inLetter ? setLetterRail(false) : setRailOpen(false))}>
+              <WorkspacePage narrow={narrow} tour="page" joined={inLetter ? letterRail : railOpen} positioned={!full}>
                 {narrow ? current && (
                   <>
                     {isFormRequirement(current) && (
@@ -2284,7 +2284,7 @@ export default function ReviewScreen({ path }: { path: string }) {
                             )}
                           </>
                         )}
-                        onFold={full ? undefined : () => setSideOpen(false)} foldLabel="Fold the notes and review away"
+                        onFold={full ? undefined : () => setSideOpen(false)} foldLabel="Hide the notes and review"
                       >
                         {/* Kept while the review is shown, the notes listed into it by the page staying in step */}
                         <Box sx={{ flex: 1, minHeight: 0, flexDirection: "column",
