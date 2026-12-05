@@ -34,6 +34,8 @@ import NoteCard, { NoteActions, NoteSummary } from "./NoteCard";
 import PolicyCitation from "./PolicyCitation";
 import { kindInfo, markOf, type Nature, type ReviewNote } from "./reviewData";
 
+import type { Mismatch } from "./ReviewPanel";
+
 // PRETOTYPE. The review beside the page, drawn as the notes are: each item a card headed by what it is, when and by
 // whom, saying what it is about, cut short until chosen; chosen, it opens whole, with what can be done with it, and
 // the page shows where it was raised.
@@ -46,11 +48,13 @@ export function matches(query: string, ...said: (string | undefined)[]): boolean
   return query.trim().toLowerCase().split(/\s+/).every(word => text.includes(word));
 }
 
-export function ReviewCards({ notes, actions, about, onShow }: {
+export function ReviewCards({ notes, actions, about, onShow, mismatched }: {
   notes: ReviewNote[];
   actions: ReviewActions;
   about: (note: ReviewNote) => string;
   onShow: (note: ReviewNote) => void;
+  // What an AI-found mismatch says each side holds, for the issue made of it to say so
+  mismatched?: (note: ReviewNote) => Mismatch | undefined;
 }) {
   const [ selected, setSelected ] = useState<string>();
   const [ editing, setEditing ] = useState<string>();
@@ -60,6 +64,7 @@ export function ReviewCards({ notes, actions, about, onShow }: {
       {notes.map(note => {
         const isSelected = selected === note.id;
         const said = about(note);
+        const mismatch = note.kind === "contradiction" ? mismatched?.(note) : undefined;
         return (
           <SelectableCard
             key={note.id} note={note} mark={adopting === note.id ? kindInfo("issue").mark : markOf(note)}
@@ -88,6 +93,8 @@ export function ReviewCards({ notes, actions, about, onShow }: {
               {isSelected ? (
                 <Box sx={{ px: 1.5, py: 1 }}>
                   <NoteCard note={note} headed {...noteWrites(note, actions)}
+                    {...mismatch ? { askedAs: { question: mismatch.question }, formAnswer: mismatch.answer,
+                      answerLabel: mismatch.protocol } : {}}
                     editing={editing === note.id} onEditing={on => setEditing(on ? note.id : undefined)}
                     adopting={adopting === note.id} onAdopting={on => setAdopting(on ? note.id : undefined)} />
                 </Box>
@@ -105,8 +112,10 @@ export function ReviewCards({ notes, actions, about, onShow }: {
 }
 
 // What the AI pre-review raised and is still open, then, on asking, what the reviewer settled
-export function AiCards({ open, settled, actions, about, onShow, empty = "Nothing the AI raised is still open" }: {
+export function AiCards({ open, settled, actions, about, onShow, mismatched,
+  empty = "Nothing the AI raised is still open" }: {
   open: ReviewNote[];
+  mismatched?: (note: ReviewNote) => Mismatch | undefined;
   // What is said when there is nothing open, as when nothing matches a search
   empty?: string;
   settled: ReviewNote[];
@@ -117,7 +126,8 @@ export function AiCards({ open, settled, actions, about, onShow, empty = "Nothin
   const [ withSettled, setWithSettled ] = useState(false);
   return (
     <Stack spacing={1}>
-      {open.length > 0 ? <ReviewCards notes={open} actions={actions} about={about} onShow={onShow} />
+      {open.length > 0 ? <ReviewCards notes={open} actions={actions} about={about} onShow={onShow}
+        mismatched={mismatched} />
         : <EmptyBox>{empty}</EmptyBox>}
       {withSettled && settled.length > 0 && (
         <ReviewCards notes={settled} actions={actions} about={about} onShow={onShow} />
