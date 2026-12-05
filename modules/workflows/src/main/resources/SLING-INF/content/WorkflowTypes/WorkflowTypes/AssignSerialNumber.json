@@ -2,17 +2,21 @@
   "jcr:primaryType": "wf:ActivityType",
   "label": "Assign Serial Number",
   "category": ["Service Task", "Content"],
-  "description": "Gives the item this step works on (the one an earlier step created, or else the one this request is about) a serial number, such as IA-00042: the prefix, then the next number of its series. An item that already has one keeps it.",
+  "description": "Gives the item this step works on (the one an earlier step created, or else the one this request is about) a serial number, such as IA-00042: the prefix, if any, then the next number of the series. An item that already has one keeps it.",
   "priority": 10,
   "xmlElement": "bpmn:serviceTask",
   "xmlExtensionElement": "assignSerialNumber",
   "jcrNodeType": "wf:Activity",
   "jcrProperties": "{\"handler\": \"assignSerialNumber\"}",
+  "series": {
+    "jcr:primaryType": "wf:Parameter",
+    "label": "Series",
+    "description": "Which count the number comes from, e.g. \"requests\": letters, digits, hyphens and underscores. Workflows naming the same series share its count. Default: the series without a name."
+  },
   "prefix": {
     "jcr:primaryType": "wf:Parameter",
     "label": "Prefix",
-    "description": "What comes before the number, e.g. \"IA-\". It names the series: letters, digits, hyphens and underscores.",
-    "minValues": 1
+    "description": "What comes before the number, e.g. \"IA-\". Default: none."
   },
   "digits": {
     "jcr:primaryType": "wf:Parameter",

@@ -23,13 +23,14 @@ import java.util.Map;
 
 import org.apache.sling.api.resource.PersistenceException;
 import org.apache.sling.api.resource.Resource;
-import org.apache.sling.api.resource.ValueMap;
+import org.apache.sling.api.resource.ResourceResolver;
 import org.apache.sling.testing.mock.sling.junit5.SlingContext;
 import org.apache.sling.testing.mock.sling.junit5.SlingContextExtension;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 
+import io.uhndata.iap.counters.api.SeriesCounter;
 import io.uhndata.iap.workflows.api.WorkflowDefinitionException;
 import io.uhndata.iap.workflows.internal.EngineFixture;
 import io.uhndata.iap.workflows.models.Activity;
@@ -40,7 +41,6 @@ import io.uhndata.iap.workflows.testing.RecordingTaskContext.RecordedRole;
 import static io.uhndata.iap.workflows.models.WorkflowFixture.TYPE;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /**
@@ -55,9 +55,17 @@ class AssignSerialNumberHandlerTest
 
     private static final String SERIAL_NUMBER = "serialNumber";
 
+    private static final String SERIES = "series";
+
+    private static final String PREFIX = "prefix";
+
+    private static final String REQUESTS = "requests";
+
     private final SlingContext context = new SlingContext();
 
-    private final AssignSerialNumberHandler handler = new AssignSerialNumberHandler();
+    private final InMemorySeriesCounter counter = new InMemorySeriesCounter();
+
+    private AssignSerialNumberHandler handler;
 
     private Resource target;
 
@@ -66,7 +74,8 @@ class AssignSerialNumberHandlerTest
     {
         WorkflowFixture.setUp(this.context);
         this.target = EngineFixture.createTarget(this.context);
-        this.context.create().resource("/Counters");
+        this.context.registerService(SeriesCounter.class, this.counter);
+        this.handler = this.context.registerInjectActivateService(AssignSerialNumberHandler.class);
     }
 
     @Test
@@ -76,30 +85,31 @@ class AssignSerialNumberHandlerTest
     }
 
     @Test
-    void numbersTheHostWithThePrefixAndTheFirstNumberPadded() throws Exception
+    void numbersTheHostWithThePrefixAndTheFirstNumberOfItsSeriesPadded() throws Exception
     {
-        this.handler.execute(this.numbering(Map.of("prefix", "IA-", "digits", "5")).build());
+        this.handler.execute(this.numbering(Map.of(SERIES, REQUESTS, PREFIX, "IA-", "digits", "5")).build());
 
         assertEquals("IA-00001", this.serialNumberOf(this.target));
-        assertEquals(1L, this.counter("IA-").get("last", Long.class));
-    }
-
-    @Test
-    void countsOnFromTheLastNumberHandedOut() throws Exception
-    {
-        this.context.create().resource("/Counters/IA-", "last", 41L);
-
-        this.handler.execute(this.numbering(Map.of("prefix", "IA-", "digits", "5")).build());
-
-        assertEquals("IA-00042", this.serialNumberOf(this.target));
+        assertEquals(1L, this.counter.lastOf(REQUESTS));
     }
 
     @Test
     void padsNothingWhenTheActivitySetsNoDigits() throws Exception
     {
-        this.handler.execute(this.numbering(Map.of("prefix", "IA-")).build());
+        this.handler.execute(this.numbering(Map.of(SERIES, REQUESTS, PREFIX, "IA-")).build());
 
         assertEquals("IA-1", this.serialNumberOf(this.target));
+    }
+
+    @Test
+    void sharesTheCountOfItsSeriesWhateverThePrefix() throws Exception
+    {
+        this.handler.execute(this.numbering(Map.of(SERIES, REQUESTS, PREFIX, "IA-")).build());
+        final Resource another = this.context.create().resource(this.target.getPath() + "-another");
+        this.handler.execute(RecordingTaskContext.aimedAt(another).forEvent("send", Map.of())
+            .performing(this.activity(Map.of(SERIES, REQUESTS, PREFIX, "TO-"))).build());
+
+        assertEquals("TO-2", this.serialNumberOf(another));
     }
 
     @Test
@@ -109,41 +119,16 @@ class AssignSerialNumberHandlerTest
         final Resource numbered = this.context.resourceResolver().getResource(this.target.getPath() + "-numbered");
 
         this.handler.execute(RecordingTaskContext.aimedAt(numbered).forEvent("send", Map.of())
-            .performing(this.activity(Map.of("prefix", "IA-"))).build());
+            .performing(this.activity(Map.of(SERIES, REQUESTS, PREFIX, "IA-"))).build());
 
         assertEquals("IA-00007", this.serialNumberOf(numbered));
-        assertEquals(null, this.context.resourceResolver().getResource("/Counters/IA-"));
-    }
-
-    @Test
-    void countsEachPrefixApart() throws Exception
-    {
-        this.context.create().resource("/Counters/IA-", "last", 41L);
-
-        this.handler.execute(this.numbering(Map.of("prefix", "TO-")).build());
-
-        assertEquals("TO-1", this.serialNumberOf(this.target));
-        assertEquals(41L, this.counter("IA-").get("last", Long.class));
-    }
-
-    @Test
-    void writesAClaimOfItsOwnEachTime() throws Exception
-    {
-        this.handler.execute(this.numbering(Map.of("prefix", "IA-")).build());
-        final String first = this.counter("IA-").get("claim", String.class);
-        final Resource another = this.context.create().resource(this.target.getPath() + "-another");
-
-        this.handler.execute(RecordingTaskContext.aimedAt(another).forEvent("send", Map.of())
-            .performing(this.activity(Map.of("prefix", "IA-"))).build());
-
-        assertEquals("IA-2", this.serialNumberOf(another));
-        assertNotEquals(first, this.counter("IA-").get("claim", String.class));
+        assertEquals(0L, this.counter.lastOf(REQUESTS));
     }
 
     @Test
     void namesTheNumberForTheHistory() throws Exception
     {
-        final RecordingTaskContext numbering = this.numbering(Map.of("prefix", "IA-")).build();
+        final RecordingTaskContext numbering = this.numbering(Map.of(SERIES, REQUESTS, PREFIX, "IA-")).build();
 
         this.handler.execute(numbering);
 
@@ -151,22 +136,44 @@ class AssignSerialNumberHandlerTest
     }
 
     @Test
-    void refusesAPrefixThatCannotNameItsSeries()
+    void numbersTheHostWithTheDigitsAloneWithoutAPrefix() throws Exception
     {
-        assertThrows(WorkflowDefinitionException.class,
-            () -> this.handler.execute(this.numbering(Map.of("prefix", "IA/")).build()));
-        assertThrows(WorkflowDefinitionException.class,
-            () -> this.handler.execute(this.numbering(Map.of()).build()));
-        assertFalse(this.target.getValueMap().containsKey(SERIAL_NUMBER));
+        this.handler.execute(this.numbering(Map.of(SERIES, REQUESTS, "digits", "5")).build());
+
+        assertEquals("00001", this.serialNumberOf(this.target));
     }
 
     @Test
-    void failsWithoutTheFolderTheSeriesAreCountedIn() throws PersistenceException
+    void takesAnEmptyPrefixAsNone() throws Exception
     {
-        this.context.resourceResolver().delete(this.context.resourceResolver().getResource("/Counters"));
+        this.handler.execute(this.numbering(Map.of(SERIES, REQUESTS, PREFIX, "")).build());
 
-        assertThrows(PersistenceException.class,
-            () -> this.handler.execute(this.numbering(Map.of("prefix", "IA-")).build()));
+        assertEquals("1", this.serialNumberOf(this.target));
+    }
+
+    @Test
+    void takesAPrefixOfAnyCharacters() throws Exception
+    {
+        this.handler.execute(this.numbering(Map.of(SERIES, REQUESTS, PREFIX, "IA/")).build());
+
+        assertEquals("IA/1", this.serialNumberOf(this.target));
+    }
+
+    @Test
+    void countsInTheSeriesWithoutANameWhenTheActivityNamesNone() throws Exception
+    {
+        this.handler.execute(this.numbering(Map.of(PREFIX, "IA-")).build());
+
+        assertEquals("IA-1", this.serialNumberOf(this.target));
+        assertEquals(1L, this.counter.lastOf(""));
+    }
+
+    @Test
+    void refusesASeriesThatCannotNameItsCounter()
+    {
+        assertThrows(WorkflowDefinitionException.class,
+            () -> this.handler.execute(this.numbering(Map.of(SERIES, "requests/2026")).build()));
+        assertFalse(this.target.getValueMap().containsKey(SERIAL_NUMBER));
     }
 
     private RecordingTaskContext.Builder numbering(final Map<String, Object> configuration)
@@ -198,8 +205,23 @@ class AssignSerialNumberHandlerTest
             .get(SERIAL_NUMBER, String.class);
     }
 
-    private ValueMap counter(final String series)
+    /** Counts each series in memory, and refuses a name with a slash, as the repository's counter does. */
+    private static final class InMemorySeriesCounter implements SeriesCounter
     {
-        return this.context.resourceResolver().getResource("/Counters/" + series).getValueMap();
+        private final Map<String, Long> counts = new HashMap<>();
+
+        @Override
+        public long next(final ResourceResolver resolver, final String series)
+        {
+            if (series.contains("/")) {
+                throw new IllegalArgumentException("Not a series name: " + series);
+            }
+            return this.counts.merge(series, 1L, Long::sum);
+        }
+
+        long lastOf(final String series)
+        {
+            return this.counts.getOrDefault(series, 0L);
+        }
     }
 }

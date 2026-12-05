@@ -31,8 +31,6 @@
         // Other modules add vocabulary entries below it, and whichever bundle loads first would otherwise create it
         // as a plain folder, which the loader cannot later turn into the homepage.
         "create path (wf:WorkflowTypesHomepage) /WorkflowTypes",
-        // Where assignSerialNumber counts each series. Only the engine writes there.
-        "create path (sling:Folder) /Counters",
         "create service user workflows \n set ACL for workflows \n allow jcr:all on / \n end",
         // The user a passed deadline acts as, so that what a timer did is recorded as the clock's doing and a
         // boundary timer can name who else may fire it. It writes nothing itself: it only has to see the overdue

@@ -15,16 +15,13 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package io.uhndata.iap.workflows.internal.handlers;
-
-import java.util.Map;
+package io.uhndata.iap.counters.internal;
 
 import org.apache.sling.api.resource.LoginException;
 import org.apache.sling.api.resource.ModifiableValueMap;
 import org.apache.sling.api.resource.PersistenceException;
 import org.apache.sling.api.resource.ResourceResolver;
 import org.apache.sling.api.resource.ResourceResolverFactory;
-import org.apache.sling.api.resource.ValueMap;
 import org.apache.sling.testing.mock.sling.ResourceResolverType;
 import org.apache.sling.testing.mock.sling.junit5.SlingContext;
 import org.apache.sling.testing.mock.sling.junit5.SlingContextExtension;
@@ -32,32 +29,23 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.Mockito;
-
-import io.uhndata.iap.workflows.api.WorkflowDefinitionException;
-import io.uhndata.iap.workflows.models.Activity;
-import io.uhndata.iap.workflows.testing.RecordingTaskContext;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /**
- * Two numberings at once, on a real repository, each in a session that does not see the other's count.
+ * Two numbers taken at once, on a real repository, each in a session that does not see the other's count.
  *
  * @version $Id$
  */
 @ExtendWith(SlingContextExtension.class)
-class AssignSerialNumberRaceTest
+class SeriesCounterRaceTest
 {
-    private static final String FIRST_HOST = "/Requests/one";
-
-    private static final String SECOND_HOST = "/Requests/two";
-
     private static final String COUNTER = "/Counters/IA-";
 
     private final SlingContext context = new SlingContext(ResourceResolverType.JCR_OAK);
 
-    private final AssignSerialNumberHandler handler = new AssignSerialNumberHandler();
+    private final SeriesCounterImpl counter = new SeriesCounterImpl();
 
     private ResourceResolver first;
 
@@ -66,9 +54,6 @@ class AssignSerialNumberRaceTest
     @BeforeEach
     void setUp() throws PersistenceException, LoginException
     {
-        this.context.create().resource("/Requests");
-        this.context.create().resource(FIRST_HOST);
-        this.context.create().resource(SECOND_HOST);
         this.context.create().resource(COUNTER, "last", 41L);
         this.context.resourceResolver().commit();
         final ResourceResolverFactory factory = this.context.getService(ResourceResolverFactory.class);
@@ -89,48 +74,32 @@ class AssignSerialNumberRaceTest
         // Each counts on from what it read, and both write the same value
         this.first.getResource(COUNTER).adaptTo(ModifiableValueMap.class).put("last", 42L);
         this.second.getResource(COUNTER).adaptTo(ModifiableValueMap.class).put("last", 42L);
-
         this.first.commit();
         this.second.commit();
 
-        assertEquals(42L, this.read(COUNTER).get("last", Long.class));
+        assertEquals(42L, this.lastNumber());
     }
 
     @Test
-    void theSecondNumberingConflictsAndTakesTheNextNumberWhenRunAgain() throws Exception
+    void theSecondConflictsAndTakesTheNextNumberWhenRunAgain() throws PersistenceException
     {
-        this.handler.execute(numbering(this.first, FIRST_HOST));
-        this.handler.execute(numbering(this.second, SECOND_HOST));
+        assertEquals(42L, this.counter.next(this.first, "IA-"));
+        assertEquals(42L, this.counter.next(this.second, "IA-"));
         this.first.commit();
-
         assertThrows(PersistenceException.class, this.second::commit);
 
         // As the engine runs the loser again: from a fresh view, which holds the winner's count
         this.second.revert();
         this.second.refresh();
-        this.handler.execute(numbering(this.second, SECOND_HOST));
+        assertEquals(43L, this.counter.next(this.second, "IA-"));
         this.second.commit();
-        assertEquals("IA-42", this.read(FIRST_HOST).get("serialNumber", String.class));
-        assertEquals("IA-43", this.read(SECOND_HOST).get("serialNumber", String.class));
+
+        assertEquals(43L, this.lastNumber());
     }
 
-    private static RecordingTaskContext numbering(final ResourceResolver resolver, final String host)
-    {
-        final Activity activity = Mockito.mock(Activity.class);
-        try {
-            // It decides what it acts on as the model does
-            Mockito.doCallRealMethod().when(activity).actsOn(Mockito.any());
-        } catch (final WorkflowDefinitionException e) {
-            throw new AssertionError("Stubbing a method never runs it", e);
-        }
-        Mockito.when(activity.get("prefix", String.class)).thenReturn("IA-");
-        return RecordingTaskContext.aimedAt(resolver.getResource(host)).forEvent("send", Map.of())
-            .performing(activity).build();
-    }
-
-    private ValueMap read(final String path)
+    private long lastNumber()
     {
         this.context.resourceResolver().refresh();
-        return this.context.resourceResolver().getResource(path).getValueMap();
+        return this.context.resourceResolver().getResource(COUNTER).getValueMap().get("last", Long.class);
     }
 }
