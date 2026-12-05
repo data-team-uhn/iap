@@ -80,10 +80,12 @@ function Kind({ entry }: { entry: StandardQuestion }) {
     : <TagChip tags={[ entry.nature ]} category="issue-kind" />;
 }
 
-export default function LibraryGrid({ rows, fitRows = false, doing, onOpen }: {
+export default function LibraryGrid({ rows, fitRows = false, doing, onOpen, onRaised }: {
   rows: LibraryRow[];
   fitRows?: boolean;
   doing: ReviewDoing;
+  // PRETOTYPE: told once a question is raised, by its path, to keep it in its place
+  onRaised?: (id: string) => void;
   // Where what raised a question is listed in the review, by path
   onOpen: (id: string) => void;
 }) {
@@ -170,6 +172,7 @@ export default function LibraryGrid({ rows, fitRows = false, doing, onOpen }: {
               onSave={async (_kind, text, severity, topic, nature, citation) => {
                 await doing.addIssue(topic === "" ? undefined : topic, text, severity, nature,
                   { citation, standard: raising.entry.path });
+                onRaised?.(raising.id);
                 setRaising(undefined);
               }}
             />
