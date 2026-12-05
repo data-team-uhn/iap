@@ -54,6 +54,19 @@ const publishedFolders = PACKAGE_FOLDERS.map(folder => {
   return { folder, published: `${folder}.${hash.digest('hex').slice(0, 20)}.data`, files };
 });
 
+// The packages this page shares with code built apart from it, through webpack's Module Federation: those holding
+// state or context, of which a second copy would see none of this page's hooks, theme or styles. Each has one
+// instance, provided at startup so that no entry waits for it. A package a derivative project only reads from,
+// such as MUI's components, stays out: each build then keeps only the parts it uses.
+const SHARED_PACKAGES = [
+  'react', 'react-dom',
+  '@emotion/react', '@emotion/styled', '@emotion/cache',
+  '@mui/system', '@mui/styled-engine', '@mui/private-theming',
+];
+// A package's own entry, and everything imported by a path within it, such as react/jsx-runtime
+const SHARED = Object.fromEntries(SHARED_PACKAGES.flatMap(name =>
+  [ name, `${name}/` ].map(key => [ key, { singleton: true, eager: true } ])));
+
 // A plugin that adds files to the output as they are, outside any chunk.
 function emitStaticAssets(label, assets) {
   return {
@@ -140,6 +153,7 @@ export default (env) => {
 ENTRY_CONTENT
     },
     plugins: [
+      new webpack.container.ModuleFederationPlugin({ name: 'iap', shared: SHARED }),
       new WebpackAssetsManifest({
         output: "assets.json",
         // A published folder is found by one key, rather than by a key per file in a map every page loads

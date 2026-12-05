@@ -19,6 +19,7 @@
 import { useEffect, useState, type ComponentType } from "react";
 
 import { readJson, RequestError } from "./requestFailure";
+import { publishSharedModules } from "./sharedModules";
 
 const ASSET_PREFIX = "asset:";
 
@@ -137,7 +138,8 @@ const getURLParameters = (assetURL: string): URLSearchParams => {
   return new URLSearchParams(assetURL.slice(assetURL.indexOf("?") + 1));
 }
 
-// Fetches and evaluates a module, once. Later calls return the same module.
+// Fetches and evaluates a module, once. Later calls return the same module. The page's shared modules are
+// published first, for a module built apart from the page to join.
 //
 // @param {string} assetURL a URL, or `asset:` followed by an asset name
 // @return the module; null if the asset is unknown
@@ -147,6 +149,7 @@ const loadModule = async function(assetURL: string): Promise<unknown> {
   if (realURL === "") {
     return null;
   }
+  await publishSharedModules();
   return modules[realURL] ??= await import(/* webpackIgnore: true */realURL);
 };
 

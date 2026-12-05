@@ -78,6 +78,37 @@ The build publishes each folder as it is, in a folder named after its contents' 
 browsers keep for good. `assets.json` keys it by the package folder, with a dot for the slash:
 `getAssetURL("asset:pdfjs-dist.standard_fonts")` gives the folder's URL.
 
+### Code built outside this repository
+
+A derivative project, such as a deployment adding widgets of its own, builds its
+frontend apart from this one, with webpack's Module Federation. It takes the packages
+holding state or context from the page, so that its components share the page's hooks,
+theme and styles:
+
+| Shared | Why one instance |
+|---|---|
+| `react`, `react-dom` | hooks and rendering |
+| `@emotion/react`, `@emotion/styled`, `@emotion/cache` | one style cache, so `injectFirst` holds |
+| `@mui/system`, `@mui/styled-engine`, `@mui/private-theming` | the theme travels through their context |
+
+MUI's components are not shared, so each build keeps only those it uses. A component
+only the derivative uses still takes the page's theme, defaults and overrides.
+
+The list is `SHARED_PACKAGES` in the webpack template, and it is a contract with every
+derivative. The page provides each package at startup. The asset manager publishes them
+on `globalThis.iapSharedModules` before it loads an asset. A federated asset is a plain
+module joining them:
+
+```js
+import * as container from "./remoteEntry.js";
+await container.init(globalThis.iapSharedModules);
+export default (await container.get("./HelloWidget"))().default;
+```
+
+Its build marks each shared package `import: false`, so that it ships no copy. Its own
+`assets.json` under `/libs/iap/resources` names its assets, and merges into the page's
+property by property.
+
 ## Talking to the server
 
 ### Use `useAuthenticatedFetch`, not `fetch`
