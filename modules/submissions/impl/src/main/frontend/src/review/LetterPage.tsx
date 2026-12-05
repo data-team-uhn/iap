@@ -116,13 +116,16 @@ export default function LetterPage({ letter, selected, onSelect, pointTools, poi
                     </span>
                   </Box>
                 )}
-                {/* In the margin beside the point, where the page has room, or over its corner where it has none */}
+                {/* In the margin beside the point, where the page has room, or over its corner where it has none; joined
+                    to the point by its own clear edge, so the pointer keeps them in view on its way over */}
                 {tools && !editor && (
                   <Box className="letter-point-tools" sx={{ position: "absolute", top: 0,
-                    left: { xs: "auto", sm: "calc(100% + 4px)" }, right: { xs: 0, sm: "auto" },
-                    display: "flex", flexDirection: { xs: "row", sm: "column" }, bgcolor: "common.white",
-                    borderRadius: 1, visibility: chosen ? "visible" : "hidden" }}>
-                    {tools}
+                    left: { xs: "auto", sm: "100%" }, right: { xs: 0, sm: "auto" }, pl: { sm: "4px" },
+                    visibility: chosen ? "visible" : "hidden" }}>
+                    <Box sx={{ display: "flex", flexDirection: { xs: "row", sm: "column" }, bgcolor: "common.white",
+                      borderRadius: 1 }}>
+                      {tools}
+                    </Box>
                   </Box>
                 )}
                 {chosen && !editor && pointNotes?.(point.id)}
