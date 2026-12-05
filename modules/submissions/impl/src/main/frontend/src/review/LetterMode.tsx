@@ -94,9 +94,12 @@ export function LetterBar({ letter, onClose, notesShown, onNotesShown }: {
     ) },
   ];
   return (
+    // PRETOTYPE: heading the letter's workspace, right on top of it and tinted as the review's header is, so closing
+    // it reads as closing all of it
     <Stack direction="row" component="header"
       sx={{ alignItems: "center", gap: 1.5, flexWrap: "wrap", flexShrink: 0, px: 2, py: 1, borderRadius: 1,
-        bgcolor: "background.paper", border: 1, borderColor: "divider" }}>
+        borderBottomLeftRadius: 0, borderBottomRightRadius: 0, bgcolor: "background.tinted", border: 1,
+        borderBottom: 0, borderColor: "divider" }}>
       <ForwardToInboxOutlined sx={{ color: "primary.main" }} />
       <Typography variant="h6" component="h2" sx={{ lineHeight: 1.2 }}>Letter of Review</Typography>
       <Typography variant="body2" sx={{ color: "text.secondary" }}>
@@ -120,8 +123,14 @@ export function LetterBar({ letter, onClose, notesShown, onNotesShown }: {
       {buttons.map(({ blocked, button }, index) => (blocked
         ? <Tooltip key={index} disableInteractive title={blocked}><span>{button}</span></Tooltip>
         : <Fragment key={index}>{button}</Fragment>))}
-      <Tooltip disableInteractive title="Close the letter">
-        <IconButton data-tour="letter-close" aria-label="Close the letter" onClick={onClose} sx={{ ml: 0.5 }}>
+      {/* Said in words, but on a phone, where the room is short */}
+      <Button data-tour="letter-close" startIcon={<CloseOutlined />} onClick={onClose}
+        sx={{ display: { xs: "none", sm: "inline-flex" } }}>
+        Close letter
+      </Button>
+      <Tooltip disableInteractive title="Close letter">
+        <IconButton data-tour="letter-close" aria-label="Close letter" onClick={onClose}
+          sx={{ display: { sm: "none" } }}>
           <CloseOutlined />
         </IconButton>
       </Tooltip>
