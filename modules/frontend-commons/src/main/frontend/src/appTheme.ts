@@ -17,6 +17,7 @@
  */
 
 import type { CSSProperties } from 'react';
+import type {} from '@mui/x-data-grid/themeAugmentation';
 
 import {
   alpha,
@@ -425,6 +426,9 @@ const appTheme = createTheme({
           tinted: TINTED_SURFACE,
           tintedStrong: STRONGLY_TINTED_SURFACE,
         },
+        // A table's header row set apart from its rows, in the canvas's gray, opaque since the header cells scroll
+        // under its pinned ones
+        DataGrid: { headerBg: "#ebedf0" },
         condition: { main: "#0277bd", surface: "#e6f2fa" },
         diff: {
           added: ADDED_LIGHT,
@@ -458,6 +462,7 @@ const appTheme = createTheme({
           tinted: TINTED_SURFACE,
           tintedStrong: STRONGLY_TINTED_SURFACE,
         },
+        DataGrid: { headerBg: "#333333" },
         condition: { main: "#4fc3f7", surface: "rgba(79, 195, 247, 0.14)" },
         diff: {
           added: { main: "#3fb950", line: "rgba(46, 160, 67, 0.15)", word: "rgba(46, 160, 67, 0.4)" },
@@ -469,6 +474,19 @@ const appTheme = createTheme({
     },
   },
   components: {
+    // A table's toolbar and header row are one gray block, its controls, ending on a stronger line than the rows
+    // between them, so they stand apart from its content
+    MuiDataGrid: {
+      styleOverrides: {
+        root: ({ theme }) => ({
+          "& .MuiDataGrid-toolbar": { backgroundColor: theme.vars.palette.DataGrid.headerBg,
+            borderTopLeftRadius: "calc(var(--unstable_DataGrid-radius) - 1px)",
+            borderTopRightRadius: "calc(var(--unstable_DataGrid-radius) - 1px)" },
+          "& .MuiDataGrid-row--borderBottom :is(.MuiDataGrid-columnHeader, .MuiDataGrid-filler, .MuiDataGrid-scrollbarFiller)":
+            { borderBottom: `2px solid ${theme.vars.palette.text.disabled}` },
+        }),
+      },
+    },
     // Paper is outlined, not elevated
     MuiPaper: {
       defaultProps: {
