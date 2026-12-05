@@ -34,11 +34,12 @@ import LibraryBooksOutlined from "@mui/icons-material/LibraryBooksOutlined";
 import MenuBookOutlined from "@mui/icons-material/MenuBookOutlined";
 import OpenInFullOutlined from "@mui/icons-material/OpenInFullOutlined";
 import RateReviewOutlined from "@mui/icons-material/RateReviewOutlined";
+import SearchOutlined from "@mui/icons-material/SearchOutlined";
 import SendOutlined from "@mui/icons-material/SendOutlined";
 import TaskAltOutlined from "@mui/icons-material/TaskAltOutlined";
 import {
-  Box, Button, ButtonBase, Checkbox, FormControlLabel, IconButton, LinearProgress, Link, Stack,
-  Switch, ToggleButton, ToggleButtonGroup, Tooltip, Typography,
+  Box, Button, ButtonBase, Checkbox, FormControlLabel, IconButton, InputAdornment, LinearProgress, Link, Stack,
+  Switch, TextField, ToggleButton, ToggleButtonGroup, Tooltip, Typography,
 } from "@mui/material";
 
 import { getCutShortStyle } from "@iap/frontend-commons/cutShortStyle";
@@ -55,8 +56,8 @@ import NoteKindIcon, { KindCount } from "./noteIcons";
 import PolicyCitation from "./PolicyCitation";
 import PolicyLine from "./PolicyLine";
 import { pulseWhenThere } from "./pulse";
-import { AiCards, IssueCards, LibraryCards } from "./ReviewCards";
-import { severityShown, SEVERITIES, type Nature, type NoteKind, type ReviewNote,
+import { AiCards, IssueCards, LibraryCards, matches } from "./ReviewCards";
+import { NATURE_NAMES, severityShown, SEVERITIES, type Nature, type NoteKind, type ReviewNote,
   type Topic } from "./reviewData";
 import { FOLD_SIZE, FoldButton, PanelBody } from "./sidePanel";
 import { FoldedContents } from "./workspace";
@@ -263,6 +264,18 @@ export default function ReviewPanel(props: ReviewProps & {
   const [ root, setRoot ] = useState<HTMLDivElement | null>(null);
   const compact = useNarrowerThan(root, WIDE);
   const wide = full || !compact;
+  // PRETOTYPE: beside the page, what the review lists is searched by what it says, as its tables were; each entry
+  // says how many it holds that match
+  const [ query, setQuery ] = useState("");
+  const searching = query.trim() !== "";
+  const found = (note: ReviewNote) => !searching || matches(query, note.text, note.suggestion, props.about(note),
+    note.topic, note.citation, note.nature && NATURE_NAMES[note.nature], severityShown(note));
+  const aiOpen = aiOpenOf(risks).filter(found);
+  const aiSettled = aiSettledOf(risks).filter(found);
+  const issues = bySeverity([ ...risks.flatMap(one => one.issues), ...props.unfiled ]).filter(found);
+  const libraryFound = libraryRows(risks, [ ...risks.flatMap(one => one.issues), ...props.unfiled ])
+    .filter(row => !searching || matches(query, row.text, row.risk, row.citation));
+  const counted = (label: string, all: number, matching: number) => `${label} (${searching ? `${matching} found` : all})`;
   // Showing where something was raised brings the page back beside the review
   const show = (note: ReviewNote) => {
     onFull(false);
@@ -289,6 +302,15 @@ export default function ReviewPanel(props: ReviewProps & {
         onShow={show} onOpenNote={openNote} grouping={grouping} onGrouping={setGrouping} />
         : <>
           <GroupingSwitch grouping={grouping} onGrouping={setGrouping} />
+          {bySource && (
+            <TextField
+              size="small" value={query} onChange={event => setQuery(event.target.value)} placeholder="Search the review"
+              sx={{ px: 1.5, pb: 1, flexShrink: 0 }}
+              slotProps={{ htmlInput: { "aria-label": "Search the review" }, input: {
+                startAdornment: <InputAdornment position="start"><SearchOutlined fontSize="small" /></InputAdornment>,
+              } }}
+            />
+          )}
           {/* An open entry's name stays at the top, which the fade would hide */}
           <PanelBody fadeTop={chosen === undefined}>
             {/* The entries the whole review lists, unfolding in place */}
@@ -297,13 +319,13 @@ export default function ReviewPanel(props: ReviewProps & {
                 <PanelEntry open={chosen === AI_TAB} onClick={() => setChosen(chosen === AI_TAB ? undefined : AI_TAB)}
                   icon={<AutoAwesomeOutlined sx={{ fontSize: "1rem", color: "assistant.main" }} />}>
                   <Typography variant="body2" sx={{ color: "assistant.main", fontWeight: "fontWeightMedium" }}>
-                    AI pre-review ({openFindingsOf(risks)})
+                    {counted("AI pre-review", openFindingsOf(risks), aiOpen.length)}
                   </Typography>
                 </PanelEntry>
                 {chosen === AI_TAB && (
                   <Box sx={{ px: 1.5, pb: 1.5 }}>
-                    <AiCards open={aiOpenOf(risks)} settled={aiSettledOf(risks)} actions={doing.actions}
-                      about={props.about} onShow={show} />
+                    <AiCards open={aiOpen} settled={aiSettled} actions={doing.actions} about={props.about}
+                      onShow={show} empty={searching ? "Nothing open matches" : undefined} />
                   </Box>
                 )}
               </Box>
@@ -312,11 +334,15 @@ export default function ReviewPanel(props: ReviewProps & {
                   <PanelEntry open={chosen === LIBRARY}
                     onClick={() => setChosen(chosen === LIBRARY ? undefined : LIBRARY)}
                     icon={<LibraryBooksOutlined sx={{ fontSize: "1rem", color: "primary.main" }} />}>
-                    <LibraryName {...props} />
+                    {searching ? (
+                      <Typography variant="body2" sx={{ color: "primary.main", fontWeight: "fontWeightMedium" }}>
+                        {counted("Issue library", 0, libraryFound.filter(row => row.status === "open").length)}
+                      </Typography>
+                    ) : <LibraryName {...props} />}
                   </PanelEntry>
                   {chosen === LIBRARY && (
                     <Box sx={{ px: 1.5, pb: 1.5 }}>
-                      <LibraryCards rows={libraryRows(risks, [ ...risks.flatMap(one => one.issues), ...props.unfiled ])}
+                      <LibraryCards rows={libraryFound} empty={searching ? "No open question matches" : undefined}
                         onOpen={openNote} onRaise={(row, text, severity, topic, nature, citation) =>
                           doing.addIssue(filed(topic), text, severity, nature,
                             { citation, standard: row.entry.path })} />
@@ -329,12 +355,12 @@ export default function ReviewPanel(props: ReviewProps & {
                   onClick={() => setChosen(chosen === ALL_ISSUES ? undefined : ALL_ISSUES)}
                   icon={<RateReviewOutlined sx={{ fontSize: "1rem", color: "issue.main" }} />}>
                   <Typography variant="body2" sx={{ color: "issue.main", fontWeight: "fontWeightMedium" }}>
-                    Your issues ({props.issueCount})
+                    {counted("Your issues", props.issueCount, issues.length)}
                   </Typography>
                 </PanelEntry>
                 {chosen === ALL_ISSUES && (
                   <Box sx={{ px: 1.5, pb: 1.5 }}>
-                    <IssueCards issues={bySeverity([ ...risks.flatMap(one => one.issues), ...props.unfiled ])}
+                    <IssueCards issues={issues} empty={searching ? "No issue matches" : undefined}
                       actions={doing.actions} about={props.about} onShow={show}
                       onAdd={(text, severity, topic, nature, citation) =>
                         doing.addIssue(filed(topic), text, severity, nature, { citation })} />
