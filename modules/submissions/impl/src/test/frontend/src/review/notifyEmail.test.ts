@@ -44,7 +44,7 @@ describe("issuesEmail", () => {
       issue("b", "Encrypt it.", "required-change", "major") ] });
 
     expect(email.sections).toEqual([
-      { heading: "Required changes", points: [ "1. (major) Encrypt it." ] },
+      { heading: "Required changes", points: [ "1. (High importance) Encrypt it." ] },
       { heading: "Questions", points: [ "1. Where is the data hosted?: Name the host." ] },
     ]);
   });

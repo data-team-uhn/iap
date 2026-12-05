@@ -44,7 +44,7 @@ import { PersonName, usePeopleNames } from "./people";
 import PolicyLine from "./PolicyLine";
 import { pulseWhenThere } from "./pulse";
 import RemoveButton from "./RemoveButton";
-import { SEVERITIES, wordingOf, type Nature, type ReviewNote } from "./reviewData";
+import { IMPORTANCE_NAMES, SEVERITIES, wordingOf, type Nature, type ReviewNote } from "./reviewData";
 
 
 interface IssueRow {
@@ -112,7 +112,7 @@ function letterState(issue: ReviewNote): LetterState | "" {
 }
 
 const KIND_NAMES: Record<string, string> = {
-  critical: "Critical", major: "Major", medium: "Medium", minor: "Minor", suggestion: "Suggestion",
+  ...IMPORTANCE_NAMES, suggestion: "Suggestion",
   question: "Question",
 };
 

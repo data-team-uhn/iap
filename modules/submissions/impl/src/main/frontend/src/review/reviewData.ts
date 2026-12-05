@@ -61,8 +61,11 @@ export function kindInfo(kind: NoteKind): NoteKindInfo {
   return NOTE_KINDS.find(info => info.kind === kind) ?? NOTE_KINDS[0];
 }
 
-// How serious a required change is
+// How important a required change is, by its tag
 export const SEVERITIES = [ "critical", "major", "medium", "minor" ] as const;
+// PRETOTYPE: what each importance is called, as its tag's label says
+export const IMPORTANCE_NAMES: Record<string, string> = { critical: "Critical", major: "High", medium: "Medium",
+  minor: "Low" };
 
 // PRETOTYPE: what an issue asks of the study team, by its tag: a change they must make, one they may make, or an
 // answer. Only a required change is as serious as its severity

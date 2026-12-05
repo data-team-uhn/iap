@@ -33,7 +33,7 @@ import NoteKindIcon from "./noteIcons";
 import { GroupChip, GroupLabels, PersonName } from "./people";
 import PolicyLine from "./PolicyLine";
 import RemoveButton from "./RemoveButton";
-import { isPrivate, kindInfo, markOf, NATURE_NAMES, severityShown, wordingOf, type Nature, type ReviewNote } from "./reviewData";
+import { IMPORTANCE_NAMES, isPrivate, kindInfo, markOf, NATURE_NAMES, severityShown, wordingOf, type Nature, type ReviewNote } from "./reviewData";
 import TeamAnswer from "./TeamAnswer";
 import VisibilityIcon from "./VisibilityIcon";
 
@@ -104,7 +104,7 @@ export function NoteHeading({ note }: { note: ReviewNote }) {
   const written = byTheAi ? "" : whenExactly(note.created);
   const issue = note.kind === "issue" || note.kind === "otherIssue";
   const severity = severityShown(note);
-  const seriousness = severity && `${severity.charAt(0).toUpperCase()}${severity.slice(1)}`;
+  const seriousness = severity && (IMPORTANCE_NAMES[severity] ?? severity);
   const kind = note.nature && NATURE_NAMES[note.nature];
   // Wrapped as words are, between the date and the name, each kept whole, and each dot with what comes before it,
   // so no line starts with one
@@ -185,7 +185,7 @@ function Chips({ note }: { note: ReviewNote }) {
         <Field label="Type" chip><TagChip tags={[ note.nature ]} category="issue-kind" /></Field>
       )}
       {!headed && severityShown(note) && (
-        <Field label="Severity" chip><TagChip tags={[ severityShown(note) ?? "" ]} category="severity" /></Field>
+        <Field label="Importance" chip><TagChip tags={[ severityShown(note) ?? "" ]} category="severity" /></Field>
       )}
     </Box>
   );

@@ -165,7 +165,7 @@ export default function AiGrid({ risks, grouped, settled, fitRows = false, about
   const columns: CardColumn<AiRow>[] = [
     ...grouped ? [] : [ { field: "risk", headerName: "Risk", width: 150, cardSlot: "caption" as const } ],
     {
-      field: "severity", headerName: "Severity", width: 120,
+      field: "severity", headerName: "Importance", width: 125,
       // How serious, and what kind of finding, lead the card
       cardSlot: "title",
       cardValue: row => (

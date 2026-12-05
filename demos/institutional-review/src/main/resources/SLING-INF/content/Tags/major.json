@@ -1,6 +1,6 @@
 {
   "jcr:primaryType": "tag:Definition",
-  "label": "Major",
+  "label": "High",
   "description": "Must be addressed before approval.",
   "category": [
     "severity"
