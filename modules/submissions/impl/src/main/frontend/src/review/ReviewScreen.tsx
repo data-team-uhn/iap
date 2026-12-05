@@ -2125,7 +2125,11 @@ export default function ReviewScreen({ path }: { path: string }) {
             onNotesShown={setLetterNotes} />
         )}
         {narrow && inLetter && (
-          <Paper data-tour="letter" sx={{ display: "flex", flexDirection: "column" }}>{letterPane}</Paper>
+          // Under its bar, as the frame the bar heads
+          <Paper data-tour="letter" sx={{ display: "flex", flexDirection: "column", mt: -1.5, borderTop: 0,
+            borderTopLeftRadius: 0, borderTopRightRadius: 0 }}>
+            {letterPane}
+          </Paper>
         )}
         {narrow && !inLetter && sideTabs}
         {narrow && !inLetter && sideTab === "review" && (
@@ -2135,7 +2139,9 @@ export default function ReviewScreen({ path }: { path: string }) {
         {narrow && !inLetter && sideTab === "notes" && resolvedLine}
         <Stack direction={{ xs: "column", md: "row" }}
           sx={{ gap: 1.5, alignItems: { xs: "flex-start", md: "stretch" }, flex: { md: 1 }, minHeight: { md: 0 },
-            position: "relative", ...narrow && (sideTab === "review" || inLetter) ? { display: "none" } : {} }}>
+            position: "relative", ...narrow && (sideTab === "review" || inLetter) ? { display: "none" } : {},
+            // PRETOTYPE: in the letter's mode, right under its bar, the panels reaching its edges
+            ...inLetter && !narrow ? { mt: -1.5 } : {} }}>
           {/* Under the review over the whole workspace, the submission is folded to the left, as the contents fold, and
             unfolds back beside it */}
           {full && !narrow && (
