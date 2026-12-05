@@ -74,10 +74,14 @@ export function libraryRows(risks: RiskReview[], mine: { id: string; standard?: 
   }));
 }
 
-function Kind({ entry }: { entry: StandardQuestion }) {
-  return entry.nature === "required-change" && entry.severity
-    ? <TagChip tags={[ entry.severity ]} category="severity" />
-    : <TagChip tags={[ entry.nature ]} category="issue-kind" />;
+// What a standard question asks: its type, and, for a required change, how serious after it
+export function LibraryKind({ entry }: { entry: Pick<StandardQuestion, "nature" | "severity"> }) {
+  return (
+    <Stack direction="row" sx={{ gap: 0.5, flexWrap: "wrap" }}>
+      <TagChip tags={[ entry.nature ]} category="issue-kind" />
+      {entry.nature === "required-change" && entry.severity && <TagChip tags={[ entry.severity ]} category="severity" />}
+    </Stack>
+  );
 }
 
 export default function LibraryGrid({ rows, fitRows = false, doing, onOpen, onRaised }: {
@@ -124,8 +128,8 @@ export default function LibraryGrid({ rows, fitRows = false, doing, onOpen, onRa
     { field: "risk", headerName: "Risk", width: 170, cardSlot: "caption" as const,
       sortComparator: (_a: string, _b: string, one, other) => (rows.find(row => row.id === one.id)?.order ?? 0)
         - (rows.find(row => row.id === other.id)?.order ?? 0) },
-    { field: "rank", headerName: "Type", width: 130, cardSlot: "title" as const,
-      renderCell: ({ row }) => <Kind entry={row.entry} />, cardValue: row => <Kind entry={row.entry} /> },
+    { field: "rank", headerName: "Type", width: 160, cardSlot: "title" as const,
+      renderCell: ({ row }) => <LibraryKind entry={row.entry} />, cardValue: row => <LibraryKind entry={row.entry} /> },
     { field: "text", headerName: "Question", flex: 1, minWidth: 240, cardSlot: "body" as const,
       renderCell: ({ row }) => <Box sx={{ whiteSpace: "pre-wrap" }}>{row.text}</Box> },
     { field: "citation", headerName: "Policy", width: 160, cardSlot: "caption" as const,

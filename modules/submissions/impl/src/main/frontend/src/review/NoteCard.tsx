@@ -113,11 +113,13 @@ export function NoteHeading({ note }: { note: ReviewNote }) {
     <Typography variant="caption" component="div">
       <NoteKindIcon kind={note.kind} sx={headingIcon(info.mark)} />
       <Box component="span" sx={{ color: `${info.mark}.main`, fontWeight: "fontWeightBold" }}>{info.single}</Box>
-      {/* PRETOTYPE: an issue says how serious it is, or what kind, who raised it and when, in that order */}
-      {issue && (seriousness ?? kind) && (
-        <>{dot}<Box component="span" sx={{ whiteSpace: "nowrap", color: `${info.mark}.main` }}>
-          {seriousness ?? kind}
-        </Box></>
+      {/* PRETOTYPE: an issue says what kind it is, how important if a required change, who raised it and when, in
+          that order */}
+      {issue && kind && (
+        <>{dot}<Box component="span" sx={{ whiteSpace: "nowrap", color: `${info.mark}.main` }}>{kind}</Box></>
+      )}
+      {issue && seriousness && (
+        <>{dot}<Box component="span" sx={{ whiteSpace: "nowrap", color: `${info.mark}.main` }}>{seriousness}</Box></>
       )}
       {issue && <>{dot}<Box component="span" sx={{ whiteSpace: "nowrap" }}><PersonName user={note.author} /></Box></>}
       {written && <>{dot}<Box component="span" sx={{ whiteSpace: "nowrap" }}>{written}</Box></>}

@@ -68,6 +68,8 @@ export default function ReviewSummary({ risks, unfiled, issuesName, openFindings
   const considered = risks.filter(one => one.considered).length;
   const kinds = KINDS.map(kind => ({ kind, count: open.filter(issue => kindOf(issue) === kind).length }))
     .filter(({ count }) => count > 0);
+  const required = kinds.filter(({ kind }) => (SEVERITIES as readonly string[]).includes(kind))
+    .reduce((sum, { count }) => sum + count, 0);
   // PRETOTYPE: what goes to the study team is drawn from the group's open issues not yet sent nor asked of them
   const toTeam = open.filter(issue => !issue.sent && !issue.asked);
   const leftOut = toTeam.filter(issue => issue.leftOutBy).length;
@@ -97,6 +99,13 @@ export default function ReviewSummary({ risks, unfiled, issuesName, openFindings
           onClick={() => onEntry("all")}>
           {kinds.length > 0 && (
             <Stack direction="row" sx={{ flexWrap: "wrap", gap: 0.75, mt: 0.5 }}>
+              {/* PRETOTYPE: the required changes counted, then how important they are, then the other kinds */}
+              {required > 0 && (
+                <Stack direction="row" sx={{ alignItems: "center", gap: 0.25 }}>
+                  <TagChip tags={[ "required-change" ]} category="issue-kind" />
+                  {required > 1 && <Typography variant="caption">×{required}</Typography>}
+                </Stack>
+              )}
               {kinds.map(({ kind, count }) => (
                 <Stack key={kind} direction="row" sx={{ alignItems: "center", gap: 0.25 }}>
                   <TagChip tags={[ kind ]} category={(SEVERITIES as readonly string[]).includes(kind) ? "severity"

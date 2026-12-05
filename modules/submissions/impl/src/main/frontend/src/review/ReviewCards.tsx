@@ -24,12 +24,11 @@ import { Box, Button, Link, Stack, Typography } from "@mui/material";
 
 import { getPassageCardStyle } from "@iap/documents-pdf-viewer/passageStyles";
 import { getCutShortStyle } from "@iap/frontend-commons/cutShortStyle";
-import TagChip from "@iap/tags/TagChip";
 
 import Composer from "./Composer";
 import { CutShort, noteWrites, SelectableCard, type ReviewActions } from "./FormReview";
 import { EmptyBox } from "./IssuesGrid";
-import { type LibraryRow } from "./LibraryGrid";
+import { LibraryKind, type LibraryRow } from "./LibraryGrid";
 import NoteCard, { NoteActions, NoteHeading, NoteSummary } from "./NoteCard";
 import PolicyCitation from "./PolicyCitation";
 import { kindInfo, markOf, severityShown, SEVERITIES, type Nature, type ReviewNote } from "./reviewData";
@@ -296,9 +295,7 @@ export function LibraryCards({ rows, onRaise, onOpen, empty = "Every standard qu
             ) : (
               <>
                 <Box sx={{ mt: 0.5 }}>
-                  {row.entry.nature === "required-change" && row.entry.severity
-                    ? <TagChip tags={[ row.entry.severity ]} category="severity" />
-                    : <TagChip tags={[ row.entry.nature ]} category="issue-kind" />}
+                  <LibraryKind entry={row.entry} />
                 </Box>
                 <Typography variant="body2" sx={{ mt: 0.5, ...getCutShortStyle(4) }}>{row.entry.text}</Typography>
                 {row.entry.citation && (
