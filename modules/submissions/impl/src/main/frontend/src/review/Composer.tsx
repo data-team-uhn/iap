@@ -222,7 +222,7 @@ export default function Composer({ kinds, initialKind, initialText = "", initial
           {/* Only a required change is as serious as its severity */}
           {nature === "required-change" && (
             <TextField
-              select size="small" label="Severity" value={severity} onChange={event => setSeverity(event.target.value)}
+              select size="small" label="Importance" value={severity} onChange={event => setSeverity(event.target.value)}
               sx={{ width: 150 }}
             >
               {SEVERITIES.map(one => (

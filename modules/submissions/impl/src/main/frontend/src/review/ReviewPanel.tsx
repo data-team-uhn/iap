@@ -57,7 +57,7 @@ import { KindCount } from "./noteIcons";
 import PolicyCitation from "./PolicyCitation";
 import { pulseWhenThere } from "./pulse";
 import { AiCards, IssueCards, LibraryCards, matches } from "./ReviewCards";
-import { NATURE_NAMES, severityShown, SEVERITIES, type Nature, type NoteKind, type ReviewNote,
+import { IMPORTANCE_NAMES, NATURE_NAMES, severityShown, SEVERITIES, type Nature, type NoteKind, type ReviewNote,
   type Topic } from "./reviewData";
 import ReviewSummary from "./ReviewSummary";
 import { FOLD_SIZE, FoldButton, PanelBody } from "./sidePanel";
@@ -185,10 +185,8 @@ function countsOf(risk: RiskReview): { kind: NoteKind; count: number; worst?: st
   const worst = bySeverity(risk.issues.filter(issue => !issue.done)).map(severityShown).at(0);
   return ([ [ "aiIssue", risk.aiOpen.length ], [ "contradiction", risk.mismatches.length ],
     [ "issue", risk.issues.length ] ] as const).filter(([ , count ]) => count > 0)
-    .map(([ kind, count ]) => ({ kind, count, ...kind === "issue" && worst ? { worst: SEVERITY_WORDS[worst] } : {} }));
+    .map(([ kind, count ]) => ({ kind, count, ...kind === "issue" && worst ? { worst: IMPORTANCE_NAMES[worst] } : {} }));
 }
-const SEVERITY_WORDS: Record<string, string> = { critical: "Critical", major: "Major", medium: "Medium",
-  minor: "Minor" };
 
 const COUNTED: Record<string, [ string, string ]> = { aiIssue: [ "open AI concern", "open AI concerns" ],
   contradiction: [ "AI-found mismatch", "AI-found mismatches" ], issue: [ "issue", "issues" ] };
@@ -914,7 +912,7 @@ function EntryName({ label, done = false, counts }: {
       </Typography>
       {counts.length > 0 && (
         <Tooltip disableInteractive placement="right" title={counts.map(({ kind, count, worst }) =>
-          `${plural(count, COUNTED[kind][0], COUNTED[kind][1])}${worst ? `, the most serious ${worst.toLowerCase()}`
+          `${plural(count, COUNTED[kind][0], COUNTED[kind][1])}${worst ? `, the most important ${worst.toLowerCase()}`
             : ""}`).join(", ")}>
           <Box component="span" sx={{ display: "flex", flexWrap: "wrap", gap: 0.5, mt: 0.5 }}>
             {counts.map(({ kind, count, worst }) => <KindCount key={kind} kind={kind} count={count} extra={worst} />)}

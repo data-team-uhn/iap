@@ -15,7 +15,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-import { NATURE_NAMES, type Nature, type ReviewNote } from "./reviewData";
+import { IMPORTANCE_NAMES, NATURE_NAMES, type Nature, type ReviewNote } from "./reviewData";
 
 // PRETOTYPE. What a reviewer group that writes no letter sends the study team when it has questions or changes for
 // them: an email from the platform, its subject naming the review, listing every open item in full, the required
@@ -64,7 +64,7 @@ export function issuesEmail({ review, identifier, title, pi, issues, about }: Is
       heading: HEADINGS[group.nature],
       points: group.issues.map((issue, index) => {
         const where = about(issue);
-        const severity = group.nature === "required-change" && issue.severity ? `(${issue.severity}) ` : "";
+        const severity = group.nature === "required-change" && issue.severity ? `(${IMPORTANCE_NAMES[issue.severity] ?? issue.severity} importance) ` : "";
         return `${index + 1}. ${severity}${where ? `${where}: ` : ""}${issue.text}`;
       }),
     })),

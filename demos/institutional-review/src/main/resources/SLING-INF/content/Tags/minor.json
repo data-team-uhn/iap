@@ -1,6 +1,6 @@
 {
   "jcr:primaryType": "tag:Definition",
-  "label": "Minor",
+  "label": "Low",
   "description": "Worth fixing, does not hold up approval.",
   "category": [
     "severity"

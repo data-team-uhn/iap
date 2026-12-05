@@ -16,7 +16,7 @@
  * limitations under the License.
  */
 
-import { NATURE_NAMES, SEVERITIES, type ReviewNote } from "./reviewData";
+import { IMPORTANCE_NAMES, NATURE_NAMES, SEVERITIES, type ReviewNote } from "./reviewData";
 import { UHN_LOGO } from "./uhnLogo";
 
 // PRETOTYPE. A reviewer's letter to the study team, drawn from the issues they raised, which stay what the letter
@@ -81,8 +81,6 @@ export interface DraftedLetter {
   signatories?: { heading: string; lines: string[] }[];
 }
 
-const SEVERITY_NAMES: Record<string, string> = { critical: "Critical", major: "Major", medium: "Medium", minor: "Minor" };
-
 // Under a heading, the required changes, most serious first, then the questions, then the suggestions
 const ORDER = [ ...SEVERITIES, "question", "suggestion" ];
 const placeOf = (issue: ReviewNote) => (issue.nature === "question" || issue.nature === "suggestion" ? issue.nature
@@ -111,7 +109,7 @@ function pointsOf(sections: { heading: string; issues: ReviewNote[] }[], about: 
     points: ORDER.flatMap(place => section.issues.filter(one => placeOf(one) === place))
       .map(issue => ({ id: issue.id, number: number++,
         label: issue.nature === "question" || issue.nature === "suggestion" ? NATURE_NAMES[issue.nature]
-          : SEVERITY_NAMES[issue.severity ?? "medium"],
+          : IMPORTANCE_NAMES[issue.severity ?? "medium"],
         about: about(issue), text: issue.text, quote: issue.passage?.quote, citation: issue.citation })),
   })).filter(section => section.points.length > 0);
 }
