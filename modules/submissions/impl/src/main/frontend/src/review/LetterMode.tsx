@@ -21,10 +21,12 @@ import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import AddCommentOutlined from "@mui/icons-material/AddCommentOutlined";
 import AddOutlined from "@mui/icons-material/AddOutlined";
 import CloseOutlined from "@mui/icons-material/CloseOutlined";
+import EditNoteOutlined from "@mui/icons-material/EditNoteOutlined";
 import EditOutlined from "@mui/icons-material/EditOutlined";
 import ForwardToInboxOutlined from "@mui/icons-material/ForwardToInboxOutlined";
-import { Box, Button, Chip, FormControlLabel, IconButton, Stack, Switch, TextField, Tooltip, Typography, useTheme }
-  from "@mui/material";
+import VisibilityOffOutlined from "@mui/icons-material/VisibilityOffOutlined";
+import { Box, Button, Chip, FormControlLabel, IconButton, Link, Stack, Switch, TextField, Tooltip, Typography,
+  useTheme } from "@mui/material";
 
 import { chipStyle } from "@iap/frontend-commons/chipStyle";
 import { compareText } from "@iap/frontend-commons/diff/contentDiffModel";
@@ -36,10 +38,10 @@ import Composer from "./Composer";
 import { EmptyBox } from "./IssuesGrid";
 import LetterPage from "./LetterPage";
 import { SentLock, Thread } from "./NoteCard";
-import { usePersonName } from "./people";
+import { PersonName, usePersonName } from "./people";
 import { remarksOf } from "./rebLetter";
 import RemoveButton from "./RemoveButton";
-import { NATURE_NAMES, type IssueChange, type ReviewNote } from "./reviewData";
+import { NATURE_NAMES, wordingOf, type IssueChange, type ReviewNote } from "./reviewData";
 
 import type { DraftedLetter } from "./rebLetter";
 import type { ReviewDoing } from "./ReviewPanel";
@@ -64,8 +66,11 @@ export interface LetterWriting {
   replyLabel?: string;
   description?: string;
   notice?: ReactNode;
-  // PRETOTYPE: whether its points can be removed here, which only their author can
+  // PRETOTYPE: whether its points can be removed here, which only their author can; this is the group writing it, as
+  // the Chair does not: a colleague's point is reworded rather than changed, and any can be left out
   removable?: boolean;
+  // PRETOTYPE: the group's issues left out of it, to put back
+  leftOut?: ReviewNote[];
 }
 
 // PRETOTYPE. The bar over the Letter of Review's own mode: what it is, whether the page beside it shows the notes issues
@@ -96,6 +101,17 @@ export function LetterBar({ letter, onClose, notesShown, onNotesShown }: {
       <Typography variant="h6" component="h2" sx={{ lineHeight: 1.2 }}>Letter of Review</Typography>
       <Typography variant="body2" sx={{ color: "text.secondary" }}>
         {points === 1 ? "1 issue" : `${points} issues`}
+        {/* PRETOTYPE: and how many of the group's issues are left out, leading to where they are put back */}
+        {(letter.leftOut?.length ?? 0) > 0 && (
+          <>
+            {" · "}
+            <Link component="button" variant="body2" sx={{ verticalAlign: "baseline" }}
+              onClick={() => document.getElementById("letter-left-out")
+                ?.scrollIntoView({ block: "start", behavior: "smooth" })}>
+              {letter.leftOut?.length} left out
+            </Link>
+          </>
+        )}
       </Typography>
       {/* Over the page it shows or hides them on; the letter's own issues stay marked either way */}
       <FormControlLabel data-tour="letter-notes" label="Show notes" sx={{ ml: 1, mr: 0 }}
@@ -129,6 +145,8 @@ export function LetterPane({ letter, issues, doing, pick, onShowIssue }: {
 }) {
   const [ selected, setSelected ] = useState<string>();
   const [ editing, setEditing ] = useState<string>();
+  // PRETOTYPE: a colleague's point being given a wording, which the letter then uses, their words left as they are
+  const [ rewording, setRewording ] = useState<string>();
   const [ replying, setReplying ] = useState<string>();
   const [ picked, setPicked ] = useState(pick);
   if (pick !== picked) {
@@ -177,17 +195,33 @@ export function LetterPane({ letter, issues, doing, pick, onShowIssue }: {
     if (issue.sent) {
       return <SentLock sent={issue.sent} />;
     }
+    // PRETOTYPE: the group writing it rewords a colleague's point instead of changing it, and can leave any out
+    const theirs = removable && !issue.mine;
     return (
       <>
-        <Tooltip disableInteractive title="Change" placement="right">
-          <IconButton size="small" aria-label="Change" onClick={() => {
+        <Tooltip disableInteractive title={theirs ? "Reword" : "Change"} placement="right">
+          <IconButton size="small" aria-label={theirs ? "Reword" : "Change"} onClick={() => {
             setSelected(id);
-            setEditing(id);
+            if (theirs) {
+              setRewording(id);
+            } else {
+              setEditing(id);
+            }
           }}>
-            <EditOutlined fontSize="small" />
+            {theirs ? <EditNoteOutlined fontSize="small" /> : <EditOutlined fontSize="small" />}
           </IconButton>
         </Tooltip>
-        {removable && <RemoveButton what="issue" text={issue.text} onRemove={() => doing.removeIssue(issue)} />}
+        {removable && issue.mine && (
+          <RemoveButton what="issue" text={issue.text} onRemove={() => doing.removeIssue(issue)} />
+        )}
+        {removable && (
+          <Tooltip disableInteractive title="Leave out of the letter" placement="right">
+            <IconButton size="small" aria-label="Leave out of the letter"
+              onClick={() => void doing.actions.write({ leaveOut: id })}>
+              <VisibilityOffOutlined fontSize="small" />
+            </IconButton>
+          </Tooltip>
+        )}
         {letter.replyLabel && (
           <Tooltip disableInteractive title={letter.replyLabel} placement="right">
             <IconButton size="small" aria-label={letter.replyLabel} onClick={() => {
@@ -217,7 +251,8 @@ export function LetterPane({ letter, issues, doing, pick, onShowIssue }: {
         <TeamStatusLine status={issue.teamStatus} />
         {issue.replies.length > 0 && (
           <Thread replies={issue.replies} onEdit={(reply, text) => doing.editReply(reply, text)}
-            onRemove={reply => doing.removeReply(reply)} />
+            onRemove={reply => doing.removeReply(reply)} usedWording={wordingOf(issue).reword}
+            original={{ text: issue.text, author: issue.author, at: issue.editedAt ?? issue.created }} />
         )}
         {replying === id && (
           <Composer
@@ -233,6 +268,20 @@ export function LetterPane({ letter, issues, doing, pick, onShowIssue }: {
   };
   const editor = (id: string) => {
     const issue = issues.get(id);
+    if (rewording === id && issue) {
+      return (
+        <Box sx={{ fontFamily: "fontFamily", py: 0.5 }}>
+          <Composer
+            kinds={[]} initialText={wordingOf(issue).text} saveLabel="Use this wording"
+            onCancel={() => setRewording(undefined)}
+            onSave={async (_kind, text) => {
+              await doing.actions.write({ replyTo: id, text, reword: "true" });
+              setRewording(undefined);
+            }}
+          />
+        </Box>
+      );
+    }
     if (editing !== id || !issue) {
       return undefined;
     }
@@ -252,7 +301,13 @@ export function LetterPane({ letter, issues, doing, pick, onShowIssue }: {
   };
 
   return (
-    <Box sx={{ flex: 1, minHeight: 0, overflowY: "auto", display: "flex", flexDirection: "column" }}>
+    // PRETOTYPE: a click on the letter away from its points, their tools and what is written, lets the point chosen go
+    <Box onClick={event => {
+      if (event.target instanceof Element && !event.target.closest(
+        "[id^='letter-point-'], button, a, input, textarea, [role='button'], [role='dialog']")) {
+        setSelected(undefined);
+      }
+    }} sx={{ flex: 1, minHeight: 0, overflowY: "auto", display: "flex", flexDirection: "column" }}>
       {(letter.notice !== undefined || letter.description !== undefined || points === 0) && (
         <Stack spacing={1.5} sx={{ px: { xs: 1, sm: 2 }, pt: 2 }}>
           {letter.notice}
@@ -292,6 +347,26 @@ export function LetterPane({ letter, issues, doing, pick, onShowIssue }: {
           </>}
         />
       </Box>
+      {/* PRETOTYPE: the group's issues left out of it, under it, each put back from here */}
+      {removable && (letter.leftOut?.length ?? 0) > 0 && (
+        <Stack id="letter-left-out" spacing={1} sx={{ px: { xs: 1, sm: 2 }, pb: 2, scrollMarginTop: 8 }}>
+          <Typography variant="subtitle2" component="h3">
+            Left out of the letter ({letter.leftOut?.length})
+          </Typography>
+          {letter.leftOut?.map(issue => (
+            <Stack key={issue.id} direction="row" sx={{ gap: 1, alignItems: "flex-start", p: 1, borderRadius: 1,
+              bgcolor: "background.muted" }}>
+              <Box sx={{ flex: 1, minWidth: 0 }}>
+                <Typography variant="body2" sx={{ color: "text.secondary" }}>{wordingOf(issue).text}</Typography>
+                <Typography variant="caption" sx={{ color: "text.secondary" }}>
+                  Left out by <PersonName user={issue.leftOutBy ?? ""} />
+                </Typography>
+              </Box>
+              <Button size="small" onClick={() => void doing.actions.write({ putBack: issue.id })}>Put back</Button>
+            </Stack>
+          ))}
+        </Stack>
+      )}
     </Box>
   );
 }

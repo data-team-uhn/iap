@@ -73,6 +73,8 @@ export interface Message {
   replies: Message[];
   // PRETOTYPE: whether the person reading wrote it, when that is known
   mine?: boolean;
+  // PRETOTYPE: a wording suggested for a colleague's issue, which their group's letter uses
+  reword?: boolean;
 }
 
 type Node = Record<string, unknown>;

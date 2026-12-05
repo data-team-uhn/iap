@@ -31,7 +31,7 @@ import NoteKindIcon from "./noteIcons";
 import { GroupChip, GroupLabels, PersonName } from "./people";
 import PolicyLine from "./PolicyLine";
 import RemoveButton from "./RemoveButton";
-import { isPrivate, kindInfo, markOf, severityShown, type Nature, type ReviewNote } from "./reviewData";
+import { isPrivate, kindInfo, markOf, NATURE_NAMES, severityShown, wordingOf, type Nature, type ReviewNote } from "./reviewData";
 import TeamAnswer from "./TeamAnswer";
 import VisibilityIcon from "./VisibilityIcon";
 
@@ -100,6 +100,10 @@ export function NoteHeading({ note }: { note: ReviewNote }) {
   const info = { ...kindInfo(note.kind), mark: markOf(note) };
   const byTheAi = BY_THE_AI.has(note.kind);
   const written = byTheAi ? "" : whenExactly(note.created);
+  const issue = note.kind === "issue" || note.kind === "otherIssue";
+  const severity = severityShown(note);
+  const seriousness = severity && `${severity.charAt(0).toUpperCase()}${severity.slice(1)}`;
+  const kind = note.nature && NATURE_NAMES[note.nature];
   // Wrapped as words are, between the date and the name, each kept whole, and each dot with what comes before it,
   // so no line starts with one
   const dot = "\u00a0· ";
@@ -107,13 +111,24 @@ export function NoteHeading({ note }: { note: ReviewNote }) {
     <Typography variant="caption" component="div">
       <NoteKindIcon kind={note.kind} sx={headingIcon(info.mark)} />
       <Box component="span" sx={{ color: `${info.mark}.main`, fontWeight: "fontWeightBold" }}>{info.single}</Box>
+      {/* PRETOTYPE: an issue says how serious it is, or what kind, who raised it and when, in that order */}
+      {issue && (seriousness ?? kind) && (
+        <>{dot}<Box component="span" sx={{ whiteSpace: "nowrap", color: `${info.mark}.main` }}>
+          {seriousness ?? kind}
+        </Box></>
+      )}
+      {issue && <>{dot}<Box component="span" sx={{ whiteSpace: "nowrap" }}><PersonName user={note.author} /></Box></>}
       {written && <>{dot}<Box component="span" sx={{ whiteSpace: "nowrap" }}>{written}</Box></>}
       {note.done && <>{dot}<Box component="span" sx={{ fontWeight: "fontWeightBold" }}>{DONE[note.done]}</Box></>}
+      {/* PRETOTYPE: one of the group's issues left out of its letter */}
+      {note.leftOutBy && !note.done && (
+        <>{dot}<Box component="span" sx={{ fontWeight: "fontWeightBold", whiteSpace: "nowrap" }}>Left out</Box></>
+      )}
       {/* PRETOTYPE: from before the submission was last sent back, about an answer that changed since */}
       {note.answerChanged && (
         <>{dot}<Box component="span" sx={{ fontWeight: "fontWeightBold", whiteSpace: "nowrap" }}>Answer changed</Box></>
       )}
-      {!byTheAi && !(isPrivate(note) && note.mine) && (
+      {!byTheAi && !issue && !(isPrivate(note) && note.mine) && (
         <>{dot}<Box component="span" sx={{ whiteSpace: "nowrap" }}><PersonName user={note.author} /></Box></>
       )}
       {note.kind === "comment" && note.visibility && <>{dot}<Readers note={note} visibility={note.visibility} /></>}
@@ -154,16 +169,20 @@ function TextLink({ text, onShow, variant = "body2" }: { text: string; onShow?: 
 // Whose group raised an issue and how serious it is, each named, on one line as far as it goes
 function Chips({ note }: { note: ReviewNote }) {
   const labels = useContext(GroupLabels);
-  const group = note.group ? labels.get(note.group) : undefined;
-  if (!group && !note.severity) {
+  // PRETOTYPE: the reviewer's group's issues are all theirs; how serious one is, or what kind, its heading says
+  const group = note.group && note.kind !== "issue" ? labels.get(note.group) : undefined;
+  const headed = note.kind === "issue" || note.kind === "otherIssue";
+  if (!group && (headed || !note.severity)) {
     return null;
   }
   return (
     <Box sx={{ display: "flex", flexWrap: "wrap", columnGap: 2, rowGap: 0.5 }}>
       {group && <Field label="Raised by" chip><GroupChip label={group} mine={note.kind === "issue"} /></Field>}
       {/* What it is, then, for a required change, how serious */}
-      {note.nature && <Field label="Type" chip><TagChip tags={[ note.nature ]} category="issue-kind" /></Field>}
-      {severityShown(note) && (
+      {!headed && note.nature && (
+        <Field label="Type" chip><TagChip tags={[ note.nature ]} category="issue-kind" /></Field>
+      )}
+      {!headed && severityShown(note) && (
         <Field label="Severity" chip><TagChip tags={[ severityShown(note) ?? "" ]} category="severity" /></Field>
       )}
     </Box>
@@ -221,7 +240,7 @@ const WHAT: Partial<Record<ReviewNote["kind"], string>> = { issue: "issue", comm
 // or dismissed; whoever shows the card says whether it is being made into an issue, to colour it as one meanwhile.
 export default function NoteCard({ note, answerLabel, onReply, onEdit, onRemove, onMakeIssue, onDismiss, adopting,
   onAdopting, onEditReply, onRemoveReply, headed = false, editing, onEditing, question, formAnswer, onShowAnswer,
-  askedAs, write, onShowNote }: {
+  askedAs, write, onShowNote, lettered = false }: {
   note: ReviewNote;
   // For a source or a contradiction shown away from its question, as beside a document, the question it is about
   question?: string;
@@ -236,6 +255,9 @@ export default function NoteCard({ note, answerLabel, onReply, onEdit, onRemove,
   write?: (fields: Record<string, string>) => Promise<void>;
   // Going to another note, by path: the one an issue was made of, or an issue made of this one
   onShowNote?: (id: string) => void;
+  // PRETOTYPE: whether the group's issues go into its letter, which one can be left out of, and a colleague's
+  // reworded for
+  lettered?: boolean;
   // Whether the list showing it heads it already with what it is, when and by whom, and with the buttons
   // changing or removing it, which then say when it is being changed
   headed?: boolean;
@@ -274,6 +296,12 @@ export default function NoteCard({ note, answerLabel, onReply, onEdit, onRemove,
   const canDismiss = onDismiss && !note.done && (note.kind === "aiIssue" || note.kind === "contradiction");
   const canReopen = write && note.done === "resolved" && (shared || note.mine);
   const canAnswer = onReply && (shared || note.kind === "issue" || note.kind === "otherIssue");
+  // PRETOTYPE: of the group's issues going into its letter, a colleague's is reworded by a reply the letter then uses,
+  // never changed; any can be left out of the letter, or put back
+  const inLetter = Boolean(write) && lettered && note.kind === "issue" && !note.sent && !note.done && !note.asked;
+  const canReword = inLetter && !note.mine;
+  const [ rewording, setRewording ] = useState(false);
+  const wording = wordingOf(note);
 
   if (isEditing && onEdit) {
     return (
@@ -361,7 +389,12 @@ export default function NoteCard({ note, answerLabel, onReply, onEdit, onRemove,
       )}
       <PolicyLine note={note} />
       <TeamAnswer note={note} />
-      <Thread replies={note.replies} onEdit={onEditReply} onRemove={onRemoveReply} />
+      <Thread replies={note.replies} onEdit={onEditReply} onRemove={onRemoveReply} usedWording={wording.reword} />
+      {note.leftOutBy && (
+        <Typography variant="caption" sx={{ display: "block", color: "text.secondary", mt: 0.5 }}>
+          Left out of the letter by <PersonName user={note.leftOutBy} />
+        </Typography>
+      )}
       {/* An issue and the note it was made of each lead to the other */}
       {note.raisedAs?.map(issue => (
         <Typography key={issue.id} variant="caption" sx={{ display: "block", color: "text.secondary", mt: 0.5 }}>
@@ -401,8 +434,9 @@ export default function NoteCard({ note, answerLabel, onReply, onEdit, onRemove,
           )}
         </Stack>
       )}
-      {(Boolean(canAnswer && !replying) || Boolean(canAdopt) || Boolean(canResolve) || Boolean(canDismiss)) && (
-        <Stack direction="row" sx={{ ml: -0.75, mt: 0.25 }}>
+      {(Boolean(canAnswer && !replying) || Boolean(canAdopt) || Boolean(canResolve) || Boolean(canDismiss)
+        || inLetter) && (
+        <Stack direction="row" sx={{ ml: -0.75, mt: 0.25, flexWrap: "wrap" }}>
           {canAnswer && !replying && (
             <Button size="small" variant="text" sx={{ minWidth: 0, px: 0.75 }}
               onClick={() => setReplying(true)}>Reply</Button>
@@ -419,7 +453,28 @@ export default function NoteCard({ note, answerLabel, onReply, onEdit, onRemove,
             <Button size="small" variant="text" sx={{ minWidth: 0, px: 0.75 }}
               onClick={() => void write({ resolve: note.id })}>Resolve</Button>
           )}
+          {canReword && !rewording && (
+            <Button size="small" variant="text" sx={{ minWidth: 0, px: 0.75 }}
+              onClick={() => setRewording(true)}>Reword for the letter</Button>
+          )}
+          {inLetter && write && (
+            <Button size="small" variant="text" sx={{ minWidth: 0, px: 0.75 }}
+              onClick={() => void write(note.leftOutBy ? { putBack: note.id } : { leaveOut: note.id })}>
+              {note.leftOutBy ? "Put back in the letter" : "Leave out of the letter"}
+            </Button>
+          )}
         </Stack>
+      )}
+      {canReword && rewording && write && (
+        <Box sx={{ mt: 1 }}>
+          <Composer
+            kinds={[]} initialText={wording.text} saveLabel="Use this wording" onCancel={() => setRewording(false)}
+            onSave={async (_kind, text) => {
+              await write({ replyTo: note.id, text, reword: "true" });
+              setRewording(false);
+            }}
+          />
+        </Box>
       )}
       {canAnswer && replying && (
         <Box sx={{ mt: 1 }}>
@@ -463,10 +518,14 @@ export function NoteSummary({ note, headed = false }: { note: ReviewNote; headed
 
 // The replies to a note, under it: who wrote each and when, and what it says; the reader's own can be changed or
 // removed in place
-export function Thread({ replies, onEdit, onRemove }: {
+export function Thread({ replies, onEdit, onRemove, usedWording, original }: {
   replies: Message[];
   onEdit?: (reply: string, text: string) => Promise<void>;
   onRemove?: (reply: string) => Promise<void>;
+  // PRETOTYPE: the rewording the letter uses, by path; and, under the letter, which prints it already, the
+  // issue's own words and their author, said instead of the wording again
+  usedWording?: string;
+  original?: { text: string; author: string; at: string };
 }) {
   const [ editing, setEditing ] = useState<string>();
   if (replies.length === 0) {
@@ -478,16 +537,30 @@ export function Thread({ replies, onEdit, onRemove }: {
         <Box key={reply.path}>
           <Stack direction="row" sx={{ alignItems: "center", minHeight: 26 }}>
             <Typography variant="caption" sx={{ color: "text.secondary", flex: 1 }}>
-              <PersonName user={reply.author} /> · {when(reply.created)}
+              {/* PRETOTYPE: a rewording headed as what it is, by whom and when, as an issue is */}
+              {/* Under the letter, which prints the rewording already, the words it took the place of instead */}
+              {reply.path === usedWording && original ? <>
+                <Box component="span" sx={{ fontWeight: "fontWeightBold" }}>Original wording</Box>
+                {" · "}<PersonName user={original.author} />{" · "}{whenExactly(original.at)}
+              </> : reply.reword ? <>
+                <Box component="span" sx={{ fontWeight: "fontWeightBold", color: "issue.main" }}>Reworded</Box>
+                {" · "}<PersonName user={reply.author} />{" · "}{whenExactly(reply.created)}
+              </> : <><PersonName user={reply.author} /> · {when(reply.created)}</>}
+              {reply.path === usedWording && !original && (
+                <Box component="span" sx={{ ml: 0.75, fontWeight: "fontWeightMedium", color: "issue.main" }}>
+                  In the letter
+                </Box>
+              )}
             </Typography>
-            {reply.mine && onEdit && editing !== reply.path && (
+            {/* The original wording is not the reader's to change: the rewording is, from the letter's margin */}
+            {reply.mine && onEdit && editing !== reply.path && !(reply.path === usedWording && original) && (
               <Tooltip title="Change">
                 <IconButton size="small" aria-label="Change the reply" onClick={() => setEditing(reply.path)}>
                   <EditOutlined fontSize="small" />
                 </IconButton>
               </Tooltip>
             )}
-            {reply.mine && onRemove && (
+            {reply.mine && onRemove && !(reply.path === usedWording && original) && (
               <RemoveButton what="reply" text={reply.text} onRemove={() => onRemove(reply.path)} sx={{ mr: -0.75 }} />
             )}
           </Stack>
@@ -500,7 +573,16 @@ export function Thread({ replies, onEdit, onRemove }: {
               }}
             />
           ) : (
-            <Typography variant="body2" sx={{ whiteSpace: "pre-wrap" }}>{reply.text}</Typography>
+            reply.path === usedWording && original ? (
+              <Typography variant="body2" sx={{ whiteSpace: "pre-wrap", color: "text.secondary", fontStyle: "italic" }}>
+                “{original.text}”
+              </Typography>
+            ) : (
+              <Typography variant="body2" sx={{ whiteSpace: "pre-wrap",
+                ...reply.reword ? { fontStyle: "italic" } : {} }}>
+                {reply.reword ? `“${reply.text}”` : reply.text}
+              </Typography>
+            )
           )}
         </Box>
       ))}

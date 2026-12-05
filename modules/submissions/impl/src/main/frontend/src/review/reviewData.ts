@@ -119,6 +119,9 @@ export interface ReviewNote {
   group?: string;
   // PRETOTYPE: a comment's readers
   visibility?: Visibility;
+  // PRETOTYPE: an issue of the group left out of its letter, by whom; and when its author last changed its words
+  leftOutBy?: string;
+  editedAt?: string;
   // The risk an AI issue was raised under, or a reviewer's issue is filed under: its name, and its path
   topic?: string;
   topicPath?: string;
@@ -285,7 +288,7 @@ function passageOf(node: Node): Passage | undefined {
 function replies(node: Node, me: string): Message[] {
   return childrenOf(node, "sub:Reply").map(reply => ({
     path: text(reply["@path"]), text: text(reply.text), author: text(reply.author),
-    created: createdAt(reply), replies: [], mine: reply.author === me,
+    created: createdAt(reply), replies: [], mine: reply.author === me, reword: reply.reword === true || undefined,
   }));
 }
 
@@ -349,6 +352,8 @@ function comment(node: Node, kind: NoteKind, me: string, topic?: Node, topics?: 
     change: changeOf(node),
     teamStatus: text(node.teamStatus) || undefined,
     asked: text(node.askedAt) || undefined,
+    leftOutBy: text(node.leftOutBy) || undefined,
+    editedAt: text(node.editedAt) || undefined,
   };
 }
 
@@ -363,7 +368,10 @@ function changeOf(node: Node): IssueChange | undefined {
     natureBefore: NATURES.find(nature => before.includes(nature)) };
 }
 
-export function parseReview(submission: Node, schema: string, me: string, topics?: Map<string, Topic>): ReviewData {
+// PRETOTYPE: `group`, the reader's reviewer group, whose reviews are read as one: its members' issues are the group's,
+// any of them sends its letter, and what was decided is the group's
+export function parseReview(submission: Node, schema: string, me: string, topics?: Map<string, Topic>,
+  group?: string): ReviewData {
   const answers = new Map<string, ReviewedAnswer>();
   const documents = new Map<string, ReviewedDocument>();
   const partOf = new Map<string, string>();
@@ -440,8 +448,11 @@ export function parseReview(submission: Node, schema: string, me: string, topics
       }
       // What the reviewer wrote with a decision is their letter, not an issue
       const comments = childrenOf(node, "sub:Comment").filter(one => !text(one.decision));
+      const ours = node.reviewer === me || (group !== undefined && text(node.group) === group);
       if (node.reviewer === me) {
         letterRemarks = text(node.letterRemarks) || letterRemarks;
+      }
+      if (ours) {
         const tags = Array.isArray(node.tags) ? node.tags.map(String) : [];
         if (tags.includes("chair-review")) {
           withChair = text(node.decidedAt) || text(node["jcr:lastModified"]);
@@ -463,9 +474,9 @@ export function parseReview(submission: Node, schema: string, me: string, topics
       comments.filter(one => text(one.from))
         .forEach(one => raised.set(text(one.from), [ ...raised.get(text(one.from)) ?? [],
           { id: text(one["@path"]), author: text(one.author) } ]));
-      const group = text(node.group) || undefined;
-      notes.push(...comments.map(one => ({ ...comment(one, one.author === me ? "issue" : "otherIssue", me, undefined,
-        topics), group })));
+      const raisedFor = text(node.group) || undefined;
+      notes.push(...comments.map(one => ({ ...comment(one, one.author === me || ours ? "issue" : "otherIssue", me,
+        undefined, topics), group: raisedFor })));
     } else if (type === "sub/Discussion") {
       // PRETOTYPE: every reviewer's comments, each kept to its readers by whoever shows them
       notes.push(...childrenOf(node, "sub:Comment").map(one => ({ ...comment(one, "comment", me),
@@ -573,6 +584,15 @@ export function markOf(note: Pick<ReviewNote, "kind" | "visibility">): PassageKi
   return isPrivate(note) ? "privateComment" : kindInfo(note.kind).mark;
 }
 
+// PRETOTYPE: the words an issue goes into its group's letter with: the latest wording a colleague suggested, unless its
+// author changed it since; and that suggestion, by path
+export function wordingOf(issue: ReviewNote): { text: string; reword?: string } {
+  const since = Date.parse(issue.editedAt ?? issue.created);
+  const reword = issue.replies.filter(reply => reply.reword && !(Date.parse(reply.created) < since))
+    .toSorted((one, other) => Date.parse(one.created) - Date.parse(other.created)).at(-1);
+  return reword ? { text: reword.text, reword: reword.path } : { text: issue.text };
+}
+
 // PRETOTYPE: a comment only its writer reads
 export function isPrivate(note: Pick<ReviewNote, "kind" | "visibility">): boolean {
   return note.kind === "comment" && (note.visibility?.level ?? "private") === "private";
@@ -602,7 +622,7 @@ export async function raiseAsIssue(write: (fields: Record<string, string | strin
 // they asked, marked so they stay as the study team read them
 export function withSent(data: ReviewData): ReviewData {
   const sentAt = data.letters.filter(letter => letter.outcome === "changes-requested").at(-1)?.at;
-  return { ...data, notes: data.notes.map(note => (note.kind === "issue" && note.mine && sentAt
+  return { ...data, notes: data.notes.map(note => (note.kind === "issue" && !note.leftOutBy && sentAt
     && Date.parse(note.created) <= Date.parse(sentAt) ? { ...note, sent: sentAt }
     : note.asked && !note.sent ? { ...note, sent: note.asked } : note)) };
 }
