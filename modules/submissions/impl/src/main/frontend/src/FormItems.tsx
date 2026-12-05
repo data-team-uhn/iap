@@ -35,10 +35,14 @@ export function formatValue(value: unknown): string {
   return ["string", "number"].includes(typeof value) ? String(value) : "";
 }
 
-// What a stored value reads as: the label of the option it picks, when the question offers one.
+// What a stored value reads as: the label of the option it picks, when the question offers one; a yes or no question's,
+// stored as text, as yes or no
 function labelled(question: SerializedNode, value: unknown): unknown {
   if (Array.isArray(value)) {
     return value.map(entry => labelled(question, entry));
+  }
+  if (question.dataType === "boolean" && (value === "true" || value === "false")) {
+    return value === "true";
   }
   const option = childrenOfType(question, "sch/AnswerOption").find(child => child.value === value);
   return option === undefined ? value : option.label ?? option.value;
