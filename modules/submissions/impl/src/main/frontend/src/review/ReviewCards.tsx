@@ -30,9 +30,9 @@ import Composer from "./Composer";
 import { CutShort, noteWrites, SelectableCard, type ReviewActions } from "./FormReview";
 import { EmptyBox } from "./IssuesGrid";
 import { type LibraryRow } from "./LibraryGrid";
-import NoteCard, { NoteActions, NoteSummary } from "./NoteCard";
+import NoteCard, { NoteActions, NoteHeading, NoteSummary } from "./NoteCard";
 import PolicyCitation from "./PolicyCitation";
-import { kindInfo, markOf, type Nature, type ReviewNote } from "./reviewData";
+import { kindInfo, markOf, severityShown, SEVERITIES, type Nature, type ReviewNote } from "./reviewData";
 
 import type { Mismatch } from "./ReviewPanel";
 
@@ -48,13 +48,22 @@ export function matches(query: string, ...said: (string | undefined)[]): boolean
   return query.trim().toLowerCase().split(/\s+/).every(word => text.includes(word));
 }
 
-export function ReviewCards({ notes, actions, about, onShow, mismatched }: {
+// How a finding was settled on this visit, kept where it was: made into an issue, or dismissed
+type SettledNow = "issue" | "dismissed";
+
+export function ReviewCards({ notes, actions, about, onShow, mismatched, settledNow, onSettled, onShowIssue, onUndo }: {
   notes: ReviewNote[];
   actions: ReviewActions;
   about: (note: ReviewNote) => string;
   onShow: (note: ReviewNote) => void;
   // What an AI-found mismatch says each side holds, for the issue made of it to say so
   mismatched?: (note: ReviewNote) => Mismatch | undefined;
+  // PRETOTYPE: the findings settled on this visit, shown where they were, greyed, saying how, with the issue made of
+  // one to go to or a dismissal to take back; told when one is settled
+  settledNow?: Map<string, SettledNow>;
+  onSettled?: (note: ReviewNote, how: SettledNow) => void;
+  onShowIssue?: (note: ReviewNote) => (() => void) | undefined;
+  onUndo?: (note: ReviewNote) => void;
 }) {
   const [ selected, setSelected ] = useState<string>();
   const [ editing, setEditing ] = useState<string>();
@@ -65,6 +74,47 @@ export function ReviewCards({ notes, actions, about, onShow, mismatched }: {
         const isSelected = selected === note.id;
         const said = about(note);
         const mismatch = note.kind === "contradiction" ? mismatched?.(note) : undefined;
+        const how = settledNow?.get(note.id);
+        if (how) {
+          const showIssue = how === "issue" ? onShowIssue?.(note) : undefined;
+          return (
+            <Box component="li" key={note.id} data-note={note.id}
+              sx={theme => ({ ...getPassageCardStyle(theme, markOf(note), 0.15), px: 1.5, py: 1, opacity: 0.75 })}>
+              <NoteHeading note={note} />
+              <Typography variant="body2" sx={{ color: "text.secondary", mt: 0.25, ...getCutShortStyle(2) }}>
+                {note.text}
+              </Typography>
+              <Typography variant="caption" component="div" sx={{ mt: 0.5, fontWeight: "fontWeightMedium" }}>
+                {how === "issue" ? "Made into an issue." : "Dismissed."}{" "}
+                {how === "issue" ? showIssue && (
+                  <Link component="button" variant="caption" sx={{ verticalAlign: "baseline" }} onClick={showIssue}>
+                    Show it
+                  </Link>
+                ) : (
+                  <Link component="button" variant="caption" sx={{ verticalAlign: "baseline" }}
+                    onClick={() => void actions.write({ undismiss: note.id }).then(() => onUndo?.(note))}>
+                    Undo
+                  </Link>
+                )}
+              </Typography>
+            </Box>
+          );
+        }
+        const writes = noteWrites(note, actions);
+        // Told once the finding is made into an issue or dismissed, to keep it in its place
+        const make = "onMakeIssue" in writes ? writes.onMakeIssue : undefined;
+        const dismiss = "onDismiss" in writes ? writes.onDismiss : undefined;
+        const settling = {
+          ...make ? { onMakeIssue: async (text: string, severity?: string, topic?: string, nature?: Nature,
+            citation?: string) => {
+            await make(text, severity, topic, nature, citation);
+            onSettled?.(note, "issue");
+          } } : {},
+          ...dismiss ? { onDismiss: async () => {
+            await dismiss();
+            onSettled?.(note, "dismissed");
+          } } : {},
+        };
         return (
           <SelectableCard
             key={note.id} note={note} mark={adopting === note.id ? kindInfo("issue").mark : markOf(note)}
@@ -92,7 +142,7 @@ export function ReviewCards({ notes, actions, about, onShow, mismatched }: {
             <Box data-note={note.id}>
               {isSelected ? (
                 <Box sx={{ px: 1.5, py: 1 }}>
-                  <NoteCard note={note} headed {...noteWrites(note, actions)}
+                  <NoteCard note={note} headed {...writes} {...settling}
                     {...mismatch ? { askedAs: { question: mismatch.question }, formAnswer: mismatch.answer,
                       answerLabel: mismatch.protocol } : {}}
                     editing={editing === note.id} onEditing={on => setEditing(on ? note.id : undefined)}
@@ -111,11 +161,21 @@ export function ReviewCards({ notes, actions, about, onShow, mismatched }: {
   );
 }
 
+// The AI's findings as they are listed: the mismatches first, then the concerns, most serious first
+const rankOf = (note: ReviewNote) => {
+  const at = SEVERITIES.indexOf(severityShown(note) as typeof SEVERITIES[number]);
+  return at < 0 ? SEVERITIES.length : at;
+};
+const inOrder = (notes: ReviewNote[]) => notes.toSorted((one, other) =>
+  Number(other.kind === "contradiction") - Number(one.kind === "contradiction") || rankOf(one) - rankOf(other));
+
 // What the AI pre-review raised and is still open, then, on asking, what the reviewer settled
-export function AiCards({ open, settled, actions, about, onShow, mismatched,
+export function AiCards({ open, settled, actions, about, onShow, mismatched, onShowIssue,
   empty = "Nothing the AI raised is still open" }: {
   open: ReviewNote[];
   mismatched?: (note: ReviewNote) => Mismatch | undefined;
+  // PRETOTYPE: how to go to the issue made of a finding, once it is there
+  onShowIssue?: (note: ReviewNote) => (() => void) | undefined;
   // What is said when there is nothing open, as when nothing matches a search
   empty?: string;
   settled: ReviewNote[];
@@ -124,13 +184,23 @@ export function AiCards({ open, settled, actions, about, onShow, mismatched,
   onShow: (note: ReviewNote) => void;
 }) {
   const [ withSettled, setWithSettled ] = useState(false);
+  // PRETOTYPE: what was settled on this visit, as it was then, kept in its place until the list is left
+  const [ recent, setRecent ] = useState(new Map<string, { note: ReviewNote; how: SettledNow }>());
+  const kept = [ ...recent.values() ].filter(one => !open.some(note => note.id === one.note.id)).map(one => one.note);
+  const listed = inOrder([ ...open, ...kept ]);
+  const settledNow = new Map([ ...recent ].filter(([ id ]) => kept.some(note => note.id === id))
+    .map(([ id, one ]) => [ id, one.how ] as const));
   return (
     <Stack spacing={1}>
-      {open.length > 0 ? <ReviewCards notes={open} actions={actions} about={about} onShow={onShow}
-        mismatched={mismatched} />
-        : <EmptyBox>{empty}</EmptyBox>}
+      {listed.length > 0 ? (
+        <ReviewCards notes={listed} actions={actions} about={about} onShow={onShow} mismatched={mismatched}
+          settledNow={settledNow} onShowIssue={onShowIssue}
+          onSettled={(note, how) => setRecent(current => new Map([ ...current, [ note.id, { note, how } ] ]))}
+          onUndo={note => setRecent(current => new Map([ ...current ].filter(([ id ]) => id !== note.id)))} />
+      ) : <EmptyBox>{empty}</EmptyBox>}
       {withSettled && settled.length > 0 && (
-        <ReviewCards notes={settled} actions={actions} about={about} onShow={onShow} />
+        <ReviewCards notes={settled.filter(note => !recent.has(note.id))} actions={actions} about={about}
+          onShow={onShow} />
       )}
       {settled.length > 0 && (
         <Typography variant="caption" sx={{ color: "text.secondary" }}>
@@ -193,9 +263,10 @@ export function LibraryCards({ rows, onRaise, onOpen, empty = "Every standard qu
 }) {
   const [ withRaised, setWithRaised ] = useState(false);
   const [ raising, setRaising ] = useState<string>();
-  const open = rows.filter(row => row.status === "open");
-  const raised = rows.length - open.length;
-  const shown = withRaised ? rows : open;
+  // PRETOTYPE: what was raised on this visit stays in its place, saying so, until the list is left
+  const [ recent, setRecent ] = useState(new Set<string>());
+  const raised = rows.filter(row => row.status !== "open" && !recent.has(row.id)).length;
+  const shown = withRaised ? rows : rows.filter(row => row.status === "open" || recent.has(row.id));
   return (
     <Stack spacing={1}>
       {shown.length === 0 && <EmptyBox>{empty}</EmptyBox>}
@@ -217,6 +288,7 @@ export function LibraryCards({ rows, onRaise, onOpen, empty = "Every standard qu
                   saveLabel="Add issue" onCancel={() => setRaising(undefined)}
                   onSave={async (_kind, text, severity, topic, nature, citation) => {
                     await onRaise(row, text, severity, topic, nature, citation);
+                    setRecent(current => new Set([ ...current, row.id ]));
                     setRaising(undefined);
                   }}
                 />
@@ -239,10 +311,16 @@ export function LibraryCards({ rows, onRaise, onOpen, empty = "Every standard qu
                     <Link component="button" variant="caption" onClick={() => setRaising(row.id)}>
                       Raise as an issue
                     </Link>
-                  ) : row.raisedAs && (
-                    <Link component="button" variant="caption" onClick={() => onOpen(row.raisedAs ?? "")}>
-                      {row.status === "mine" ? "Raised by you" : "Raised by the AI"}
-                    </Link>
+                  ) : (
+                    <Typography variant="caption" sx={{ fontWeight: "fontWeightMedium" }}>
+                      {row.status === "mine" ? "Raised by you." : "Raised by the AI."}{" "}
+                      {row.raisedAs && (
+                        <Link component="button" variant="caption" sx={{ verticalAlign: "baseline" }}
+                          onClick={() => onOpen(row.raisedAs ?? "")}>
+                          Show it
+                        </Link>
+                      )}
+                    </Typography>
                   )}
                 </Stack>
               </>

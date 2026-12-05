@@ -52,9 +52,8 @@ import AiGrid from "./AiGrid";
 import Composer from "./Composer";
 import IssuesGrid from "./IssuesGrid";
 import LibraryGrid, { libraryRows } from "./LibraryGrid";
-import NoteKindIcon, { KindCount } from "./noteIcons";
+import { KindCount } from "./noteIcons";
 import PolicyCitation from "./PolicyCitation";
-import PolicyLine from "./PolicyLine";
 import { pulseWhenThere } from "./pulse";
 import { AiCards, IssueCards, LibraryCards, matches } from "./ReviewCards";
 import { NATURE_NAMES, severityShown, SEVERITIES, type Nature, type NoteKind, type ReviewNote,
@@ -172,8 +171,6 @@ const plural = (count: number, one: string, many = `${one}s`) => `${count} ${cou
 // The risk an issue is filed under, none when it is left empty
 const filed = (topic?: string) => (topic === "" ? undefined : topic);
 
-const anchored = (note: ReviewNote) => note.subjects.length > 0 || Boolean(note.passage);
-
 // What is under a risk, kind by kind, as the contents count what is in a part: the AI's open concerns, the answers the
 // protocol contradicts, the reviewer's issues; and the same said in words
 function countsOf(risk: RiskReview): { kind: NoteKind; count: number }[] {
@@ -246,6 +243,8 @@ export default function ReviewPanel(props: ReviewProps & {
     setChosen(entryHolding(id));
     pulseNote(id);
   };
+  // PRETOTYPE: the way to the reviewer's issue that matches, as one made of a finding, once it is there
+  const showIssue = (find: (issue: ReviewNote) => boolean) => issueShower(risks, props.unfiled, openNote, find);
   const [ revealed, setRevealed ] = useState(reveal);
   if (reveal !== revealed) {
     setRevealed(reveal);
@@ -326,7 +325,8 @@ export default function ReviewPanel(props: ReviewProps & {
                   <Box sx={{ px: 1.5, pb: 1.5 }}>
                     <AiCards open={aiOpen} settled={aiSettled} actions={doing.actions} about={props.about}
                       onShow={show} empty={searching ? "Nothing open matches" : undefined}
-                      mismatched={note => mismatchOf(risks, note.id)?.mismatch} />
+                      mismatched={note => mismatchOf(risks, note.id)?.mismatch}
+                      onShowIssue={note => showIssue(issue => issue.from === note.id)} />
                   </Box>
                 )}
               </Box>
@@ -380,7 +380,8 @@ export default function ReviewPanel(props: ReviewProps & {
                   {chosen === risk.topic.path && (
                   // Under the risk's name: past its caret and its icon's slot, as PanelEntry lays them out
                     <Box sx={{ pl: 6.5, pr: 1.5, pb: 1.25 }}>
-                      <RiskDetail risk={risk} dense about={props.about} doing={doing} onShow={show} />
+                      <RiskDetail risk={risk} dense about={props.about} doing={doing} onShow={show}
+                        onShowIssue={showIssue} />
                     </Box>
                   )}
                 </Box>
@@ -576,7 +577,8 @@ function WideReview(props: ReviewProps & {
               <Typography variant="h6" component="h3" sx={{ flex: 1 }}>{risk.topic.label}</Typography>
               <ConsideredCheck labelled risk={risk} doing={doing} />
             </Stack>
-            <RiskDetail risk={risk} about={props.about} doing={doing} onShow={onShow} />
+            <RiskDetail risk={risk} about={props.about} doing={doing} onShow={onShow}
+              onShowIssue={find => issueShower(risks, props.unfiled, props.onOpenNote, find)} />
           </Stack>
         )}
         {chosen === AI_TAB && (
@@ -663,10 +665,13 @@ function IssueLibrary({ risks, unfiled, doing, heading, trailing, onOpenNote, fi
   fitRows?: boolean;
 }) {
   const [ withRaised, setWithRaised ] = useStoredSetting("iap.review.libraryShowRaised", false, isFlag);
+  // PRETOTYPE: what was raised on this visit stays in its place, saying so, until the table is left
+  const [ recent, setRecent ] = useState(new Set<string>());
   const rows = libraryRows(risks, [ ...risks.flatMap(one => one.issues), ...unfiled ]);
   const grid = (
-    <LibraryGrid rows={withRaised ? rows : rows.filter(row => row.status === "open")} fitRows={fitRows} doing={doing}
-      onOpen={onOpenNote} />
+    <LibraryGrid rows={withRaised ? rows : rows.filter(row => row.status === "open" || recent.has(row.id))}
+      fitRows={fitRows} doing={doing} onOpen={onOpenNote}
+      onRaised={id => setRecent(current => new Set([ ...current, id ]))} />
   );
   return (
     <Stack spacing={fitRows ? 1 : 2} sx={fitRows ? undefined : { height: "100%", minHeight: 360 }}>
@@ -730,6 +735,12 @@ function mismatchIssue(mismatch: Mismatch): string {
   return `"${mismatch.question}" is answered ${mismatch.answer}, but the protocol says ${mismatch.protocol}`
     + `${page ? ` (page ${page})` : ""}. Please make them agree, or explain why they differ.`;
 }
+// PRETOTYPE: the way to the reviewer's issue that matches, once it is there, as the issue made of a finding
+function issueShower(risks: RiskReview[], unfiled: ReviewNote[], open: (id: string) => void,
+  find: (issue: ReviewNote) => boolean): (() => void) | undefined {
+  const issue = [ ...risks.flatMap(one => one.issues), ...unfiled ].find(find);
+  return issue && (() => open(issue.id));
+}
 function mismatchOf(risks: RiskReview[], id: string): { mismatch: Mismatch; topic: string } | undefined {
   return risks.flatMap(risk => risk.mismatches.map(mismatch => ({ mismatch, topic: risk.topic.path })))
     .find(one => one.mismatch.evidence.id === id);
@@ -748,10 +759,13 @@ function aiSettledOf(risks: RiskReview[]): ReviewNote[] {
 
 // Everything the AI pre-review found, in a table: filling the height beside the list, or, unfolded in the list, as
 // tall as its rows
-function AiPreReview({ risks, about, doing, onShow, heading, trailing, fitRows = false }: ReviewProps & {
+function AiPreReview({ risks, unfiled, about, doing, onShow, onOpenNote, heading, trailing, fitRows = false }:
+ReviewProps & {
   // What ends the heading's line
   trailing?: ReactNode;
   onShow: (note: ReviewNote) => void;
+  // Where the issue made of a finding is listed in the review
+  onOpenNote: (id: string) => void;
   heading?: ReactNode;
   fitRows?: boolean;
 }) {
@@ -760,12 +774,16 @@ function AiPreReview({ risks, about, doing, onShow, heading, trailing, fitRows =
   const grid = (
     <AiGrid
       risks={risks} grouped={grouped} settled={withSettled} fitRows={fitRows} about={about} onShow={onShow}
-      onMakeIssue={concern => {
+      onMakeIssue={(concern, text, severity, topic, nature, citation) =>
+        doing.makeIssue(concern, text, severity, topic, nature, citation)}
+      prepare={concern => {
         const found = concern.kind === "contradiction" ? mismatchOf(risks, concern.id) : undefined;
-        return found ? doing.makeIssue(concern, mismatchIssue(found.mismatch), undefined, found.topic)
-          : doing.makeIssue(concern, concern.suggestion ? `${concern.text}\n\n${concern.suggestion}` : concern.text,
-            concern.severity, concern.topicPath);
+        return found ? { text: mismatchIssue(found.mismatch), topic: found.topic }
+          : { text: concern.suggestion ? `${concern.text}\n\n${concern.suggestion}` : concern.text,
+            severity: concern.severity, topic: concern.topicPath,
+            nature: concern.nature === "suggestion" ? "suggestion" : undefined, citation: concern.citation };
       }}
+      onShowIssue={concern => issueShower(risks, unfiled, onOpenNote, issue => issue.from === concern.id)}
       onDismiss={concern => doing.dismiss(concern)} onUndismiss={concern => doing.undismiss(concern)}
     />
   );
@@ -921,72 +939,43 @@ function RiskHeading({ risk, doing, open, onClick }: {
 
 // Everything under a risk: in full, what the schema says to look at; the AI's read; the answers the protocol
 // contradicts; what the AI raised, open then settled; the reviewer's issues; and a way to add one
-function RiskDetail({ risk, dense = false, about, doing, onShow }: {
+function RiskDetail({ risk, dense = false, about, doing, onShow, onShowIssue }: {
   risk: RiskReview;
   dense?: boolean;
   about: (note: ReviewNote) => string;
   doing: ReviewDoing;
   onShow: (note: ReviewNote) => void;
+  // PRETOTYPE: how to go to the reviewer's issue that matches, once it is there
+  onShowIssue?: (find: (issue: ReviewNote) => boolean) => (() => void) | undefined;
 }) {
-  const aiSaid = Boolean(risk.assessment) || risk.mismatches.length > 0 || risk.aiOpen.length > 0
-    || risk.aiSettled.length > 0;
+  const found = risk.mismatches.length > 0 || risk.aiOpen.length > 0 || risk.aiSettled.length > 0;
   // From the app: what the schema says to look at for this risk
   const guidance = risk.topic.description && <Guidance text={risk.topic.description} dense={dense} />;
-  // From the AI, all in its own frame: its read, the answers it read the protocol to contradict, what it raised
-  const ai = aiSaid && (
-    <AiBlock dense={dense}>
-      {risk.assessment && <Typography variant={dense ? "caption" : "body2"}>{risk.assessment}</Typography>}
-      {risk.mismatches.length > 0 && (
-        <Section title="AI-found mismatches with the protocol" dense={dense}>
-          {risk.mismatches.map(mismatch => (
-            <Stack key={mismatch.evidence.id} data-note={mismatch.evidence.id} direction="row"
-              sx={{ gap: 0.75, alignItems: "flex-start" }}>
-              <NoteKindIcon kind="contradiction" sx={{ fontSize: "1rem", color: "warning.main", mt: 0.25 }} />
-              <Typography variant={dense ? "caption" : "body2"}>
-                {mismatch.question} The form says {mismatch.answer}; the protocol says {mismatch.protocol}.{" "}
-                <Link component="button" variant="inherit" onClick={() => onShow(mismatch.evidence)}>Show where</Link>
-                {" · "}
-                <Link component="button" variant="inherit"
-                  onClick={() => void doing.makeIssue(mismatch.evidence, mismatchIssue(mismatch), undefined,
-                    risk.topic.path)}>
-                  Make it an issue
-                </Link>
-                {" · "}
-                <Link component="button" variant="inherit" onClick={() => void doing.dismiss(mismatch.evidence)}>
-                  Dismiss
-                </Link>
-              </Typography>
-            </Stack>
-          ))}
-        </Section>
+  // From the AI: its read, in its own frame, then what it found, the answers it read the protocol to contradict and
+  // its concerns, as cards, each made into an issue or dismissed where it is, and kept there saying so
+  const ai = (Boolean(risk.assessment) || found) && (
+    <Stack spacing={1}>
+      {risk.assessment && (
+        <AiBlock dense={dense}>
+          <Typography variant={dense ? "caption" : "body2"}>{risk.assessment}</Typography>
+        </AiBlock>
       )}
-      {risk.aiOpen.length > 0 && (
-        <Section title="Concerns" dense={dense}>
-          <Rows>
-            {bySeverity(risk.aiOpen).map(note => (
-              <AiRow key={note.id} note={note} topic={risk.topic.path} dense={dense} about={about} doing={doing}
-                onShow={onShow} />
-            ))}
-          </Rows>
-        </Section>
+      {found && (
+        <AiCards open={aiOpenOf([ risk ])} settled={risk.aiSettled} actions={doing.actions} about={about}
+          onShow={onShow} mismatched={note => mismatchOf([ risk ], note.id)?.mismatch}
+          onShowIssue={note => onShowIssue?.(issue => issue.from === note.id)} />
       )}
-      {risk.aiSettled.length > 0 && (
-        <SettledConcerns concerns={risk.aiSettled} dense={dense} doing={doing} onShow={onShow} />
-      )}
-    </AiBlock>
+    </Stack>
   );
   // PRETOTYPE: the REB's standard questions nobody has raised yet
-  const standards = <StandardQuestions risk={risk} dense={dense} doing={doing} />;
+  const standards = <StandardQuestions risk={risk} dense={dense} doing={doing}
+    onShowIssue={path => onShowIssue?.(issue => issue.standard === path)} />;
   // PRETOTYPE: beside the page, what the AI raised under the risk and the reviewer's issues are cards, as the notes are
   if (dense) {
     return (
       <Stack spacing={1.25}>
         {guidance}
-        {risk.assessment && <AiBlock dense><Typography variant="caption">{risk.assessment}</Typography></AiBlock>}
-        {(risk.mismatches.length > 0 || risk.aiOpen.length > 0 || risk.aiSettled.length > 0) && (
-          <AiCards open={aiOpenOf([ risk ])} settled={risk.aiSettled} actions={doing.actions} about={about}
-            onShow={onShow} mismatched={note => mismatchOf([ risk ], note.id)?.mismatch} />
-        )}
+        {ai}
         {standards}
         <IssuesTitle count={risk.issues.length} />
         <IssueCards issues={bySeverity(risk.issues)} actions={doing.actions} about={about} onShow={onShow}
@@ -1024,11 +1013,19 @@ function RiskDetail({ risk, dense = false, about, doing, onShow }: {
 // PRETOTYPE: what reviewers commonly raise under a risk, from the REB's issue library, that neither the AI nor the
 // reviewer has raised here, folded; each is raised as an issue in the board's wording, its type and policy with it,
 // which the reviewer can change first
-function StandardQuestions({ risk, dense, doing }: { risk: RiskReview; dense: boolean; doing: ReviewDoing }) {
+function StandardQuestions({ risk, dense, doing, onShowIssue }: {
+  risk: RiskReview;
+  dense: boolean;
+  doing: ReviewDoing;
+  // PRETOTYPE: how to go to the issue raised from a question, by the question's path, once it is there
+  onShowIssue?: (path: string) => (() => void) | undefined;
+}) {
   const [ open, setOpen ] = useState(false);
   const [ raising, setRaising ] = useState<string>();
+  // PRETOTYPE: what was raised on this visit stays in its place, saying so, until the risk is left
+  const [ recent, setRecent ] = useState(new Set<string>());
   const raised = new Set([ ...risk.aiOpen, ...risk.aiSettled, ...risk.issues ].map(note => note.standard));
-  const left = (risk.topic.standards ?? []).filter(one => !raised.has(one.path));
+  const left = (risk.topic.standards ?? []).filter(one => !raised.has(one.path) || recent.has(one.path));
   if (left.length === 0) {
     return null;
   }
@@ -1059,9 +1056,25 @@ function StandardQuestions({ risk, dense, doing }: { risk: RiskReview; dense: bo
                   onSave={async (_kind, text, severity, topic, nature, citation) => {
                     await doing.addIssue(topic === "" ? undefined : topic, text, severity, nature,
                       { citation, standard: entry.path });
+                    setRecent(current => new Set([ ...current, entry.path ]));
                     setRaising(undefined);
                   }}
                 />
+              ) : raised.has(entry.path) ? (
+                <Box sx={{ opacity: 0.75 }}>
+                  <Typography variant="body2" sx={{ color: "text.secondary", ...getCutShortStyle(2) }}>
+                    {entry.text}
+                  </Typography>
+                  <Typography variant="caption" component="div" sx={{ mt: 0.5, fontWeight: "fontWeightMedium" }}>
+                    Raised as an issue.{" "}
+                    {onShowIssue?.(entry.path) && (
+                      <Link component="button" variant="caption" sx={{ verticalAlign: "baseline" }}
+                        onClick={onShowIssue(entry.path)}>
+                        Show it
+                      </Link>
+                    )}
+                  </Typography>
+                </Box>
               ) : (
                 <>
                   {entry.nature === "required-change" && entry.severity
@@ -1142,29 +1155,25 @@ function IssueTable({ heading, trailing, note, issues, risks, defaultRisk, compa
   );
 }
 
-// The AI's concerns the reviewer has settled, folded under a line saying how many, since they are history
-function SettledConcerns({ concerns, dense, doing, onShow }: {
-  concerns: ReviewNote[];
-  dense: boolean;
-  doing: ReviewDoing;
-  onShow: (note: ReviewNote) => void;
+// What the AI pre-review says, in its frame: its colour down the side, its mark and its name, so nothing it says
+// reads as the app's or the reviewer's
+export function AiBlock({ dense = false, title = "AI pre-review", children }: {
+  dense?: boolean;
+  title?: string;
+  children: ReactNode;
 }) {
-  const [ open, setOpen ] = useState(false);
   return (
-    <Box>
-      <Link component="button" variant="caption" onClick={() => setOpen(!open)} aria-expanded={open}
-        sx={{ display: "inline-flex", alignItems: "center", gap: 0.25 }}>
-        {open ? <ExpandLessOutlined fontSize="small" /> : <ExpandMoreOutlined fontSize="small" />}
-        {plural(concerns.length, "settled concern")}
-      </Link>
-      {open && (
-        <Rows>
-          {bySeverity(concerns).map(note => (
-            <Settled key={note.id} note={note} dense={dense} doing={doing} onShow={onShow} />
-          ))}
-        </Rows>
-      )}
-    </Box>
+    <Stack spacing={dense ? 1 : 1.5} sx={theme => ({ borderInlineStart: "3px solid", borderColor: "assistant.main",
+      bgcolor: theme.alpha(theme.palette.assistant.light, 0.12), borderRadius: 1, px: dense ? 1 : 2,
+      py: dense ? 0.75 : 1.5 })}>
+      <Stack direction="row" sx={{ alignItems: "center", gap: 0.75 }}>
+        <AutoAwesomeOutlined sx={{ fontSize: "1.125rem", color: "assistant.main" }} />
+        <Typography variant="subtitle2" component="h4" sx={{ fontWeight: "fontWeightBold", color: "assistant.main" }}>
+          {title}
+        </Typography>
+      </Stack>
+      {children}
+    </Stack>
   );
 }
 
@@ -1215,133 +1224,8 @@ function Guidance({ text, dense }: { text: string; dense: boolean }) {
   );
 }
 
-// What the AI pre-review says, in its frame: its colour down the side, its mark and its name, so nothing it says
-// reads as the app's or the reviewer's
-export function AiBlock({ dense = false, title = "AI pre-review", children }: {
-  dense?: boolean;
-  title?: string;
-  children: ReactNode;
-}) {
-  return (
-    <Stack spacing={dense ? 1 : 1.5} sx={theme => ({ borderInlineStart: "3px solid", borderColor: "assistant.main",
-      bgcolor: theme.alpha(theme.palette.assistant.light, 0.12), borderRadius: 1, px: dense ? 1 : 2,
-      py: dense ? 0.75 : 1.5 })}>
-      <Stack direction="row" sx={{ alignItems: "center", gap: 0.75 }}>
-        <AutoAwesomeOutlined sx={{ fontSize: "1.125rem", color: "assistant.main" }} />
-        <Typography variant="subtitle2" component="h4" sx={{ fontWeight: "fontWeightBold", color: "assistant.main" }}>
-          {title}
-        </Typography>
-      </Stack>
-      {children}
-    </Stack>
-  );
-}
-
-function Section({ title, dense, children }: { title: string; dense: boolean; children: ReactNode }) {
-  return (
-    <Stack spacing={dense ? 0.75 : 1}>
-      <Typography variant={dense ? "caption" : "subtitle2"} component="h4" sx={{ fontWeight: "fontWeightBold" }}>
-        {title}
-      </Typography>
-      {children}
-    </Stack>
-  );
-}
-
-// Items listed one under the other, plainly, apart by a line: the section says what they are
-function Rows({ children }: { children: ReactNode }) {
-  return <Stack divider={<Box sx={{ borderTop: 1, borderColor: "divider" }} />}>{children}</Stack>;
-}
-
-// What an item is, how serious, and what it is about, in small, over what it says: its type, then, for a required
-// change, its severity, as the issues' table and cards say them; an AI concern's type only when it is a suggestion
-function RowHead({ note, about, tools }: { note: ReviewNote; about: (note: ReviewNote) => string; tools?: ReactNode }) {
-  const nature = note.kind === "aiIssue" ? (note.nature === "suggestion" ? note.nature : undefined) : note.nature;
-  return (
-    <Stack direction="row" sx={{ alignItems: "center", gap: 0.75, minHeight: 26, flexWrap: "wrap" }}>
-      {nature && <TagChip tags={[ nature ]} category="issue-kind" />}
-      {severityShown(note) && <TagChip tags={[ severityShown(note) ?? "" ]} category="severity" />}
-      <Typography variant="caption" sx={{ flex: 1, minWidth: 0, color: "text.secondary", fontStyle: "italic",
-        overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-        {about(note)}
-      </Typography>
-      {tools}
-    </Stack>
-  );
-}
-
 function Links({ children }: { children: ReactNode }) {
   return <Stack direction="row" sx={{ gap: 1.5, flexWrap: "wrap", mt: 0.25 }}>{children}</Stack>;
-}
-
-// An AI concern still open: made an issue of, filed under its risk, or dismissed, or shown where it was raised
-function AiRow({ note, topic, dense, about, doing, onShow }: {
-  note: ReviewNote;
-  topic: string;
-  dense: boolean;
-  about: (note: ReviewNote) => string;
-  doing: ReviewDoing;
-  onShow: (note: ReviewNote) => void;
-}) {
-  const [ adopting, setAdopting ] = useState(false);
-  return (
-    <Box data-note={note.id} sx={{ py: 1 }}>
-      <RowHead note={note} about={about} />
-      {adopting ? (
-        <Box sx={{ mt: 0.5 }}>
-          <Composer
-            kinds={[ "issue" ]} initialText={note.suggestion ? `${note.text}\n\n${note.suggestion}` : note.text}
-            initialSeverity={note.severity} initialTopic={note.topicPath ?? topic} saveLabel="Add issue"
-            initialNature={note.nature === "suggestion" ? "suggestion" : undefined}
-            onCancel={() => setAdopting(false)}
-            initialCitation={note.citation}
-            onSave={async (_kind, text, severity, chosen, nature, citation) => {
-              await doing.makeIssue(note, text, severity, chosen, nature, citation);
-              setAdopting(false);
-            }}
-          />
-        </Box>
-      ) : (
-        <>
-          <Typography variant="body2" sx={dense ? getCutShortStyle(3) : undefined}>{note.text}</Typography>
-          {!dense && note.suggestion && (
-            <Typography variant="body2" sx={{ color: "text.secondary", mt: 0.5 }}>Suggestion. {note.suggestion}</Typography>
-          )}
-          <PolicyLine note={note} dense={dense} />
-          <Links>
-            <Link component="button" variant="caption" onClick={() => setAdopting(true)}>Make it an issue</Link>
-            <Link component="button" variant="caption" onClick={() => void doing.dismiss(note)}>Dismiss</Link>
-            {anchored(note) && <Link component="button" variant="caption" onClick={() => onShow(note)}>Show where</Link>}
-          </Links>
-        </>
-      )}
-    </Box>
-  );
-}
-
-// An AI concern the reviewer settled, greyed: made into an issue, leading to it, or dismissed, which can be taken back
-function Settled({ note, dense, doing, onShow }: {
-  note: ReviewNote;
-  dense: boolean;
-  doing: ReviewDoing;
-  onShow: (note: ReviewNote) => void;
-}) {
-  const dismissed = note.settled === "dismissed";
-  return (
-    <Box sx={{ opacity: 0.75, py: 1 }}>
-      <Stack direction="row" sx={{ alignItems: "center", gap: 0.75 }}>
-        {severityShown(note) && <TagChip tags={[ severityShown(note) ?? "" ]} category="severity" />}
-        {note.nature === "suggestion" && <TagChip tags={[ "suggestion" ]} category="issue-kind" />}
-        <Typography variant="caption" sx={{ color: "text.secondary" }}>
-          {dismissed ? "Dismissed" : "Made into an issue"}
-        </Typography>
-        {dismissed
-          ? <Link component="button" variant="caption" onClick={() => void doing.undismiss(note)}>Undo</Link>
-          : anchored(note) && <Link component="button" variant="caption" onClick={() => onShow(note)}>Show where</Link>}
-      </Stack>
-      <Typography variant="body2" sx={{ ...dense ? getCutShortStyle(2) : {}, color: "text.secondary" }}>{note.text}</Typography>
-    </Box>
-  );
 }
 
 // The reviewer's issues under an entry, titled as the AI's block over them is: its mark and its name, in the issues'

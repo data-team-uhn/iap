@@ -18,23 +18,24 @@
 
 import { useMemo, useState } from "react";
 
-import { Box, Chip, Link, Stack, Typography } from "@mui/material";
+import { Box, Chip, DialogContent, Link, Stack, Typography } from "@mui/material";
 import {
   DataGridPro, GRID_TREE_DATA_GROUPING_FIELD, GridTreeDataGroupingCell, type GridGroupNode,
   type GridRenderCellParams, type GridSortModel,
 } from "@mui/x-data-grid-pro";
 
 import "@iap/frontend-commons/muiLicense";
+import ResponsiveDialog from "@iap/frontend-commons/components/ResponsiveDialog";
 import EntityGridToolbar from "@iap/frontend-commons/entityGrid/EntityGridToolbar";
 import useColumnVisibility from "@iap/frontend-commons/entityGrid/useColumnVisibility";
 import { useNarrowerThan } from "@iap/frontend-commons/useNarrowerThan";
 import TagChip from "@iap/tags/TagChip";
 
-import { kindChip } from "./Composer";
+import Composer, { kindChip } from "./Composer";
 import { CARDS_BELOW, type CardColumn, WhereLink, cardOf } from "./IssuesGrid";
 import NoteKindIcon from "./noteIcons";
 import PolicyLine from "./PolicyLine";
-import { kindInfo, SEVERITIES, type ReviewNote } from "./reviewData";
+import { kindInfo, SEVERITIES, type Nature, type ReviewNote } from "./reviewData";
 import TeamAnswer from "./TeamAnswer";
 
 import type { RiskReview } from "./ReviewPanel";
@@ -78,8 +79,17 @@ function FindingChip({ kind }: { kind: Kind }) {
 // of it and folding over what it found under it, the answers the protocol contradicts and its concerns; or, not
 // grouped, one list of findings across risks, to sort most serious first. Settled concerns show at the reviewer's
 // asking, greyed. Concerns are made issues of or dismissed from their row, a dismissal taken back.
+// PRETOTYPE: what an issue made of a finding starts as, for the reviewer to change before adding it
+export interface PreparedIssue {
+  text: string;
+  severity?: string;
+  topic?: string;
+  nature?: Nature;
+  citation?: string;
+}
+
 export default function AiGrid({ risks, grouped, settled, fitRows = false, about, onShow, onMakeIssue, onDismiss,
-  onUndismiss }: {
+  onUndismiss, prepare, onShowIssue }: {
   risks: RiskReview[];
   grouped: boolean;
   settled: boolean;
@@ -87,11 +97,20 @@ export default function AiGrid({ risks, grouped, settled, fitRows = false, about
   fitRows?: boolean;
   about: (note: ReviewNote) => string;
   onShow: (note: ReviewNote) => void;
-  onMakeIssue: (concern: ReviewNote) => Promise<void>;
+  onMakeIssue: (concern: ReviewNote, text: string, severity?: string, topic?: string, nature?: Nature,
+    citation?: string) => Promise<void>;
   onDismiss: (concern: ReviewNote) => Promise<void>;
   onUndismiss: (concern: ReviewNote) => Promise<void>;
+  // PRETOTYPE: the issue a finding makes, as it starts, changed in a dialog before it is added; and the way to it
+  prepare: (concern: ReviewNote) => PreparedIssue;
+  onShowIssue?: (concern: ReviewNote) => (() => void) | undefined;
 }) {
-  const rows: AiRow[] = useMemo(() => risks.flatMap(risk => {
+  // PRETOTYPE: the finding being made into an issue, in the dialog; and those settled on this visit, kept in their
+  // place as they were then, saying how, until the table is left
+  const [ raising, setRaising ] = useState<ReviewNote>();
+  const [ recent, setRecent ] = useState(new Map<string, AiRow>());
+  const keep = (row: AiRow, kind: Kind) => setRecent(current => new Map([ ...current, [ row.id, { ...row, kind } ] ]));
+  const computed: AiRow[] = useMemo(() => risks.flatMap(risk => {
     const label = risk.topic.label;
     const findings: AiRow[] = [
       ...risk.mismatches.map(mismatch => ({
@@ -120,6 +139,22 @@ export default function AiGrid({ risks, grouped, settled, fitRows = false, about
     }
     return [ ...all, row ];
   }, []), [ risks, grouped, settled, about ]);
+  const rowOf = (note: ReviewNote) => computed.find(row => row.note?.id === note.id)
+    ?? [ ...recent.values() ].find(row => row.note?.id === note.id);
+  const rows = [ ...computed.map(row => recent.get(row.id) ?? row),
+    ...[ ...recent.values() ].filter(row => !computed.some(one => one.id === row.id)) ];
+  const makeIssue = (note: ReviewNote) => setRaising(note);
+  const dismiss = async (note: ReviewNote) => {
+    const row = rowOf(note);
+    await onDismiss(note);
+    if (row) {
+      keep(row, "dismissed");
+    }
+  };
+  const undismiss = async (note: ReviewNote) => {
+    await onUndismiss(note);
+    setRecent(current => new Map([ ...current ].filter(([ , row ]) => row.note?.id !== note.id)));
+  };
 
   // Where the grid is too narrow for its columns, each finding is a card; grouped, each risk heads its findings
   const [ element, setElement ] = useState<HTMLDivElement | null>(null);
@@ -178,12 +213,12 @@ export default function AiGrid({ risks, grouped, settled, fitRows = false, about
     {
       field: "actions", headerName: "", width: 140, sortable: false, filterable: false, cardSlot: "actions",
       renderCell: ({ row }) => row.note && (
-        <FindingActions kind={row.kind} note={row.note} onMakeIssue={onMakeIssue} onDismiss={onDismiss}
-          onUndismiss={onUndismiss} />
+        <FindingActions kind={row.kind} note={row.note} onMakeIssue={makeIssue} onDismiss={dismiss}
+          onUndismiss={undismiss} onShowIssue={onShowIssue} />
       ),
       cardValue: row => row.note && (
-        <FindingActions onCard kind={row.kind} note={row.note} onMakeIssue={onMakeIssue} onDismiss={onDismiss}
-          onUndismiss={onUndismiss} />
+        <FindingActions onCard kind={row.kind} note={row.note} onMakeIssue={makeIssue} onDismiss={dismiss}
+          onUndismiss={undismiss} onShowIssue={onShowIssue} />
       ),
     },
   ];
@@ -246,6 +281,31 @@ export default function AiGrid({ risks, grouped, settled, fitRows = false, about
             [`& [data-field="${GRID_TREE_DATA_GROUPING_FIELD}"]`]: { fontWeight: "fontWeightMedium" } };
         }}
       />
+      {/* PRETOTYPE: the issue a finding makes, prepared from it, changed before it is added; the finding then stays
+          where it was, saying so */}
+      {raising && (
+        <ResponsiveDialog open width="sm" title="Make it an issue" withCloseButton onClose={() => setRaising(undefined)}>
+          <DialogContent>
+            <Typography variant="body2" sx={{ color: "text.secondary", mb: 1.5 }}>
+              Prepared from what the AI found. Change anything before adding it.
+            </Typography>
+            <Composer
+              kinds={[ "issue" ]} initialText={prepare(raising).text} initialSeverity={prepare(raising).severity}
+              initialTopic={prepare(raising).topic} initialNature={prepare(raising).nature}
+              initialCitation={prepare(raising).citation} about={raising.question ? [ raising.question ] : []}
+              saveLabel="Add issue" onCancel={() => setRaising(undefined)}
+              onSave={async (_kind, text, severity, topic, nature, citation) => {
+                const row = rowOf(raising);
+                await onMakeIssue(raising, text, severity, topic, nature, citation);
+                if (row) {
+                  keep(row, "adopted");
+                }
+                setRaising(undefined);
+              }}
+            />
+          </DialogContent>
+        </ResponsiveDialog>
+      )}
     </Box>
   );
 }
@@ -271,26 +331,29 @@ function kindOf(note: ReviewNote): Kind {
 }
 
 // What can be done with a finding, from its row: a concern made an issue of or dismissed, a dismissal taken back
-function FindingActions({ kind, note, onCard = false, onMakeIssue, onDismiss, onUndismiss }: {
+function FindingActions({ kind, note, onCard = false, onMakeIssue, onDismiss, onUndismiss, onShowIssue }: {
   kind: Kind;
   // On a card, side by side
   onCard?: boolean;
   note: ReviewNote;
-  onMakeIssue: (concern: ReviewNote) => Promise<void>;
+  onMakeIssue: (concern: ReviewNote) => void;
   onDismiss: (concern: ReviewNote) => Promise<void>;
   onUndismiss: (concern: ReviewNote) => Promise<void>;
+  onShowIssue?: (concern: ReviewNote) => (() => void) | undefined;
 }) {
+  const showIssue = kind === "adopted" ? onShowIssue?.(note) : undefined;
   return (
     <Stack direction={onCard ? "row" : "column"} sx={onCard ? { gap: 1.5 } : { alignItems: "flex-end", width: "100%" }}>
       {(kind === "concern" || kind === "contradiction") && (
         <>
-          <Link component="button" variant="body2" onClick={() => void onMakeIssue(note)}>Make it an issue</Link>
+          <Link component="button" variant="body2" onClick={() => onMakeIssue(note)}>Make it an issue</Link>
           <Link component="button" variant="body2" onClick={() => void onDismiss(note)}>Dismiss</Link>
         </>
       )}
       {kind === "dismissed" && (
         <Link component="button" variant="body2" onClick={() => void onUndismiss(note)}>Undo</Link>
       )}
+      {showIssue && <Link component="button" variant="body2" onClick={showIssue}>Show it</Link>}
     </Stack>
   );
 }
