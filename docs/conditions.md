@@ -101,7 +101,12 @@ version's questions have identifiers of their own. And the answer node (anything
 references it) is looked up **nearest-scope-first**: the context's own subtree, then
 widening one ancestor at a time up to the submission holding the context. A condition
 evaluated inside a repeated block therefore sees that block's own answer. One evaluated
-outside a submission sees none, including a workflow running over a schema. In copied
+outside a submission sees none, including a workflow running over a schema. An answer
+counts only while the submission is asked its question: while the question, every
+section around it and its form all apply. Changing an answer can hide questions that
+were already answered. Conditions that read their answers then see none, and what they
+guard is hidden too. A question whose condition depends on its own answer, directly or
+through other questions, counts as not asked and is recorded as a problem. In copied
 content (see `copyContent` in [workflows.md](workflows.md)), an `answer` operand naming
 a copied question by UUID is pointed at the copy, while a path is kept as written: it
 stays readable, and the copy's own structure is what it resolves against. Moving content
