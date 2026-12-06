@@ -89,13 +89,14 @@ describe("StepProgressWidget", () => {
     expect(screen.getByText("Collect").closest(".MuiStepper-root")).toHaveClass("MuiStepper-vertical");
   });
 
-  it("drops the accent when it is switched off", () => {
+  it("draws the step underway in the accent chosen", () => {
     renderWidget();
 
-    fireEvent.click(screen.getByRole("switch", { name: "Accent" }));
+    fireEvent.mouseDown(screen.getByRole("combobox", { name: "Accent" }));
+    fireEvent.click(within(screen.getByRole("listbox")).getByRole("option", { name: "AI assistant" }));
 
     expect(screen.getByRole("status").parentElement).toHaveStyle({
-      "--iap-step-accent": appTheme.palette.primary.main,
+      "--iap-step-accent": appTheme.palette.assistant.main,
     });
   });
 });

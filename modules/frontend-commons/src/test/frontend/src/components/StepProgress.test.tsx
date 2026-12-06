@@ -30,7 +30,7 @@ interface Props {
   activeStep?: number;
   error?: string;
   layout?: ComponentProps<typeof StepProgress>["layout"];
-  disableAccent?: boolean;
+  accent?: ComponentProps<typeof StepProgress>["accent"];
 }
 
 // Horizontal unless a layout is given, even an undefined one to leave the default to the component.
@@ -41,7 +41,7 @@ const tree = (props: Props) => (
       activeStep={props.activeStep ?? 0}
       error={props.error}
       layout={"layout" in props ? props.layout : "horizontal"}
-      disableAccent={props.disableAccent}
+      accent={props.accent}
     />
   </ThemeProvider>
 );
@@ -212,9 +212,10 @@ describe("StepProgress", () => {
 
   it.each([
     [ "the secondary colour by default", undefined, "secondary" ],
-    [ "the primary colour when the accent is disabled", true, "primary" ],
-  ] as const)("draws the step underway in %s", (_name, disableAccent, palette) => {
-    const { container } = renderSteps({ activeStep: 1, disableAccent });
+    [ "the primary colour when asked", "primary", "primary" ],
+    [ "the assistant's colour for an AI's work", "assistant", "assistant" ],
+  ] as const)("draws the step underway in %s", (_name, accent, palette) => {
+    const { container } = renderSteps({ activeStep: 1, accent });
 
     expect(container.firstElementChild).toHaveStyle({
       "--iap-step-accent": appTheme.palette[palette].main,
