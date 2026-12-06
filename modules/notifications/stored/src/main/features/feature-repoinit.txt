@@ -23,6 +23,12 @@ set ACL for iap-stored-notifications
     allow   jcr:read,jcr:addChildNodes,jcr:modifyProperties,jcr:nodeTypeManagement,jcr:readAccessControl,jcr:modifyAccessControl    on /Notifications
 end
 
+# It finds each recipient's account, to grant them their folder. Everyone may read the accounts, but a session mapped
+# to its principal, as this one is, carries that principal alone, not everyone, so it is granted the same here.
+set ACL for iap-stored-notifications
+    allow   jcr:read    on /home/users
+end
+
 # Lets everybody read /Notifications itself, and nothing below it. The delivery grants each recipient's folder to
 # that recipient alone.
 set ACL on /Notifications
