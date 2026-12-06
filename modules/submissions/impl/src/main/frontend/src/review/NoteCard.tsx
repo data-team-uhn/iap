@@ -22,9 +22,11 @@ import DifferenceOutlined from "@mui/icons-material/DifferenceOutlined";
 import EditOutlined from "@mui/icons-material/EditOutlined";
 import LockOutlined from "@mui/icons-material/LockOutlined";
 import {
-  Box, Button, Checkbox, Chip, FormControlLabel, IconButton, Link, Stack, Tooltip, Typography,
+  Box, Button, Checkbox, Chip, FormControlLabel, IconButton, Link, Stack, Tooltip, Typography, useTheme,
 } from "@mui/material";
 
+import { chipStyle } from "@iap/frontend-commons/chipStyle";
+import { getCutShortStyle } from "@iap/frontend-commons/cutShortStyle";
 import TagChip from "@iap/tags/TagChip";
 
 import { CommentAudiences, visibilityLabel, type Visibility } from "./commentVisibility";
@@ -33,7 +35,9 @@ import NoteKindIcon from "./noteIcons";
 import { GroupChip, GroupLabels, PersonName } from "./people";
 import PolicyLine from "./PolicyLine";
 import RemoveButton from "./RemoveButton";
-import { IMPORTANCE_NAMES, isPrivate, kindInfo, markOf, NATURE_NAMES, severityShown, wordingOf, type Nature, type ReviewNote } from "./reviewData";
+import { IMPORTANCE_NAMES, isAnswered, isPrivate, kindInfo, markOf, NATURE_NAMES, severityShown, wordingOf, type Nature, type ReviewNote } from "./reviewData";
+import { TEAM_STATUS_COLOURS, TEAM_STATUS_NAMES } from "../progressModel";
+import { ResponseBlock } from "../TeamLetter";
 import TeamAnswer from "./TeamAnswer";
 import VisibilityIcon from "./VisibilityIcon";
 
@@ -125,6 +129,9 @@ export function NoteHeading({ note }: { note: ReviewNote }) {
       {written && <>{dot}<Box component="span" sx={{ whiteSpace: "nowrap" }}>{written}</Box></>}
       {note.done && <>{dot}<Box component="span" sx={{ fontWeight: "fontWeightBold" }}>{DONE[note.done]}</Box></>}
       {/* PRETOTYPE: one of the group's issues not in the review the study team gets */}
+      {/* PRETOTYPE: one the study team answered, waiting on its reviewers to resolve it or follow it up, in the
+          colour of their response, or what it waits on in that status's */}
+      {isAnswered(note) && <>{dot}<AnsweredChip status={note.teamStatus} /></>}
       {note.leftOutBy && !note.done && (
         <>{dot}<Box component="span" sx={{ fontWeight: "fontWeightBold", whiteSpace: "nowrap" }}>Not in review</Box></>
       )}
@@ -296,7 +303,10 @@ export default function NoteCard({ note, answerLabel, onReply, onEdit, onRemove,
     || ((shared || note.kind === "contradiction") && !note.raisedByMe));
   // A shared comment is anyone's to resolve who reads it, an issue or a private comment its author's; the AI's
   // comments and the contradictions are dismissed instead, for the reader alone
-  const canResolve = write && !note.done && (shared || ((note.kind === "issue" || note.kind === "comment") && note.mine));
+  // PRETOTYPE: any of the group's issues, as its letter is the group's; a comment only its writer's
+  // An answered point is resolved with its response, as followed up
+  const canResolve = write && !note.done && !isAnswered(note) && (shared
+    || (note.kind === "issue" && (note.mine || together)) || (note.kind === "comment" && note.mine));
   const canDismiss = onDismiss && !note.done && (note.kind === "aiIssue" || note.kind === "contradiction");
   const canReopen = write && note.done === "resolved" && (shared || note.mine);
   const canAnswer = onReply && (shared || note.kind === "issue" || note.kind === "otherIssue");
@@ -389,6 +399,13 @@ export default function NoteCard({ note, answerLabel, onReply, onEdit, onRemove,
       {note.kind !== "evidence" && note.kind !== "contradiction" && (
         <Typography variant="body2" sx={{ whiteSpace: "pre-wrap" }}>{note.text}</Typography>
       )}
+      {/* PRETOTYPE: what the study team answered to a point sent to them, right under it, and, for the group, resolving
+          it or following it up */}
+      {note.kind === "issue" && note.sent && !note.done && (note.teamAnswer ?? note.teamStatus) && (
+        <Box sx={{ mt: 1 }}>
+          <AnsweredPoint issue={note} write={write && (note.mine || together) ? write : undefined} />
+        </Box>
+      )}
       {note.suggestion && (
         <Box sx={{ mt: 0.5 }}>
           <Field label="Suggestion">{note.suggestion}</Field>
@@ -480,6 +497,10 @@ export default function NoteCard({ note, answerLabel, onReply, onEdit, onRemove,
               setReplying(false);
               setRewording(false);
             }}
+            followUp={isAnswered(note) && write && (note.mine || together) ? { onSave: async text => {
+              await write({ replyTo: note.id, text, followUp: "true" });
+              setReplying(false);
+            } } : undefined}
             reword={canReword && write ? { wording: wording.text, first: rewording, onSave: async text => {
               await write({ replyTo: note.id, text, reword: "true" });
               setRewording(false);
@@ -517,13 +538,66 @@ export function NoteSummary({ note, headed = false }: { note: ReviewNote; headed
           </Typography>
         )}
       </Stack>
-      <Typography variant="body2" sx={{ whiteSpace: "pre-wrap" }}>{note.text}</Typography>
+      {/* PRETOTYPE: answered, the point in two lines, the team's response under it, which is the news */}
+      <Typography variant="body2" sx={{ whiteSpace: "pre-wrap", ...isAnswered(note) ? getCutShortStyle(2) : {} }}>
+        {note.text}
+      </Typography>
+      {isAnswered(note) && (
+        <Box sx={{ mt: 0.75 }}><ResponseBlock answer={note.teamAnswer} status={note.teamStatus} lines={2} /></Box>
+      )}
     </Box>
   );
 }
 
 // The replies to a note, under it: who wrote each and when, and what it says; the reader's own can be changed or
 // removed in place
+// PRETOTYPE: a point the study team answered, in the colour of their response, or what it waits on in that status's
+function AnsweredChip({ status }: { status?: string }) {
+  const theme = useTheme();
+  const waiting = status === "sponsor-pending" || status === "needs-pi" ? status : undefined;
+  return (
+    <Chip size="small" label={waiting ? TEAM_STATUS_NAMES[waiting] : "Answered"} component="span"
+      sx={{ ...chipStyle(theme, waiting ? TEAM_STATUS_COLOURS[waiting] : theme.palette.primary.main), height: 18,
+        fontSize: "0.7rem", verticalAlign: "middle", "& .MuiChip-label": { px: 0.75 } }} />
+  );
+}
+
+// PRETOTYPE: under a point the study team answered, their answer as they wrote it; for the group, resolving it, which
+// takes it out of the next letter, or following it up, which keeps it there with what is asked next. On its card and
+// in the letter alike
+export function AnsweredPoint({ issue, write }: {
+  issue: ReviewNote;
+  write?: (fields: Record<string, string>) => Promise<void>;
+}) {
+  const [ following, setFollowing ] = useState(false);
+  return (
+    <Stack spacing={1} onClick={event => event.stopPropagation()}>
+      <ResponseBlock answer={issue.teamAnswer} status={issue.teamStatus} />
+      {write && (following ? (
+        // The reply composer, its follow-up chosen; a reply for the reviewers instead, if chosen there
+        <Box sx={{ fontFamily: "fontFamily" }}>
+          <Composer
+            kinds={[]} saveLabel="Reply" onCancel={() => setFollowing(false)}
+            followUp={{ first: true, onSave: async text => {
+              await write({ replyTo: issue.id, text, followUp: "true" });
+              setFollowing(false);
+            } }}
+            onSave={async (_kind, text) => {
+              await write({ replyTo: issue.id, text });
+              setFollowing(false);
+            }}
+          />
+        </Box>
+      ) : (
+        <Stack direction="row" spacing={1} sx={{ fontFamily: "fontFamily" }}>
+          <Button size="small" variant="outlined" onClick={() => void write({ resolve: issue.id })}>Resolve</Button>
+          <Button size="small" onClick={() => setFollowing(true)}>Follow up</Button>
+        </Stack>
+      ))}
+    </Stack>
+  );
+}
+
 // PRETOTYPE: whether one of the group's issues is in the review the study team gets, ticked by default
 export function IncludeCheck({ included, onChange, indent = false }: {
   included: boolean;

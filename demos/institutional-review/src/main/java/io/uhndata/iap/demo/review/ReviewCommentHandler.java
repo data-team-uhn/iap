@@ -50,12 +50,15 @@ import io.uhndata.iap.workflows.spi.WorkflowTaskContext;
  * {@code kind} says which, {@code text} what it says, {@code subjects} the answers or documents it is about, by UUID,
  * and {@code source}, {@code quote}, {@code prefix}, {@code suffix} and {@code page} the passage it points at, when it
  * points at one. With {@code replyTo} naming a comment, it is a reply to it instead, PRETOTYPE: with {@code reword}, a
- * wording suggested for a colleague's issue, which their group's letter then uses; with {@code edit} naming one of
+ * wording suggested for a colleague's issue, which their group's letter then uses; with {@code followUp}, what the
+ * group asks next of a point the study team answered, which keeps the answer it follows and takes it off the point,
+ * for the team to answer again in the next letter; with {@code edit} naming one of
  * the writer's own comments, it changes that comment's text, severity and nature; with {@code remove}, it removes it.
  * An issue made from an AI pre-review comment names it as {@code from}; with {@code dismiss} naming one, the reviewer
  * sets it aside, and it is recorded on the AI comment, in {@code dismissedBy}, since another reviewer may still want
  * it; with {@code undismiss}, the reviewer takes it back; the same goes for what the AI read of an answer that the
- * protocol contradicts. With {@code resolve}, a shared comment, or the reviewer's own issue or private comment, is
+ * protocol contradicts. With {@code resolve}, a shared comment, any issue of the group, or the reviewer's own private
+ * comment, is
  * marked resolved, for everyone, with who and when; {@code unresolve} reopens it. PRETOTYPE: with {@code leaveOut},
  * any issue of the group is left out of its letter, with who and when; {@code putBack} puts it back. Editing a
  * comment's text records when, {@code editedAt}, for the letter to tell it from a wording suggested before. Editing
@@ -119,6 +122,9 @@ public class ReviewCommentHandler implements ServiceTaskHandler
 
     private static final String QUESTION_TAG = "question";
 
+    /** PRETOTYPE: the study team's answer to a point, as a reply of its own. */
+    private static final String TEAM_ANSWER = "teamAnswer";
+
     /** PRETOTYPE: when a question was asked of the study team, without sending the study back. */
     private static final String ASKED_PROPERTY = "askedAt";
 
@@ -156,7 +162,11 @@ public class ReviewCommentHandler implements ServiceTaskHandler
             if ("true".equals(Payloads.text(context.getEvent(), "reword"))) {
                 reply.put("reword", true);
             }
-            submission.getResourceResolver().create(within(submission, replyTo), name("reply"), reply);
+            final Resource point = within(submission, replyTo);
+            if ("true".equals(Payloads.text(context.getEvent(), "followUp"))) {
+                followingUp(point, reply);
+            }
+            submission.getResourceResolver().create(point, name("reply"), reply);
         } else {
             write(context, submission, actor, text);
         }
@@ -285,15 +295,30 @@ public class ReviewCommentHandler implements ServiceTaskHandler
         values.put(DISMISSED_PROPERTY, by.toArray(String[]::new));
     }
 
-    // PRETOTYPE: marks a note resolved, or reopens it: a shared comment anyone's to resolve, as the reviewers'
-    // between them; an issue or a private comment only its author's
+    // PRETOTYPE: what the group asks next of a point the study team answered: the reply keeps the answer it follows,
+    // which comes off the point with what it waited on, for the team to answer it again in the next letter
+    private static void followingUp(final Resource point, final Map<String, Object> reply)
+        throws PersistenceException
+    {
+        reply.put("followUp", true);
+        final Resource answer = point.getChild(TEAM_ANSWER);
+        if (answer != null) {
+            reply.put("response", answer.getValueMap().get(TEXT_PROPERTY, ""));
+            point.getResourceResolver().delete(answer);
+        }
+        writable(point).remove("teamStatus");
+    }
+
+    // PRETOTYPE: marks a note resolved, or reopens it: a shared comment, or any issue of the group, anyone's to
+    // resolve, as the reviewers' between them; a private comment only its author's
     private static void resolve(final Resource submission, final String path, final String actor, final boolean done)
         throws WorkflowException
     {
         final Resource comment = within(submission, path);
         final Resource parent = comment.getParent();
-        final boolean shared = parent != null && "sub/Discussion".equals(parent.getResourceType())
-            && !PRIVATE_VISIBILITY.equals(comment.getValueMap().get(VISIBILITY_PROPERTY, PRIVATE_VISIBILITY));
+        final boolean shared = parent != null && ("sub/Review".equals(parent.getResourceType())
+            || "sub/Discussion".equals(parent.getResourceType())
+            && !PRIVATE_VISIBILITY.equals(comment.getValueMap().get(VISIBILITY_PROPERTY, PRIVATE_VISIBILITY)));
         final ModifiableValueMap values = writable(shared ? comment : ownComment(submission, path, actor));
         if (done) {
             values.put("resolvedBy", actor);

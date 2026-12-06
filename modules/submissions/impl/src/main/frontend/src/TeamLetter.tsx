@@ -20,12 +20,13 @@
 // it, as a response letter reads, written there as the reviewers write their supporting text, and what it waits on,
 // if it waits. Once the answers are sent, the letter with them stays to read.
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import EditOutlined from "@mui/icons-material/EditOutlined";
 import { Box, Chip, IconButton, Stack, TextField, Tooltip, Typography, useTheme } from "@mui/material";
 
 import { chipStyle } from "@iap/frontend-commons/chipStyle";
+import { getCutShortStyle } from "@iap/frontend-commons/cutShortStyle";
 
 import { TEAM_STATUS_COLOURS, TEAM_STATUS_NAMES, type TeamStatus } from "./progressModel";
 import LetterPage from "./review/LetterPage";
@@ -74,25 +75,13 @@ function Answer({ point, editable, onSave }: { point?: TeamPoint; editable: bool
     }
   };
   const response = answer && (
-    // Set apart from the board's words, as a response letter sets the answers apart
-    <Box sx={{ pl: 1.5, py: 0.75, borderInlineStart: 3, borderColor: "primary.main",
-      bgcolor: theme.alpha(theme.palette.primary.main, 0.06), fontSize: "0.95rem", lineHeight: 1.45 }}>
-      <Stack direction="row" sx={{ alignItems: "center", gap: 1, minHeight: 26 }}>
-        <Box component="span" sx={{ fontWeight: "bold", flex: 1 }}>Response</Box>
-        {!editable && waiting && (
-          <Chip size="small" label={TEAM_STATUS_NAMES[waiting]}
-            sx={{ ...chipStyle(theme, TEAM_STATUS_COLOURS[waiting]), height: 20 }} />
-        )}
-        {editable && (
-          <Tooltip disableInteractive title="Change your answer">
-            <IconButton size="small" aria-label="Change your answer" onClick={write}>
-              <EditOutlined fontSize="small" />
-            </IconButton>
-          </Tooltip>
-        )}
-      </Stack>
-      <Box sx={{ whiteSpace: "pre-wrap", pr: 1 }}>{answer}</Box>
-    </Box>
+    <ResponseBlock answer={answer} status={editable ? undefined : waiting} actions={editable && (
+      <Tooltip disableInteractive title="Change your answer">
+        <IconButton size="small" aria-label="Change your answer" onClick={write}>
+          <EditOutlined fontSize="small" />
+        </IconButton>
+      </Tooltip>
+    )} />
   );
   // Sent without an answer, nothing to say under it
   if (!editable && !answer) {
@@ -134,6 +123,34 @@ function Answer({ point, editable, onSave }: { point?: TeamPoint; editable: bool
         </Stack>
       )}
     </Stack>
+  );
+}
+
+// PRETOTYPE: the study team's answer to a point, set apart from the board's words as a response letter sets the answers
+// apart, with what it waits on, if it waits, and what can be done with it at the end of its heading; as the team and
+// the reviewers both read it
+export function ResponseBlock({ answer, status, actions, lines }: {
+  answer?: string;
+  status?: string;
+  actions?: ReactNode;
+  // Cut short to so many lines, as on a card not open
+  lines?: number;
+}) {
+  const theme = useTheme();
+  const waiting = status === "sponsor-pending" || status === "needs-pi" ? status : undefined;
+  return (
+    <Box sx={{ pl: 1.5, py: 0.75, borderInlineStart: 3, borderColor: "primary.main",
+      bgcolor: theme.alpha(theme.palette.primary.main, 0.06), fontSize: "0.95rem", lineHeight: 1.45 }}>
+      <Stack direction="row" sx={{ alignItems: "center", gap: 1, minHeight: 26 }}>
+        <Box component="span" sx={{ fontWeight: "bold", flex: 1 }}>Response</Box>
+        {waiting && (
+          <Chip size="small" label={TEAM_STATUS_NAMES[waiting]}
+            sx={{ ...chipStyle(theme, TEAM_STATUS_COLOURS[waiting]), height: 20 }} />
+        )}
+        {actions}
+      </Stack>
+      {answer && <Box sx={{ whiteSpace: "pre-wrap", pr: 1, ...lines ? getCutShortStyle(lines) : {} }}>{answer}</Box>}
+    </Box>
   );
 }
 

@@ -31,7 +31,7 @@ import { EmptyBox } from "./IssuesGrid";
 import { LibraryKind, type LibraryRow } from "./LibraryGrid";
 import NoteCard, { NoteActions, NoteHeading, NoteSummary } from "./NoteCard";
 import PolicyCitation from "./PolicyCitation";
-import { kindInfo, markOf, severityShown, SEVERITIES, type Nature, type ReviewNote } from "./reviewData";
+import { isAnswered, kindInfo, markOf, severityShown, SEVERITIES, type Nature, type ReviewNote } from "./reviewData";
 
 import type { Mismatch } from "./ReviewPanel";
 
@@ -148,7 +148,7 @@ export function ReviewCards({ notes, actions, about, onShow, mismatched, settled
                     adopting={adopting === note.id} onAdopting={on => setAdopting(on ? note.id : undefined)} />
                 </Box>
               ) : (
-                <CutShort lines={4} onOpen={() => setSelected(note.id)}>
+                <CutShort lines={isAnswered(note) ? 9 : 4} onOpen={() => setSelected(note.id)}>
                   <NoteSummary note={note} headed />
                 </CutShort>
               )}
@@ -245,7 +245,11 @@ export function IssueCards({ issues, actions, about, onShow, defaultRisk, onAdd,
           Add an issue
         </Button>
       ))}
-      {issues.length > 0 ? <ReviewCards notes={issues} actions={actions} about={about} onShow={onShow} />
+      {/* PRETOTYPE: those the study team answered first, as what waits on the group */}
+      {issues.length > 0 ? (
+        <ReviewCards notes={[ ...issues.filter(isAnswered), ...issues.filter(one => !isAnswered(one)) ]}
+          actions={actions} about={about} onShow={onShow} />
+      )
         : !adding && <EmptyBox>{empty}</EmptyBox>}
     </Stack>
   );

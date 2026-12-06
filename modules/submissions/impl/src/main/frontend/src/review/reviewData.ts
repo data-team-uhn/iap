@@ -151,8 +151,10 @@ export interface ReviewNote {
   standard?: string;
   // PRETOTYPE: the Chair's change to an issue they did not write: who, when, and what it said and was tagged before
   change?: IssueChange;
-  // PRETOTYPE: where the study team says the point stands: answered, waiting on the sponsor, or needing the PI
+  // PRETOTYPE: where the study team says the point stands: answered, waiting on the sponsor, or needing the PI; and
+  // what they answered
   teamStatus?: string;
+  teamAnswer?: string;
 }
 
 // PRETOTYPE: what can be asked of the study team while the study stays in review: one of the group's open
@@ -289,10 +291,14 @@ function passageOf(node: Node): Passage | undefined {
   };
 }
 
+// The study team's answer to a point is a reply of its own, said apart from the thread
+const TEAM_ANSWER = "teamAnswer";
+
 function replies(node: Node, me: string): Message[] {
-  return childrenOf(node, "sub:Reply").map(reply => ({
+  return childrenOf(node, "sub:Reply").filter(reply => reply["@name"] !== TEAM_ANSWER).map(reply => ({
     path: text(reply["@path"]), text: text(reply.text), author: text(reply.author),
     created: createdAt(reply), replies: [], mine: reply.author === me, reword: reply.reword === true || undefined,
+    followUp: reply.followUp === true || undefined, response: text(reply.response) || undefined,
   }));
 }
 
@@ -355,6 +361,7 @@ function comment(node: Node, kind: NoteKind, me: string, topic?: Node, topics?: 
     standard: text(node.standard) || undefined,
     change: changeOf(node),
     teamStatus: text(node.teamStatus) || undefined,
+    teamAnswer: text(childrenOf(node, "sub:Reply").find(reply => reply["@name"] === TEAM_ANSWER)?.text) || undefined,
     asked: text(node.askedAt) || undefined,
     leftOutBy: text(node.leftOutBy) || undefined,
     editedAt: text(node.editedAt) || undefined,
@@ -601,6 +608,16 @@ export function markOf(note: Pick<ReviewNote, "kind" | "visibility">): PassageKi
 
 // PRETOTYPE: the words an issue goes into its group's letter with: the latest wording a colleague suggested, unless its
 // author changed it since; and that suggestion, by path
+// PRETOTYPE: a point the study team answered, which waits on its reviewers to resolve it or follow it up
+export const isAnswered = (issue: ReviewNote) => issue.kind === "issue" && Boolean(issue.sent) && !issue.done
+  && (Boolean(issue.teamAnswer) || Boolean(issue.teamStatus));
+
+// PRETOTYPE: what the group last asked of a point after the study team answered it, with the answer it follows
+export function followUpOf(issue: ReviewNote): { text: string; response?: string } | undefined {
+  const reply = issue.replies.filter(one => one.followUp).at(-1);
+  return reply && { text: reply.text, response: reply.response };
+}
+
 export function wordingOf(issue: ReviewNote): { text: string; reword?: string } {
   const since = Date.parse(issue.editedAt ?? issue.created);
   const reword = issue.replies.filter(reply => reply.reword && !(Date.parse(reply.created) < since))

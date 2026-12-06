@@ -16,7 +16,7 @@
  * limitations under the License.
  */
 
-import { IMPORTANCE_NAMES, NATURE_NAMES, SEVERITIES, type ReviewNote } from "./reviewData";
+import { followUpOf, IMPORTANCE_NAMES, NATURE_NAMES, SEVERITIES, type ReviewNote } from "./reviewData";
 import { UHN_LOGO } from "./uhnLogo";
 
 // PRETOTYPE. A reviewer's letter to the study team, drawn from the issues they raised, which stay what the letter
@@ -55,6 +55,9 @@ export interface LetterPoint {
   quote?: string;
   // PRETOTYPE: the policy it rests on
   citation?: string;
+  // PRETOTYPE: followed up after the study team answered it, what they answered and what is asked next
+  response?: string;
+  followUp?: string;
 }
 
 export interface LetterSection {
@@ -112,7 +115,8 @@ function pointsOf(sections: { heading: string; issues: ReviewNote[] }[], about: 
       .map(issue => ({ id: issue.id, number: number++,
         label: issue.nature === "question" || issue.nature === "suggestion" ? NATURE_NAMES[issue.nature]
           : IMPORTANCE_NAMES[issue.severity ?? "medium"],
-        about: about(issue), text: issue.text, quote: issue.passage?.quote, citation: issue.citation })),
+        about: about(issue), text: issue.text, quote: issue.passage?.quote, citation: issue.citation,
+        ...followUpOf(issue) ? { response: followUpOf(issue)?.response, followUp: followUpOf(issue)?.text } : {} })),
   })).filter(section => section.points.length > 0);
 }
 
@@ -205,7 +209,9 @@ export function letterText(letter: DraftedLetter): string {
     ...(letter.lists ?? []).map(list => [ list.heading, ...list.items.map(item => `- ${item}`) ].join("\n")),
     ...letter.sections.map(section => [ section.heading, ...section.points.map(point =>
       [ pointText(point), ...point.quote ? [ `   The protocol says: "${point.quote}"` ] : [],
-        ...point.citation ? [ `   Reference: ${point.citation}` ] : [] ].join("\n")) ].join("\n\n")),
+        ...point.citation ? [ `   Reference: ${point.citation}` ] : [],
+        ...point.response ? [ `   Response: ${point.response}` ] : [],
+        ...point.followUp ? [ `   Follow-up: ${point.followUp}` ] : [] ].join("\n")) ].join("\n\n")),
     ...letter.remarks, ...letter.closing, letter.signature.join("\n"),
     ...(letter.signatories ?? []).map(one => [ one.heading, ...one.lines ].join("\n")),
     ...letter.footer ? [ letter.footer ] : [],

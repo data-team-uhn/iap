@@ -19,6 +19,7 @@
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 
 import EditNoteOutlined from "@mui/icons-material/EditNoteOutlined";
+import QuestionAnswerOutlined from "@mui/icons-material/QuestionAnswerOutlined";
 import ReplyOutlined from "@mui/icons-material/ReplyOutlined";
 import { Autocomplete, Button, Chip, Divider, MenuItem, Stack, TextField, Typography, type Theme } from "@mui/material";
 
@@ -39,6 +40,17 @@ export function kindChip(theme: Theme, mark: PassageKind) {
   const border = style?.border?.replace(/^1px solid /, "");
   return { ...style, border: undefined, borderColor: border, "&:hover": { backgroundColor: style?.backgroundColor } };
 }
+
+// PRETOTYPE: who a reply is for, as its composer offers the choice: what each is called, its icon and colour, and who
+// reads it
+type ReplyMode = "reply" | "reword" | "followUp";
+const REPLY_MODES: Record<ReplyMode, { label: string; Icon: typeof ReplyOutlined; mark: PassageKind; said: string }> = {
+  reply: { label: "Reply", Icon: ReplyOutlined, mark: "discussion", said: "Only reviewers see replies." },
+  reword: { label: "Reword for the study team", Icon: EditNoteOutlined, mark: "issue",
+    said: "The study team will get this wording. The issue itself stays as its author wrote it." },
+  followUp: { label: "Follow up with the study team", Icon: QuestionAnswerOutlined, mark: "issue",
+    said: "The study team gets this in the next letter, under their response." },
+};
 
 // What an issue's text says, by its type
 export const ISSUE_PROMPTS: Record<Nature, string> = { "required-change": "What the study team needs to change",
@@ -66,7 +78,7 @@ export const ReviewerTopics = createContext<{ mine: Topic[]; all: Map<string, To
 // PRETOTYPE. Writing a note: which kind, for an issue its type, how serious a required change is, and under which
 // risk, and what it says. The risk is chosen for the reviewer when only one of theirs draws on what the note is about.
 export default function Composer({ kinds, initialKind, initialText = "", initialSeverity, initialNature, initialTopic,
-  initialCitation = "", initialVisibility, widenOnly = false, about = [], saveLabel = "Add", reword, onSave,
+  initialCitation = "", initialVisibility, widenOnly = false, about = [], saveLabel = "Add", reword, followUp, onSave,
   onCancel }: {
   // The kinds to choose between; none for a reply
   kinds: NoteKind[];
@@ -89,6 +101,9 @@ export default function Composer({ kinds, initialKind, initialText = "", initial
   // PRETOTYPE: a reply to a colleague's issue going to the study team can instead reword it for them, starting from
   // the wording they would get now; first, when asked
   reword?: { wording: string; first?: boolean; onSave: (text: string) => Promise<void> };
+  // PRETOTYPE: a reply to a point the study team answered can instead follow it up, for them, in the next letter;
+  // first, when asked
+  followUp?: { first?: boolean; onSave: (text: string) => Promise<void> };
   // The topic is empty for none, and undefined unless the note is an issue, as its type and policy are; the severity is
   // undefined unless it is a required change
   onSave: (kind: NoteKind, text: string, severity?: string, topic?: string, nature?: Nature, citation?: string,
@@ -96,18 +111,21 @@ export default function Composer({ kinds, initialKind, initialText = "", initial
   onCancel: () => void;
 }) {
   const [ kind, setKind ] = useState<NoteKind>(initialKind ?? kinds.at(0) ?? "comment");
-  const [ rewording, setRewording ] = useState(Boolean(reword?.first));
+  // PRETOTYPE: who a reply is for: the reviewers, or the study team, as a wording or a follow-up
+  const [ mode, setMode ] = useState<ReplyMode>(reword?.first ? "reword" : followUp?.first ? "followUp" : "reply");
+  const rewording = mode === "reword";
   const [ text, setText ] = useState(reword?.first ? reword.wording : initialText);
-  // Rewording starts from the letter's wording, unless something is written already; and a reply from nothing, unless
-  // the wording was changed
-  const rewordOrReply = (now: boolean) => {
-    if (reword && now && !text.trim()) {
+  // Rewording starts from the letter's wording, unless something is written already; anything else from nothing,
+  // unless the wording was changed
+  const toMode = (next: ReplyMode) => {
+    if (reword && next === "reword" && !text.trim()) {
       setText(reword.wording);
-    } else if (reword && !now && text === reword.wording) {
+    } else if (reword && next !== "reword" && text === reword.wording) {
       setText("");
     }
-    setRewording(now);
+    setMode(next);
   };
+  const modes = [ "reply" as const, ...reword ? [ "reword" as const ] : [], ...followUp ? [ "followUp" as const ] : [] ];
   const [ severity, setSeverity ] = useState(initialSeverity ?? "medium");
   const { mine, all, nature: usual = "required-change" } = useContext(ReviewerTopics);
   const [ nature, setNature ] = useState<Nature>(initialNature ?? usual);
@@ -152,8 +170,12 @@ export default function Composer({ kinds, initialKind, initialText = "", initial
     }
     setSaving(true);
     try {
-      if (reword && rewording) {
+      if (reword && mode === "reword") {
         await reword.onSave(text.trim());
+        return;
+      }
+      if (followUp && mode === "followUp") {
+        await followUp.onSave(text.trim());
         return;
       }
       const issue = kind === "issue";
@@ -190,26 +212,26 @@ export default function Composer({ kinds, initialKind, initialText = "", initial
           })}
         </Stack>
       )}
-      {/* PRETOTYPE: a reply, or the issue reworded for the study team, as the kinds are chosen */}
-      {reword && (
-        <Stack direction="row" role="radiogroup" aria-label="What to write" sx={{ gap: 0.75, flexWrap: "wrap" }}>
-          {([ [ false, "Reply", <ReplyOutlined key="reply" />, "discussion" ],
-            [ true, "Reword for the study team", <EditNoteOutlined key="reword" />, "issue" ] ] as const)
-            .map(([ value, label, icon, mark ]) => (
-              <Chip
-                key={label} size="small" label={label} role="radio" aria-checked={rewording === value} icon={icon}
-                variant="outlined" onClick={() => rewordOrReply(value)}
-                sx={theme => ({ "& .MuiChip-icon": { color: "inherit" },
-                  ...rewording === value ? { ...kindChip(theme, mark), cursor: "default" }
-                    : { borderColor: "divider", color: "text.secondary" } })}
-              />
-            ))}
-        </Stack>
-      )}
-      {reword && rewording && (
-        <Typography variant="caption" sx={{ color: "text.secondary" }}>
-          The study team will get this wording. The issue itself stays as its author wrote it.
-        </Typography>
+      {/* PRETOTYPE: a reply for the reviewers, or, for the study team, the issue reworded or followed up, chosen as
+          the kinds are, saying who reads it */}
+      {modes.length > 1 && (
+        <>
+          <Stack direction="row" role="radiogroup" aria-label="Who it is for" sx={{ gap: 0.75, flexWrap: "wrap" }}>
+            {modes.map(one => {
+              const { label, Icon, mark } = REPLY_MODES[one];
+              return (
+                <Chip
+                  key={one} size="small" label={label} role="radio" aria-checked={mode === one} icon={<Icon />}
+                  variant="outlined" onClick={() => toMode(one)}
+                  sx={theme => ({ "& .MuiChip-icon": { color: "inherit" },
+                    ...mode === one ? { ...kindChip(theme, mark), cursor: "default" }
+                      : { borderColor: "divider", color: "text.secondary" } })}
+                />
+              );
+            })}
+          </Stack>
+          <Typography variant="caption" sx={{ color: "text.secondary" }}>{REPLY_MODES[mode].said}</Typography>
+        </>
       )}
       {kind === "issue" && (
         <Stack direction="row" sx={{ gap: 1, flexWrap: "wrap" }}>
@@ -278,8 +300,9 @@ export default function Composer({ kinds, initialKind, initialText = "", initial
       )}
       <TextField
         inputRef={field} multiline minRows={2} maxRows={8} fullWidth size="small" value={text}
-        placeholder={rewording ? "How the study team should read it" : kinds.length === 0 ? "Your reply" : kind === "issue" ? ISSUE_PROMPTS[nature]
-          : COMMENT_PROMPTS[level]}
+        placeholder={rewording ? "How the study team should read it"
+          : mode === "followUp" ? "What you ask the study team next" : kinds.length === 0 ? "Your reply" : kind === "issue" ? ISSUE_PROMPTS[nature]
+            : COMMENT_PROMPTS[level]}
         onChange={event => setText(event.target.value)}
         onKeyDown={event => {
           event.stopPropagation();
@@ -295,7 +318,7 @@ export default function Composer({ kinds, initialKind, initialText = "", initial
         <Button size="small" onClick={onCancel}>Cancel</Button>
         <Button size="small" variant="contained" disabled={saving || !text.trim() || unpicked}
           onClick={() => void save()}>
-          {rewording ? "Use this wording" : kind === "comment" && kinds.length > 0 && !initialVisibility ? shareLabel
+          {rewording ? "Use this wording" : mode === "followUp" ? "Add follow-up" : kind === "comment" && kinds.length > 0 && !initialVisibility ? shareLabel
             : saveLabel}
         </Button>
       </Stack>

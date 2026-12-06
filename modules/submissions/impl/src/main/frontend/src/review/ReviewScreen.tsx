@@ -103,7 +103,7 @@ import { writeComment } from "./reviewApi";
 import { matches } from "./ReviewCards";
 import { answersIn, changedAnswers, comparisonFor, groupShortName, isMine, kindInfo, NOTE_KINDS, notesAbout,
   askable, defaultNature, parseGroups, parseReview, parseTopics, raiseAsIssue, resubmittedAt, sentBackCopy, shortDate,
-  withAnswerChanges, withNatures, groupsConcerning,
+  withAnswerChanges, withNatures, groupsConcerning, isAnswered,
   withDone, withSent, keptVersions, asOfVersion, wordingOf,
   type NoteKind, type ReviewData, type ReviewedDocument, type ReviewGroup, type ReviewNote, type Topic } from "./reviewData";
 import { clockOf } from "./reviewModel";
@@ -1667,6 +1667,9 @@ export default function ReviewScreen({ path }: { path: string }) {
     removable: !chairOf,
     // PRETOTYPE: the group's issues left out of it, any of them put back from there
     leftOut: openIssues.filter(note => note.leftOutBy && !note.asked),
+    // PRETOTYPE: the points the study team answered, waiting on the group, and those it resolved, to reopen
+    answered: openIssues.filter(isAnswered).length,
+    resolved: myIssues.filter(note => note.done === "resolved" && note.sent),
     description: chairOf ? `Drawn from ${coordinator}'s open issues. What you change in a point, ${coordinator} `
       + "sees as your change. To ask them to change something instead, comment on it, and return the letter."
       : undefined,

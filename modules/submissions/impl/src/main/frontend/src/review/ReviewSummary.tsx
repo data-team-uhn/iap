@@ -30,7 +30,7 @@ import { Box, ButtonBase, LinearProgress, Link, Stack, Typography } from "@mui/m
 import TagChip from "@iap/tags/TagChip";
 
 import { KindCount } from "./noteIcons";
-import { SEVERITIES, wordingOf, type ReviewNote } from "./reviewData";
+import { isAnswered, SEVERITIES, wordingOf, type ReviewNote } from "./reviewData";
 
 import type { RiskReview } from "./ReviewPanel";
 
@@ -76,7 +76,11 @@ export default function ReviewSummary({ risks, unfiled, issuesName, openFindings
   const reworded = toTeam.filter(issue => !issue.leftOutBy && wordingOf(issue).reword).length;
   const unsent = open.filter(issue => issue.nature === "question" && !issue.sent && !issue.asked).length;
   const firstUnconsidered = risks.find(one => !one.considered);
+  // PRETOTYPE: the points the study team answered, for the group to resolve or follow up
+  const toCheck = open.filter(isAnswered).length;
   const left = [
+    toCheck > 0 && { text: `${plural(toCheck, "answer")} from the study team to resolve or follow up`,
+      onClick: onLetter ?? (() => onEntry("all")) },
     firstUnconsidered && { text: `${plural(risks.length - considered, "risk")} not yet considered`,
       onClick: () => onRisk(firstUnconsidered.topic.path) },
     openFindings > 0 && { text: `${plural(openFindings, "AI finding")} to raise as an issue or dismiss`,

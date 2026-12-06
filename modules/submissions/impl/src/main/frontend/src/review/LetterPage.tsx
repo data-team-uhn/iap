@@ -116,6 +116,17 @@ export default function LetterPage({ letter, selected, onSelect, pointTools, poi
                           Reference: {point.citation}
                         </Box>
                       )}
+                      {/* PRETOTYPE: followed up, what the study team answered, then what is asked next */}
+                      {point.response && (
+                        <Box component="span" sx={{ display: "block", mt: 0.75, color: "grey.700" }}>
+                          <b>Response:</b> <i>{point.response}</i>
+                        </Box>
+                      )}
+                      {point.followUp && (
+                        <Box component="span" sx={{ display: "block", mt: 0.5 }}>
+                          <b>Follow-up:</b> {point.followUp}
+                        </Box>
+                      )}
                     </span>
                   </Box>
                 )}

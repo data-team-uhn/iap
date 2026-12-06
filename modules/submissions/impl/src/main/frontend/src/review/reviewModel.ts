@@ -75,6 +75,9 @@ export interface Message {
   mine?: boolean;
   // PRETOTYPE: a wording suggested for a colleague's issue, which their group's letter uses
   reword?: boolean;
+  // PRETOTYPE: what the group asks next of a point the study team answered, and the answer it follows
+  followUp?: boolean;
+  response?: string;
 }
 
 type Node = Record<string, unknown>;

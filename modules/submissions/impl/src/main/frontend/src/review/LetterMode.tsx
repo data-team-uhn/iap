@@ -25,19 +25,16 @@ import EditNoteOutlined from "@mui/icons-material/EditNoteOutlined";
 import EditOutlined from "@mui/icons-material/EditOutlined";
 import ForwardToInboxOutlined from "@mui/icons-material/ForwardToInboxOutlined";
 import VisibilityOffOutlined from "@mui/icons-material/VisibilityOffOutlined";
-import { Box, Button, Chip, FormControlLabel, IconButton, Link, Stack, Switch, TextField, Tooltip, Typography,
-  useTheme } from "@mui/material";
+import { Box, Button, FormControlLabel, IconButton, Link, Stack, Switch, TextField, Tooltip, Typography } from "@mui/material";
 
-import { chipStyle } from "@iap/frontend-commons/chipStyle";
 import { compareText } from "@iap/frontend-commons/diff/contentDiffModel";
 import TextDiff from "@iap/frontend-commons/diff/TextDiff";
 import { messageOf } from "@iap/frontend-commons/requestFailure";
 
-import { TEAM_STATUS_COLOURS, TEAM_STATUS_NAMES, TEAM_STATUSES } from "../progressModel";
 import Composer from "./Composer";
 import { EmptyBox } from "./IssuesGrid";
 import LetterPage from "./LetterPage";
-import { IncludeCheck, RewordingInUse, SentLock, Thread } from "./NoteCard";
+import { AnsweredPoint, IncludeCheck, RewordingInUse, SentLock, Thread } from "./NoteCard";
 import { PersonName, usePersonName } from "./people";
 import { remarksOf } from "./rebLetter";
 import RemoveButton from "./RemoveButton";
@@ -71,6 +68,9 @@ export interface LetterWriting {
   removable?: boolean;
   // PRETOTYPE: the group's issues left out of it, to put back
   leftOut?: ReviewNote[];
+  // PRETOTYPE: how many points the study team answered that wait on the group, and those it resolved, to reopen
+  answered?: number;
+  resolved?: ReviewNote[];
 }
 
 // PRETOTYPE. The bar over the Letter of Review's own mode: what it is, whether the page beside it shows the notes issues
@@ -97,6 +97,19 @@ export function LetterBar({ letter, onClose, notesShown, onNotesShown }: {
     <LetterHeader onClose={onClose} summary={<>
       <Typography variant="body2" sx={{ color: "text.secondary" }}>
         {points === 1 ? "1 issue" : `${points} issues`}
+        {/* PRETOTYPE: how many the study team answered, for the group to resolve or follow up */}
+        {(letter.answered ?? 0) > 0 && ` · ${letter.answered} answered to check`}
+        {/* PRETOTYPE: and how many resolved, leading to where they are reopened */}
+        {(letter.resolved?.length ?? 0) > 0 && (
+          <>
+            {" · "}
+            <Link component="button" variant="body2" sx={{ verticalAlign: "baseline" }}
+              onClick={() => document.getElementById("letter-resolved")
+                ?.scrollIntoView({ block: "start", behavior: "smooth" })}>
+              {letter.resolved?.length} resolved
+            </Link>
+          </>
+        )}
         {/* PRETOTYPE: and how many of the group's issues are not in the review, leading to where they are put in again */}
         {(letter.leftOut?.length ?? 0) > 0 && (
           <>
@@ -266,13 +279,11 @@ export function LetterPane({ letter, issues, doing, pick, onShowIssue }: {
       return null;
     }
     const change = issue.change && !issue.sent ? issue.change : undefined;
-    const said = Boolean(change) || TEAM_STATUSES.some(one => one === issue.teamStatus) || issue.replies.length > 0
-      || replying === id;
+    const said = Boolean(change) || issue.replies.length > 0 || replying === id;
     return said && (
       <Stack spacing={1} sx={{ typography: "body2", fontFamily: "fontFamily", mt: 1, ml: "28px", p: 1.25,
         borderRadius: 1, bgcolor: "grey.100", color: "text.primary" }}>
         {change && <ChairChange issue={issue} change={change} />}
-        <TeamStatusLine status={issue.teamStatus} />
         {issue.replies.length > 0 && (
           <Thread replies={issue.replies} onEdit={(reply, text) => doing.editReply(reply, text)}
             onRemove={reply => doing.removeReply(reply)} usedWording={wordingOf(issue).reword}
@@ -348,6 +359,17 @@ export function LetterPane({ letter, issues, doing, pick, onShowIssue }: {
         <LetterPage
           letter={letter.draft} selected={selected} onSelect={choose}
           pointTools={tools} pointNotes={notes} pointEditor={editor}
+          // PRETOTYPE: under a point the study team answered, their answer, and, for the group, resolving it or
+          // following it up
+          pointAfter={id => {
+            const issue = issues.get(id);
+            const answered = Boolean(issue?.teamAnswer) || Boolean(issue?.teamStatus);
+            return issue && answered && issue.sent && !issue.done && (
+              <Box sx={{ mt: 1, ml: "28px" }}>
+                <AnsweredPoint issue={issue} write={removable ? doing.actions.write : undefined} />
+              </Box>
+            );
+          }}
           remarks={<>
             {/* PRETOTYPE: an issue added from the letter, for whoever writes it, goes where its section is */}
             {letter.onRemarks && (adding ? (
@@ -388,6 +410,27 @@ export function LetterPane({ letter, issues, doing, pick, onShowIssue }: {
                 </Typography>
               </Box>
               <IncludeCheck included={false} onChange={() => doing.actions.write({ putBack: issue.id })} />
+            </Stack>
+          ))}
+        </Stack>
+      )}
+      {/* PRETOTYPE: the points the group resolved once the study team answered, out of the letter, each reopened from
+          here */}
+      {(letter.resolved?.length ?? 0) > 0 && (
+        <Stack id="letter-resolved" spacing={1} sx={{ px: { xs: 1, sm: 2 }, pb: 2, scrollMarginTop: 8 }}>
+          <Typography variant="subtitle2" component="h3">Resolved ({letter.resolved?.length})</Typography>
+          {letter.resolved?.map(issue => (
+            <Stack key={issue.id} direction="row" sx={{ gap: 1, alignItems: "flex-start", p: 1, borderRadius: 1,
+              bgcolor: "background.muted" }}>
+              <Box sx={{ flex: 1, minWidth: 0 }}>
+                <Typography variant="body2" sx={{ color: "text.secondary" }}>{wordingOf(issue).text}</Typography>
+                <Typography variant="caption" sx={{ color: "text.secondary" }}>
+                  Resolved by <PersonName user={issue.resolvedBy ?? ""} />
+                </Typography>
+              </Box>
+              {removable && (
+                <Button size="small" onClick={() => void doing.actions.write({ unresolve: issue.id })}>Reopen</Button>
+              )}
             </Stack>
           ))}
         </Stack>
@@ -460,18 +503,6 @@ function Remarks({ letter }: { letter: LetterWriting }) {
         : "Add supporting text (optional)"}
     </Box>
   );
-}
-
-// PRETOTYPE: where the study team says a point stands, as their review status shows it
-function TeamStatusLine({ status }: { status?: string }) {
-  const theme = useTheme();
-  const known = TEAM_STATUSES.find(one => one === status);
-  return known ? (
-    <Stack direction="row" sx={{ alignItems: "center", gap: 0.75 }}>
-      <Typography variant="caption" sx={{ color: "text.secondary" }}>The study team</Typography>
-      <Chip size="small" label={TEAM_STATUS_NAMES[known]} sx={chipStyle(theme, TEAM_STATUS_COLOURS[known])} />
-    </Stack>
-  ) : null;
 }
 
 // PRETOTYPE: what the Chair changed in an issue they did not write, as the coordinator wrote it and as it reads now
