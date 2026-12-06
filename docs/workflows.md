@@ -157,6 +157,10 @@ parameters each vocabulary entry declares. Elsewhere they are set by hand:
 - **`outcomeOptions` on an activity** lists the decisions its task may be completed
   with, which a gateway downstream routes on, so that a task list knows what to offer.
   An empty list means there is nothing to decide, only something to do.
+- **`actionLabel` on a user task** names what completing it does, for the button that
+  completes it: a task named "Describe the study" is completed by "Send for review". The
+  name says what the person is doing while the task waits; the action label says what
+  finishing it does. Without one, the button shows the name.
 
 ### The vocabulary
 
@@ -521,7 +525,8 @@ along with it:
         ├── t1                      wf:WorkflowToken      currentNodeId
         ├── requestedDays           wf:Variable           dataType, longValue
         └── approve_1               wf:TaskInstance       taskDefinitionId, label, assignee, status,
-                                                          outcome, outcomeOptions, performers
+                                                          outcome, outcomeOptions, actionLabel,
+                                                          performers
 ```
 
 A **token** is one branch of an execution and where it has got to. Tokens are the whole
@@ -1264,9 +1269,9 @@ POST …/approveRequest {outcome} ──▶ complete ──▶ [task closed, gat
 ```
 
 **A user task is an activity with no handler.** The engine parks the token there and
-raises a task, copying the activity's `outcomeOptions` and its `performers` onto it,
-with `@creator` already answered against the host, so whoever owes the decision can see
-them without reading the definition. The copies describe the task; what makes a
+raises a task, copying the activity's `outcomeOptions`, `actionLabel` and `performers`
+onto it, with `@creator` already answered against the host, so whoever owes the decision
+can see them without reading the definition. The copies describe the task; what makes a
 completion lawful is still the definition. A task offering outcomes cannot be completed
 without one of them, and a task offering none takes no outcome. A `complete` event aimed
 at the task closes it, records the outcome, and carries the instance on.
