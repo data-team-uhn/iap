@@ -6,7 +6,7 @@
     "version": "1.0",
     "tags": ["active"],
     "targetResourceType": "sub/Submission",
-    "description": "Records and checks the submitter's answers, then notes whether anything is still missing.",
+    "description": "Records and checks the submitter's answers, notes whether anything is still missing, then names the submission after the answers that name it.",
     "requested": {
       "jcr:primaryType": "wf:StartEvent",
       "elementId": "requested",
@@ -62,6 +62,18 @@
       "label": "Record whether anything is still missing",
       "handler": "markCompleteness",
       "jcr:reference:flowNodeType": "/WorkflowTypes/MarkCompleteness",
+      "toName": {
+        "jcr:primaryType": "wf:SequenceFlow",
+        "elementId": "toName",
+        "targetRef": "name"
+      }
+    },
+    "name": {
+      "jcr:primaryType": "wf:Activity",
+      "elementId": "name",
+      "label": "Name the submission after the answers that name it",
+      "handler": "copyToSubmission",
+      "jcr:reference:flowNodeType": "/WorkflowTypes/CopyToSubmission",
       "toDone": {
         "jcr:primaryType": "wf:SequenceFlow",
         "elementId": "toDone",

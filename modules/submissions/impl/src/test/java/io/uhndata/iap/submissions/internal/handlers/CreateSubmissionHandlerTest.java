@@ -52,6 +52,7 @@ import io.uhndata.iap.workflows.testing.RecordingTaskContext;
 import io.uhndata.iap.workflows.testing.RecordingTaskContext.RecordedRole;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -209,12 +210,17 @@ class CreateSubmissionHandlerTest
         assertTrue(failure.getMessage().contains("Cannot point"));
     }
 
+    // Untitled until an answer names it, which the screens show as what is being submitted
     @Test
-    void requiresATitle()
+    void raisesASubmissionWithoutATitle() throws WorkflowException, PersistenceException
     {
-        final InvalidPayloadException rejection = assertThrows(InvalidPayloadException.class,
-            () -> this.handler.execute(context(Map.of("schemaVersion", VERSION_PATH))));
-        assertTrue(rejection.getMessage().contains("title is required"));
+        final WorkflowTaskContext taskContext = context(Map.of("schemaVersion", VERSION_PATH, "title", "  "));
+
+        this.handler.execute(taskContext);
+
+        final Resource created = this.context.resourceResolver().getResource(
+            (String) taskContext.getVariable(WorkflowResult.CREATED_PATH_VARIABLE));
+        assertFalse(created.getValueMap().containsKey("title"));
     }
 
     // The title does not name the node

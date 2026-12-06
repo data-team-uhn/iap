@@ -22,14 +22,18 @@ import AddIcon from "@mui/icons-material/Add";
 import { Box, Button, Stack, Typography } from "@mui/material";
 import { useNavigate } from "react-router";
 
+import { useNotice } from "@iap/frontend-commons/components/NoticeSnackbar";
 import EntityDataGrid from "@iap/frontend-commons/entityGrid/EntityDataGrid";
 import type { PropertyFilter } from "@iap/frontend-commons/entityGrid/pagination";
 import type { EntityGridColumn } from "@iap/frontend-commons/entityGrid/registry";
+import { useAuthenticatedFetch } from "@iap/frontend-commons/reLogin";
+import { messageOf } from "@iap/frontend-commons/requestFailure";
 import TagChip from "@iap/tags/TagChip";
 
-import NewSubmissionDialog from "./NewSubmissionDialog";
+import NewSubmissionDialog, { createSubmission } from "./NewSubmissionDialog";
 import SubmissionActions from "./SubmissionActions";
-import { SUBMISSION_TYPE } from "./submissionGrid";
+import { SUBMISSION_TYPE, submissionTitle } from "./submissionGrid";
+import { useSchemas } from "./useSchemas";
 
 // The submissions the current user raised. The server resolves `@me`. `createdBy` is the person the
 // engine acted for, while `jcr:createdBy` names the engine's service user.
@@ -55,6 +59,11 @@ function MySubmissionsWidget({ extension }: MySubmissionsWidgetProps) {
   // Bumped to have the grid read the listing again, after a deletion or a creation it cannot see
   const [ refreshToken, setRefreshToken ] = useState(0);
   const navigate = useNavigate();
+  const doFetch = useAuthenticatedFetch();
+  const notify = useNotice();
+  // With one kind of submission open, a new one is raised at once, there being nothing to choose
+  const { choices, loading } = useSchemas();
+  const [ creating, setCreating ] = useState(false);
 
   const extraColumns: EntityGridColumn[] = useMemo(() => [ {
     // PRETOTYPE: what each reviewer group has approved so far, or, consulting, finished reviewing
@@ -83,7 +92,7 @@ function MySubmissionsWidget({ extension }: MySubmissionsWidgetProps) {
     renderCell: params => (
       <SubmissionActions
         path={params.row["@path"] as string | undefined}
-        title={params.row.title as string | undefined}
+        title={submissionTitle(params.row)}
         onDeleted={() => setRefreshToken(current => current + 1)}
       />
     ),
@@ -111,7 +120,16 @@ function MySubmissionsWidget({ extension }: MySubmissionsWidgetProps) {
             <Typography variant="description">{text(extension, "ext:subtitle")}</Typography>
           ) }
         </Box>
-        <Button variant="contained" startIcon={<AddIcon />} onClick={() => setDialogOpen(true)}>
+        <Button variant="contained" startIcon={<AddIcon />} disabled={creating} onClick={() => {
+          if (loading || choices.length !== 1) {
+            setDialogOpen(true);
+            return;
+          }
+          setCreating(true);
+          createSubmission(doFetch, choices[0].path).then(created)
+            .catch((error: unknown) => notify({ title: "The submission was not created", message: messageOf(error) }))
+            .finally(() => setCreating(false));
+        }}>
           New submission
         </Button>
       </Box>
