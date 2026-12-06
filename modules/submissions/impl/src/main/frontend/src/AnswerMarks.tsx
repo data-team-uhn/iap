@@ -32,6 +32,8 @@ export interface AnswerMarks {
   // notes is selected, and selecting the next
   markOf: (question: string) => { kind: MarkKind; selected: boolean } | undefined;
   select: (question: string) => void;
+  // PRETOTYPE: what is listed under an answer, such as its notes beside the letter, as the reviewers' form lists them
+  notesUnder?: (question: string) => ReactNode;
 }
 
 export const AnswerMarksContext = createContext<AnswerMarks | undefined>(undefined);
@@ -39,15 +41,19 @@ export const AnswerMarksContext = createContext<AnswerMarks | undefined>(undefin
 export function MarkedAnswer({ question, children }: { question: string; children: ReactNode }) {
   const marks = useContext(AnswerMarksContext);
   const mark = marks?.markOf(question);
+  const under = marks?.notesUnder?.(question);
   if (!marks || !mark) {
-    return <>{children}</>;
+    return <>{children}{under}</>;
   }
   return (
-    <Box role="presentation" onClick={() => marks.select(question)}
-      sx={theme => ({ mx: -0.5, px: 0.5, borderRadius: 0.5, cursor: "pointer",
-        bgcolor: getPassageTint(theme, mark.kind, 0.2), outline: mark.selected ? "2px solid" : "none",
-        outlineColor: mark.selected ? getSelectedOutline(theme, mark.kind) : undefined })}>
-      {children}
-    </Box>
+    <>
+      <Box role="presentation" onClick={() => marks.select(question)}
+        sx={theme => ({ mx: -0.5, px: 0.5, borderRadius: 0.5, cursor: "pointer",
+          bgcolor: getPassageTint(theme, mark.kind, 0.2), outline: mark.selected ? "2px solid" : "none",
+          outlineColor: mark.selected ? getSelectedOutline(theme, mark.kind) : undefined })}>
+        {children}
+      </Box>
+      {under}
+    </>
   );
 }

@@ -40,6 +40,8 @@ export interface LetterInput {
   sectionOf?: (issue: ReviewNote) => string | undefined;
   // PRETOTYPE: what the reviewer adds after the points, in their own words, paragraphs apart by blank lines
   remarks?: string;
+  // PRETOTYPE: the day it is dated, today unless it was sent another day
+  date?: Date;
 }
 
 // A point of the letter: an issue, numbered through the letter
@@ -132,7 +134,7 @@ export function draftLetter(input: LetterInput): DraftedLetter {
         "Toronto, Ontario, M5G 1Z5", "Phone: (416) 581-7849" ],
       footer: "The UHN Research Ethics Board operates in compliance with the Tri-Council Policy Statement, ICH/GCP "
         + "Guidelines and Part C, Division 5 of the Food and Drug Regulations of Health Canada.",
-      date: new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }),
+      date: (input.date ?? new Date()).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }),
       salutation: `Dear ${pi},`,
       re: [ `Re: Submission ID: ${identifier}`, title ],
       opening: [
@@ -177,7 +179,7 @@ export function draftLetter(input: LetterInput): DraftedLetter {
   }
   const known = new Set(risks.map(risk => risk.path));
   return {
-    date: new Date().toLocaleDateString("en-CA", { year: "numeric", month: "long", day: "numeric" }),
+    date: (input.date ?? new Date()).toLocaleDateString("en-CA", { year: "numeric", month: "long", day: "numeric" }),
     salutation: `Dear ${pi},`,
     re: [ `Re: ${title} (${identifier})` ],
     opening: [ `Thank you for your submission. The ${group} review has looked at it and asks that you respond to the `

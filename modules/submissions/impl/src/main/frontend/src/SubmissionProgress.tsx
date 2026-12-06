@@ -77,6 +77,8 @@ export interface Answering {
   onAnswer: (issue: ProgressIssue, fields: { text?: string; status?: string }) => Promise<void>;
   about: (issue: ProgressIssue) => string | undefined;
   onShow: (issue: ProgressIssue) => void;
+  // PRETOTYPE: the group whose points are answered in its Letter of Review, opened in its own mode, by approval name
+  letter?: { approval: string; onOpen: () => void };
 }
 
 // PRETOTYPE. One point a group sent the study back with: what kind it is, what it says, what it is about, leading
@@ -215,7 +217,10 @@ function Row({ row, answering }: { row: ProgressRow; answering?: Answering }) {
         {row.clock && <Countdown due={row.clock.due} pausedAt={undefined} variant="caption" />}
       </Box>
       <Box>
-        {row.letter && (
+        {/* PRETOTYPE: a Letter of Review opens in its own mode, its points answered in it */}
+        {answering?.letter?.approval === row.name ? (
+          <Link component="button" variant="body2" onClick={answering.letter.onOpen}>Open the Letter of Review</Link>
+        ) : row.letter && (
           <Link component="button" variant="body2" aria-expanded={open} onClick={() => setOpen(!open)}>
             {open ? row.letter.action.replace("Read", "Hide") : row.letter.action}
           </Link>
@@ -227,7 +232,7 @@ function Row({ row, answering }: { row: ProgressRow; answering?: Answering }) {
           {row.letter.text}
         </Typography>
       )}
-      {answering && row.issues && row.issues.length > 0 && (
+      {answering && row.issues && row.issues.length > 0 && answering.letter?.approval !== row.name && (
         <Points row={row} issues={row.issues}
           answering={{ ...answering, editable: answering.editable && row.stage === "back" }}
           open={row.stage === "back"} />

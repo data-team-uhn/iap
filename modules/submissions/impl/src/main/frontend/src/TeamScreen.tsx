@@ -20,8 +20,9 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import DifferenceOutlined from "@mui/icons-material/DifferenceOutlined";
 import ErrorOutlineOutlined from "@mui/icons-material/ErrorOutlineOutlined";
+import SendOutlined from "@mui/icons-material/SendOutlined";
 import {
-  Box, Paper, Stack, Typography, useMediaQuery, useTheme,
+  Box, Button, FormControlLabel, Paper, Stack, Switch, Tooltip, Typography, useMediaQuery, useTheme,
 } from "@mui/material";
 
 import type { Mark } from "@iap/documents-pdf-viewer/marksModel";
@@ -40,13 +41,17 @@ import TagChip from "@iap/tags/TagChip";
 import { AiNoteCard, AiNoteDetails } from "./AiNotes";
 import { AnswerMarksContext, type AnswerMarks } from "./AnswerMarks";
 import { FormItems } from "./FormItems";
-import { answersDue, studyOf } from "./progressModel";
+import { answersDue, isAnswered, progressOf, reviewsOf, studyOf, type ProgressIssue } from "./progressModel";
 import { ContentsList, ContentsSelect, PartTitle, SUBMISSION_FORM, useFormPart, withSubmissionForm }
   from "./review/contents";
-import { GroupChips } from "./review/FormReview";
+import { GroupChips, QuestionNotes } from "./review/FormReview";
+import { LetterHeader } from "./review/LetterMode";
 import { NoteHeading } from "./review/NoteCard";
+import { KindCount } from "./review/noteIcons";
+import { usePersonName } from "./review/people";
 import { pulseWhenThere } from "./review/pulse";
-import { answersIn, groupsConcerning, kindInfo, parseGroups, parseReview, sentBackCopy, type ReviewGroup,
+import { draftLetter } from "./review/rebLetter";
+import { answersIn, groupsConcerning, kindInfo, parseGroups, parseReview, parseTopics, sentBackCopy, wordingOf,
   type ReviewNote } from "./review/reviewData";
 import { PANEL_HEIGHT, PanelBody } from "./review/sidePanel";
 import { withSources } from "./review/sources";
@@ -62,6 +67,7 @@ import {
 } from "./submissionForm";
 import SubmissionProgress, { type Answering } from "./SubmissionProgress";
 import { COMPLETE_EVENT } from "./taskModel";
+import TeamLetter from "./TeamLetter";
 import { changedCounts, firstPart, isIncomplete, partsOf, questionsIn } from "./teamModel";
 
 // The served form, read as a form. A missing list of requirements reads as empty, so that a malformed answer does
@@ -73,6 +79,9 @@ function asForm(node: Record<string, unknown>): SubmissionForm {
 
 // How wide the review status beside the page starts, and how narrow it and the page may be made
 const SIDE_WIDTH = 400;
+// PRETOTYPE: how wide the REB's letter is beside the page, and how narrow it can get
+const LETTER_WIDTH = 760;
+const LETTER_LEAST = 420;
 const SIDE_LEAST = 280;
 const PAGE_LEAST = 376;
 
@@ -92,12 +101,14 @@ function fileFor(submission: SerializedNode, requirement: Requirement): { url: s
 
 // A document, filling the rest of the part's height on a wide screen, the AI's passages marked in it and listed in the
 // column given, each with what the AI noted
-function DocumentShown({ file, notes, selected, onSelect, listContainer, details }: {
+function DocumentShown({ file, notes, selected, onSelect, listContainer, stacked = false, details }: {
   file: { url: string; title: string };
   notes: ReviewNote[];
   selected?: string;
   onSelect: (id: string) => void;
   listContainer?: HTMLElement | null;
+  // PRETOTYPE: listed over the pages, one at a time, as beside the reviewers' letter
+  stacked?: boolean;
   details: (note: ReviewNote) => ReactNode;
 }) {
   const [ place, setPlace ] = useState<HTMLElement | null>(null);
@@ -111,7 +122,7 @@ function DocumentShown({ file, notes, selected, onSelect, listContainer, details
         markName={{ one: "AI linked answer", many: "AI linked answers" }}
         selectedMarkId={selected} onSelectMark={onSelect}
         page={notes.find(note => note.id === selected)?.passage?.page}
-        listContainer={listContainer}
+        listContainer={stacked ? undefined : listContainer} stackMarks={stacked}
         markHeading={mark => {
           const note = notes.find(one => one.id === mark.id);
           return note && <NoteHeading note={note} />;
@@ -123,6 +134,22 @@ function DocumentShown({ file, notes, selected, onSelect, listContainer, details
     </>
   );
 }
+
+// PRETOTYPE: how many notes of each kind a part has, on each kind's tint, as the reviewers' contents count them
+function NoteCounts({ notes }: { notes: ReviewNote[] }) {
+  const counts = AI_KINDS.map(([ kind, one, many ]) => ({ kind, count: notes.filter(note => note.kind === kind).length,
+    one, many })).filter(({ count }) => count > 0);
+  return counts.length > 0 && (
+    <Tooltip placement="right" disableInteractive
+      title={counts.map(({ count, one, many }) => `${count} ${count === 1 ? one : many}`).join(", ")}>
+      <Box component="span" sx={{ display: "flex", flexWrap: "wrap", gap: 0.5, mt: 0.5 }}>
+        {counts.map(({ kind, count }) => <KindCount key={kind} kind={kind} count={count} />)}
+      </Box>
+    </Tooltip>
+  );
+}
+const AI_KINDS = [ [ "contradiction", "AI-found mismatch", "AI-found mismatches" ],
+  [ "evidence", "AI linked answer", "AI linked answers" ] ] as const;
 
 // The AI's notes first where it found the protocol saying otherwise
 const byMismatchFirst = (a: ReviewNote, b: ReviewNote) => Number(b.kind === "contradiction")
@@ -182,7 +209,8 @@ export default function TeamScreen({ path, submission, reloads, queue, onChanged
   }, [ copy, doFetch, schema ]);
   // PRETOTYPE: the reviewer groups each question and document concerns, read from the approvals' risks, to name them
   // in the contents as the reviewers' do
-  const [ groups, setGroups ] = useState(new Map<string, ReviewGroup[]>());
+  const [ approvalNodes, setApprovalNodes ] = useState<Record<string, unknown>[]>([]);
+  const groups = useMemo(() => parseGroups(approvalNodes, schema), [ approvalNodes, schema ]);
   const approvalPaths = form ? form.requirements.filter(isApprovalRequirement).map(one => one.path).join("\n") : "";
   useEffect(() => {
     if (!approvalPaths) {
@@ -191,13 +219,43 @@ export default function TeamScreen({ path, submission, reloads, queue, onChanged
     let cancelled = false;
     void Promise.all(approvalPaths.split("\n").map(one => doFetch(`${one}.2.json`)
       .then(response => (response.ok ? response.json() as Promise<Record<string, unknown>> : {}))))
-      .then(nodes => !cancelled && setGroups(parseGroups(nodes, schema)))
+      .then(nodes => !cancelled && setApprovalNodes(nodes))
       // Groups that cannot be read only go unnamed
       .catch(() => undefined);
     return () => {
       cancelled = true;
     };
-  }, [ approvalPaths, doFetch, schema ]);
+  }, [ approvalPaths, doFetch ]);
+  // PRETOTYPE: the REB's review, the group writing a Letter of Review: its issues, with the risks they are filed under,
+  // what it decided and sent, and who signed it
+  const rebNode = approvalNodes.find(one => text(one.letterTemplate));
+  const rebGroup = text(rebNode?.approverGroup);
+  const topics = useMemo(() => parseTopics(approvalNodes, schema), [ approvalNodes, schema ]);
+  const rebData = useMemo(() => {
+    const group = text(approvalNodes.find(one => text(one.letterTemplate))?.approverGroup);
+    return group ? parseReview(submission, schema, "", topics, group) : undefined;
+  }, [ submission, schema, topics, approvalNodes ]);
+  const rebReview = childrenOfType(submission, "sub/Review").find(one => text(one.group) === rebGroup);
+  const signer = usePersonName(text(rebReview?.reviewer));
+  const [ inLetter, setInLetter ] = useState(false);
+  const [ letterOpened, setLetterOpened ] = useState(false);
+  const [ letterWidth, setLetterWidth ] = useStoredSetting("iap.team.letterWidth", LETTER_WIDTH, isWidth);
+  const [ sendingLetter, setSendingLetter ] = useState(false);
+  // PRETOTYPE: beside the letter, whether the page shows the AI's notes, as beside the reviewers' letter
+  const [ letterNotes, setLetterNotes ] = useStoredSetting("iap.team.letterNotesShown", false, isFlag);
+  // Esc closes the letter, as it closes the reviewers'
+  useEffect(() => {
+    if (!inLetter) {
+      return undefined;
+    }
+    const close = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !event.defaultPrevented) {
+        setInLetter(false);
+      }
+    };
+    window.addEventListener("keydown", close);
+    return () => window.removeEventListener("keydown", close);
+  }, [ inLetter ]);
   const changed = useMemo(() => (form && before && before.path === copy?.path
     ? changedCounts(form, answersIn(submission, schema), before.answers) : new Map<string, number>()),
   [ form, before, copy, submission, schema ]);
@@ -339,6 +397,82 @@ export default function TeamScreen({ path, submission, reloads, queue, onChanged
       setSideTab("notes");
     }
   };
+  // PRETOTYPE: the REB's Letter of Review as the team received it, from the points of its last round in the words sent,
+  // dated the day it was sent, signed by who sent it; answered in it rather than in the list of points
+  const rebName = approvals.find(one => one.approverGroup === rebGroup)?.name;
+  const progressGroups = approvals.map(one => ({ name: one.name, path: one.path, label: one.label, consulting: false,
+    lettered: one.name === rebName }));
+  const rebRow = rebName ? progressOf(progressGroups, reviewsOf(submission), studyOf(submission, progressGroups)).rows
+    .find(row => row.name === rebName) : undefined;
+  const round = rebRow?.issues ?? [];
+  const roundIds = new Set(round.map(one => one.id));
+  const rebNotes = (rebData?.notes ?? []).filter(note => note.kind === "issue" && roundIds.has(note.id));
+  const sentAt = rebData?.letters.filter(one => one.outcome === "changes-requested").at(-1)?.at;
+  const letterSections = new Map(isNode(submission.schemaVersion) ? Object.entries(submission.schemaVersion)
+    .flatMap(([ name, part ]) => (isNode(part) && text(part.letterSection)
+      ? [ [ name, text(part.letterSection) ] as const ] : [])) : []);
+  const rebLetter = rebRow && round.length > 0 && rebData ? draftLetter({
+    title: text(submission.title), identifier: text(submission.identifier), pi: text(submission.pi),
+    about: note => answering.about({ subjects: note.subjects } as ProgressIssue) ?? "",
+    issues: rebNotes.map(note => ({ ...note, text: wordingOf(note).text })),
+    risks: [], reviewer: signer, group: "research ethics", template: text(rebNode?.letterTemplate) || undefined,
+    sectionOf: note => [ ...letterSections ].find(([ name ]) => {
+      const document = rebData.documents.get(name);
+      return document && [ document.uuid, ...document.versions.map(one => one.uuid) ]
+        .some(uuid => note.subjects.includes(uuid));
+    })?.[1] ?? (note.topicPath ? topics.get(note.topicPath)?.letterSection : undefined),
+    remarks: text(rebReview?.letterRemarks) || undefined, date: sentAt ? new Date(sentAt) : undefined,
+  }) : undefined;
+  // Answered while the REB waits on the team; opened by itself then, once a visit
+  const letterEditable = editable && rebRow?.stage === "back";
+  const answered = round.filter(isAnswered).length;
+  if (rebLetter && letterEditable && !letterOpened) {
+    setLetterOpened(true);
+    setInLetter(true);
+  }
+  const lettering = inLetter && Boolean(rebLetter);
+  // What a point is about, its passage in its document or its question, beside the letter
+  const showPoint = (id: string) => {
+    const note = rebNotes.find(one => one.id === id);
+    const where = note?.passage ? documentOf(note) : undefined;
+    if (where) {
+      go(where);
+    } else if (note) {
+      answering.onShow({ subjects: note.subjects } as ProgressIssue);
+    }
+  };
+  const sendLetter = () => {
+    if (!rebName) {
+      return;
+    }
+    setSendingLetter(true);
+    void answering.onSend(rebName).finally(() => setSendingLetter(false));
+  };
+  const sendButton = (
+    <Button variant="contained" size="small" startIcon={<SendOutlined />} onClick={sendLetter}
+      disabled={sendingLetter || answered < round.length}>
+      Send your answers to the REB
+    </Button>
+  );
+  const letterHeader = rebLetter && (
+    <LetterHeader onClose={() => setInLetter(false)} summary={<>
+      <Typography variant="body2" sx={{ color: "text.secondary" }}>
+        {letterEditable ? `${answered} of ${round.length} answered` : rebRow?.detail}
+      </Typography>
+      {/* Over the page it shows or hides them on, as beside the reviewers' letter */}
+      <FormControlLabel label="Show notes" sx={{ ml: 1, mr: 0 }}
+        control={<Switch size="small" checked={letterNotes} onChange={event => setLetterNotes(event.target.checked)} />} />
+    </>}>
+      {letterEditable && rebName && answering.canSend(rebName) && (answered < round.length
+        ? <Tooltip disableInteractive title="Answer each point first"><span>{sendButton}</span></Tooltip>
+        : sendButton)}
+    </LetterHeader>
+  );
+  const teamLetter = rebLetter && (
+    <TeamLetter letter={rebLetter} editable={letterEditable} onShow={showPoint}
+      points={new Map(round.map(one => [ one.id, { answer: one.answer, status: one.status } ]))}
+      onAnswer={(id, fields) => answering.onAnswer({ id } as ProgressIssue, fields)} />
+  );
   const details = (note: ReviewNote) => (
     <AiNoteDetails note={note} question={questionOf(note)} onShowQuestion={() => showQuestion(note)} />
   );
@@ -375,6 +509,8 @@ export default function TeamScreen({ path, submission, reloads, queue, onChanged
         entries={entries} forms={forms} current={chosen} readPart={formPart} onGo={go} label="Parts of the submission"
         facts={one => <>
           {marks(one)}
+          {/* PRETOTYPE: how many notes the AI left on it, as the reviewers' contents count them */}
+          {!notesHidden && <NoteCounts notes={notesOn(one)} />}
           {/* PRETOTYPE: the reviewer groups looking at it, all alike, none of them the team's */}
           <Box component="span" sx={{ display: "block", mt: 0.25, "&:empty": { display: "none" } }}>
             <GroupChips mine={[]} groups={groupsConcerning(one, groups)} />
@@ -390,7 +526,18 @@ export default function TeamScreen({ path, submission, reloads, queue, onChanged
     : undefined);
   const container = part && !isDocumentRequirement(part) ? containerOf(part) : undefined;
   const answers = childrenOfType(submission, "sub/Answer");
+  const selectNote = (note: ReviewNote) => {
+    setSelectedNote(note.id);
+    const question = note.question;
+    if (question && !narrow) {
+      document.querySelector(`[data-question="${question}"], [data-question$="/${question}"]`)
+        ?.scrollIntoView({ block: "center", behavior: "smooth" });
+    }
+  };
   const readWhole = chosen === SUBMISSION_FORM && whole;
+  const partNotes = readWhole ? forms.flatMap(notesOn) : part ? notesOn(part) : [];
+  // PRETOTYPE: beside the letter, the AI's notes only once asked for, as beside the reviewers'
+  const notesHidden = lettering && !letterNotes;
   const page = (part ?? readWhole) && (
     <Box sx={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", ...narrow ? {} : { minHeight: 0 } }}>
       {/* PRETOTYPE: a form is headed as a part of the Submission form, as the reviewers' are, the heading staying put
@@ -419,8 +566,9 @@ export default function TeamScreen({ path, submission, reloads, queue, onChanged
             ? <SubmissionEditor key={part.name} path={path} queueSave={queue} onChanged={onChanged} only={part.name} />
             : container && <FormItems container={container} answers={answers} level={0} />}
           {file && (
-            <DocumentShown key={file.url} file={file} notes={notesOn(part)} selected={selectedNote}
-              onSelect={setSelectedNote} listContainer={narrow ? undefined : notesSlot} details={details} />
+            <DocumentShown key={file.url} file={file} notes={notesHidden ? [] : notesOn(part)} selected={selectedNote}
+              onSelect={setSelectedNote} listContainer={narrow ? undefined : notesSlot} stacked={lettering}
+              details={details} />
           )}
         </>}
       </Box>
@@ -428,11 +576,12 @@ export default function TeamScreen({ path, submission, reloads, queue, onChanged
   );
 
   const progress = sent && (
-    <SubmissionProgress submission={submission} approvals={approvals} compact={!narrow} answering={answering} />
+    <SubmissionProgress submission={submission} approvals={approvals} compact={!narrow}
+      answering={{ ...answering, letter: rebLetter && rebName ? { approval: rebName, onOpen: () => setInLetter(true) }
+        : undefined }} />
   );
   // While the team can change the study, or before it has a status, the AI's notes come first
   const side = progress ? sideTab ?? (editable ? "notes" : "progress") : "notes";
-  const partNotes = readWhole ? forms.flatMap(notesOn) : part ? notesOn(part) : [];
   const notesLabel = <span>AI notes<Box component="span" sx={{ ml: 0.75, color: "text.secondary" }}>
     {partNotes.length}</Box></span>;
   const sideTabs = narrow ? (
@@ -448,8 +597,21 @@ export default function TeamScreen({ path, submission, reloads, queue, onChanged
   // turn, and the notes to them
   const notesAbout = (question: string) => partNotes.filter(note => note.question
     && (question === note.question || question.endsWith(`/${note.question}`)));
+  // PRETOTYPE: beside the letter, with the notes shown, each answer's notes under it, as the reviewers' form lists them
+  const questionAt = (question: string) => [ ...ai?.questions.values() ?? [] ]
+    .find(one => question === one.path || question.endsWith(`/${one.path}`));
   const answerMarks: AnswerMarks = {
+    notesUnder: lettering && letterNotes ? question => {
+      const asked = questionAt(question);
+      return asked && (
+        <QuestionNotes question={asked} notes={notesAbout(question)} onOpen={note => note.passage && showPassage(note)}
+          formLabel={forms.find(one => asked.path.startsWith(`${one.name}/`))?.label} />
+      );
+    } : undefined,
     markOf: question => {
+      if (notesHidden) {
+        return undefined;
+      }
       const about = notesAbout(question);
       return about.length > 0 ? { kind: kindInfo(about[0].kind).mark,
         selected: about.some(note => note.id === selectedNote) } : undefined;
@@ -461,6 +623,10 @@ export default function TeamScreen({ path, submission, reloads, queue, onChanged
       }
       const next = about[(about.findIndex(note => note.id === selectedNote) + 1) % about.length];
       setSelectedNote(next.id);
+      // Beside the letter, the note shows over the page
+      if (lettering) {
+        return;
+      }
       setSideTab("notes");
       setProgressOpen(true);
       if (narrow) {
@@ -468,14 +634,6 @@ export default function TeamScreen({ path, submission, reloads, queue, onChanged
       }
       pulseWhenThere(() => document.querySelector<HTMLElement>(`[data-note="${CSS.escape(next.id)}"]`), "nearest");
     },
-  };
-  const selectNote = (note: ReviewNote) => {
-    setSelectedNote(note.id);
-    const question = note.question;
-    if (question && !narrow) {
-      document.querySelector(`[data-question="${question}"], [data-question$="/${question}"]`)
-        ?.scrollIntoView({ block: "center", behavior: "smooth" });
-    }
   };
 
   // The AI's notes on the part being read: on a wide screen, a document lists its passages here itself
@@ -504,12 +662,21 @@ export default function TeamScreen({ path, submission, reloads, queue, onChanged
       <Stack sx={{ gap: 1.5, height: { md: PANEL_HEIGHT } }}>
         {/* The app bar has no room for the next step on a phone, so the page shows it */}
         {narrow && step && <Box sx={{ display: "flex", justifyContent: "flex-end" }}>{step}</Box>}
-        {narrow && sideTabs}
-        {narrow && tab === "progress" && progress && <Paper sx={{ p: 2 }}>{progress}</Paper>}
-        {narrow && tab === "notes" && <Paper sx={{ p: 1.5 }}>{cards}</Paper>}
+        {/* PRETOTYPE: the REB's letter in its own mode, under its header: beside the page or, on a phone, instead */}
+        {lettering && letterHeader}
+        {narrow && lettering && (
+          <Paper sx={{ display: "flex", flexDirection: "column", mt: -1.5, borderTop: 0, borderTopLeftRadius: 0,
+            borderTopRightRadius: 0 }}>
+            {teamLetter}
+          </Paper>
+        )}
+        {narrow && !lettering && sideTabs}
+        {narrow && !lettering && tab === "progress" && progress && <Paper sx={{ p: 2 }}>{progress}</Paper>}
+        {narrow && !lettering && tab === "notes" && <Paper sx={{ p: 1.5 }}>{cards}</Paper>}
         <Stack direction={{ xs: "column", md: "row" }}
           sx={{ gap: 1.5, alignItems: { xs: "stretch", md: "stretch" }, flex: { md: 1 }, minHeight: { md: 0 },
-            ...narrow && tab !== "submission" ? { display: "none" } : {} }}>
+            ...narrow && (tab !== "submission" || lettering) ? { display: "none" } : {},
+            ...lettering && !narrow ? { mt: -1.5 } : {} }}>
           {railOpen || narrow
             ? <ContentsRail title="Submission contents" narrow={narrow} onFold={() => setRailOpen(false)}>{list}</ContentsRail>
             : <FoldedContents label="Submission contents" onOpen={() => setRailOpen(true)} />}
@@ -517,7 +684,15 @@ export default function TeamScreen({ path, submission, reloads, queue, onChanged
             {narrow ? page : (
               <Box ref={setWorkArea} sx={{ display: "flex", height: "100%", minHeight: 0 }}>
                 {page}
-                <SidePanel width={sideWidth} shown={progressOpen} onWidth={setSideWidth} container={() => workArea}
+                {lettering && (
+                  <SidePanel width={letterWidth} shown onWidth={setLetterWidth} container={() => workArea}
+                    least={LETTER_LEAST} pageLeast={PAGE_LEAST} onReset={() => setLetterWidth(LETTER_WIDTH)}
+                    resizeLabel="Resize the letter" plain>
+                    {teamLetter}
+                  </SidePanel>
+                )}
+                <SidePanel width={sideWidth} shown={progressOpen && !lettering} onWidth={setSideWidth}
+                  container={() => workArea}
                   least={SIDE_LEAST} pageLeast={PAGE_LEAST} onReset={() => setSideWidth(SIDE_WIDTH)}
                   resizeLabel="Resize the panel beside the page" header={sideTabs}
                   onFold={() => setProgressOpen(false)} foldLabel="Hide the AI notes and review status">
@@ -530,7 +705,7 @@ export default function TeamScreen({ path, submission, reloads, queue, onChanged
               </Box>
             )}
           </WorkspacePage>
-          {!narrow && !progressOpen && (
+          {!narrow && !progressOpen && !lettering && (
             <FoldedSide label="Show the AI notes and review status" current={side}
               tabs={[ [ "notes", "AI notes" ], ...progress ? [ [ "progress", "Review status" ] as const ] : [] ]}
               onOpen={tab => {

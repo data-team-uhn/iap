@@ -35,13 +35,16 @@ const lines = (all: string[]) => all.map(line => <Box component="span" key={line
 // click selects, the one selected tinted. In the letter's own mode, they are changed where they are: the tools for
 // the one chosen, or under the pointer, in the page's margin beside it; what was said about it under it; and the
 // point given way to its editor while it is changed. The reviewer's own paragraphs, there, are the mode's to show.
-export default function LetterPage({ letter, selected, onSelect, pointTools, pointNotes, pointEditor, remarks }: {
+export default function LetterPage({ letter, selected, onSelect, pointTools, pointNotes, pointEditor, pointAfter,
+  remarks }: {
   letter: DraftedLetter;
   selected?: string;
   onSelect?: (issue: string) => void;
   pointTools?: (issue: string) => ReactNode;
   pointNotes?: (issue: string) => ReactNode;
   pointEditor?: (issue: string) => ReactNode;
+  // PRETOTYPE: under every point, chosen or not, such as the study team's answer to it
+  pointAfter?: (issue: string) => ReactNode;
   remarks?: ReactNode;
 }) {
   return (
@@ -128,6 +131,7 @@ export default function LetterPage({ letter, selected, onSelect, pointTools, poi
                     </Box>
                   </Box>
                 )}
+                {!editor && pointAfter?.(point.id)}
                 {chosen && !editor && pointNotes?.(point.id)}
               </Box>
             );

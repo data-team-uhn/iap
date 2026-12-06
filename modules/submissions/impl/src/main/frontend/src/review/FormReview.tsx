@@ -452,6 +452,26 @@ function SideCard({ note, kind, onOpen, actions, children }: {
   );
 }
 
+// PRETOTYPE: the notes about a question under it, as the reviewers' form stacks them beside their letter, read only,
+// as the study team reads them; one quoting a passage leads to it
+export function QuestionNotes({ question, notes, formLabel, onOpen }: {
+  question: FormQuestion;
+  notes: ReviewNote[];
+  formLabel?: string;
+  onOpen?: (note: ReviewNote) => void;
+}) {
+  return notes.length > 0 && (
+    <Stack spacing={1} sx={{ minWidth: 0, mt: 1 }}>
+      {notes.map(note => (
+        <SideCard key={note.id} note={note} kind={note.kind} onOpen={onOpen && (() => onOpen(note))}>
+          <NoteCard note={note} answerLabel={extractedText(question, note)} headed
+            formAnswer={answerText(question, question.value)} askedAs={{ question: question.text, form: formLabel }} />
+        </SideCard>
+      ))}
+    </Stack>
+  );
+}
+
 // The question each note shows beside: the first it is about, as its author listed them, among those this form asks
 function homes(items: FormItem[], data: ReviewData): Map<string, string> {
   const asked = new Map<string, string>();
