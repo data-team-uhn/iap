@@ -70,3 +70,31 @@ export function parseNotification(row: EntityRow): Notification {
 export function markReadUrl(notification: Notification): string {
   return `${notification.path}.markRead.json`;
 }
+
+/**
+ * How long ago a notification came, in the words of a feed: "just now", "5 minutes ago", "3 hours ago",
+ * "yesterday", "4 days ago", or else the day.
+ *
+ * @param created when it was stored, as an ISO 8601 date and time
+ * @param now the moment it is read at
+ * @returns the words, or an empty string when the time cannot be read
+ */
+export function howLongAgo(created: string | undefined, now: number): string {
+  const at = created ? Date.parse(created) : NaN;
+  if (Number.isNaN(at)) {
+    return "";
+  }
+  const minutes = Math.max(0, Math.round((now - at) / 60_000));
+  const words = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
+  if (minutes < 1) {
+    return "just now";
+  }
+  if (minutes < 60) {
+    return words.format(-minutes, "minute");
+  }
+  if (minutes < 24 * 60) {
+    return words.format(-Math.round(minutes / 60), "hour");
+  }
+  const days = Math.round(minutes / (24 * 60));
+  return days < 7 ? words.format(-days, "day") : new Date(at).toLocaleDateString();
+}

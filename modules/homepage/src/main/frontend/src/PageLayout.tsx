@@ -396,12 +396,14 @@ function PageLayout({ children }: PageLayoutProps) {
     SHELL_POINTS.forEach(point => void loadRegion(point));
   }, []);
 
-  // The heights of the two frame bars, which the side rails span the screen between. The shell
-  // gives them to the rails as CSS variables.
+  // The heights of the two frame bars, which the side rails span the screen between, and of what is
+  // under the page, which a page filling the window keeps in view. The shell gives them as CSS
+  // variables.
   const frameTopRef = useRef<HTMLDivElement>(null);
   const pageContext = usePageContext();
   const frameBottomRef = useRef<HTMLDivElement>(null);
-  const [ frameInsets, setFrameInsets ] = useState({ top: 0, bottom: 0 });
+  const pageBottomRef = useRef<HTMLDivElement>(null);
+  const [ frameInsets, setFrameInsets ] = useState({ top: 0, bottom: 0, under: 0 });
 
   // Measures the bars again when the loaded extensions change, and whenever a bar changes size,
   // such as when it is hidden or its content wraps
@@ -413,16 +415,20 @@ function PageLayout({ children }: PageLayoutProps) {
     const measure = () => setFrameInsets({
       top: frameTopRef.current?.offsetHeight ?? 0,
       bottom: frameBottomRef.current?.offsetHeight ?? 0,
+      under: pageBottomRef.current?.offsetHeight ?? 0,
     });
     measure();
     const observer = new ResizeObserver(measure);
-    [ frameTopRef.current, frameBottomRef.current ].forEach(bar => bar && observer.observe(bar));
+    [ frameTopRef.current, frameBottomRef.current, pageBottomRef.current ]
+      .forEach(bar => bar && observer.observe(bar));
     return () => observer.disconnect();
-  }, [ regions ]);
+  // What is under the page comes and goes as a page works as a workspace or not
+  }, [ regions, pageContext?.workspace ]);
 
   const shellVariables = {
     "--iap-frame-top": `${frameInsets.top}px`,
     "--iap-frame-bottom": `${frameInsets.bottom}px`,
+    "--iap-page-bottom": `${frameInsets.under}px`,
     // The padding around the main content, 3 spacing units. What lines up with the content's
     // edges uses it too, such as the breadcrumb trail.
     "--iap-content-gutter": "24px",
@@ -445,7 +451,9 @@ function PageLayout({ children }: PageLayoutProps) {
             {children}
           </Box>
           {/* PRETOTYPE: a page working as a workspace has nothing under it */}
-          {!pageContext?.workspace && <ExtensionList extensions={region("PageBottom")} />}
+          {!pageContext?.workspace && (
+            <Box ref={pageBottomRef}><ExtensionList extensions={region("PageBottom")} /></Box>
+          )}
         </Box>
         <SideRail extensions={region("FrameEnd")} edge="end" />
       </Box>
