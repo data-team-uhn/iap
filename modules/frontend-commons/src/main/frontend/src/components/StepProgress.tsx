@@ -49,10 +49,13 @@ interface StepProgressProps {
   // One layout, or one per breakpoint, which applies from that breakpoint up. Below the smallest
   // breakpoint given, the layout is `compact`. By default `compact`, and `horizontal` from `sm`.
   layout?: StepProgressLayout | Partial<Record<Breakpoint, StepProgressLayout>>;
-  // Draw the step underway, and the pulse that leads to it, in the primary colour instead of the
-  // secondary accent.
-  disableAccent?: boolean;
+  // The palette colour the step underway, and the pulse that leads to it, are drawn in: by default
+  // the secondary accent; `assistant` for work an AI assistant does, as its contributions are
+  // coloured everywhere else.
+  accent?: StepAccent;
 }
+
+export type StepAccent = "primary" | "secondary" | "assistant";
 
 interface StepsProps {
   steps: readonly string[];
@@ -69,7 +72,7 @@ const ICON_SIZE = 36;
 // How long the move from one step to the next takes, before the next one shows as underway.
 const ARRIVAL = "0.7s";
 
-// Set on the root from `disableAccent`.
+// Set on the root from `accent`.
 const ACCENT = "var(--iap-step-accent)";
 
 const classes = {
@@ -288,14 +291,14 @@ const sweepFrames = (axis: "X" | "Y") => ({
   to: { opacity: 1, [`backgroundPosition${axis}`]: "170%" },
 });
 
-const rootSx = (disableAccent: boolean) => (theme: Theme) => {
+const rootSx = (accent: StepAccent) => (theme: Theme) => {
   const { palette } = theme.vars ?? theme;
   const fade = `${theme.transitions.duration.shorter}ms`;
   const pop = `${theme.transitions.duration.complex}ms`;
   const { easeIn, easeOut } = theme.transitions.easing;
   return {
     width: "100%",
-    "--iap-step-accent": disableAccent ? palette.primary.main : palette.secondary.main,
+    "--iap-step-accent": palette[accent].main,
     "@keyframes stepProgressSweepX": sweepFrames("X"),
     "@keyframes stepProgressSweepY": sweepFrames("Y"),
     "@keyframes stepProgressPop": { "50%": { scale: "1.25" } },
@@ -345,7 +348,7 @@ const rootSx = (disableAccent: boolean) => (theme: Theme) => {
 
 // Work moving through named steps. The step underway has a faded ring around it. When a step ends, it
 // takes its check mark, a pulse runs along to the next one, and that one starts once the pulse lands.
-function StepProgress({ steps, activeStep, error, layout = DEFAULT_LAYOUT, disableAccent = false }: StepProgressProps) {
+function StepProgress({ steps, activeStep, error, layout = DEFAULT_LAYOUT, accent = "secondary" }: StepProgressProps) {
   const resolved = useLayout(layout);
   const ended = useEndedStep(activeStep);
   const done = activeStep >= steps.length;
@@ -355,7 +358,7 @@ function StepProgress({ steps, activeStep, error, layout = DEFAULT_LAYOUT, disab
     ? `All ${steps.length} steps done.`
     : `Step ${activeStep + 1} of ${steps.length}. ${steps[activeStep] ?? ""}.`;
   return (
-    <Box sx={rootSx(disableAccent)}>
+    <Box sx={rootSx(accent)}>
       <Box role="status" sx={visuallyHidden}>{status}</Box>
       {resolved === "compact" ? <CompactSteps {...props} /> : <LinearSteps {...props} orientation={resolved} />}
     </Box>
