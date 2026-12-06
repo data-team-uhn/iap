@@ -1,0 +1,17 @@
+{
+  "jcr:primaryType": "wf:ActivityType",
+  "label": "Copy To Submission",
+  "category": ["Service Task", "Submissions"],
+  "description": "Copies onto the submission the answers to questions naming a submissionProperty, such as its title, so that what a submission is called follows what its author answered. An answer the save clears clears the property.",
+  "priority": 10,
+  "xmlElement": "bpmn:serviceTask",
+  "xmlExtensionElement": "copyToSubmission",
+  "jcrNodeType": "wf:Activity",
+  "jcrProperties": "{\"handler\": \"copyToSubmission\"}",
+  "subject": {
+    "jcr:primaryType": "wf:Parameter",
+    "label": "Subject",
+    "description": "Which resource the handler works on: \"created\" for what the execution created, if anything, or else the event's target (the default); \"target\" for the event's target even after a creation.",
+    "xmlLocation": "attribute"
+  }
+}

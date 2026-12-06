@@ -1216,7 +1216,8 @@ its own.
 system workflows for its own homepage through the handler SPI exactly as a project
 would. That handler refuses to create a submission from an inactive version, names it
 by a UUID filed in the homepage's prefix tree, and sets its `schemaVersion` and `schema`
-as real JCR REFERENCEs. `/Submissions/by-id/<uuid>` reaches a submission without knowing
+as real JCR REFERENCEs. A `title` is optional: without one, the submission stays untitled
+until an answer names it (below), and screens call it after what is being submitted. `/Submissions/by-id/<uuid>` reaches a submission without knowing
 its buckets.
 
 `/SystemWorkflows/saveAnswers` targets `sub/Submission` itself, so filling a request in
@@ -1225,7 +1226,7 @@ decides whose request it is and whether it is open to changes, and refuses a val
 question the submitter is not shown, judged after the save's own answers are written: a
 question the same save reveals is accepted, and clearing an answer always is.
 
-The save then runs three more steps. `validateAnswers` asks every `AnswerValidator` (an
+The save then runs four more steps. `validateAnswers` asks every `AnswerValidator` (an
 SPI in `submissions-api`) whether the answers, as they now stand, may be saved, and the
 first to object refuses the whole save with a 400 carrying its reason. One of them
 judges the constraints a question carries by asking every `AnswerConstraint`, another
@@ -1246,6 +1247,14 @@ submission itself. The create and attach workflows run the last two, so a new su
 starts with its parts and marks. Detaching removes every version of a document and
 leaves it empty as its requirement's part, and the detach workflow marks the submission
 again.
+
+The last step of a save, `copyToSubmission`, names the submission after its answers. A
+question's `submissionProperty`, such as `title`, is the property of the submission its
+answer becomes, joined by semicolons, and cleared when the save clears the answer; an
+answer merely empty, as one the save only created, leaves it. That is how a study's title
+comes from the form rather than from a separate question at creation. A question may not
+name what the platform keeps on a submission, such as `schemaVersion`, `schema` or
+`tags`, nor a property in a namespace; such a question is skipped and logged.
 
 ## Content workflows: the part that persists
 

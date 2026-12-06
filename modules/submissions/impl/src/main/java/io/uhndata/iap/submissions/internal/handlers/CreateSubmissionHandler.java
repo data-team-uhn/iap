@@ -17,6 +17,7 @@
  */
 package io.uhndata.iap.submissions.internal.handlers;
 
+import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
@@ -39,10 +40,12 @@ import io.uhndata.iap.workflows.spi.ServiceTaskHandler;
 import io.uhndata.iap.workflows.spi.WorkflowTaskContext;
 
 /**
- * The service task that raises a new submission under the homepage it targets. The event's {@code title} is the
- * submission's title, and its {@code schemaVersion}, the path of a {@code sch:SchemaVersion}, says what is being
- * submitted against. The submission is named by a UUID and filed in the homepage's {@link PrefixTree prefix tree}.
- * It references the schema version and the schema that version belongs to.
+ * The service task that raises a new submission under the homepage it targets. The event's {@code schemaVersion},
+ * the path of a {@code sch:SchemaVersion}, says what is being submitted against. Its {@code title}, if it gives one,
+ * is the submission's title; without one, the submission is untitled until an answer names it, as the
+ * {@link CopyToSubmissionHandler copyToSubmission} task does. The submission is named by a UUID and filed in the
+ * homepage's {@link PrefixTree prefix tree}. It references the schema version and the schema that version belongs
+ * to.
  *
  * @version $Id$
  * @since 0.1.0
@@ -86,13 +89,16 @@ public class CreateSubmissionHandler implements ServiceTaskHandler
     @Override
     public void execute(final WorkflowTaskContext context) throws WorkflowException, PersistenceException
     {
-        final String title = Payloads.requireText(context.getEvent(), TITLE_PARAMETER, "A title is required");
+        final String title = Payloads.text(context.getEvent(), TITLE_PARAMETER);
         final OpenVersion schemaVersion = resolveSchemaVersion(context);
         // A UUID spreads the prefix tree evenly, and leaves the title a label rather than an identity
         final String name = UUID.randomUUID().toString();
+        final Map<String, Object> properties = new HashMap<>(Map.of("jcr:primaryType", "sub:Submission"));
+        if (title != null) {
+            properties.put(TITLE_PROPERTY, title);
+        }
         final Resource submission = context.getResourceResolver().create(
-            PrefixTree.pendingBucketFor(context.getTarget(), name, BUCKET_TYPE), name,
-            Map.of("jcr:primaryType", "sub:Submission", TITLE_PROPERTY, title));
+            PrefixTree.pendingBucketFor(context.getTarget(), name, BUCKET_TYPE), name, properties);
         pointAt(submission, schemaVersion);
         draft(submission);
         context.setVariable(WorkflowResult.CREATED_PATH_VARIABLE, submission.getPath());

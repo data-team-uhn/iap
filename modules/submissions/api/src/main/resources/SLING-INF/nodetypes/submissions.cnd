@@ -56,8 +56,11 @@
 [sub:Submission] > data:Entity, wf:WorkflowAttachable, tag:Boundary
   - sling:resourceType (STRING) = "sub/Submission" mandatory autocreated protected
 
-  // The submission's title, as people read it
-  - title (STRING) mandatory
+  // The submission's title, as people read it. Empty until something names the
+  // submission, such as an answer to a question naming it (see
+  // sch:Question's submissionProperty); screens then call it after what is
+  // being submitted.
+  - title (STRING)
 
   // The sch:SchemaVersion this submission answers
   - schemaVersion (REFERENCE) mandatory

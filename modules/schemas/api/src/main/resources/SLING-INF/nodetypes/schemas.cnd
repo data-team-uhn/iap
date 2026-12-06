@@ -194,6 +194,12 @@
   // sch:AnswerOption nodes, such as /Vocabularies/sites
   - optionsFrom (STRING)
 
+  // The property of the submission an answer to this question becomes, such
+  // as title: what a submission is called follows what its author answers,
+  // rather than being asked for apart from the form. Saving the answer copies
+  // its values onto the submission, joined by semicolons.
+  - submissionProperty (STRING)
+
   // Allow any other properties for extensibility
   - * (UNDEFINED)
   - * (UNDEFINED) multiple
