@@ -16,7 +16,7 @@
  * limitations under the License.
  */
 
-import { markReadUrl, parseNotification } from "@iap/stored-notifications/notificationsModel";
+import { howLongAgo, markReadUrl, parseNotification } from "@iap/stored-notifications/notificationsModel";
 
 describe("parseNotification", () => {
   it("reads what a row says", () => {
@@ -62,5 +62,27 @@ describe("markReadUrl", () => {
   it("keeps the json extension, without which Sling matches no servlet", () => {
     expect(markReadUrl({ path: "/Notifications/me/aa/bb/cc/one", message: "", read: false }))
       .toBe("/Notifications/me/aa/bb/cc/one.markRead.json");
+  });
+});
+
+describe("howLongAgo", () => {
+  const now = Date.parse("2026-12-06T12:00:00Z");
+  const before = (minutes: number) => new Date(now - minutes * 60_000).toISOString();
+
+  it("says how long ago in the words of a feed", () => {
+    expect(howLongAgo(before(0), now)).toBe("just now");
+    expect(howLongAgo(before(5), now)).toBe("5 minutes ago");
+    expect(howLongAgo(before(180), now)).toBe("3 hours ago");
+    expect(howLongAgo(before(26 * 60), now)).toBe("yesterday");
+    expect(howLongAgo(before(4 * 24 * 60), now)).toBe("4 days ago");
+  });
+
+  it("gives the day of what came more than a week ago", () => {
+    expect(howLongAgo(before(10 * 24 * 60), now)).toBe(new Date(now - 10 * 24 * 60 * 60_000).toLocaleDateString());
+  });
+
+  it("says nothing of a time it cannot read", () => {
+    expect(howLongAgo(undefined, now)).toBe("");
+    expect(howLongAgo("not a date", now)).toBe("");
   });
 });
