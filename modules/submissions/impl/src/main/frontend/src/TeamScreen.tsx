@@ -18,17 +18,21 @@
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
+import AutoAwesomeOutlined from "@mui/icons-material/AutoAwesomeOutlined";
+import CloseOutlined from "@mui/icons-material/CloseOutlined";
 import DifferenceOutlined from "@mui/icons-material/DifferenceOutlined";
 import ErrorOutlineOutlined from "@mui/icons-material/ErrorOutlineOutlined";
 import SendOutlined from "@mui/icons-material/SendOutlined";
 import {
-  Box, Button, FormControlLabel, Paper, Stack, Switch, Tooltip, Typography, useMediaQuery, useTheme,
+  Box, Button, FormControlLabel, IconButton, Link, Paper, Stack, Switch, Tooltip, Typography, useMediaQuery,
+  useTheme,
 } from "@mui/material";
 
 import type { Mark } from "@iap/documents-pdf-viewer/marksModel";
 import PdfViewer from "@iap/documents-pdf-viewer/PdfViewer";
 import LoadError from "@iap/frontend-commons/components/LoadError";
 import LoadingOverlay from "@iap/frontend-commons/components/LoadingOverlay";
+import StepProgress from "@iap/frontend-commons/components/StepProgress";
 import { usePublishedPageContext } from "@iap/frontend-commons/pageContext";
 import { useAuthenticatedFetch } from "@iap/frontend-commons/reLogin";
 import { type SerializedNode, childrenOfType, isNode } from "@iap/frontend-commons/serializedNode";
@@ -38,6 +42,7 @@ import type { Enqueue } from "@iap/frontend-commons/useWorkQueue";
 import { sendEvent } from "@iap/frontend-commons/workflowEvents";
 import TagChip from "@iap/tags/TagChip";
 
+import AiCheckPanel, { type AiCheck } from "./AiCheck";
 import { AiNoteCard, AiNoteDetails } from "./AiNotes";
 import { AnswerMarksContext, type AnswerMarks } from "./AnswerMarks";
 import { FormItems } from "./FormItems";
@@ -53,6 +58,7 @@ import { pulseWhenThere } from "./review/pulse";
 import { draftLetter } from "./review/rebLetter";
 import { answersIn, groupsConcerning, kindInfo, parseGroups, parseReview, parseTopics, sentBackCopy, wordingOf,
   type ReviewNote } from "./review/reviewData";
+import RowSplit from "./review/RowSplit";
 import { PANEL_HEIGHT, PanelBody } from "./review/sidePanel";
 import { withSources } from "./review/sources";
 import { ContentsRail, FoldedContents, FoldedSide, FolderTabs, SidePanel, WorkspacePage }
@@ -64,6 +70,7 @@ import {
   isApprovalRequirement,
   isDocumentRequirement,
   isFormRequirement,
+  isMultiple,
 } from "./submissionForm";
 import SubmissionProgress, { type Answering } from "./SubmissionProgress";
 import { COMPLETE_EVENT } from "./taskModel";
@@ -83,11 +90,16 @@ const SIDE_WIDTH = 400;
 const LETTER_WIDTH = 760;
 const LETTER_LEAST = 420;
 const SIDE_LEAST = 280;
+// PRETOTYPE: what the AI does as it reads a protocol, and how long the demo takes over each, the mock writing what it
+// reads at once
+const READING_PHASES = [ "Parsing", "Digesting", "Extraction", "Validation" ] as const;
+const PHASE_TIME = 6000;
 const PAGE_LEAST = 376;
 
 const isWidth = (value: unknown): value is number => typeof value === "number" && value > 0;
 const isPart = (value: unknown): value is string | null => value === null || typeof value === "string";
 const isFlag = (value: unknown): value is boolean => typeof value === "boolean";
+const isShare = (value: unknown): value is number => typeof value === "number" && value > 0 && value < 1;
 const text = (value: unknown) => (typeof value === "string" ? value : "");
 
 // The newest file of the document attached for a requirement, to show it; none until one is uploaded
@@ -159,7 +171,7 @@ const byMismatchFirst = (a: ReviewNote, b: ReviewNote) => Number(b.kind === "con
 // the app bar, with its next step; its parts down the side, each saying what it still lacks and what changed since it
 // was sent back; the part chosen in the middle, editable while the study is theirs to change; and, once sent, where it
 // stands with each reviewer group beside it. A phone shows the submission or its progress, chosen above them.
-export default function TeamScreen({ path, submission, reloads, queue, onChanged, tools, focus }: {
+export default function TeamScreen({ path, submission, reloads, queue, onChanged, tools, focus, check }: {
   path: string;
   submission: SerializedNode;
   // Bumped when the page reads the submission again, for the form to be read again with it
@@ -171,6 +183,8 @@ export default function TeamScreen({ path, submission, reloads, queue, onChanged
   tools?: ReactNode;
   // A part to open, as the question of an AI finding the team goes to fix
   focus?: { part: string; at: number };
+  // PRETOTYPE: the AI's check just before a new submission is sent, beside the page
+  check?: AiCheck;
 }) {
   const theme = useTheme();
   const narrow = useMediaQuery(theme.breakpoints.down("md"));
@@ -267,10 +281,35 @@ export default function TeamScreen({ path, submission, reloads, queue, onChanged
       return undefined;
     }
     const questions = form.requirements.filter(isFormRequirement).flatMap(one => questionsIn(one.items));
-    const data = withSources(parseReview(submission, schema, ""), questions);
+    const read = parseReview(submission, schema, "");
+    // PRETOTYPE: while the team can change the study, what the AI read for a question they have not answered is a
+    // suggestion, for them to confirm, rather than a passage linked to an answer or one the protocol contradicts
+    const unanswered = new Set(form.editable
+      ? questions.filter(one => one.value.length === 0).map(one => one.path) : []);
+    const suggested = read.notes.filter(note => note.kind === "evidence" && note.extracted && note.question
+      && unanswered.has(note.question)).map(note => ({ ...note, suggested: true }));
+    const others = read.notes.filter(note => !suggested.some(one => one.id === note.id));
+    const linked = withSources({ ...read, notes: others }, questions);
+    const data = { ...linked, notes: [ ...linked.notes, ...suggested ] };
     return { data, questions: new Map(questions.map(question => [ question.path, question ])),
       notes: data.notes.filter(note => note.kind === "evidence" || note.kind === "contradiction") };
   }, [ form, submission, schema ]);
+
+  // PRETOTYPE: where the AI's reading of the protocol stands: asked for, read, stopped, or of a protocol the demo does
+  // not know; while it reads, how far it has got, by the time since it started
+  const readingStatus = text(submission.aiReadingStatus);
+  const readingAt = Date.parse(text(submission.aiReadingAt)) || 0;
+  const [ now, setNow ] = useState(() => Date.now());
+  const readingFor = readingStatus === "done" && readingAt ? now - readingAt : Infinity;
+  const reading = readingFor < READING_PHASES.length * PHASE_TIME;
+  useEffect(() => {
+    if (!reading) {
+      return undefined;
+    }
+    const tick = setInterval(() => setNow(Date.now()), 500);
+    return () => clearInterval(tick);
+  }, [ reading ]);
+  const [ askedToRead, setAskedToRead ] = useState(false);
 
   const [ stored, setStored ] = useStoredSetting<string | null>(`iap.team.part.${path}`, null, isPart);
   const [ progressOpen, setProgressOpen ] = useStoredSetting("iap.team.progressOpen", true, isFlag);
@@ -278,11 +317,26 @@ export default function TeamScreen({ path, submission, reloads, queue, onChanged
   const [ sideWidth, setSideWidth ] = useStoredSetting("iap.team.sideWidth", SIDE_WIDTH, isWidth);
   const [ workArea, setWorkArea ] = useState<HTMLElement | null>(null);
   // On a phone, the submission, the AI's notes or the review status; beside the page, the notes or the status
-  const [ tab, setTab ] = useState<"submission" | "notes" | "progress">("submission");
-  const [ sideTab, setSideTab ] = useState<"notes" | "progress">();
+  const [ tab, setTab ] = useState<"submission" | "notes" | "progress" | "check">("submission");
+  const [ sideTab, setSideTab ] = useState<"notes" | "progress" | "check">();
+  // PRETOTYPE: asked to send, the AI's check shows beside the page, as React adjusts state to a prop
+  const [ checkOpened, setCheckOpened ] = useState<number>();
+  if (check?.opened !== checkOpened) {
+    setCheckOpened(check?.opened);
+    if (check?.opened) {
+      setSideTab("check");
+      setProgressOpen(true);
+      setTab("check");
+    }
+  }
   // The AI's note chosen, its passage marked in the document, and where the document lists them, in the side panel
   const [ selectedNote, setSelectedNote ] = useState<string>();
   const [ notesSlot, setNotesSlot ] = useState<HTMLElement | null>(null);
+  // PRETOTYPE: the note whose passage shows under the form, in its document, to check it against the answer there; and
+  // the share of the height the form keeps, as beside the reviewers'
+  const [ peek, setPeek ] = useState<string>();
+  const [ splitAt, setSplitAt ] = useStoredSetting("iap.team.splitAt", 0.5, isShare);
+  const [ pageColumn, setPageColumn ] = useState<HTMLElement | null>(null);
   // PRETOTYPE: while groups wait on the team's answers, each is answered under its points, not by the app bar's step
   const due = useMemo(() => answersDue(submission), [ submission ]);
   const step = due ? undefined : tools;
@@ -347,10 +401,26 @@ export default function TeamScreen({ path, submission, reloads, queue, onChanged
     .find(([ , document ]) => [ document.uuid, document.version, ...document.versions.map(one => one.uuid) ]
       .includes(note.passage?.source ?? ""))?.[0];
   // The AI's notes on a part: on a form, about its questions; on a document, the passages quoted from it
-  const notesOn = (requirement: Requirement) => (ai?.notes ?? []).filter(note => (isDocumentRequirement(requirement)
+  // PRETOTYPE: while the AI reads, what it read is not shown yet
+  const aiNotes = editable && reading ? [] : ai?.notes ?? [];
+  const notesOn = (requirement: Requirement) => aiNotes.filter(note => (isDocumentRequirement(requirement)
     ? note.passage && documentOf(note) === requirement.name
     : note.question?.startsWith(`${requirement.name}/`))).sort(byMismatchFirst);
   const questionOf = (note: ReviewNote) => (note.question ? ai?.questions.get(note.question) : undefined);
+  // PRETOTYPE: what the AI read for a question the team has not answered yet, while they can, to confirm: its values,
+  // as saved, and as they read
+  const suggestionFor = (path: string) => {
+    const asked = [ ...ai?.questions.values() ?? [] ].find(one => path === one.path || path.endsWith(`/${one.path}`));
+    const read = asked && editable && asked.value.length === 0
+      ? aiNotes.find(note => note.question === asked.path && note.extracted) : undefined;
+    // Several values only where the question takes several, or picks among options
+    const values = asked && read?.extracted && (isMultiple(asked) || asked.options.length > 0)
+      ? read.extracted.split(";").map(one => one.trim()).filter(Boolean)
+      : [ read?.extracted?.trim() ?? "" ].filter(Boolean);
+    return values.length > 0 ? values : undefined;
+  };
+  const toConfirm = (requirement: Requirement) => (isFormRequirement(requirement)
+    ? questionsIn(requirement.items).filter(question => suggestionFor(question.path)).length : 0);
   // A question, opened and pointed out, editable or not
   const pointTo = (question: string) => {
     go(question.split("/")[0], false);
@@ -387,10 +457,14 @@ export default function TeamScreen({ path, submission, reloads, queue, onChanged
       }
     },
   };
-  // The passage a note quotes, marked in its document
+  // The passage a note quotes, marked in its document: under the form the note is beside, on a wide screen, else
+  // in place of the page
   const showPassage = (note: ReviewNote) => {
     const where = documentOf(note);
-    if (where) {
+    if (where && part && isFormRequirement(part) && !narrow) {
+      setPeek(note.id);
+      setSelectedNote(note.id);
+    } else if (where) {
       go(where);
       setSelectedNote(note.id);
       setTab("submission");
@@ -481,12 +555,20 @@ export default function TeamScreen({ path, submission, reloads, queue, onChanged
   const marks = (requirement: Requirement) => {
     const count = changed.get(requirement.name);
     const lacking = editable && isIncomplete(requirement);
-    return lacking || count ? (
+    const confirming = toConfirm(requirement);
+    return lacking || count || confirming ? (
       <Box component="span" sx={{ display: "flex", flexWrap: "wrap", gap: 1, mt: 0.5, typography: "caption" }}>
         {lacking && (
           <Box component="span" sx={{ display: "inline-flex", alignItems: "center", gap: 0.25, color: "warning.main" }}>
             <ErrorOutlineOutlined sx={{ fontSize: "0.9rem" }} />
             {isDocumentRequirement(requirement) ? "Not uploaded yet" : "Still to answer"}
+          </Box>
+        )}
+        {/* PRETOTYPE: what the AI suggested that the team has yet to confirm */}
+        {confirming > 0 && (
+          <Box component="span" sx={{ display: "inline-flex", alignItems: "center", gap: 0.25, color: "assistant.main" }}>
+            <AutoAwesomeOutlined sx={{ fontSize: "0.9rem" }} />
+            {`${confirming} to confirm`}
           </Box>
         )}
         {count ? (
@@ -510,7 +592,7 @@ export default function TeamScreen({ path, submission, reloads, queue, onChanged
         facts={one => <>
           {marks(one)}
           {/* PRETOTYPE: how many notes the AI left on it, as the reviewers' contents count them */}
-          {!notesHidden && <NoteCounts notes={notesOn(one)} />}
+          {!notesHidden && !editable && <NoteCounts notes={notesOn(one)} />}
           {/* PRETOTYPE: the reviewer groups looking at it, all alike, none of them the team's */}
           <Box component="span" sx={{ display: "block", mt: 0.25, "&:empty": { display: "none" } }}>
             <GroupChips mine={[]} groups={groupsConcerning(one, groups)} />
@@ -538,8 +620,13 @@ export default function TeamScreen({ path, submission, reloads, queue, onChanged
   const partNotes = readWhole ? forms.flatMap(notesOn) : part ? notesOn(part) : [];
   // PRETOTYPE: beside the letter, the AI's notes only once asked for, as beside the reviewers'
   const notesHidden = lettering && !letterNotes;
+  const peekNote = peek && part && isFormRequirement(part) && !narrow
+    ? aiNotes.find(note => note.id === peek) : undefined;
+  const peekPart = peekNote && parts.find(one => one.name === documentOf(peekNote));
+  const peekFile = peekPart && isDocumentRequirement(peekPart) ? fileFor(submission, peekPart) : undefined;
   const page = (part ?? readWhole) && (
-    <Box sx={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", ...narrow ? {} : { minHeight: 0 } }}>
+    <Box ref={setPageColumn}
+      sx={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", ...narrow ? {} : { minHeight: 0 } }}>
       {/* PRETOTYPE: a form is headed as a part of the Submission form, as the reviewers' are, the heading staying put
           as what is under it scrolls */}
       <Typography variant="h6" component="h2" sx={{ mb: 0.5, ...narrow ? {} : { px: 2, pt: 1.5 } }}>
@@ -547,7 +634,8 @@ export default function TeamScreen({ path, submission, reloads, queue, onChanged
           : part && whole && isFormRequirement(part) ? <PartTitle requirement={whole} reading={part} />
             : part && <PartTitle requirement={part} />}
       </Typography>
-      <Box data-form-scroller sx={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column",
+      <Box data-form-scroller sx={{ flex: peekFile ? `${splitAt} 1 0` : 1, minHeight: 0, display: "flex",
+        flexDirection: "column",
         ...narrow ? {} : { px: 2, pb: 1.5, overflowY: "auto" } }}>
         {/* PRETOTYPE: read whole, every form one after another, each headed by its name, which the contents go to */}
         {readWhole ? forms.map(one => {
@@ -572,6 +660,28 @@ export default function TeamScreen({ path, submission, reloads, queue, onChanged
           )}
         </>}
       </Box>
+      {/* PRETOTYPE: the document a note quotes, under the form, its title bar closing it, as the reviewers' second
+          part is */}
+      {peekFile && peekPart && <>
+        <RowSplit at={splitAt} onAt={setSplitAt} container={() => pageColumn} label="Resize the form and the document" />
+        <Box sx={{ flex: `${1 - splitAt} 1 0`, minHeight: 0, display: "flex", flexDirection: "column" }}>
+          <Stack direction="row" sx={{ alignItems: "center", gap: 1, pl: 2, pr: 1, py: 0.5, borderBottom: 1,
+            borderColor: "divider" }}>
+            <Typography variant="h6" component="h2" sx={{ flex: 1, minWidth: 0, fontWeight: "fontWeightRegular" }}>
+              <PartTitle requirement={peekPart} />
+            </Typography>
+            <Tooltip title="Close" disableInteractive>
+              <IconButton aria-label={`Close ${peekPart.label}`} onClick={() => setPeek(undefined)}>
+                <CloseOutlined />
+              </IconButton>
+            </Tooltip>
+          </Stack>
+          <Box sx={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column", px: 2, pb: 1.5 }}>
+            <DocumentShown key={peekFile.url} file={peekFile} notes={notesOn(peekPart)} selected={selectedNote}
+              onSelect={setSelectedNote} listContainer={null} details={details} />
+          </Box>
+        </Box>
+      </>}
     </Box>
   );
 
@@ -581,16 +691,20 @@ export default function TeamScreen({ path, submission, reloads, queue, onChanged
         : undefined }} />
   );
   // While the team can change the study, or before it has a status, the AI's notes come first
-  const side = progress ? sideTab ?? (editable ? "notes" : "progress") : "notes";
+  const checked = editable && check !== undefined && (check.review !== undefined || check.checking);
+  const side = sideTab === "check" && checked ? "check" : progress ? sideTab === "check" ? "notes"
+    : sideTab ?? (editable ? "notes" : "progress") : "notes";
   const notesLabel = <span>AI notes<Box component="span" sx={{ ml: 0.75, color: "text.secondary" }}>
     {partNotes.length}</Box></span>;
   const sideTabs = narrow ? (
     <FolderTabs value={tab} onChange={setTab} narrow label="What to show"
       tabs={[ { value: "submission", label: "Submission" }, { value: "notes", label: notesLabel },
+        ...checked ? [ { value: "check" as const, label: "AI check" } ] : [],
         ...progress ? [ { value: "progress" as const, label: "Review status" } ] : [] ]} />
   ) : (
     <FolderTabs value={side} onChange={setSideTab} narrow={false} label="What to show beside the page"
       tabs={[ { value: "notes", label: notesLabel },
+        ...checked ? [ { value: "check" as const, label: "AI check" } ] : [],
         ...progress ? [ { value: "progress" as const, label: "Review status" } ] : [] ]} />
   );
   // The answers the AI noted something about, marked as the reviewers' form marks them, each leading to its notes in
@@ -601,6 +715,7 @@ export default function TeamScreen({ path, submission, reloads, queue, onChanged
   const questionAt = (question: string) => [ ...ai?.questions.values() ?? [] ]
     .find(one => question === one.path || question.endsWith(`/${one.path}`));
   const answerMarks: AnswerMarks = {
+    suggestionOf: suggestionFor,
     notesUnder: lettering && letterNotes ? question => {
       const asked = questionAt(question);
       return asked && (
@@ -612,11 +727,13 @@ export default function TeamScreen({ path, submission, reloads, queue, onChanged
       if (notesHidden) {
         return undefined;
       }
-      const about = notesAbout(question);
+      // A suggestion shows in the input itself, marked only while its note is the one looked at
+      const about = notesAbout(question).filter(note => !note.suggested || note.id === selectedNote);
       return about.length > 0 ? { kind: kindInfo(about[0].kind).mark,
-        selected: about.some(note => note.id === selectedNote) } : undefined;
+        selected: about.some(note => note.id === selectedNote),
+        suggested: about.some(note => note.id === selectedNote && note.suggested) } : undefined;
     },
-    select: question => {
+    select: (question, stay = false) => {
       const about = notesAbout(question);
       if (about.length === 0) {
         return;
@@ -625,6 +742,9 @@ export default function TeamScreen({ path, submission, reloads, queue, onChanged
       setSelectedNote(next.id);
       // Beside the letter, the note shows over the page
       if (lettering) {
+        return;
+      }
+      if (narrow && stay) {
         return;
       }
       setSideTab("notes");
@@ -637,10 +757,62 @@ export default function TeamScreen({ path, submission, reloads, queue, onChanged
   };
 
   // The AI's notes on the part being read: on a wide screen, a document lists its passages here itself
+  // PRETOTYPE: while the team can change the study, the AI's reading of its protocol, over its notes: asked for once
+  // the protocol is uploaded, followed phase by phase, stopped, and asked for again
+  const protocol = parts.find(one => one.name === "protocol");
+  const uploaded = Boolean(protocol && isDocumentRequirement(protocol) && protocol.attached.length > 0);
+  const askReading = (fields: Record<string, string> = {}) => {
+    setAskedToRead(true);
+    void queue(() => sendEvent(doFetch, path, "aiReading", fields)).then(() => {
+      setNow(Date.now());
+      onChanged();
+    }).finally(() => setAskedToRead(false));
+  };
+  const suggested = (ai?.notes ?? []).filter(note => note.extracted).length;
+  const confirmLeft = forms.reduce((sum, one) => sum + toConfirm(one), 0);
+  const readingPanel = editable && protocol !== undefined && (
+    <Stack spacing={1} sx={{ p: 1.5, pb: 0, flexShrink: 0 }}>
+      {!uploaded ? (
+        <Typography variant="body2" sx={{ color: "text.secondary" }}>
+          Upload your study protocol, and the AI reads it to suggest answers to the form, each for you to confirm.
+        </Typography>
+      ) : reading ? (
+        <Paper variant="outlined" sx={{ p: 1.5 }}>
+          <Typography variant="subtitle2" sx={{ mb: 1 }}>The AI is reading your protocol</Typography>
+          <StepProgress steps={READING_PHASES} layout="vertical"
+            activeStep={Math.min(READING_PHASES.length - 1, Math.max(0, Math.floor(readingFor / PHASE_TIME)))} />
+          <Button size="small" color="error" sx={{ mt: 1 }} disabled={askedToRead}
+            onClick={() => askReading({ action: "stop" })}>
+            Stop reading
+          </Button>
+        </Paper>
+      ) : readingStatus === "done" ? (
+        <Typography variant="body2" sx={{ color: "text.secondary" }}>
+          {`The AI suggested ${suggested} ${suggested === 1 ? "answer" : "answers"} from your protocol. `}
+          {confirmLeft > 0 ? `${confirmLeft} still to confirm in the form. ` : "You've gone through them all. "}
+          <Link component="button" variant="body2" disabled={askedToRead} onClick={() => askReading()}>Read again</Link>
+        </Typography>
+      ) : (
+        <Paper variant="outlined" sx={{ p: 1.5 }}>
+          <Typography variant="subtitle2">Read your protocol with AI</Typography>
+          <Typography variant="body2" sx={{ color: "text.secondary", mt: 0.5, mb: 1 }}>
+            {readingStatus === "unknown"
+              ? "The demo has no reading for this protocol. Try one of the demo's protocols."
+              : "The AI reads your study protocol and suggests answers to the form, each for you to confirm."}
+          </Typography>
+          <Button size="small" variant="contained" startIcon={<AutoAwesomeOutlined />} disabled={askedToRead}
+            onClick={() => askReading()}>
+            {readingStatus === "stopped" || readingStatus === "unknown" ? "Read again" : "Read with AI"}
+          </Button>
+        </Paper>
+      )}
+    </Stack>
+  );
   const cards = partNotes.length > 0 ? (
     <Stack spacing={1.5}>
       {partNotes.map(note => (
         <AiNoteCard key={note.id} note={note} question={questionOf(note)} selected={note.id === selectedNote}
+          inForm={!part || isFormRequirement(part)}
           onSelect={() => selectNote(note)} onShowQuestion={() => showQuestion(note)}
           onShowPassage={part && isDocumentRequirement(part) ? undefined : () => showPassage(note)} />
       ))}
@@ -672,7 +844,10 @@ export default function TeamScreen({ path, submission, reloads, queue, onChanged
         )}
         {narrow && !lettering && sideTabs}
         {narrow && !lettering && tab === "progress" && progress && <Paper sx={{ p: 2 }}>{progress}</Paper>}
-        {narrow && !lettering && tab === "notes" && <Paper sx={{ p: 1.5 }}>{cards}</Paper>}
+        {narrow && !lettering && tab === "notes" && <Paper sx={{ p: 1.5 }}>{readingPanel}{cards}</Paper>}
+        {narrow && !lettering && tab === "check" && checked && (
+          <Paper><AiCheckPanel check={check} toConfirm={confirmLeft} /></Paper>
+        )}
         <Stack direction={{ xs: "column", md: "row" }}
           sx={{ gap: 1.5, alignItems: { xs: "stretch", md: "stretch" }, flex: { md: 1 }, minHeight: { md: 0 },
             ...narrow && (tab !== "submission" || lettering) ? { display: "none" } : {},
@@ -698,9 +873,13 @@ export default function TeamScreen({ path, submission, reloads, queue, onChanged
                   onFold={() => setProgressOpen(false)} foldLabel="Hide the AI notes and review status">
                   {/* Both kept, the inactive one hidden, so the document's list of passages stays in step */}
                   <Box sx={{ flex: 1, minHeight: 0, flexDirection: "column", display: side === "notes" ? "flex" : "none" }}>
+                    {readingPanel}
                     {notesPanel}
                   </Box>
                   {progress && side === "progress" && <PanelBody><Box sx={{ p: 2 }}>{progress}</Box></PanelBody>}
+                  {checked && side === "check" && (
+                    <PanelBody><AiCheckPanel check={check} toConfirm={confirmLeft} /></PanelBody>
+                  )}
                 </SidePanel>
               </Box>
             )}

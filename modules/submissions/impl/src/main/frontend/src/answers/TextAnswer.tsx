@@ -16,41 +16,58 @@
  * limitations under the License.
  */
 
+import { useId } from "react";
+
 import { TextField } from "@mui/material";
 
 import { registerAnswerComponent } from "../answerComponents";
 import { countGuidance, isMultiple, isRequired } from "../submissionForm";
-import { questionLabel } from "./label";
+import { QuestionHeading } from "./QuestionHeading";
+import { ConfirmAdornment, pendingSuggestion, suggestedFieldSx, SuggestionLabel } from "./suggestion";
 
 import type { AnswerComponentCandidate, AnswerComponentProps } from "../answerComponents";
 
 // Typed-in text, one value per line where several are allowed.
-function TextAnswer({ question, values, disabled, onChange, onAnswered }: AnswerComponentProps) {
+function TextAnswer({ question, values, disabled, onChange, onAnswered, suggestion }: AnswerComponentProps) {
   const many = isMultiple(question);
   const helperText = many
     ? [ question.description, "One per line.", countGuidance(question, "Give") ].filter(Boolean).join(" ")
     : question.description;
+  const id = useId();
+  const pending = pendingSuggestion(suggestion, values);
+  const shown = pending?.values ?? values;
+  // Grown to the AI's whole text, to read it before confirming; kept so while it is changed, not to lose the focus
+  const grows = many || suggestion !== undefined;
 
-  return (
+  return (<>
+    <QuestionHeading question={question} htmlFor={id} />
     <TextField
-      label={questionLabel(question)}
+      id={id}
+      // PRETOTYPE: until confirmed or changed, the frame calls it an AI suggestion
+      label={pending && <SuggestionLabel />}
       required={isRequired(question)}
       disabled={disabled}
-      multiline={many}
+      multiline={grows}
       minRows={many ? 2 : undefined}
       fullWidth
-      value={many ? values.join("\n") : values[0] ?? ""}
-      slotProps={{ inputLabel: { shrink: true } }}
+      value={many ? shown.join("\n") : shown[0] ?? ""}
+      slotProps={{ inputLabel: pending && { shrink: true, required: false },
+        input: pending && { endAdornment: <ConfirmAdornment suggestion={pending} multiline={grows} /> } }}
+      sx={pending ? suggestedFieldSx : undefined}
+      // PRETOTYPE: a click on an AI suggestion chooses its note, which says where the AI read it
+      onClick={pending?.onShow}
+      data-suggestion={pending ? true : undefined}
       helperText={helperText}
       onChange={event => onChange(many ? event.target.value.split("\n") : [ event.target.value ])}
       // Blank lines and a blank field are not answers, so a cleared field sends no values. Each value
       // is trimmed, since the server drops a blank one. Untrimmed, a field of spaces would be sent
       // again each time it is left.
-      onBlur={event => onAnswered(many
+      // An AI suggestion left as it is stays the AI's, so leaving the field does not save it
+      onBlur={event => !pending && onAnswered(many
         ? event.target.value.split("\n").map(value => value.trim()).filter(Boolean)
         : [ event.target.value.trim() ].filter(Boolean))}
     />
-  );
+  </>);
 }
 
 export const textAnswerCandidate: AnswerComponentCandidate = question =>

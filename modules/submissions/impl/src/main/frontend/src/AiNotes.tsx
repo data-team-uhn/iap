@@ -35,16 +35,18 @@ import { kindInfo, type ReviewNote } from "./review/reviewData";
 
 import type { FormQuestion } from "./submissionForm";
 
-// The note's details, as the reviewers' card has them away from the question, as beside a document: the question,
-// leading to it in the form, the team's answer, what the protocol suggests where it differs or the AI found a
-// mismatch, and why the AI read it so
-export function AiNoteDetails({ note, question, onShowQuestion }: {
+// The note's details, as the reviewers' card has them: away from the question, as beside a document, the question,
+// leading to it in the form, and the team's answer; then what the protocol suggests where it differs or the AI found a
+// mismatch, and why the AI read it so. Beside the form, which shows the question and the answer, neither
+export function AiNoteDetails({ note, question, onShowQuestion, inForm = false }: {
   note: ReviewNote;
   question?: FormQuestion;
   onShowQuestion?: () => void;
+  inForm?: boolean;
 }) {
+  const away = inForm ? undefined : question;
   return (
-    <NoteCard note={note} headed question={question?.text} onShowAnswer={question && onShowQuestion}
+    <NoteCard note={note} headed question={away?.text} onShowAnswer={away && onShowQuestion}
       formAnswer={question && answerText(question, question.value)}
       answerLabel={question && note.extracted !== undefined
         ? answerText(question, note.extracted.split(";").map(one => one.trim())) : undefined} />
@@ -53,9 +55,12 @@ export function AiNoteDetails({ note, question, onShowQuestion }: {
 
 // One note listed away from the document it quotes, as the reviewers list them beside a form: headed by what it is,
 // then the passage, leading to it in the protocol, then the details
-export function AiNoteCard({ note, question, selected = false, onSelect, onShowQuestion, onShowPassage }: {
+export function AiNoteCard({ note, question, selected = false, onSelect, onShowQuestion, onShowPassage,
+  inForm = false }: {
   note: ReviewNote;
   question?: FormQuestion;
+  // Listed beside the form, which shows the question it is about
+  inForm?: boolean;
   // Whether it is the note chosen, outlined as the answer it is about is; choosing it by its heading
   selected?: boolean;
   onSelect?: () => void;
@@ -89,7 +94,7 @@ export function AiNoteCard({ note, question, selected = false, onSelect, onShowQ
         </Link>
       )}
       <Box sx={{ px: 1.5, pt: 1, pb: 1 }}>
-        <AiNoteDetails note={note} question={question} onShowQuestion={onShowQuestion} />
+        <AiNoteDetails note={note} question={question} onShowQuestion={onShowQuestion} inForm={inForm} />
       </Box>
     </Box>
   );

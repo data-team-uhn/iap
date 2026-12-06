@@ -16,32 +16,45 @@
  * limitations under the License.
  */
 
+import { useId } from "react";
+
 import { TextField } from "@mui/material";
 
 import { registerAnswerComponent } from "../answerComponents";
 import { isRequired } from "../submissionForm";
 import { answerWhenLeft } from "./answerWhenLeft";
-import { questionLabel } from "./label";
+import { QuestionHeading } from "./QuestionHeading";
+import { ConfirmAdornment, pendingSuggestion, suggestedFieldSx, SuggestionLabel } from "./suggestion";
 
 import type { AnswerComponentCandidate, AnswerComponentProps } from "../answerComponents";
 
 // A calendar day, stored as `yyyy-mm-dd` whatever the reader's locale displays. It is saved when the
 // field is left, since a day can also be typed in digit by digit.
-function DateAnswer({ question, values, disabled, onChange, onAnswered }: AnswerComponentProps) {
-  return (
+function DateAnswer({ question, values, disabled, onChange, onAnswered, suggestion }: AnswerComponentProps) {
+  const id = useId();
+  const pending = pendingSuggestion(suggestion, values);
+  return (<>
+    <QuestionHeading question={question} htmlFor={id} />
     <TextField
-      label={questionLabel(question)}
+      id={id}
+      // PRETOTYPE: until confirmed or changed, the frame calls it an AI suggestion
+      label={pending && <SuggestionLabel />}
       type="date"
       required={isRequired(question)}
       disabled={disabled}
       fullWidth
-      value={values[0] ?? ""}
-      slotProps={{ inputLabel: { shrink: true } }}
+      value={(pending?.values ?? values)[0] ?? ""}
+      sx={pending ? suggestedFieldSx : undefined}
+      // PRETOTYPE: a click on an AI suggestion chooses its note, which says where the AI read it
+      onClick={pending?.onShow}
+      data-suggestion={pending ? true : undefined}
+      slotProps={{ inputLabel: pending && { shrink: true, required: false },
+        input: pending && { endAdornment: <ConfirmAdornment suggestion={pending} /> } }}
       helperText={question.description}
       onChange={event => onChange([ event.target.value ])}
-      onBlur={answerWhenLeft(onAnswered)}
+      onBlur={pending ? undefined : answerWhenLeft(onAnswered)}
     />
-  );
+  </>);
 }
 
 export const dateAnswerCandidate: AnswerComponentCandidate = question =>

@@ -34,6 +34,16 @@ export interface AnswerComponentProps {
   // Called with the values to save when the answer is finished. Each component decides when that is
   // for its own kind of input, such as when a field is left or an option picked.
   onAnswered: (values: string[]) => void;
+  // PRETOTYPE: what the AI read for a question not answered yet, shown in the input for the team to confirm, or
+  // change, which makes it theirs; never saved until then
+  suggestion?: AnswerSuggestion;
+}
+
+export interface AnswerSuggestion {
+  values: string[];
+  onConfirm: () => void;
+  // Where the AI read it, beside the page
+  onShow: () => void;
 }
 
 export type AnswerComponent = (props: AnswerComponentProps) => ReactElement | null;

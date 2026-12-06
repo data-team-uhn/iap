@@ -155,6 +155,8 @@ export interface ReviewNote {
   // what they answered
   teamStatus?: string;
   teamAnswer?: string;
+  // PRETOTYPE: what the AI read for a question the study team has not answered yet, for them to confirm
+  suggested?: boolean;
 }
 
 // PRETOTYPE: what can be asked of the study team while the study stays in review: one of the group's open

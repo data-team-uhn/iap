@@ -23,22 +23,30 @@ import {
   FormControlLabel,
   FormGroup,
   FormHelperText,
-  FormLabel,
   Radio,
   RadioGroup
 } from "@mui/material";
 
 import { registerAnswerComponent } from "../answerComponents";
 import { answerCap, countGuidance, isMultiple, isRequired } from "../submissionForm";
-import { questionLabel } from "./label";
+import { QuestionHeading } from "./QuestionHeading";
+import { pendingSuggestion, SuggestedLabel, suggestedOptionClick, suggestedOptionSx } from "./suggestion";
 
 import type { AnswerComponentCandidate, AnswerComponentProps } from "../answerComponents";
 
 // A question answered by picking from the options it offers.
-function ChoiceAnswer({ question, values, disabled, onAnswered }: AnswerComponentProps) {
-  const label = questionLabel(question);
+function ChoiceAnswer({ question, values, disabled, onAnswered, suggestion }: AnswerComponentProps) {
+  const labelId = `${question.path}-label`;
   const help = question.description;
   const { options } = question;
+  const pending = pendingSuggestion(suggestion, values);
+  const picked = (value: string) => Boolean(pending?.values.includes(value));
+  // PRETOTYPE: an option the AI picked, marked so, a click on it also choosing the AI's note
+  const optionProps = (value: string, label: string) => (picked(value) && pending ? {
+    label: <SuggestedLabel label={label} suggestion={pending}
+      confirm={options.find(option => picked(option.value))?.value === value} />,
+    sx: suggestedOptionSx, onClick: suggestedOptionClick(pending), "data-suggestion": true,
+  } : { label });
 
   if (isMultiple(question)) {
     // At the cap, the unchecked boxes are disabled, since the save would refuse another pick
@@ -54,13 +62,14 @@ function ChoiceAnswer({ question, values, disabled, onAnswered }: AnswerComponen
         : values.filter(current => current !== value));
 
     return (
-      <FormControl component="fieldset" disabled={disabled} required={isRequired(question)}>
-        <FormLabel component="legend">{label}</FormLabel>
-        <FormGroup>
+      <FormControl disabled={disabled}>
+        <QuestionHeading question={question} id={labelId} />
+        {/* Each option as wide as its words, for a click beside them not to pick it */}
+        <FormGroup role="group" aria-labelledby={labelId} sx={{ alignItems: "flex-start" }}>
           {options.map(option => (
             <FormControlLabel
               key={option.value}
-              label={option.label}
+              {...optionProps(option.value, option.label)}
               control={
                 <Checkbox
                   checked={values.includes(option.value)}
@@ -77,10 +86,13 @@ function ChoiceAnswer({ question, values, disabled, onAnswered }: AnswerComponen
   }
 
   return (
-    <FormControl disabled={disabled} required={isRequired(question)}>
-      <FormLabel id={`${question.path}-label`}>{label}</FormLabel>
+    <FormControl disabled={disabled}>
+      <QuestionHeading question={question} id={labelId} />
       <RadioGroup
-        aria-labelledby={`${question.path}-label`}
+        aria-labelledby={labelId}
+        // Each option as wide as its words, for a click beside them not to pick it; the question says it must be
+        // answered, not each option
+        sx={{ alignItems: "flex-start", "& .MuiFormControlLabel-asterisk": { display: "none" } }}
         value={values[0] ?? ""}
         onChange={event => onAnswered([ event.target.value ])}
       >
@@ -88,7 +100,7 @@ function ChoiceAnswer({ question, values, disabled, onAnswered }: AnswerComponen
           <FormControlLabel
             key={option.value}
             value={option.value}
-            label={option.label}
+            {...optionProps(option.value, option.label)}
             control={<Radio required={isRequired(question)} />}
           />
         ))}

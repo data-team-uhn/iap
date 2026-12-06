@@ -57,6 +57,16 @@ const relative = (question: SerializedNode, version: string): string | undefined
   return path?.startsWith(`${version}/`) ? path.slice(version.length + 1) : undefined;
 };
 
+// PRETOTYPE: what the AI saw of an answer or a document when it checked, as the check records it in `seen`: the
+// answer's values, or the document's newest version
+const printOf = (subject: SerializedNode): string => {
+  if (subject["jcr:primaryType"] === "sub:Document") {
+    return childrenOfPrimaryType(subject, "sub:DocumentVersion").at(-1)?.["@name"] as string | undefined ?? "";
+  }
+  const value = subject.value;
+  return Array.isArray(value) ? value.map(String).join("\n") : "";
+};
+
 // The AI pre-review of a submission read with the `deep` serialization; undefined when the AI has not read it
 export function aiPreReview(submission: SerializedNode): AiPreReview | undefined {
   const screening = childrenOfPrimaryType(submission, "sub:Screening").at(0);
@@ -64,7 +74,8 @@ export function aiPreReview(submission: SerializedNode): AiPreReview | undefined
     return undefined;
   }
   const version = isNode(submission.schemaVersion) ? textOf(submission.schemaVersion, "@path") ?? "" : "";
-  const read = writtenAt(screening);
+  // PRETOTYPE: when it last checked, as checking again records it
+  const read = writtenAt(screening, "checkedAt") || writtenAt(screening);
   const answers = childrenOfPrimaryType(submission, "sub:Answer");
   // An answer to the question, given or changed since the AI read the submission
   const answeredSince = (question: string) => answers.some(answer => isNode(answer.question)
@@ -72,7 +83,8 @@ export function aiPreReview(submission: SerializedNode): AiPreReview | undefined
   const findings = childrenOfPrimaryType(screening, "sub:Assessment").flatMap(assessment => {
     const topic = isNode(assessment.topic) ? textOf(assessment.topic, "text") ?? "" : "";
     return childrenOfPrimaryType(assessment, "sub:Comment").map(comment => {
-      const subjects = (Array.isArray(comment.subjects) ? comment.subjects : []).filter(isNode);
+      const listed: unknown[] = Array.isArray(comment.subjects) ? comment.subjects : [];
+      const subjects = listed.filter(isNode);
       const about = subjects.map(subject => {
         if (subject["jcr:primaryType"] === "sub:Answer" && isNode(subject.question)) {
           return { label: textOf(subject.question, "text") ?? "", question: relative(subject.question, version) };
@@ -84,8 +96,13 @@ export function aiPreReview(submission: SerializedNode): AiPreReview | undefined
         const fulfills = isNode(subject.fulfills) ? textOf(subject.fulfills, "label") : undefined;
         return { label: fulfills ?? textOf(subject, "title") ?? textOf(subject, "label") ?? "" };
       });
-      const documentChanged = subjects.some(subject => subject["jcr:primaryType"] === "sub:Document"
-        && writtenAt(subject, "jcr:lastModified") > read);
+      // Changed since the check saw it; for a check that did not record what it saw, written since
+      const seen = Array.isArray(comment.seen) ? comment.seen.map(String) : undefined;
+      const changed = seen
+        ? listed.some((subject, index) => isNode(subject) && index < seen.length && printOf(subject) !== seen[index])
+        : subjects.some(subject => subject["jcr:primaryType"] === "sub:Document"
+          && writtenAt(subject, "jcr:lastModified") > read)
+          || about.some(subject => subject.question && answeredSince(subject.question));
       const response = childrenOfPrimaryType(comment, "sub:Reply").find(reply => reply["@name"] === "response");
       return {
         id: textOf(comment, "@path") ?? "",
@@ -95,11 +112,18 @@ export function aiPreReview(submission: SerializedNode): AiPreReview | undefined
         severity: (Array.isArray(comment.tags) ? comment.tags.map(String) : []).find(tag => SEVERITIES.includes(tag)),
         subjects: about.filter(subject => subject.label),
         response: response ? textOf(response, "text") : undefined,
-        changed: documentChanged || about.some(subject => subject.question && answeredSince(subject.question)),
+        changed,
       };
     });
   });
   return { summary: textOf(screening, "summary"), findings };
+}
+
+// PRETOTYPE: whether the AI checks a submission before it is sent, as where the request asks for a study protocol,
+// which is what the demo's AI reads; by the time it can be sent, the protocol is there
+export function aiChecks(submission: SerializedNode): boolean {
+  return childrenOfPrimaryType(submission, "sub:Document").some(document => isNode(document.fulfills)
+    && (textOf(document.fulfills, "@path") ?? "").endsWith("/protocol"));
 }
 
 // How many findings the team changed something for, responded to, or left as they are

@@ -18,7 +18,6 @@
 import { Box, Stack, Typography } from "@mui/material";
 
 import AnswerField from "../AnswerField";
-import AskedBy from "../review/AskedBy";
 import { type FormItem, type FormQuestion, isQuestion } from "../submissionForm";
 
 import type { FieldState } from "../requirementComponents";
@@ -42,8 +41,6 @@ function Items({ items, disabled, states, onAnswered }: {
               error={states[item.path]?.error}
               onAnswered={values => onAnswered(item, values)}
             />
-            {/* PRETOTYPE: which reviewers ask this, and why */}
-            <AskedBy question={item.path} />
           </Box>
         )
         : (

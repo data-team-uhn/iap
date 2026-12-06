@@ -17,7 +17,7 @@
  */
 import { describe, expect, it } from "vitest";
 
-import { aiPreReview, findingCounts } from "@iap/submissions/aiFindings";
+import { aiChecks, aiPreReview, findingCounts } from "@iap/submissions/aiFindings";
 
 const VERSION = "/Schemas/study/v1";
 const question = (path: string, text: string) => ({ "jcr:primaryType": "sch:Question", "@path": `${VERSION}/${path}`,
@@ -60,6 +60,20 @@ describe("aiPreReview", () => {
     expect(review?.findings[0].changed).toBe(true);
   });
 
+  it("compares what the check saw when it recorded it, rather than when things were written", () => {
+    const touched = { ...answer("results/threshold", "Below how many people?", "2026-11-01T11:00:00Z"),
+      value: [ "5" ] };
+    const document = { "jcr:primaryType": "sub:Document", title: "x.pdf",
+      v1: { "jcr:primaryType": "sub:DocumentVersion", "@name": "v1" },
+      v2: { "jcr:primaryType": "sub:DocumentVersion", "@name": "v2" } };
+    const review = aiPreReview(submission([
+      { subjects: [ touched, document ], seen: [ "5", "v2" ] },
+      { subjects: [ touched ], seen: [ "10" ] },
+      { subjects: [ "gone", document ], seen: [ "", "v1" ] },
+    ]));
+    expect(review?.findings.map(one => one.changed)).toEqual([ false, true, true ]);
+  });
+
   it("reads the team's response, and counts what they did", () => {
     const review = aiPreReview(submission([
       { subjects: [ question("results/threshold", "Below") ] },
@@ -68,5 +82,15 @@ describe("aiPreReview", () => {
     ]));
     expect(review?.findings[1].response).toBe("On purpose");
     expect(findingCounts(review?.findings ?? [])).toEqual({ changed: 1, responded: 1, left: 1 });
+  });
+});
+
+describe("aiChecks", () => {
+  it("checks a submission whose request asks for a study protocol", () => {
+    const protocol = { "jcr:primaryType": "sub:Document", fulfills: { "@path": `${VERSION}/protocol` } };
+    const other = { "jcr:primaryType": "sub:Document", fulfills: { "@path": `${VERSION}/budget` } };
+    expect(aiChecks({ protocol })).toBe(true);
+    expect(aiChecks({ other })).toBe(false);
+    expect(aiChecks({})).toBe(false);
   });
 });

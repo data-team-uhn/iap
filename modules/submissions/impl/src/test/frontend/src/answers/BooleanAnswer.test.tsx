@@ -90,7 +90,7 @@ describe("BooleanAnswer", () => {
   it("asks the question the schema asks", () => {
     renderBoolean();
 
-    expect(screen.getByRole("group", { name: /Does this repeat/ })).toBeInTheDocument();
+    expect(screen.getByRole("radiogroup", { name: /Does this repeat/ })).toBeInTheDocument();
   });
 
   it("explains the question when the schema does", () => {

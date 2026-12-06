@@ -18,14 +18,16 @@
 
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 
-import { Stack, Tooltip, Typography } from "@mui/material";
+import { Box, Stack, Tooltip } from "@mui/material";
 
 import { useAuthenticatedFetch } from "@iap/frontend-commons/reLogin";
 
+import { GroupChip } from "./people";
 import { groupShortName } from "./reviewData";
+import { QuestionAsideContext } from "../answers/QuestionHeading";
 
-// PRETOTYPE. Which reviewer groups ask each question, and what for, shown to the submitter beside the question:
-// submitters often wonder why they are asked something.
+// PRETOTYPE. Which reviewer groups ask each question, and what for, shown to the submitter beside the question as the
+// groups' chips, as everywhere else: submitters often wonder why they are asked something.
 
 type Node = Record<string, unknown>;
 
@@ -75,26 +77,26 @@ export function AskedByProvider({ approvals, children }: { approvals: string[]; 
       current = false;
     };
   }, [ doFetch, key ]);
-  return <AskedByContext.Provider value={asked}>{children}</AskedByContext.Provider>;
+  return (
+    <AskedByContext.Provider value={asked}>
+      <QuestionAsideContext value={question => <AskedBy question={question} />}>{children}</QuestionAsideContext>
+    </AskedByContext.Provider>
+  );
 }
 
-// "Asked by REB and Digital", with what each reads the answer for on hover
-export default function AskedBy({ question }: { question: string }) {
+// The chips of the groups asking a question, by name, with what each reads the answer for on hover
+function AskedBy({ question }: { question: string }) {
   const asking = useContext(AskedByContext).get(question);
   if (!asking) {
     return null;
   }
   return (
-    <Stack direction="row" sx={{ gap: 0.5, flexWrap: "wrap", mt: 0.5, px: 1.75 }}>
-      <Typography variant="caption" sx={{ color: "text.secondary" }}>Asked by</Typography>
-      {asking.map((one, index) => (
+    <Stack direction="row" sx={{ gap: 0.5, flexWrap: "wrap" }}>
+      {[ ...asking ].sort((a, b) => groupShortName(a.label).localeCompare(groupShortName(b.label))).map(one => (
         <Tooltip key={one.label} title={`${one.label} reads this for: ${one.risks.join(", ")}.`}>
-          <Typography
-            variant="caption" tabIndex={0}
-            sx={{ color: "text.secondary", textDecoration: "underline dotted", cursor: "help" }}
-          >
-            {groupShortName(one.label)}{index < asking.length - 1 ? "," : ""}
-          </Typography>
+          <Box component="span" tabIndex={0} sx={{ display: "inline-flex" }}>
+            <GroupChip label={groupShortName(one.label)} mine={false} />
+          </Box>
         </Tooltip>
       ))}
     </Stack>

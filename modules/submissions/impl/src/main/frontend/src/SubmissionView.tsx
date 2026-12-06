@@ -29,8 +29,8 @@ import { useWorkQueue } from "@iap/frontend-commons/useWorkQueue";
 import { sendEvent } from "@iap/frontend-commons/workflowEvents";
 import { carriesTag } from "@iap/tags/carriesTag";
 
-import { type AiFinding, aiPreReview } from "./aiFindings";
-import PreSendDialog, { FindingFocusContext } from "./PreSendDialog";
+import { type AiFinding, aiChecks, aiPreReview } from "./aiFindings";
+import { FindingFocusContext } from "./PreSendDialog";
 import ReviewScreen from "./review/ReviewScreen";
 import SubmissionTasks from "./SubmissionTasks";
 import TeamScreen from "./TeamScreen";
@@ -140,17 +140,29 @@ function SubmissionPage() {
   // fix, answer or leave each; one they go to fix is shown by the question it is about
   const preReview = useMemo(() => (submission && !submission.identifier ? aiPreReview(submission) : undefined),
     [ submission ]);
+  const checks = Boolean(submission && !submission.identifier && aiChecks(submission));
   const [ sending, setSending ] = useState<() => void>();
-  const [ findingsOpen, setFindingsOpen ] = useState(false);
+  // PRETOTYPE: the AI checks a new submission just before it is sent, its findings beside the page, shown again when
+  // the team asks to send or comes back from fixing one
+  const [ checking, setChecking ] = useState(false);
+  const [ checkOpened, setCheckOpened ] = useState<number>();
   const [ fixing, setFixing ] = useState<string>();
   const fixed = preReview?.findings.find(finding => finding.id === fixing);
   const focus = useMemo(() => fixed && { finding: fixed, question: fixed.subjects.find(one => one.question)?.question,
-    onBack: () => setFindingsOpen(true) }, [ fixed ]);
+    onBack: () => setCheckOpened(Date.now()) }, [ fixed ]);
+  // The demo's AI takes a moment, as a real one would
+  const runCheck = () => {
+    setChecking(true);
+    setCheckOpened(Date.now());
+    void Promise.all([ queue(() => sendEvent(fetchUtil, path, "aiCheck")),
+      new Promise(resolve => setTimeout(resolve, 2500)) ])
+      .then(readAgain)
+      .finally(() => setChecking(false));
+  };
   // The part a finding to fix is about opens, its question pointed out
   const [ focusPart, setFocusPart ] = useState<{ part: string; at: number }>();
   const fix = (finding: AiFinding) => {
     setFixing(finding.id);
-    setFindingsOpen(false);
     const question = finding.subjects.find(one => one.question)?.question;
     if (question) {
       setFocusPart({ part: question.split("/")[0], at: Date.now() });
@@ -166,9 +178,14 @@ function SubmissionPage() {
       readinessNote={whyNotReady(submission)}
       queue={queue}
       checkReady={checkReady}
-      intercept={preReview?.findings.length ? (_task, complete) => {
+      intercept={checks ? (_task, complete) => {
         setSending(() => complete);
-        setFindingsOpen(true);
+        // Checked unless it was, with nothing changed since
+        if (!preReview || preReview.findings.some(finding => finding.changed)) {
+          runCheck();
+        } else {
+          setCheckOpened(Date.now());
+        }
       } : undefined}
       onCompleted={() => {
         if (shownPath.current === path) {
@@ -192,16 +209,13 @@ function SubmissionPage() {
   return (
     <FindingFocusContext value={focus}>
       <TeamScreen path={path} submission={submission} reloads={reloads} queue={queue} onChanged={readAgain}
-        tools={tasks} focus={focusPart} />
-      {preReview && sending && (
-        <PreSendDialog review={preReview} open={findingsOpen} onFix={fix}
-          onRespond={respond} onClose={() => setFindingsOpen(false)}
-          onSend={() => {
-            setFindingsOpen(false);
+        tools={tasks} focus={focusPart}
+        check={checks ? { review: preReview, checking, canSend: Boolean(sending),
+          onFix: fix, onRespond: respond, onCheckAgain: runCheck, opened: checkOpened,
+          onSend: () => {
             setFixing(undefined);
-            sending();
-          }} />
-      )}
+            sending?.();
+          } } : undefined} />
     </FindingFocusContext>
   );
 }

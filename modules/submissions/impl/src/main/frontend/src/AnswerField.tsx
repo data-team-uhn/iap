@@ -22,7 +22,7 @@ import AutoAwesomeOutlined from "@mui/icons-material/AutoAwesomeOutlined";
 import { Box, Button, CircularProgress, Stack, Typography } from "@mui/material";
 
 import { getAnswerComponent } from "./answerComponents";
-import { MarkedAnswer } from "./AnswerMarks";
+import { AnswerMarksContext, MarkedAnswer } from "./AnswerMarks";
 import { useAnswerComponents } from "./answers";
 import { questionLabel } from "./answers/label";
 import { type FindingFocus, FindingFocusContext, FindingSeverity, FindingText } from "./PreSendDialog";
@@ -71,6 +71,9 @@ function AnswerField({ question, state, error, disabled, onAnswered }: AnswerFie
     }
   };
 
+  // PRETOTYPE: what the AI read for this question, while the team has not answered it, to confirm
+  const marks = useContext(AnswerMarksContext);
+  const suggestion = question.value.length === 0 && !disabled ? marks?.suggestionOf?.(question.path) : undefined;
   // PRETOTYPE: the AI finding the team came to fix, when it is about this question
   const focus = useContext(FindingFocusContext);
   const pointed = focus?.question === question.path ? focus : undefined;
@@ -130,6 +133,8 @@ function AnswerField({ question, state, error, disabled, onAnswered }: AnswerFie
               disabled: Boolean(disabled),
               onChange: setDraft,
               onAnswered: submit,
+              suggestion: suggestion && { values: suggestion, onConfirm: () => submit(suggestion),
+                onShow: () => marks?.select(question.path, true) },
             })}
           </MarkedAnswer>
         </Box>

@@ -75,7 +75,7 @@ export function FindingText({ finding }: { finding: AiFinding }) {
   );
 }
 
-function FindingCard({ finding, onFix, onRespond }: {
+export function FindingCard({ finding, onFix, onRespond }: {
   finding: AiFinding;
   onFix: (finding: AiFinding) => void;
   onRespond: (finding: AiFinding, text: string) => Promise<void>;
@@ -135,7 +135,7 @@ function FindingCard({ finding, onFix, onRespond }: {
               )}
               <Button size="small" startIcon={<EditOutlined />} onClick={() => onFix(finding)}>Fix</Button>
               <Button size="small" startIcon={<ReplyOutlined />} onClick={() => setDraft(finding.response ?? "")}>
-                {finding.response ? "Edit response" : "Respond"}
+                {finding.response ? "Edit response" : "Leave as is"}
               </Button>
             </>
           )}

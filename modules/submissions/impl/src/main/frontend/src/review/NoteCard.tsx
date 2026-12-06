@@ -116,7 +116,9 @@ export function NoteHeading({ note }: { note: ReviewNote }) {
   return (
     <Typography variant="caption" component="div">
       <NoteKindIcon kind={note.kind} sx={headingIcon(info.mark)} />
-      <Box component="span" sx={{ color: `${info.mark}.main`, fontWeight: "fontWeightBold" }}>{info.single}</Box>
+      <Box component="span" sx={{ color: `${info.mark}.main`, fontWeight: "fontWeightBold" }}>
+        {note.suggested ? "AI suggestion" : info.single}
+      </Box>
       {/* PRETOTYPE: an issue says what kind it is, how important if a required change, who raised it and when, in
           that order */}
       {issue && kind && (
@@ -390,7 +392,9 @@ export default function NoteCard({ note, answerLabel, onReply, onEdit, onRemove,
         <Stack sx={{ gap: 0.5 }}>
           {question && <Field label="Question"><TextLink text={question} onShow={onShowAnswer} /></Field>}
           {question && formAnswer && <Field label="Answer">{formAnswer}</Field>}
-          {(note.kind === "contradiction" || !question || (answerLabel ?? note.extracted) !== formAnswer) && (
+          {/* PRETOTYPE: what the AI suggests for an answer not given yet shows in its input beside the form */}
+          {(note.kind === "contradiction" || (answerLabel ?? note.extracted) !== formAnswer)
+            && !(note.suggested && !question) && (
             <Field label="Protocol suggests"><b>{answerLabel ?? note.extracted}</b></Field>
           )}
           {note.reasoning && <Field label="Reasoning">{note.reasoning}</Field>}
