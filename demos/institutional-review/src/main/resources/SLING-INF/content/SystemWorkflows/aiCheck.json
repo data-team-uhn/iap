@@ -1,0 +1,46 @@
+{
+  "jcr:primaryType": "wf:WorkflowDefinition",
+  "title": "Check the submission with the AI (demo)",
+  "v1": {
+    "jcr:primaryType": "wf:WorkflowVersion",
+    "version": "1.0",
+    "tags": [
+      "active"
+    ],
+    "targetResourceType": "sub/Submission",
+    "description": "PRETOTYPE. The demo's mock of the AI checking a new submission just before it is sent.",
+    "requested": {
+      "jcr:primaryType": "wf:StartEvent",
+      "elementId": "requested",
+      "label": "Check asked for",
+      "messageName": "aiCheck",
+      "performers": [
+        "@creator"
+      ],
+      "jcr:reference:flowNodeType": "/WorkflowTypes/MessageStartEvent",
+      "toWrite": {
+        "jcr:primaryType": "wf:SequenceFlow",
+        "elementId": "toWrite",
+        "targetRef": "write"
+      }
+    },
+    "write": {
+      "jcr:primaryType": "wf:Activity",
+      "elementId": "write",
+      "label": "Check the submission",
+      "handler": "aiCheck",
+      "jcr:reference:flowNodeType": "/WorkflowTypes/ServiceTask",
+      "toDone": {
+        "jcr:primaryType": "wf:SequenceFlow",
+        "elementId": "toDone",
+        "targetRef": "done"
+      }
+    },
+    "done": {
+      "jcr:primaryType": "wf:EndEvent",
+      "elementId": "done",
+      "label": "Done",
+      "jcr:reference:flowNodeType": "/WorkflowTypes/EndEvent"
+    }
+  }
+}

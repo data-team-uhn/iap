@@ -1,0 +1,46 @@
+{
+  "jcr:primaryType": "wf:WorkflowDefinition",
+  "title": "Read the protocol with the AI (demo)",
+  "v1": {
+    "jcr:primaryType": "wf:WorkflowVersion",
+    "version": "1.0",
+    "tags": [
+      "active"
+    ],
+    "targetResourceType": "sub/Submission",
+    "description": "PRETOTYPE. The demo's mock of the AI reading a new submission's protocol, answer by answer, or stopping.",
+    "requested": {
+      "jcr:primaryType": "wf:StartEvent",
+      "elementId": "requested",
+      "label": "Reading asked for",
+      "messageName": "aiReading",
+      "performers": [
+        "@creator"
+      ],
+      "jcr:reference:flowNodeType": "/WorkflowTypes/MessageStartEvent",
+      "toWrite": {
+        "jcr:primaryType": "wf:SequenceFlow",
+        "elementId": "toWrite",
+        "targetRef": "write"
+      }
+    },
+    "write": {
+      "jcr:primaryType": "wf:Activity",
+      "elementId": "write",
+      "label": "Read the protocol",
+      "handler": "aiReading",
+      "jcr:reference:flowNodeType": "/WorkflowTypes/ServiceTask",
+      "toDone": {
+        "jcr:primaryType": "wf:SequenceFlow",
+        "elementId": "toDone",
+        "targetRef": "done"
+      }
+    },
+    "done": {
+      "jcr:primaryType": "wf:EndEvent",
+      "elementId": "done",
+      "label": "Done",
+      "jcr:reference:flowNodeType": "/WorkflowTypes/EndEvent"
+    }
+  }
+}
