@@ -1,0 +1,6 @@
+{
+  // PRETOTYPE: written by tools/build_workflow.py. The wording of one notification to the study team; the
+  // uiMessage is the sentence the in-app list shows. No email rendering, so no email is sent.
+  "jcr:primaryType": "sling:Folder",
+  "uiMessage": "Your department head asked for changes to “${subjectTitle}”"
+}

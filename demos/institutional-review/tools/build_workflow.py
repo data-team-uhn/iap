@@ -16,10 +16,12 @@
 
 """Writes the retrospective data study workflow as BPMN. PRETOTYPE."""
 
+import json
 import pathlib
 
 HERE = pathlib.Path(__file__).resolve().parent
 OUT = HERE.parent / "src/main/resources/SLING-INF/content/Workflows/retrospectiveStudy/v1/bpmn.xml"
+TEMPLATES = HERE.parent / "src/main/resources/SLING-INF/content/notificationTemplates"
 
 # How long the reviewers have, and how long for a fast-tracked study. Configured here, in the workflow
 # PRETOTYPE: how long each group has to review, by default, and fast-tracked; REVIEWS can set a group's own
@@ -31,6 +33,13 @@ FAST_TRACK_DEADLINE = "P5D"
 APPROVAL_TAGS = {"reb": "reb-approved", "digitalReview": "digital-approved", "deptHead": "dept-head-approved",
                  "cta": "cta-approved", "rqi": "rqi-reviewed", "lmp": "lmp-reviewed", "jdmi": "jdmi-reviewed",
                  "crdac": "crdac-reviewed", "healthProfessions": "health-professions-reviewed"}
+
+# PRETOTYPE: how the study team's notifications name each group, and which groups only finish reviewing, consulting
+# for the approving ones
+GROUP_NAMES = {"reb": "The REB", "digitalReview": "Digital", "deptHead": "Your department head", "cta": "Agreements",
+               "rqi": "Research Quality and Integrity", "lmp": "Laboratory Medicine", "jdmi": "Medical Imaging",
+               "crdac": "Princess Margaret data review", "healthProfessions": "Health Professions"}
+CONSULTING = {"rqi", "lmp", "jdmi", "crdac", "healthProfessions"}
 
 REVIEWS = [
     ("reb", "Research ethics review", "reb-reviewers", "chair-review", None),
@@ -116,8 +125,23 @@ class Diagram:
 def build():
     nodes = []
     flows = []
+    messages = []
+    templates = {}
     d = Diagram()
     row = 120
+
+    # PRETOTYPE: tells the study team what happened, in the app, under the bell: a message throw event, its message
+    # naming what happened, and its template, written beside the workflow, the sentence they read
+    def announce(eid, message, sentence, label, x, y):
+        messages.append(message)
+        first, *rest = message.split("-")
+        template = first + "".join(part[:1].upper() + part[1:] for part in rest)
+        templates[template] = sentence
+        nodes.append(f'    <bpmn:intermediateThrowEvent id="{eid}" name="{label}"'
+                     f' iap:template="/libs/iap/notificationTemplates/{template}" iap:recipients="@creator">\n'
+                     f'      <bpmn:messageEventDefinition id="{eid}Message" messageRef="{message}Message" />\n'
+                     f'    </bpmn:intermediateThrowEvent>')
+        d.shape(eid, x, y, 36, 36)
 
     def flow(fid, source, target, extension=""):
         body = f">{extension}</bpmn:sequenceFlow>" if extension else " />"
@@ -126,7 +150,8 @@ def build():
     middle = row * len(REVIEWS) // 2
     nodes.append('    <bpmn:startEvent id="studyStarted" name="Study started" />')
     d.shape("studyStarted", 100, middle, 36, 36)
-    nodes.append('    <bpmn:userTask id="fillIn" name="Describe the study" iap:performers="@creator" />')
+    nodes.append('    <bpmn:userTask id="fillIn" name="Describe the study" iap:performers="@creator"'
+                 ' iap:actionLabel="Send for review" />')
     d.shape("fillIn", 180, middle - 22, 120, 80)
     flow("toFillIn", "studyStarted", "fillIn")
     nodes.append('    <!-- Sending it is what makes it submitted: a tag step, since only an end event places a host tag -->\n'
@@ -134,9 +159,12 @@ def build():
                  ' iap:replaceExisting="true" iap:tag="in-review" />')
     d.shape("markSubmitted", 340, middle - 22, 100, 80)
     flow("toMarkSubmitted", "fillIn", "markSubmitted")
+    announce("sentAnnounced", "sent-for-review", "Your study “${subjectTitle}” was sent for review",
+             "Tell the study team it was sent", 460, middle + 70)
+    flow("toSentAnnounced", "markSubmitted", "sentAnnounced")
     nodes.append('    <bpmn:serviceTask id="prepare" name="Number it for the queue" iap:handler="prepareForReview" />')
     d.shape("prepare", 340, middle + 90, 100, 60)
-    flow("toPrepare", "markSubmitted", "prepare")
+    flow("toPrepare", "sentAnnounced", "prepare")
     nodes.append('    <bpmn:inclusiveGateway id="reviews" name="Who reviews it?" />')
     d.shape("reviews", 480, middle - 7, 50, 50, marker=True)
     flow("toReviews", "prepare", "reviews")
@@ -191,9 +219,17 @@ def build():
                          ' iap:handler="approveDocuments" iap:requirement="reb" />')
             d.shape("rebApproveDocuments", 1150, y + 240, 120, 80)
             flow("rebApprovalRecorded", recorded, "rebApproveDocuments")
-            flow("rebDocumentsApproved", "rebApproveDocuments", "reviewed")
+            approved_after, approved_y = "rebApproveDocuments", y + 262
         else:
-            flow(ident("approvalRecorded"), recorded, "reviewed")
+            approved_after, approved_y = recorded, y + 142
+        group = GROUP_NAMES[requirement]
+        announce(ident("approvalAnnounced"), f"{requirement}-{'reviewed' if requirement in CONSULTING else 'approved'}",
+                 f"{group} {'finished reviewing' if requirement in CONSULTING else 'approved'} your study"
+                 " “${subjectTitle}”", f"Tell the study team {group[0].lower() + group[1:] if group.split()[0] in ('The', 'Your') else group}"
+                 f" {'finished' if requirement in CONSULTING else 'approved'}", 1300, approved_y)
+        flow("rebDocumentsApproved" if requirement == "reb" else ident("approvalRecorded"), approved_after,
+             ident("approvalAnnounced"))
+        flow(ident("approvalAnnouncedArc"), ident("approvalAnnounced"), "reviewed")
         nodes.append(f'    <bpmn:serviceTask id="{ident("markChanges")}" name="Send it back for changes" iap:handler="addTag"'
                      ' iap:replaceExisting="true" iap:tag="changes-requested" />')
         d.shape(ident("markChanges"), 1090, y - 20, 100, 60)
@@ -208,9 +244,15 @@ def build():
                      f' iap:action="pause" iap:requirement="{requirement}" />')
         d.shape(ident("pauseClock"), 1160, y - 110, 60, 60)
         flow(ident("toPauseClock"), ident("keepCopy"), ident("pauseClock"))
-        nodes.append(f'    <bpmn:userTask id="{ident("respond")}" name="Answer the reviewers" iap:performers="@creator" />')
+        announce(ident("changesAnnounced"), f"{requirement}-changes-requested",
+                 ("The REB sent you a Letter of Review for “${subjectTitle}”" if requirement == "reb"
+                  else f"{group} asked for changes to “${{subjectTitle}}”"),
+                 "Tell the study team what was asked", 1050, y - 95)
+        flow(ident("toChangesAnnounced"), ident("pauseClock"), ident("changesAnnounced"))
+        nodes.append(f'    <bpmn:userTask id="{ident("respond")}" name="Answer the reviewers" iap:performers="@creator"'
+                     ' iap:actionLabel="Send your answers" />')
         d.shape(ident("respond"), 1230, y - 20, 120, 60)
-        flow(ident("toRespond"), ident("pauseClock"), ident("respond"))
+        flow(ident("toRespond"), ident("changesAnnounced"), ident("respond"))
         nodes.append(f'    <bpmn:serviceTask id="{ident("markResubmitted")}" name="Back in review" iap:handler="addTag"'
                      ' iap:replaceExisting="true" iap:tag="in-review" />')
         d.shape(ident("markResubmitted"), 1230, y - 110, 120, 60)
@@ -241,7 +283,12 @@ def build():
         flow("toChairChoice", "chairRecorded", "chairChoice")
         flow("chairReturned", "chairChoice", task)
 
-    nodes.append('    <bpmn:endEvent id="studyApproved" name="Authorized" iap:hostTag="approved" />')
+    messages.append("authorized")
+    templates["authorized"] = "Your study “${subjectTitle}” is authorized"
+    nodes.append('    <bpmn:endEvent id="studyApproved" name="Authorized" iap:hostTag="approved"'
+                 ' iap:template="/libs/iap/notificationTemplates/authorized" iap:recipients="@creator">\n'
+                 '      <bpmn:messageEventDefinition id="studyApprovedMessage" messageRef="authorizedMessage" />\n'
+                 '    </bpmn:endEvent>')
     d.shape("studyApproved", 1480, middle, 36, 36)
     flow("toApproved", "reviewed", "studyApproved")
 
@@ -249,7 +296,8 @@ def build():
         d.edge(fid, source, target)
 
     body = "\n".join(nodes) + "\n" + "\n".join(f[3] for f in flows)
-    return (HEADER +
+    declared = "".join(f'  <bpmn:message id="{m}Message" name="{m}" />\n' for m in messages)
+    return templates, (HEADER +
             '<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"\n'
             '                  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"\n'
             '                  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"\n'
@@ -258,6 +306,7 @@ def build():
             '                  xmlns:iap="https://iap.uhndata.io/bpmn"\n'
             '                  id="retrospectiveStudyDefinitions"\n'
             '                  targetNamespace="https://iap.uhndata.io/workflows/retrospectiveStudy">\n'
+            f"{declared}"
             '  <bpmn:process id="retrospectiveStudy" name="Retrospective data study" isExecutable="true">\n'
             f"{body}\n"
             "  </bpmn:process>\n"
@@ -269,7 +318,16 @@ def build():
             "</bpmn:definitions>\n")
 
 
+TEMPLATE_NOTE = ("// PRETOTYPE: written by tools/build_workflow.py. The wording of one notification to the study team; the\n"
+                 "  // uiMessage is the sentence the in-app list shows. No email rendering, so no email is sent.\n")
+
+
 if __name__ == "__main__":
     OUT.parent.mkdir(parents=True, exist_ok=True)
-    OUT.write_text(build())
-    print(f"{len(REVIEWS)} reviews")
+    written, bpmn = build()
+    OUT.write_text(bpmn)
+    TEMPLATES.mkdir(parents=True, exist_ok=True)
+    for name, sentence in written.items():
+        (TEMPLATES / f"{name}.json").write_text('{\n  ' + TEMPLATE_NOTE + '  "jcr:primaryType": "sling:Folder",\n'
+                                               f'  "uiMessage": {json.dumps(sentence, ensure_ascii=False)}\n}}\n')
+    print(f"{len(REVIEWS)} reviews, {len(written)} notification templates")

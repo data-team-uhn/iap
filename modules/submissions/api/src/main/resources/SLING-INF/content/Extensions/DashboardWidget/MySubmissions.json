@@ -4,8 +4,10 @@
   "ext:name": "Submissions",
   "ext:subtitle": "The submissions you created",
   "ext:renderURL": "asset:iap-submissions.MySubmissionsWidget.js",
-  "defaultOrder": 1,
-  "ext:widgetWidth": "full",
+  "defaultOrder": 2,
+  // As tall as the window leaves it on a wide screen, scrolling what it lists
+  "ext:widgetFill": true,
+  "ext:widgetWidth": "wide",
   // The widget draws its own header, with the action that raises a submission on the line of the title.
   // It still takes the title and subtitle from this node.
   "ext:widgetHideHeader": true,

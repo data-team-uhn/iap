@@ -189,8 +189,9 @@ describe("MySubmissionsWidget", () => {
     const fetchMock = stubWidgetServer({ creates: false, schemas: TWO_KINDS });
 
     render(<MySubmissionsWidget extension={EXTENSION} />, { wrapper: inRouter });
+    // The list's own readings, not the counts of the standings over it
     const listings = () => fetchMock.mock.calls
-      .filter(call => call[0].startsWith("/Submissions.paginate.json")).length;
+      .filter(call => call[0].startsWith("/Submissions.paginate.json") && !call[0].includes("limit=1&")).length;
     await waitFor(() => expect(listings()).toBe(1));
 
     await raiseOne();
@@ -198,6 +199,23 @@ describe("MySubmissionsWidget", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     expect(probedPath()).toBe("/");
     await waitFor(() => expect(listings()).toBe(2));
+  });
+
+  it("counts where the submissions stand, and lists only those of the standing chosen", async () => {
+    const fetchMock = stubWidgetServer({ rows: [ ROW ] });
+
+    render(<MySubmissionsWidget extension={EXTENSION} />, { wrapper: inRouter });
+    const waiting = await screen.findByRole("button", { name: /Waiting on you/ });
+    expect(screen.getByRole("group", { name: "Where your submissions stand" })).toBeInTheDocument();
+    await userEvent.click(waiting);
+
+    expect(waiting).toHaveAttribute("aria-pressed", "true");
+    await waitFor(() => expect(fetchMock.mock.calls.some(([ url ]) => {
+      const asked = new URL(url, "http://localhost").searchParams;
+      return asked.get("limit") !== "1" && asked.getAll("fieldValue").includes("changes-requested");
+    })).toBe(true));
+    await userEvent.click(waiting);
+    expect(waiting).toHaveAttribute("aria-pressed", "false");
   });
 
   it("renders without a title when the dashboard passes no extension", async () => {
