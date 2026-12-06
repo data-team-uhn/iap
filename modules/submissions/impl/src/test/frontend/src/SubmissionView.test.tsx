@@ -378,7 +378,23 @@ describe("SubmissionView", () => {
     renderAt("/Submissions/demo-1");
 
     expect(await screen.findByLabelText(/Why\?/)).toBeInTheDocument();
-    expect(screen.getByText("Still to answer")).toBeInTheDocument();
+    // Said, not warned of, until the team has been there and left it lacking
+    expect(screen.getByText("To answer")).toBeInTheDocument();
+  });
+
+  it("warns of what a part lacks once the team has been there and gone on", async () => {
+    await loadAnswerComponents();
+    const ask = (name: string, label: string): FormRequirement => ({ name, path: `/Schemas/ClinicalTrial/1.0/${name}`,
+      type: FORM_REQUIREMENT_TYPE, label, items: [ { name: "why", type: QUESTION, path: `${name}/why`, text: "Why?",
+        dataType: "text", minAnswers: 1, maxAnswers: 1, options: [], value: [] } ] });
+    bothModes(DEEP_SUBMISSION, { ...EMPTY_FORM, requirements: [ ask("details", "Request details"),
+      ask("more", "More details") ] });
+    renderAt("/Submissions/demo-1");
+
+    await userEvent.click(await screen.findByRole("button", { name: "Next, More details" }));
+
+    expect(await screen.findByText("Still to answer")).toBeInTheDocument();
+    expect(screen.getByText("To answer")).toBeInTheDocument();
   });
 
   it("reads a projection that lists no requirements as asking for nothing", async () => {

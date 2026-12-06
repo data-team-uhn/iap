@@ -33,6 +33,7 @@ import { type AiFinding, aiChecks, aiPreReview } from "./aiFindings";
 import { FindingFocusContext } from "./PreSendDialog";
 import ReviewScreen from "./review/ReviewScreen";
 import SubmissionTasks from "./SubmissionTasks";
+import { actionOf } from "./taskModel";
 import TeamScreen from "./TeamScreen";
 
 // The extension that once asked for the editor; the page now edits in place
@@ -141,7 +142,7 @@ function SubmissionPage() {
   const preReview = useMemo(() => (submission && !submission.identifier ? aiPreReview(submission) : undefined),
     [ submission ]);
   const checks = Boolean(submission && !submission.identifier && aiChecks(submission));
-  const [ sending, setSending ] = useState<() => void>();
+  const [ sending, setSending ] = useState<{ complete: () => void; label: string }>();
   // PRETOTYPE: the AI checks a new submission just before it is sent, its findings beside the page, shown again when
   // the team asks to send or comes back from fixing one
   const [ checking, setChecking ] = useState(false);
@@ -178,8 +179,8 @@ function SubmissionPage() {
       readinessNote={whyNotReady(submission)}
       queue={queue}
       checkReady={checkReady}
-      intercept={checks ? (_task, complete) => {
-        setSending(() => complete);
+      intercept={checks ? (task, complete) => {
+        setSending({ complete, label: actionOf(task) });
         // Checked unless it was, with nothing changed since
         if (!preReview || preReview.findings.some(finding => finding.changed)) {
           runCheck();
@@ -210,11 +211,11 @@ function SubmissionPage() {
     <FindingFocusContext value={focus}>
       <TeamScreen path={path} submission={submission} reloads={reloads} queue={queue} onChanged={readAgain}
         tools={tasks} focus={focusPart}
-        check={checks ? { review: preReview, checking, canSend: Boolean(sending),
+        check={checks ? { review: preReview, checking, canSend: Boolean(sending), sendLabel: sending?.label,
           onFix: fix, onRespond: respond, onCheckAgain: runCheck, opened: checkOpened,
           onSend: () => {
             setFixing(undefined);
-            sending?.();
+            sending?.complete();
           } } : undefined} />
     </FindingFocusContext>
   );

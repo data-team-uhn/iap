@@ -46,8 +46,9 @@ import AiCheckPanel, { type AiCheck } from "./AiCheck";
 import { AiNoteCard, AiNoteDetails } from "./AiNotes";
 import { AnswerMarksContext, type AnswerMarks } from "./AnswerMarks";
 import { FormItems } from "./FormItems";
+import PartNavigation from "./PartNavigation";
 import { answersDue, isAnswered, progressOf, reviewsOf, studyOf, type ProgressIssue } from "./progressModel";
-import { ContentsList, ContentsSelect, PartTitle, SUBMISSION_FORM, useFormPart, withSubmissionForm }
+import { ContentsList, ContentsSelect, PACKAGE, PartTitle, SUBMISSION_FORM, useFormPart, withSubmissionForm }
   from "./review/contents";
 import { GroupChips, QuestionNotes } from "./review/FormReview";
 import { LetterHeader } from "./review/LetterMode";
@@ -100,6 +101,8 @@ const isWidth = (value: unknown): value is number => typeof value === "number" &
 const isPart = (value: unknown): value is string | null => value === null || typeof value === "string";
 const isFlag = (value: unknown): value is boolean => typeof value === "boolean";
 const isShare = (value: unknown): value is number => typeof value === "number" && value > 0 && value < 1;
+const isNames = (value: unknown): value is string[] => Array.isArray(value)
+  && value.every(one => typeof one === "string");
 const text = (value: unknown) => (typeof value === "string" ? value : "");
 
 // The newest file of the document attached for a requirement, to show it; none until one is uploaded
@@ -337,6 +340,9 @@ export default function TeamScreen({ path, submission, reloads, queue, onChanged
   const [ peek, setPeek ] = useState<string>();
   const [ splitAt, setSplitAt ] = useStoredSetting("iap.team.splitAt", 0.5, isShare);
   const [ pageColumn, setPageColumn ] = useState<HTMLElement | null>(null);
+  // PRETOTYPE: the parts the team has opened, for the contents to warn of what is missing only where they have been,
+  // as a paged form warns only of the pages left behind
+  const [ visited, setVisited ] = useStoredSetting<string[]>(`iap.team.visited.${path}`, [], isNames);
   // PRETOTYPE: while groups wait on the team's answers, each is answered under its points, not by the app bar's step
   const due = useMemo(() => answersDue(submission), [ submission ]);
   const step = due ? undefined : tools;
@@ -346,7 +352,8 @@ export default function TeamScreen({ path, submission, reloads, queue, onChanged
     short: text(submission.identifier) || "Draft",
     details: text(submission.pi),
     badges: <><TagChip tags={submission.tags} category="lifecycle" /><TagChip tags={submission.tags} category="approval" /></>,
-    tools: narrow ? undefined : step,
+    // PRETOTYPE: the next step is under the page, with the way through it
+    tools: undefined,
     workspace: true,
   });
 
@@ -368,7 +375,9 @@ export default function TeamScreen({ path, submission, reloads, queue, onChanged
     return <LoadingOverlay open message="Loading the submission" />;
   }
   const editable = form.editable;
-  const parts = partsOf(form);
+  // PRETOTYPE: the submission package is made from the submission for its review, not given by the team, so it is left
+  // out while they work on it
+  const parts = partsOf(form).filter(one => !(editable && one.name === PACKAGE));
   // PRETOTYPE: the forms listed as one, the Submission form, as the reviewers' contents list them. Read only, as while
   // in review, it is read whole, as they read it; while the team can change it, one form at a time
   const forms = parts.filter(isFormRequirement);
@@ -382,6 +391,9 @@ export default function TeamScreen({ path, submission, reloads, queue, onChanged
   // Going to a part: read whole, a form is scrolled to in the Submission form, unless what is in it is
   const go = (to: string, scroll = true) => {
     setTab("submission");
+    if (editable && chosen && to !== chosen && !visited.includes(chosen)) {
+      setVisited([ ...visited, chosen ]);
+    }
     if (editable || !isForm(to)) {
       setStored(to);
       return;
@@ -393,6 +405,42 @@ export default function TeamScreen({ path, submission, reloads, queue, onChanged
       setTimeout(() => document.getElementById(`form-part-${to}`)?.scrollIntoView({ behavior: "smooth" }), 50);
     }
   };
+  // PRETOTYPE: while the team can change it, the parts one after another, in the order the contents list them, a form
+  // at a time; each opened at its top
+  const sequence = editable ? entries.flatMap(one => (one.name === SUBMISSION_FORM ? forms : [ one ])) : [];
+  const at = sequence.findIndex(one => one.name === chosen);
+  const goTo = (to: Requirement) => {
+    go(to.name);
+    if (narrow) {
+      window.scrollTo({ top: 0 });
+    } else {
+      document.querySelector("[data-form-scroller]")?.scrollTo({ top: 0 });
+    }
+  };
+  // PRETOTYPE: while the team can change the study, the AI's reading of its protocol: offered as the protocol's next
+  // step once it is uploaded, and again once a newer version is; followed phase by phase wherever the team goes on to,
+  // and stopped
+  const protocol = parts.find(one => one.name === "protocol");
+  const uploaded = Boolean(protocol && isDocumentRequirement(protocol) && protocol.attached.length > 0);
+  const protocolDocument = protocol && childrenOfType(submission, "sub/Document").find(one => isNode(one.fulfills)
+    && one.fulfills["@path"] === protocol.path);
+  const protocolAt = Date.parse(text(protocolDocument && childrenOfType(protocolDocument, "sub/DocumentVersion")
+    .at(-1)?.["jcr:created"])) || 0;
+  const readUpToDate = readingStatus === "done" && readingAt >= protocolAt;
+  const askReading = (fields: Record<string, string> = {}) => {
+    setAskedToRead(true);
+    void queue(() => sendEvent(doFetch, path, "aiReading", fields)).then(() => {
+      setNow(Date.now());
+      onChanged();
+    }).finally(() => setAskedToRead(false));
+  };
+  const readOffered = editable && chosen === protocol?.name && uploaded && !reading && !askedToRead && !readUpToDate;
+  const readingNow = editable && (reading || (askedToRead && readingStatus !== "done"));
+  const phase = READING_PHASES[Math.min(READING_PHASES.length - 1, Math.max(0, Math.floor(readingFor / PHASE_TIME)))];
+  // Whether the team left a part with something missing, which the contents then warn of; before, they only say it
+  const leftLacking = (requirement: Requirement) => (requirement.name === SUBMISSION_FORM
+    ? forms.some(leftLacking)
+    : requirement.name !== chosen && visited.includes(requirement.name) && isIncomplete(requirement));
   const approvals = form.requirements.filter(isApprovalRequirement);
   const sent = Boolean(submission.submittedAt) && approvals.length > 0;
 
@@ -505,6 +553,8 @@ export default function TeamScreen({ path, submission, reloads, queue, onChanged
     setInLetter(true);
   }
   const lettering = inLetter && Boolean(rebLetter);
+  // PRETOTYPE: beside the letter, the AI's notes only once asked for, as beside the reviewers'
+  const notesHidden = lettering && !letterNotes;
   // What a point is about, its passage in its document or its question, beside the letter
   const showPoint = (id: string) => {
     const note = rebNotes.find(one => one.id === id);
@@ -556,12 +606,25 @@ export default function TeamScreen({ path, submission, reloads, queue, onChanged
     const count = changed.get(requirement.name);
     const lacking = editable && isIncomplete(requirement);
     const confirming = toConfirm(requirement);
-    return lacking || count || confirming ? (
+    // PRETOTYPE: where the AI's reading of the protocol stands, on the protocol
+    const read = requirement.name === protocol?.name && editable
+      ? readingNow ? "AI reading…" : readUpToDate ? "Read by AI" : undefined : undefined;
+    return lacking || count || confirming || read ? (
       <Box component="span" sx={{ display: "flex", flexWrap: "wrap", gap: 1, mt: 0.5, typography: "caption" }}>
-        {lacking && (
+        {lacking && (leftLacking(requirement) ? (
           <Box component="span" sx={{ display: "inline-flex", alignItems: "center", gap: 0.25, color: "warning.main" }}>
             <ErrorOutlineOutlined sx={{ fontSize: "0.9rem" }} />
             {isDocumentRequirement(requirement) ? "Not uploaded yet" : "Still to answer"}
+          </Box>
+        ) : (
+          <Box component="span" sx={{ color: "text.secondary" }}>
+            {isDocumentRequirement(requirement) ? "To upload" : "To answer"}
+          </Box>
+        ))}
+        {read && (
+          <Box component="span" sx={{ display: "inline-flex", alignItems: "center", gap: 0.25, color: "assistant.main" }}>
+            <AutoAwesomeOutlined sx={{ fontSize: "0.9rem" }} />
+            {read}
           </Box>
         )}
         {/* PRETOTYPE: what the AI suggested that the team has yet to confirm */}
@@ -581,24 +644,34 @@ export default function TeamScreen({ path, submission, reloads, queue, onChanged
     ) : undefined;
   };
 
+  // PRETOTYPE: while the AI reads the protocol, the parts wait for it, the contents dimmed and going nowhere
+  const goFromContents = (to: string) => {
+    if (!readingNow) {
+      go(to);
+    }
+  };
+  const waiting = readingNow ? { opacity: 0.5, pointerEvents: "none" } as const : {};
   const list = narrow ? (
-    <Box sx={{ px: 1.5, pb: 1 }}>
-      <ContentsSelect entries={entries} forms={forms} current={chosen} readPart={formPart} onGo={go} />
+    <Box sx={{ px: 1.5, pb: 1, ...waiting }} aria-disabled={readingNow || undefined}>
+      <ContentsSelect entries={entries} forms={forms} current={chosen} readPart={formPart} onGo={goFromContents} />
     </Box>
   ) : (
     <PanelBody follow={chosen} noScrollbar>
-      <ContentsList
-        entries={entries} forms={forms} current={chosen} readPart={formPart} onGo={go} label="Parts of the submission"
-        facts={one => <>
-          {marks(one)}
-          {/* PRETOTYPE: how many notes the AI left on it, as the reviewers' contents count them */}
-          {!notesHidden && !editable && <NoteCounts notes={notesOn(one)} />}
-          {/* PRETOTYPE: the reviewer groups looking at it, all alike, none of them the team's */}
-          <Box component="span" sx={{ display: "block", mt: 0.25, "&:empty": { display: "none" } }}>
-            <GroupChips mine={[]} groups={groupsConcerning(one, groups)} />
-          </Box>
-        </>}
-      />
+      <Box sx={waiting} aria-disabled={readingNow || undefined}>
+        <ContentsList
+          entries={entries} forms={forms} current={chosen} readPart={formPart} onGo={goFromContents}
+          label="Parts of the submission"
+          facts={one => <>
+            {marks(one)}
+            {/* PRETOTYPE: how many notes the AI left on it, as the reviewers' contents count them */}
+            {!notesHidden && !editable && <NoteCounts notes={notesOn(one)} />}
+            {/* PRETOTYPE: the reviewer groups looking at it, all alike, none of them the team's */}
+            <Box component="span" sx={{ display: "block", mt: 0.25, "&:empty": { display: "none" } }}>
+              <GroupChips mine={[]} groups={groupsConcerning(one, groups)} />
+            </Box>
+          </>}
+        />
+      </Box>
     </PanelBody>
   );
 
@@ -618,13 +691,37 @@ export default function TeamScreen({ path, submission, reloads, queue, onChanged
   };
   const readWhole = chosen === SUBMISSION_FORM && whole;
   const partNotes = readWhole ? forms.flatMap(notesOn) : part ? notesOn(part) : [];
-  // PRETOTYPE: beside the letter, the AI's notes only once asked for, as beside the reviewers'
-  const notesHidden = lettering && !letterNotes;
   const peekNote = peek && part && isFormRequirement(part) && !narrow
     ? aiNotes.find(note => note.id === peek) : undefined;
   const peekPart = peekNote && parts.find(one => one.name === documentOf(peekNote));
   const peekFile = peekPart && isDocumentRequirement(peekPart) ? fileFor(submission, peekPart) : undefined;
-  const page = (part ?? readWhole) && (
+  // PRETOTYPE: the way through the parts, and the request's next step after the last, under the page; alone, where
+  // there is no part to show
+  const navigation = (at >= 0 || step) && (
+    <PartNavigation previous={at > 0 ? sequence[at - 1] : undefined}
+      next={at >= 0 && at < sequence.length - 1 ? sequence[at + 1] : undefined}
+      at={at >= 0 ? at : undefined} count={sequence.length} step={step} onGo={goTo} narrow={narrow}
+      // PRETOTYPE: reading the protocol with AI, the protocol's next step, done before the form is filled in
+      offer={readOffered ? { note: "The AI can suggest answers from it, for you to confirm.", action: (
+        <Button variant="contained" startIcon={<AutoAwesomeOutlined />} onClick={() => askReading()}>
+          Read with AI
+        </Button>
+      ) } : undefined}
+      // PRETOTYPE: while the AI reads, nothing else is to be done but watch it or stop it
+      running={readingNow ? (
+        <Stack direction="row" sx={{ alignItems: "center", gap: { xs: 1, md: 2 } }}>
+          <Stack direction="row" sx={{ alignItems: "center", gap: 0.75, color: "assistant.main", flexShrink: 0 }}>
+            <AutoAwesomeOutlined sx={{ fontSize: "1.1rem" }} />
+            {!narrow && <Typography variant="subtitle2" sx={{ whiteSpace: "nowrap" }}>AI reading</Typography>}
+          </Stack>
+          <Box sx={{ flex: 1, minWidth: 0, pr: 1 }}>
+            <StepProgress steps={READING_PHASES} activeStep={READING_PHASES.indexOf(phase)} accent="assistant" />
+          </Box>
+          <Button color="error" disabled={askedToRead} onClick={() => askReading({ action: "stop" })}>Stop</Button>
+        </Stack>
+      ) : undefined} />
+  );
+  const page = part ?? readWhole ? (
     <Box ref={setPageColumn}
       sx={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", ...narrow ? {} : { minHeight: 0 } }}>
       {/* PRETOTYPE: a form is headed as a part of the Submission form, as the reviewers' are, the heading staying put
@@ -682,8 +779,9 @@ export default function TeamScreen({ path, submission, reloads, queue, onChanged
           </Box>
         </Box>
       </>}
+      {navigation}
     </Box>
-  );
+  ) : undefined;
 
   const progress = sent && (
     <SubmissionProgress submission={submission} approvals={approvals} compact={!narrow}
@@ -757,56 +855,21 @@ export default function TeamScreen({ path, submission, reloads, queue, onChanged
   };
 
   // The AI's notes on the part being read: on a wide screen, a document lists its passages here itself
-  // PRETOTYPE: while the team can change the study, the AI's reading of its protocol, over its notes: asked for once
-  // the protocol is uploaded, followed phase by phase, stopped, and asked for again
-  const protocol = parts.find(one => one.name === "protocol");
-  const uploaded = Boolean(protocol && isDocumentRequirement(protocol) && protocol.attached.length > 0);
-  const askReading = (fields: Record<string, string> = {}) => {
-    setAskedToRead(true);
-    void queue(() => sendEvent(doFetch, path, "aiReading", fields)).then(() => {
-      setNow(Date.now());
-      onChanged();
-    }).finally(() => setAskedToRead(false));
-  };
   const suggested = (ai?.notes ?? []).filter(note => note.extracted).length;
   const confirmLeft = forms.reduce((sum, one) => sum + toConfirm(one), 0);
-  const readingPanel = editable && protocol !== undefined && (
-    <Stack spacing={1} sx={{ p: 1.5, pb: 0, flexShrink: 0 }}>
-      {!uploaded ? (
-        <Typography variant="body2" sx={{ color: "text.secondary" }}>
-          Upload your study protocol, and the AI reads it to suggest answers to the form, each for you to confirm.
-        </Typography>
-      ) : reading ? (
-        <Paper variant="outlined" sx={{ p: 1.5 }}>
-          <Typography variant="subtitle2" sx={{ mb: 1 }}>The AI is reading your protocol</Typography>
-          <StepProgress steps={READING_PHASES} layout="vertical"
-            activeStep={Math.min(READING_PHASES.length - 1, Math.max(0, Math.floor(readingFor / PHASE_TIME)))} />
-          <Button size="small" color="error" sx={{ mt: 1 }} disabled={askedToRead}
-            onClick={() => askReading({ action: "stop" })}>
-            Stop reading
-          </Button>
-        </Paper>
-      ) : readingStatus === "done" ? (
-        <Typography variant="body2" sx={{ color: "text.secondary" }}>
-          {`The AI suggested ${suggested} ${suggested === 1 ? "answer" : "answers"} from your protocol. `}
-          {confirmLeft > 0 ? `${confirmLeft} still to confirm in the form. ` : "You've gone through them all. "}
-          <Link component="button" variant="body2" disabled={askedToRead} onClick={() => askReading()}>Read again</Link>
-        </Typography>
-      ) : (
-        <Paper variant="outlined" sx={{ p: 1.5 }}>
-          <Typography variant="subtitle2">Read your protocol with AI</Typography>
-          <Typography variant="body2" sx={{ color: "text.secondary", mt: 0.5, mb: 1 }}>
-            {readingStatus === "unknown"
-              ? "The demo has no reading for this protocol. Try one of the demo's protocols."
-              : "The AI reads your study protocol and suggests answers to the form, each for you to confirm."}
-          </Typography>
-          <Button size="small" variant="contained" startIcon={<AutoAwesomeOutlined />} disabled={askedToRead}
-            onClick={() => askReading()}>
-            {readingStatus === "stopped" || readingStatus === "unknown" ? "Read again" : "Read with AI"}
-          </Button>
-        </Paper>
-      )}
-    </Stack>
+  // PRETOTYPE: over the AI's notes, what its reading of the protocol gave, or that it is reading; reading it is the
+  // protocol's own step, under its page
+  const readingSummary = readingNow ? "The AI is reading your protocol. Its suggestions show here once it's done."
+    : readingStatus === "unknown" ? "The demo has no reading for this protocol. Try one of the demo's protocols."
+      : undefined;
+  const readingPanel = editable && uploaded && (readingSummary ?? readingStatus === "done") && (
+    <Typography variant="body2" sx={{ p: 1.5, pb: 0, flexShrink: 0, color: "text.secondary" }}>
+      {readingSummary ?? <>
+        {`The AI suggested ${suggested} ${suggested === 1 ? "answer" : "answers"} from your protocol. `}
+        {confirmLeft > 0 ? `${confirmLeft} still to confirm in the form. ` : "You've gone through them all. "}
+        <Link component="button" variant="body2" disabled={askedToRead} onClick={() => askReading()}>Read again</Link>
+      </>}
+    </Typography>
   );
   const cards = partNotes.length > 0 ? (
     <Stack spacing={1.5}>
@@ -832,8 +895,6 @@ export default function TeamScreen({ path, submission, reloads, queue, onChanged
           as the others, scrolling on its own; on a phone, the submission, the AI's notes or the review status, chosen
           above them */}
       <Stack sx={{ gap: 1.5, height: { md: PANEL_HEIGHT } }}>
-        {/* The app bar has no room for the next step on a phone, so the page shows it */}
-        {narrow && step && <Box sx={{ display: "flex", justifyContent: "flex-end" }}>{step}</Box>}
         {/* PRETOTYPE: the REB's letter in its own mode, under its header: beside the page or, on a phone, instead */}
         {lettering && letterHeader}
         {narrow && lettering && (
@@ -856,9 +917,13 @@ export default function TeamScreen({ path, submission, reloads, queue, onChanged
             ? <ContentsRail title="Submission contents" narrow={narrow} onFold={() => setRailOpen(false)}>{list}</ContentsRail>
             : <FoldedContents label="Submission contents" onOpen={() => setRailOpen(true)} />}
           <WorkspacePage narrow={narrow} joined={railOpen}>
-            {narrow ? page : (
+            {narrow ? page ?? navigation : (
               <Box ref={setWorkArea} sx={{ display: "flex", height: "100%", minHeight: 0 }}>
-                {page}
+                {page ?? (
+                  <Box sx={{ flex: 1, display: "flex", flexDirection: "column", justifyContent: "flex-end" }}>
+                    {navigation}
+                  </Box>
+                )}
                 {lettering && (
                   <SidePanel width={letterWidth} shown onWidth={setLetterWidth} container={() => workArea}
                     least={LETTER_LEAST} pageLeast={PAGE_LEAST} onReset={() => setLetterWidth(LETTER_WIDTH)}

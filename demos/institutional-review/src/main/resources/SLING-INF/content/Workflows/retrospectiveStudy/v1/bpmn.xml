@@ -27,7 +27,7 @@
                   targetNamespace="https://iap.uhndata.io/workflows/retrospectiveStudy">
   <bpmn:process id="retrospectiveStudy" name="Retrospective data study" isExecutable="true">
     <bpmn:startEvent id="studyStarted" name="Study started" />
-    <bpmn:userTask id="fillIn" name="Describe the study" iap:performers="@creator" />
+    <bpmn:userTask id="fillIn" name="Describe the study" iap:performers="@creator" iap:actionLabel="Send for review" />
     <!-- Sending it is what makes it submitted: a tag step, since only an end event places a host tag -->
     <bpmn:serviceTask id="markSubmitted" name="Send it to the reviewers" iap:handler="addTag" iap:replaceExisting="true" iap:tag="in-review" />
     <bpmn:serviceTask id="prepare" name="Number it for the queue" iap:handler="prepareForReview" />
@@ -41,7 +41,7 @@
     <bpmn:serviceTask id="markChanges" name="Send it back for changes" iap:handler="addTag" iap:replaceExisting="true" iap:tag="changes-requested" />
     <bpmn:serviceTask id="keepCopy" name="Keep a copy of what was sent back" iap:handler="keepCopy" iap:requirement="reb" />
     <bpmn:serviceTask id="pauseClock" name="Pause the review clock" iap:handler="reviewClock" iap:action="pause" iap:requirement="reb" />
-    <bpmn:userTask id="respond" name="Answer the reviewers" iap:performers="@creator" />
+    <bpmn:userTask id="respond" name="Answer the reviewers" iap:performers="@creator" iap:actionLabel="Send your answers" />
     <bpmn:serviceTask id="markResubmitted" name="Back in review" iap:handler="addTag" iap:replaceExisting="true" iap:tag="in-review" />
     <bpmn:serviceTask id="resumeClock" name="Resume the review clock" iap:handler="reviewClock" iap:action="resume" iap:requirement="reb" />
     <bpmn:serviceTask id="rebToChair" name="With the Chair" iap:handler="toChair" />
@@ -56,7 +56,7 @@
     <bpmn:serviceTask id="digitalReviewMarkChanges" name="Send it back for changes" iap:handler="addTag" iap:replaceExisting="true" iap:tag="changes-requested" />
     <bpmn:serviceTask id="digitalReviewKeepCopy" name="Keep a copy of what was sent back" iap:handler="keepCopy" iap:requirement="digitalReview" />
     <bpmn:serviceTask id="digitalReviewPauseClock" name="Pause the review clock" iap:handler="reviewClock" iap:action="pause" iap:requirement="digitalReview" />
-    <bpmn:userTask id="digitalReviewRespond" name="Answer the reviewers" iap:performers="@creator" />
+    <bpmn:userTask id="digitalReviewRespond" name="Answer the reviewers" iap:performers="@creator" iap:actionLabel="Send your answers" />
     <bpmn:serviceTask id="digitalReviewMarkResubmitted" name="Back in review" iap:handler="addTag" iap:replaceExisting="true" iap:tag="in-review" />
     <bpmn:serviceTask id="digitalReviewResumeClock" name="Resume the review clock" iap:handler="reviewClock" iap:action="resume" iap:requirement="digitalReview" />
     <bpmn:userTask id="deptHeadTask" name="Department head review" iap:performers="department-heads" iap:outcomeOptions="approved,changes-requested" />
@@ -67,7 +67,7 @@
     <bpmn:serviceTask id="deptHeadMarkChanges" name="Send it back for changes" iap:handler="addTag" iap:replaceExisting="true" iap:tag="changes-requested" />
     <bpmn:serviceTask id="deptHeadKeepCopy" name="Keep a copy of what was sent back" iap:handler="keepCopy" iap:requirement="deptHead" />
     <bpmn:serviceTask id="deptHeadPauseClock" name="Pause the review clock" iap:handler="reviewClock" iap:action="pause" iap:requirement="deptHead" />
-    <bpmn:userTask id="deptHeadRespond" name="Answer the reviewers" iap:performers="@creator" />
+    <bpmn:userTask id="deptHeadRespond" name="Answer the reviewers" iap:performers="@creator" iap:actionLabel="Send your answers" />
     <bpmn:serviceTask id="deptHeadMarkResubmitted" name="Back in review" iap:handler="addTag" iap:replaceExisting="true" iap:tag="in-review" />
     <bpmn:serviceTask id="deptHeadResumeClock" name="Resume the review clock" iap:handler="reviewClock" iap:action="resume" iap:requirement="deptHead" />
     <bpmn:userTask id="rqiTask" name="Research quality review" iap:performers="rqi-reviewers" iap:outcomeOptions="approved,changes-requested" />
@@ -78,7 +78,7 @@
     <bpmn:serviceTask id="rqiMarkChanges" name="Send it back for changes" iap:handler="addTag" iap:replaceExisting="true" iap:tag="changes-requested" />
     <bpmn:serviceTask id="rqiKeepCopy" name="Keep a copy of what was sent back" iap:handler="keepCopy" iap:requirement="rqi" />
     <bpmn:serviceTask id="rqiPauseClock" name="Pause the review clock" iap:handler="reviewClock" iap:action="pause" iap:requirement="rqi" />
-    <bpmn:userTask id="rqiRespond" name="Answer the reviewers" iap:performers="@creator" />
+    <bpmn:userTask id="rqiRespond" name="Answer the reviewers" iap:performers="@creator" iap:actionLabel="Send your answers" />
     <bpmn:serviceTask id="rqiMarkResubmitted" name="Back in review" iap:handler="addTag" iap:replaceExisting="true" iap:tag="in-review" />
     <bpmn:serviceTask id="rqiResumeClock" name="Resume the review clock" iap:handler="reviewClock" iap:action="resume" iap:requirement="rqi" />
     <bpmn:userTask id="ctaTask" name="Agreements review" iap:performers="cta-reviewers" iap:outcomeOptions="approved,changes-requested" />
@@ -89,7 +89,7 @@
     <bpmn:serviceTask id="ctaMarkChanges" name="Send it back for changes" iap:handler="addTag" iap:replaceExisting="true" iap:tag="changes-requested" />
     <bpmn:serviceTask id="ctaKeepCopy" name="Keep a copy of what was sent back" iap:handler="keepCopy" iap:requirement="cta" />
     <bpmn:serviceTask id="ctaPauseClock" name="Pause the review clock" iap:handler="reviewClock" iap:action="pause" iap:requirement="cta" />
-    <bpmn:userTask id="ctaRespond" name="Answer the reviewers" iap:performers="@creator" />
+    <bpmn:userTask id="ctaRespond" name="Answer the reviewers" iap:performers="@creator" iap:actionLabel="Send your answers" />
     <bpmn:serviceTask id="ctaMarkResubmitted" name="Back in review" iap:handler="addTag" iap:replaceExisting="true" iap:tag="in-review" />
     <bpmn:serviceTask id="ctaResumeClock" name="Resume the review clock" iap:handler="reviewClock" iap:action="resume" iap:requirement="cta" />
     <bpmn:userTask id="lmpTask" name="Laboratory Medicine review" iap:performers="lmp-reviewers" iap:outcomeOptions="approved,changes-requested" />
@@ -100,7 +100,7 @@
     <bpmn:serviceTask id="lmpMarkChanges" name="Send it back for changes" iap:handler="addTag" iap:replaceExisting="true" iap:tag="changes-requested" />
     <bpmn:serviceTask id="lmpKeepCopy" name="Keep a copy of what was sent back" iap:handler="keepCopy" iap:requirement="lmp" />
     <bpmn:serviceTask id="lmpPauseClock" name="Pause the review clock" iap:handler="reviewClock" iap:action="pause" iap:requirement="lmp" />
-    <bpmn:userTask id="lmpRespond" name="Answer the reviewers" iap:performers="@creator" />
+    <bpmn:userTask id="lmpRespond" name="Answer the reviewers" iap:performers="@creator" iap:actionLabel="Send your answers" />
     <bpmn:serviceTask id="lmpMarkResubmitted" name="Back in review" iap:handler="addTag" iap:replaceExisting="true" iap:tag="in-review" />
     <bpmn:serviceTask id="lmpResumeClock" name="Resume the review clock" iap:handler="reviewClock" iap:action="resume" iap:requirement="lmp" />
     <bpmn:userTask id="jdmiTask" name="Medical Imaging review" iap:performers="jdmi-reviewers" iap:outcomeOptions="approved,changes-requested" />
@@ -111,7 +111,7 @@
     <bpmn:serviceTask id="jdmiMarkChanges" name="Send it back for changes" iap:handler="addTag" iap:replaceExisting="true" iap:tag="changes-requested" />
     <bpmn:serviceTask id="jdmiKeepCopy" name="Keep a copy of what was sent back" iap:handler="keepCopy" iap:requirement="jdmi" />
     <bpmn:serviceTask id="jdmiPauseClock" name="Pause the review clock" iap:handler="reviewClock" iap:action="pause" iap:requirement="jdmi" />
-    <bpmn:userTask id="jdmiRespond" name="Answer the reviewers" iap:performers="@creator" />
+    <bpmn:userTask id="jdmiRespond" name="Answer the reviewers" iap:performers="@creator" iap:actionLabel="Send your answers" />
     <bpmn:serviceTask id="jdmiMarkResubmitted" name="Back in review" iap:handler="addTag" iap:replaceExisting="true" iap:tag="in-review" />
     <bpmn:serviceTask id="jdmiResumeClock" name="Resume the review clock" iap:handler="reviewClock" iap:action="resume" iap:requirement="jdmi" />
     <bpmn:userTask id="crdacTask" name="Princess Margaret data review" iap:performers="crdac-reviewers" iap:outcomeOptions="approved,changes-requested" />
@@ -122,7 +122,7 @@
     <bpmn:serviceTask id="crdacMarkChanges" name="Send it back for changes" iap:handler="addTag" iap:replaceExisting="true" iap:tag="changes-requested" />
     <bpmn:serviceTask id="crdacKeepCopy" name="Keep a copy of what was sent back" iap:handler="keepCopy" iap:requirement="crdac" />
     <bpmn:serviceTask id="crdacPauseClock" name="Pause the review clock" iap:handler="reviewClock" iap:action="pause" iap:requirement="crdac" />
-    <bpmn:userTask id="crdacRespond" name="Answer the reviewers" iap:performers="@creator" />
+    <bpmn:userTask id="crdacRespond" name="Answer the reviewers" iap:performers="@creator" iap:actionLabel="Send your answers" />
     <bpmn:serviceTask id="crdacMarkResubmitted" name="Back in review" iap:handler="addTag" iap:replaceExisting="true" iap:tag="in-review" />
     <bpmn:serviceTask id="crdacResumeClock" name="Resume the review clock" iap:handler="reviewClock" iap:action="resume" iap:requirement="crdac" />
     <bpmn:userTask id="healthProfessionsTask" name="Health Professions acknowledgement" iap:performers="health-professions" iap:outcomeOptions="approved,changes-requested" />
@@ -133,7 +133,7 @@
     <bpmn:serviceTask id="healthProfessionsMarkChanges" name="Send it back for changes" iap:handler="addTag" iap:replaceExisting="true" iap:tag="changes-requested" />
     <bpmn:serviceTask id="healthProfessionsKeepCopy" name="Keep a copy of what was sent back" iap:handler="keepCopy" iap:requirement="healthProfessions" />
     <bpmn:serviceTask id="healthProfessionsPauseClock" name="Pause the review clock" iap:handler="reviewClock" iap:action="pause" iap:requirement="healthProfessions" />
-    <bpmn:userTask id="healthProfessionsRespond" name="Answer the reviewers" iap:performers="@creator" />
+    <bpmn:userTask id="healthProfessionsRespond" name="Answer the reviewers" iap:performers="@creator" iap:actionLabel="Send your answers" />
     <bpmn:serviceTask id="healthProfessionsMarkResubmitted" name="Back in review" iap:handler="addTag" iap:replaceExisting="true" iap:tag="in-review" />
     <bpmn:serviceTask id="healthProfessionsResumeClock" name="Resume the review clock" iap:handler="reviewClock" iap:action="resume" iap:requirement="healthProfessions" />
     <bpmn:endEvent id="studyApproved" name="Authorized" iap:hostTag="approved" />

@@ -35,6 +35,8 @@ export interface AiCheck {
   onFix: (finding: AiFinding) => void;
   onRespond: (finding: AiFinding, text: string) => Promise<void>;
   onSend: () => void;
+  // What sending is called, as the request's workflow names the step the check stood in the way of
+  sendLabel?: string;
   onCheckAgain: () => void;
   // When the team last asked to send, to show the check then
   opened?: number;
@@ -92,12 +94,12 @@ export default function AiCheckPanel({ check, toConfirm }: {
         {changed > 0 && <Button onClick={check.onCheckAgain}>Check again</Button>}
         <Button variant="contained" startIcon={<SendOutlined />} disabled={!check.canSend || toConfirm > 0}
           onClick={check.onSend}>
-          Send for review
+          {check.sendLabel ?? "Send"}
         </Button>
       </Box>
       {!check.canSend && (
         <Typography variant="caption" sx={{ color: "text.secondary" }}>
-          Send for review from the button at the top, once you&apos;re ready.
+          Send it from the button under the last part, once you&apos;re ready.
         </Typography>
       )}
     </Stack>
