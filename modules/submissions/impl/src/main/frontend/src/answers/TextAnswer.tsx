@@ -23,12 +23,12 @@ import { TextField } from "@mui/material";
 import { registerAnswerComponent } from "../answerComponents";
 import { countGuidance, isMultiple, isRequired } from "../submissionForm";
 import { QuestionHeading } from "./QuestionHeading";
-import { ConfirmAdornment, pendingSuggestion, suggestedFieldSx, SuggestionLabel } from "./suggestion";
+import { fieldEnd, pendingSuggestion, suggestedFieldSx, SuggestionLabel } from "./suggestion";
 
 import type { AnswerComponentCandidate, AnswerComponentProps } from "../answerComponents";
 
 // Typed-in text, one value per line where several are allowed.
-function TextAnswer({ question, values, disabled, onChange, onAnswered, suggestion }: AnswerComponentProps) {
+function TextAnswer({ question, values, disabled, onChange, onAnswered, suggestion, status }: AnswerComponentProps) {
   const many = isMultiple(question);
   const helperText = many
     ? [ question.description, "One per line.", countGuidance(question, "Give") ].filter(Boolean).join(" ")
@@ -36,8 +36,6 @@ function TextAnswer({ question, values, disabled, onChange, onAnswered, suggesti
   const id = useId();
   const pending = pendingSuggestion(suggestion, values);
   const shown = pending?.values ?? values;
-  // Grown to the AI's whole text, to read it before confirming; kept so while it is changed, not to lose the focus
-  const grows = many || suggestion !== undefined;
 
   return (<>
     <QuestionHeading question={question} htmlFor={id} />
@@ -47,12 +45,19 @@ function TextAnswer({ question, values, disabled, onChange, onAnswered, suggesti
       label={pending && <SuggestionLabel />}
       required={isRequired(question)}
       disabled={disabled}
-      multiline={grows}
+      // Grown to the whole text, however long, as the AI's suggestions can be; one value keeps to one line of
+      // writing, the field only wrapping it
+      multiline
+      onKeyDown={many ? undefined : event => {
+        if (event.key === "Enter") {
+          event.preventDefault();
+        }
+      }}
       minRows={many ? 2 : undefined}
       fullWidth
       value={many ? shown.join("\n") : shown[0] ?? ""}
       slotProps={{ inputLabel: pending && { shrink: true, required: false },
-        input: pending && { endAdornment: <ConfirmAdornment suggestion={pending} multiline={grows} /> } }}
+        input: fieldEnd(pending, status, true) }}
       sx={pending ? suggestedFieldSx : undefined}
       // PRETOTYPE: a click on an AI suggestion chooses its note, which says where the AI read it
       onClick={pending?.onShow}

@@ -40,7 +40,12 @@ function asSource(question: FormQuestion | undefined, note: ReviewNote): ReviewN
     }
     return (note.confidence ?? 0) >= SURE ? { ...note, kind: "contradiction" } : undefined;
   }
-  return note.distance !== undefined && note.distance <= KEPT ? note : undefined;
+  // PRETOTYPE: an answer no reading measured, as one the team took from the AI's suggestion, is linked when it is what
+  // the AI read
+  if (note.distance === undefined) {
+    return question.value.join("; ").trim() === note.extracted.trim() ? note : undefined;
+  }
+  return note.distance <= KEPT ? note : undefined;
 }
 
 // The review data with the AI's readings of the answers turned into linked answers and contradictions

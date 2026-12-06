@@ -133,12 +133,12 @@ function AnswerField({ question, state, error, disabled, onAnswered }: AnswerFie
               disabled: Boolean(disabled),
               onChange: setDraft,
               onAnswered: submit,
+              status: state === "idle" ? undefined : <SaveStatus state={state} error={error} />,
               suggestion: suggestion && { values: suggestion, onConfirm: () => submit(suggestion),
                 onShow: () => marks?.select(question.path, true) },
             })}
           </MarkedAnswer>
         </Box>
-        <Box sx={{ pt: 2 }}><SaveStatus state={state} error={error} /></Box>
       </Box>
     </Box>
   );

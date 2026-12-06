@@ -24,13 +24,13 @@ import { registerAnswerComponent } from "../answerComponents";
 import { isRequired } from "../submissionForm";
 import { answerWhenLeft } from "./answerWhenLeft";
 import { QuestionHeading } from "./QuestionHeading";
-import { ConfirmAdornment, pendingSuggestion, suggestedFieldSx, SuggestionLabel } from "./suggestion";
+import { fieldEnd, pendingSuggestion, suggestedFieldSx, SuggestionLabel } from "./suggestion";
 
 import type { AnswerComponentCandidate, AnswerComponentProps } from "../answerComponents";
 
 // A calendar day, stored as `yyyy-mm-dd` whatever the reader's locale displays. It is saved when the
 // field is left, since a day can also be typed in digit by digit.
-function DateAnswer({ question, values, disabled, onChange, onAnswered, suggestion }: AnswerComponentProps) {
+function DateAnswer({ question, values, disabled, onChange, onAnswered, suggestion, status }: AnswerComponentProps) {
   const id = useId();
   const pending = pendingSuggestion(suggestion, values);
   return (<>
@@ -49,7 +49,7 @@ function DateAnswer({ question, values, disabled, onChange, onAnswered, suggesti
       onClick={pending?.onShow}
       data-suggestion={pending ? true : undefined}
       slotProps={{ inputLabel: pending && { shrink: true, required: false },
-        input: pending && { endAdornment: <ConfirmAdornment suggestion={pending} /> } }}
+        input: fieldEnd(pending, status) }}
       helperText={question.description}
       onChange={event => onChange([ event.target.value ])}
       onBlur={pending ? undefined : answerWhenLeft(onAnswered)}

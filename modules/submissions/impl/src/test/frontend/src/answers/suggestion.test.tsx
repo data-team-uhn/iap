@@ -29,7 +29,8 @@ import { QUESTION, type FormQuestion } from "@iap/submissions/submissionForm";
 
 import { ControlledAnswer } from "./controlled.fixture";
 
-function renderSuggested(component: AnswerComponent, values: string[], overrides: Partial<FormQuestion> = {}) {
+function renderSuggested(component: AnswerComponent, values: string[], overrides: Partial<FormQuestion> = {},
+  status?: string) {
   const question: FormQuestion = {
     name: "reason", type: QUESTION, path: "details/reason", text: "Why?",
     dataType: "text", minAnswers: 0, maxAnswers: 1, options: [], value: [], ...overrides,
@@ -38,7 +39,8 @@ function renderSuggested(component: AnswerComponent, values: string[], overrides
   const suggestion = { values, onConfirm: vi.fn(), onShow: vi.fn() };
   render(
     <ThemeProvider theme={appTheme}>
-      <ControlledAnswer component={component} question={question} onAnswered={onAnswered} suggestion={suggestion} />
+      <ControlledAnswer component={component} question={question} onAnswered={onAnswered}
+        suggestion={values.length > 0 ? suggestion : undefined} status={status} />
     </ThemeProvider>,
   );
   return { onAnswered, suggestion };
@@ -109,5 +111,25 @@ describe("an AI suggestion", () => {
 
     expect(screen.getByRole("radio", { name: /No.*AI suggestion/ })).not.toBeChecked();
     expect(screen.getByRole("radio", { name: "Yes" })).toBeInTheDocument();
+  });
+
+  it("is confirmed where the save then says how it stands, at the end of the field", () => {
+    renderSuggested(TextAnswer, [ "Family visit" ], {}, "Saved");
+
+    expect(screen.getByRole("button", { name: "Confirm" })).toBeInTheDocument();
+    expect(screen.queryByText("Saved")).not.toBeInTheDocument();
+  });
+
+  it("leaves the end of a field to how its save stands once there is none", () => {
+    renderSuggested(TextAnswer, [], {}, "Saved");
+
+    expect(screen.getByText("Saved").closest(".MuiInputAdornment-root")).not.toBeNull();
+  });
+
+  it("says how the save of a choice stands at the end of its question", () => {
+    renderSuggested(ChoiceAnswer, [], { options: [ { value: "a", label: "Alpha" } ] }, "Saved");
+
+    expect(screen.getByText("Saved").closest(".MuiInputAdornment-root")).toBeNull();
+    expect(screen.getByText("Saved")).toBeInTheDocument();
   });
 });

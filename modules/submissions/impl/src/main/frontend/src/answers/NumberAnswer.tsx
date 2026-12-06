@@ -24,12 +24,12 @@ import { registerAnswerComponent } from "../answerComponents";
 import { isRequired } from "../submissionForm";
 import { answerWhenLeft } from "./answerWhenLeft";
 import { QuestionHeading } from "./QuestionHeading";
-import { ConfirmAdornment, pendingSuggestion, suggestedFieldSx, SuggestionLabel } from "./suggestion";
+import { fieldEnd, pendingSuggestion, suggestedFieldSx, SuggestionLabel } from "./suggestion";
 
 import type { AnswerComponentCandidate, AnswerComponentProps } from "../answerComponents";
 
 // A number.
-function NumberAnswer({ question, values, disabled, onChange, onAnswered, suggestion }: AnswerComponentProps) {
+function NumberAnswer({ question, values, disabled, onChange, onAnswered, suggestion, status }: AnswerComponentProps) {
   const id = useId();
   const pending = pendingSuggestion(suggestion, values);
   const whole = question.dataType === "long";
@@ -51,7 +51,7 @@ function NumberAnswer({ question, values, disabled, onChange, onAnswered, sugges
       data-suggestion={pending ? true : undefined}
       slotProps={{
         inputLabel: pending && { shrink: true, required: false },
-        input: pending && { endAdornment: <ConfirmAdornment suggestion={pending} /> },
+        input: fieldEnd(pending, status),
         // A step of 1 makes the browser refuse decimals, and `any` allows them. A long's bounds are
         // rounded inwards, since `min` is also where the steps start counting from.
         htmlInput: {

@@ -30,12 +30,13 @@ import {
 import { registerAnswerComponent } from "../answerComponents";
 import { answerCap, countGuidance, isMultiple, isRequired } from "../submissionForm";
 import { QuestionHeading } from "./QuestionHeading";
+import { StatusCorner } from "./StatusCorner";
 import { pendingSuggestion, SuggestedLabel, suggestedOptionClick, suggestedOptionSx } from "./suggestion";
 
 import type { AnswerComponentCandidate, AnswerComponentProps } from "../answerComponents";
 
 // A question answered by picking from the options it offers.
-function ChoiceAnswer({ question, values, disabled, onAnswered, suggestion }: AnswerComponentProps) {
+function ChoiceAnswer({ question, values, disabled, onAnswered, suggestion, status }: AnswerComponentProps) {
   const labelId = `${question.path}-label`;
   const help = question.description;
   const { options } = question;
@@ -62,10 +63,10 @@ function ChoiceAnswer({ question, values, disabled, onAnswered, suggestion }: An
         : values.filter(current => current !== value));
 
     return (
-      <FormControl disabled={disabled}>
+      <FormControl disabled={disabled} fullWidth>
         <QuestionHeading question={question} id={labelId} />
         {/* Each option as wide as its words, for a click beside them not to pick it */}
-        <FormGroup role="group" aria-labelledby={labelId} sx={{ alignItems: "flex-start" }}>
+        <FormGroup role="group" aria-labelledby={labelId} sx={{ alignItems: "flex-start", position: "relative" }}>
           {options.map(option => (
             <FormControlLabel
               key={option.value}
@@ -79,6 +80,7 @@ function ChoiceAnswer({ question, values, disabled, onAnswered, suggestion }: An
               }
             />
           ))}
+          <StatusCorner status={status} />
         </FormGroup>
         {guidance && <FormHelperText>{guidance}</FormHelperText>}
       </FormControl>
@@ -86,13 +88,13 @@ function ChoiceAnswer({ question, values, disabled, onAnswered, suggestion }: An
   }
 
   return (
-    <FormControl disabled={disabled}>
+    <FormControl disabled={disabled} fullWidth>
       <QuestionHeading question={question} id={labelId} />
       <RadioGroup
         aria-labelledby={labelId}
         // Each option as wide as its words, for a click beside them not to pick it; the question says it must be
         // answered, not each option
-        sx={{ alignItems: "flex-start", "& .MuiFormControlLabel-asterisk": { display: "none" } }}
+        sx={{ alignItems: "flex-start", position: "relative", "& .MuiFormControlLabel-asterisk": { display: "none" } }}
         value={values[0] ?? ""}
         onChange={event => onAnswered([ event.target.value ])}
       >
@@ -104,6 +106,7 @@ function ChoiceAnswer({ question, values, disabled, onAnswered, suggestion }: An
             control={<Radio required={isRequired(question)} />}
           />
         ))}
+        <StatusCorner status={status} />
       </RadioGroup>
       {/* A picked radio cannot be unpicked, so an optional answer gets a way back to none */}
       {!isRequired(question) && values.length > 0 && (

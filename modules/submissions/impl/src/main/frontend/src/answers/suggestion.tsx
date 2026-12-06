@@ -20,7 +20,7 @@
 // frame dashed in the assistant's colour, as something not the team's yet, and called an AI suggestion in words on the
 // input itself; a click on it chooses the AI's note, which says where the AI read it.
 
-import { type MouseEvent } from "react";
+import { type MouseEvent, type ReactNode } from "react";
 
 import AutoAwesomeOutlined from "@mui/icons-material/AutoAwesomeOutlined";
 import { Box, Button, InputAdornment, type SxProps, type Theme } from "@mui/material";
@@ -71,13 +71,19 @@ export function SuggestionLabel() {
   );
 }
 
-// Confirming at the end of the text field holding the suggestion
-export function ConfirmAdornment({ suggestion, multiline }: { suggestion: AnswerSuggestion; multiline?: boolean }) {
-  return (
-    <InputAdornment position="end" sx={multiline ? { alignSelf: "flex-end", mb: 1 } : undefined}>
-      <Button size="small" variant="contained" onClick={suggestion.onConfirm}>Confirm</Button>
-    </InputAdornment>
-  );
+// The end of a text field: Confirm while it holds a suggestion, then how the save of the answer stands, in the same
+// place, so that nothing moves
+export function fieldEnd(suggestion: AnswerSuggestion | undefined, status: ReactNode, multiline = false) {
+  const content = suggestion
+    ? <Button size="small" variant="contained" onClick={suggestion.onConfirm}>Confirm</Button>
+    : status;
+  return content ? {
+    endAdornment: (
+      <InputAdornment position="end" sx={multiline ? { alignSelf: "flex-end", mb: 1 } : undefined}>
+        {content}
+      </InputAdornment>
+    ),
+  } : undefined;
 }
 
 // An option's label, said to be the AI's pick; on the first of the options picked, confirming them all

@@ -27,13 +27,14 @@ import {
 import { registerAnswerComponent } from "../answerComponents";
 import { isRequired } from "../submissionForm";
 import { QuestionHeading } from "./QuestionHeading";
+import { StatusCorner } from "./StatusCorner";
 import { pendingSuggestion, SuggestedLabel, suggestedOptionClick, suggestedOptionSx } from "./suggestion";
 
 import type { AnswerComponentCandidate, AnswerComponentProps } from "../answerComponents";
 
 // A yes or no answer, as a pair of radio buttons. A pick is a finished answer, so it is saved at once.
 // A single checkbox would show "no" and "not answered yet" the same way.
-function BooleanAnswer({ question, values, disabled, onAnswered, suggestion }: AnswerComponentProps) {
+function BooleanAnswer({ question, values, disabled, onAnswered, suggestion, status }: AnswerComponentProps) {
   const pending = pendingSuggestion(suggestion, values);
   const labelId = `${question.path}-label`;
   // PRETOTYPE: the option the AI picked, marked so, a click on it also choosing the AI's note
@@ -43,14 +44,15 @@ function BooleanAnswer({ question, values, disabled, onAnswered, suggestion }: A
       onClick={suggestedOptionClick(pending)} data-suggestion />
     : <FormControlLabel value={value} control={<Radio required={isRequired(question)} />} label={label} />);
   return (
-    <FormControl disabled={disabled}>
+    <FormControl disabled={disabled} fullWidth>
       <QuestionHeading question={question} id={labelId} />
       {/* `required` is on each radio, since the FormControl does not forward it; the question says it, not each
           option */}
-      <RadioGroup row aria-labelledby={labelId} sx={{ "& .MuiFormControlLabel-asterisk": { display: "none" } }} value={values[0] ?? ""}
+      <RadioGroup row aria-labelledby={labelId} sx={{ position: "relative", "& .MuiFormControlLabel-asterisk": { display: "none" } }} value={values[0] ?? ""}
         onChange={event => onAnswered([ event.target.value ])}>
         {option("true", "Yes")}
         {option("false", "No")}
+        <StatusCorner status={status} />
       </RadioGroup>
       {question.description && <FormHelperText>{question.description}</FormHelperText>}
     </FormControl>
