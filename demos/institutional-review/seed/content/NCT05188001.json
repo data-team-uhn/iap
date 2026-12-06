@@ -2,6 +2,7 @@
   "nct": "NCT05188001",
   "title": "Vital signs to predict troponin and MINS after noncardiac surgery",
   "answers": {
+    "study/studyTitle": "Vital signs to predict troponin and MINS after noncardiac surgery",
     "study/pi": "Dr. Su-Yin MacDonell",
     "study/department": "Department of Anesthesia and Pain Management (Toronto General and Toronto Western). Co-investigators from UBC Statistics (longitudinal modelling), the School of Electrical Engineering and Computer Science at the University of Ottawa (machine learning) and McMaster / PHRI (MINS expertise).",
     "study/summary": "Retrospective single-centre cohort of about 750 adults 45+ who had inpatient noncardiac surgery and were on the MINS troponin monitoring protocol, January 2020 to June 2021. We will develop and internally validate models that use intraoperative and postoperative vital signs, mainly duration and depth of hypotension, to predict daily max troponin and MINS or death on postoperative days 0 to 2. Primary analysis is a linear mixed effects model. Exploratory machine learning on the vital sign time series.",
@@ -88,6 +89,14 @@
     "Sensitive categories and reporting: sensitivity/categories = none and breachHarm = minimal although the Charlson flags include AIDS/HIV, dementia and alcohol-related liver disease codes; results are aggregate with no small-cell rule (about 75 events, ICU subgroups, spaghetti plots of individual trajectories)."
   ],
   "extractions": [
+    {
+      "question": "study/studyTitle",
+      "extractedAnswer": "Development and internal validation of models involving vital signs to predict troponin level and myocardial injury after noncardiac surgery: a single-centre retrospective cohort study",
+      "quote": "Development and internal validation of models involving vital signs to predict troponin level and myocardial injury after noncardiac surgery: a single-centre retrospective cohort study",
+      "page": 1,
+      "confidence": 0.95,
+      "reasoning": "The title on the protocol's first page."
+    },
     {
       "question": "study/pi",
       "extractedAnswer": "Dr. Su-Yin MacDonell",

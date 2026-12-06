@@ -2,6 +2,7 @@
   "nct": "NCT05018104",
   "title": "Rebound pain risk model after popliteal sciatic nerve block",
   "answers": {
+    "study/studyTitle": "Rebound pain risk model after popliteal sciatic nerve block",
     "study/pi": "Dr. Cynthia Yarnold",
     "study/department": "Department of Anesthesia and Pain Management, regional anesthesia program. An orthopaedic foot and ankle surgeon on the team ranked the surgery categories.",
     "study/summary": "Retrospective cohort from the department's Peripheral Nerve Block (PNB) database. We develop and internally validate a logistic regression model, and a points score, for severe rebound pain (well controlled in PACU, then NRS 7 or more within 48 h) after lower limb orthopaedic surgery with a single-shot popliteal sciatic block. The aim is to identify who would benefit most from a perineural catheter.",
@@ -84,6 +85,14 @@
     "No small-cell rule: handling/results/reporting 'aggregate' with no suppression, in a single-centre cohort split into nine surgery types (amputations, total ankle replacement) and reported as frequencies (p. 5)."
   ],
   "extractions": [
+    {
+      "question": "study/studyTitle",
+      "extractedAnswer": "Development and Internal Validation of a Multivariable Risk Prediction Model for Severe Rebound Pain after Lower Limb Orthopedic Surgery involving Single-Shot Popliteal Sciatic Nerve Blocks: A Single Centre Retrospective Cohort Study",
+      "quote": "Development and Internal Validation of a Multivariable Risk Prediction Model for Severe Rebound Pain after Lower Limb Orthopedic Surgery involving Single-Shot Popliteal Sciatic Nerve Blocks: A Single Centre Retrospective Cohort Study",
+      "page": 1,
+      "confidence": 0.95,
+      "reasoning": "The title on the protocol's first page."
+    },
     {
       "question": "classification/design",
       "extractedAnswer": "model",

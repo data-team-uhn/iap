@@ -26,13 +26,21 @@
       "label": "About the study",
       "description": "The study at a glance. Every reviewer reads this part.",
       "audience": "everyone",
+      "studyTitle": {
+        "jcr:primaryType": "sch:Question",
+        "text": "What is the study's title?",
+        "dataType": "text",
+        "minAnswers": 1,
+        "description": "As on the protocol. It names the study in every list.",
+        "submissionProperty": "title"
+      },
       "pi": {
         "jcr:primaryType": "sch:Question",
         "text": "Who is the principal investigator?",
         "dataType": "text",
         "minAnswers": 1,
         "description": "Name, title and department.",
-        "listing": "pi"
+        "submissionProperty": "pi"
       },
       "department": {
         "jcr:primaryType": "sch:Question",

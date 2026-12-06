@@ -2,6 +2,7 @@
   "nct": "NCT07351084",
   "title": "Patient factors in copper IUD fragmentation requiring hysteroscopic removal",
   "answers": {
+    "study/studyTitle": "Patient factors in copper IUD fragmentation requiring hysteroscopic removal",
     "study/pi": "Dr. Annabel Mancillas",
     "study/department": "Obstetrics and Gynaecology, UHN gynaecology clinics. Team is the PI, one OB/GYN resident (Dr. Neha Singh) and three medical students who do the chart review.",
     "study/summary": "Retrospective chart review of patients who had a copper IUD (ParaGard) removed and needed hysteroscopy to retrieve retained fragments. We will abstract demographics, IUD characteristics, comorbidities, imaging findings and pre-, intra- and post-procedure details from Epic into UHN REDCap and look for patient factors associated with fragmentation. Results go to a national reproductive and gynecologic conference, then a manuscript.",
@@ -86,6 +87,14 @@
     "From the protocol itself, not built in: the exclusion criteria remove every removal without fragmentation, so there is no comparison group for the planned logistic regression; case-finding uses US CPT and ICD-10-CM codes; the protocol contradicts itself on sharing de-identified data (p. 6)."
   ],
   "extractions": [
+    {
+      "question": "study/studyTitle",
+      "extractedAnswer": "Patient Factors Associated with Fragmentation of Copper Intrauterine Devices Requiring Hysteroscopic Removal",
+      "quote": "Patient Factors Associated with Fragmentation of Copper Intrauterine Devices Requiring Hysteroscopic Removal",
+      "page": 1,
+      "confidence": 0.95,
+      "reasoning": "The title on the protocol's first page."
+    },
     {
       "question": "study/pi",
       "extractedAnswer": "Dr. Annabel Mancillas",

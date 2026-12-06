@@ -2,6 +2,7 @@
   "nct": "NCT04088747",
   "title": "Ultrasound texture model to diagnose fibromyalgia",
   "answers": {
+    "study/studyTitle": "Ultrasound texture model to diagnose fibromyalgia",
     "study/pi": "Dr. Dinesh Kumbhare",
     "study/department": "Toronto Rehabilitation Institute, MSK/pain specialty outpatient clinic. Division of Physical Medicine and Rehabilitation (University of Toronto) and IBBME for the image analysis.",
     "study/summary": "Secondary analysis of upper trapezius ultrasound videos collected under study 15-9488 (recruitment completed Sept 6, 2019) from fibromyalgia patients and age-matched healthy controls. We extract 88 texture features from muscle regions of interest and fit an elastic net regularized logistic regression to tell FM from healthy muscle, with nested cross-validation and an 80/20 holdout.",
@@ -83,6 +84,14 @@
     "Undeclared sharing: handling/leaving/otherUses 'none' and leaves 'no', while the protocol says the datasets will be available from the corresponding author on reasonable request (p. 13)."
   ],
   "extractions": [
+    {
+      "question": "study/studyTitle",
+      "extractedAnswer": "Logistic Regression and Elastic Net Regularization for the Diagnosis of Fibromyalgia: A Quantitative approach using B-mode Ultrasound",
+      "quote": "Logistic Regression and Elastic Net Regularization for the Diagnosis of Fibromyalgia: A Quantitative approach using B-mode Ultrasound",
+      "page": 1,
+      "confidence": 0.95,
+      "reasoning": "The title on the protocol's first page."
+    },
     {
       "question": "classification/design",
       "extractedAnswer": "caseControl",

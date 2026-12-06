@@ -2,6 +2,7 @@
   "nct": "NCT06638242",
   "title": "Quality-of-care indicators for acute ischemic stroke across hospital types (IndiQ-AVC)",
   "answers": {
+    "study/studyTitle": "Quality-of-care indicators for acute ischemic stroke across hospital types (IndiQ-AVC)",
     "study/pi": "Amélie Bélanger, RN, MSc",
     "study/department": "Nursing and Neurology, Toronto Western stroke unit. Doctoral project supervised by Julie Houle and Line Beaudet. Two partner hospitals, a secondary regional centre and a remote primary centre.",
     "study/summary": "Retrospective review of about 130 randomly selected charts of adults admitted with acute ischemic stroke in the 6 months before REB approval, at three hospitals of different designation: UHN as the tertiary centre, a secondary regional centre and a remote primary centre. We measure 29 clinical and organizational quality indicators (time to imaging and treatment, dysphagia screening, rehab assessments, discharge planning, etc.) and look at which patient characteristics are linked to meeting them. A description of each hospital completes the picture.",
@@ -91,6 +92,14 @@
     "handling/leaving/leaves and otherUses say nothing leaves UHN and there is no other use, and retention says destroyed, but the protocol deposits the raw and treated chart data in UQTR's Borealis repository for long-term access on request (p. 17)."
   ],
   "extractions": [
+    {
+      "question": "study/studyTitle",
+      "extractedAnswer": "Indicators of quality care and services for adults with acute ischemic stroke in different types of hospitals in Quebec (IndiQ-AVC)",
+      "quote": "Indicators of quality care and services for adults with acute ischemic stroke in different types of hospitals in Quebec (IndiQ-AVC)",
+      "page": 1,
+      "confidence": 0.95,
+      "reasoning": "The title on the protocol's first page."
+    },
     {
       "question": "classification/purpose",
       "extractedAnswer": "research",

@@ -2,6 +2,7 @@
   "nct": "NCT06561217",
   "title": "AI-augmented chart abstraction for oncology trial screening",
   "answers": {
+    "study/studyTitle": "AI-augmented chart abstraction for oncology trial screening",
     "study/pi": "Dr. Ezekiel J. Emanuel",
     "study/department": "Health policy and medical ethics, with the clinical trials unit. Sub-investigator Dr. Ravi B. Parikh; statistics by Professor Jinbo Chen. Two CRCs hired for the review phase.",
     "study/summary": "We compare three ways of abstracting the chart elements used to screen oncology patients for trials: Mendel AI alone, a CRC alone, and a CRC using Mendel's AI output. 400 de-identified charts of NSCLC and colorectal cancer patients from Mendel's database of community oncology practices. Outcomes are accuracy against a gold standard and minutes per chart. No UHN patient data is used.",
@@ -100,6 +101,14 @@
     "handling/leaving/leaves is 'no', storage is a UHN server only, and agreements say no external party stores study data, but the CRCs record every abstraction in Mendel's tool, in an external HIPAA enclave (so most likely in the US): the study's chart-level data lives outside UHN and outside Canada."
   ],
   "extractions": [
+    {
+      "question": "study/studyTitle",
+      "extractedAnswer": "Assessing the Performance of Artificial Intelligence (AI)-augmented Electronic Health Record (EHR) Data Abstraction for Clinical Trial Patient Screening",
+      "quote": "Assessing the Performance of Artificial Intelligence (AI)-augmented Electronic Health Record (EHR) Data Abstraction for Clinical Trial Patient Screening",
+      "page": 1,
+      "confidence": 0.95,
+      "reasoning": "The title on the protocol's first page."
+    },
     {
       "question": "digital/ai/used",
       "extractedAnswer": true,

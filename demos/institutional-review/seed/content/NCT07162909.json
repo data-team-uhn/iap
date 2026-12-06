@@ -2,6 +2,7 @@
   "nct": "NCT07162909",
   "title": "Risk patterns in psychiatric care before a forensic psychiatric evaluation (Tibec)",
   "answers": {
+    "study/studyTitle": "Risk patterns in psychiatric care before a forensic psychiatric evaluation (Tibec)",
     "study/pi": "Dr. Katarina Howner",
     "study/department": "Centre for Mental Health (general and forensic psychiatry). Emergency psychiatry is involved because ED visits are part of the review.",
     "study/summary": "Matched case-control chart review. For adults who underwent a forensic psychiatric evaluation (FPE), we review their psychiatric records for the 3 months before the index offence against a fixed list of 26 markers (benzodiazepines, compulsory care, missed appointments without follow-up, no violence risk assessment, substance use, etc.) and compare them with matched controls. The forensic evaluation file gives the offence, diagnoses and the court's assessment.",
@@ -87,6 +88,14 @@
     "sensitivity/categories ticks only mental health: imprisonment (criminal record, convictions, court rulings) and institutionalization (compulsory psychiatric and forensic care, coercive measures) are missing, and breachHarm leaves out legal consequences."
   ],
   "extractions": [
+    {
+      "question": "study/studyTitle",
+      "extractedAnswer": "The Time Before the Crime - Risk Patterns in Offenders Undergoing a Forensic Psychiatric Evaluation (Tibec)",
+      "quote": "The Time Before the Crime - Risk Patterns in Offenders Undergoing a Forensic Psychiatric Evaluation (Tibec)",
+      "page": 1,
+      "confidence": 0.95,
+      "reasoning": "The title on the protocol's first page."
+    },
     {
       "question": "classification/design",
       "extractedAnswer": "caseControl",

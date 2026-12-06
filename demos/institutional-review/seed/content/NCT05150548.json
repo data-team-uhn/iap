@@ -2,6 +2,7 @@
   "nct": "NCT05150548",
   "title": "Time-to-complication models after elective colectomy (NSQIP)",
   "answers": {
+    "study/studyTitle": "Time-to-complication models after elective colectomy (NSQIP)",
     "study/pi": "Dr. Xue Chen (Janny) Ke and Dr. Alana Flexman",
     "study/department": "Department of Anesthesia and Pain Management, with the Division of General Surgery (colorectal). Statistics and machine learning co-investigators at UBC, BC Children's Hospital Research Institute and Harvard. A patient partner is on the team.",
     "study/summary": "Retrospective cohort of about 130,000 elective colectomies in the ACS NSQIP Participant Use Data File and its Procedure Targeted Colectomy file, 2014 to 2019. We develop and internally validate Cox (or AFT) models and machine learning models to predict when each major complication (pneumonia, MI, stroke, VTE, acute renal failure, sepsis), death and readmission happens within 30 days.",
@@ -95,6 +96,14 @@
     "Vague retention: handling/storage/retention 'archived' for 'as long as needed for the two papers and follow-up analyses', with no period or end-of-study step, while the ACS data use agreement governs how long the PUF can be kept."
   ],
   "extractions": [
+    {
+      "question": "study/studyTitle",
+      "extractedAnswer": "Development and internal validation of models to predict time-to-event for major medical complications within 30-days after planned colectomy: a retrospective population cohort study",
+      "quote": "Development and internal validation of models to predict time-to-event for major medical complications within 30-days after planned colectomy: a retrospective population cohort study",
+      "page": 1,
+      "confidence": 0.95,
+      "reasoning": "The title on the protocol's first page."
+    },
     {
       "question": "classification/cohort/startDate",
       "extractedAnswer": "2014-01-01",

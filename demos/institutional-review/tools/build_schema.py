@@ -30,7 +30,8 @@ NS = uuid.UUID("6a1f3c52-0b7e-4d8e-9a51-6c4f2e7d9b10")
 # ---------------------------------------------------------------------------------------------------------
 # Questions: (name, text, kind, options-or-None, extras)
 # kind: yesno, one, many, text, long, date, number
-# extras: description, when=(path, comparator, value), required (default True), listing
+# extras: description, when=(path, comparator, value), required (default True), names (the submission property
+# the answer becomes, such as title)
 # ---------------------------------------------------------------------------------------------------------
 
 
@@ -48,8 +49,10 @@ FORMS = [
     ("study", "About the study",
      "The study at a glance. Every reviewer reads this part.",
      [
+         q("studyTitle", "What is the study's title?", "text",
+           description="As on the protocol. It names the study in every list.", names="title"),
          q("pi", "Who is the principal investigator?", "text",
-           description="Name, title and department.", listing="pi"),
+           description="Name, title and department.", names="pi"),
          q("department", "Which department and programs are involved?", "long"),
          q("summary", "Give a brief summary of the study.", "long",
            description="A few sentences a reviewer outside your field can follow."),
@@ -706,9 +709,10 @@ def build_items(prefix, items):
         node["minAnswers"] = 1 if item.get("required", True) else 0
         if item.get("description"):
             node["description"] = item["description"]
-        for extra in ("listing", "routing"):
-            if item.get(extra):
-                node[extra] = item[extra]
+        if item.get("names"):
+            node["submissionProperty"] = item["names"]
+        if item.get("routing"):
+            node["routing"] = item["routing"]
         for value, label in item["options"]:
             node[value] = {"jcr:primaryType": "sch:AnswerOption", "value": value, "label": label}
         if item.get("when"):

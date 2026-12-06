@@ -2,6 +2,7 @@
   "nct": "NCT06239441",
   "title": "Real-world effectiveness and response predictors of anti-IL-5/IL-5R biologics in severe asthma",
   "answers": {
+    "study/studyTitle": "Real-world effectiveness and response predictors of anti-IL-5/IL-5R biologics in severe asthma",
     "study/pi": "Dr. Catherine Lemiere",
     "study/department": "Respirology, tertiary asthma clinic. Co-investigator Dr. Lucie Blais (pharmacoepidemiology, Université de Montréal) for the administrative data.",
     "study/summary": "Two retrospective pre-post cohorts of adults who started mepolizumab, reslizumab or benralizumab between January 2016 and June 2020: about 100 patients of our tertiary asthma clinic (chart review), and a population-based cohort from provincial drug and medical claims (RAMQ, MED-ECHO, reMed). Response is a 50% drop in exacerbations or OCS dose in the year after starting, compared with the year before. Lasso logistic regression looks for predictors of response.",
@@ -91,6 +92,14 @@
     "consent/waiver/impracticable rests on cohort size alone, for a clinic cohort of about 100 patients who are still being followed at the clinic and could be asked at a routine visit."
   ],
   "extractions": [
+    {
+      "question": "study/studyTitle",
+      "extractedAnswer": "Assessment and prediction of the effectiveness of anti-IL-5/IL5R inhibitors in a real-world setting: a two-step study",
+      "quote": "Assessment and prediction of the effectiveness of anti-IL-5/IL5R inhibitors in a real-world setting: a two-step study",
+      "page": 1,
+      "confidence": 0.95,
+      "reasoning": "The title on the protocol's first page."
+    },
     {
       "question": "classification/design",
       "extractedAnswer": "cohort",

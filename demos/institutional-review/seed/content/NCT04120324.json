@@ -2,6 +2,7 @@
   "nct": "NCT04120324",
   "title": "30-day return to hospital after same-day discharge hip arthroplasty (STAR)",
   "answers": {
+    "study/studyTitle": "30-day return to hospital after same-day discharge hip arthroplasty (STAR)",
     "study/pi": "Dr. Donald J Young",
     "study/department": "Department of Anesthesia and Pain Management, Toronto Western Hospital. The study looks at the STAR (Short Term Accelerated Recovery) same-day discharge program, which Anesthesia runs with Orthopaedic Surgery and Physiotherapy.",
     "study/summary": "STAR is our same-day discharge pathway for primary total hip arthroplasty and has been running since Oct 15, 2018. We have never followed up on what happens to these patients after they go home. This chart review counts returns to hospital for surgical problems within 30 days (and 7 days) of surgery, and compares patients sent home the same day with STAR patients who stayed at least one night and with patients taken off the pathway before surgery. Records only, no patient contact. The results tell us whether the program is safe and will help size a future prospective study.",
@@ -85,6 +86,14 @@
     "Linking key storage: the form says the key list is on the PI's UHN network drive (storage/location 'server', no policy deviation), while the protocol (p. 4) and the SAP (p. 2) still say it lives on a password protected personal computer hard drive. The protocol needs amending, or the form is wrong."
   ],
   "extractions": [
+    {
+      "question": "study/studyTitle",
+      "extractedAnswer": "Incidence of 30 Day Return to Hospital Following Same Day Discharge Total Hip Arthroplasty",
+      "quote": "Incidence of 30 Day Return to Hospital Following Same Day Discharge Total Hip Arthroplasty",
+      "page": 1,
+      "confidence": 0.95,
+      "reasoning": "The title on the protocol's first page."
+    },
     {
       "question": "classification/purpose",
       "extractedAnswer": "qi",

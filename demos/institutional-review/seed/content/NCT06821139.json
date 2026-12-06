@@ -2,6 +2,7 @@
   "nct": "NCT06821139",
   "title": "Lung-protective ventilation compliance before, during and after COVID",
   "answers": {
+    "study/studyTitle": "Lung-protective ventilation compliance before, during and after COVID",
     "study/pi": "Dr. Perseus Missirlis",
     "study/department": "Department of Anesthesia and Pain Management (Toronto General and Toronto Western operating rooms). The UHN Surgical Quality team supplies the NSQIP data.",
     "study/summary": "Retrospective cohort of about 100,000 adult non-cardiac, non-thoracic surgeries under general anesthesia with an endotracheal tube, 2014 to 2023. We measure how often intraoperative ventilation met lung-protective criteria (average tidal volume 6-8 mL/kg ideal body weight and average PEEP at least 5), look for predictors of compliance, and use a monthly control chart to see whether COVID shifted practice and whether the shift lasted.",
@@ -84,6 +85,14 @@
     "Health professionals: team/hpIdentifiable false, but the NSQIP pull includes 'attending staff surgeon' (p. 5), which is not one of the predictors, and the study is about provider practice by site and shift."
   ],
   "extractions": [
+    {
+      "question": "study/studyTitle",
+      "extractedAnswer": "Impact of COVID on patterns and predictors of lung protective ventilation in a large Canadian health authority",
+      "quote": "Impact of COVID on patterns and predictors of lung protective ventilation in a large Canadian health authority",
+      "page": 1,
+      "confidence": 0.95,
+      "reasoning": "The title on the protocol's first page."
+    },
     {
       "question": "classification/design",
       "extractedAnswer": "cohort",

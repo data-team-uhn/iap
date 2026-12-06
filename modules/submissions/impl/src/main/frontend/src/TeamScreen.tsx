@@ -73,6 +73,7 @@ import {
   isFormRequirement,
   isMultiple,
 } from "./submissionForm";
+import { submissionTitle } from "./submissionGrid";
 import SubmissionProgress, { type Answering } from "./SubmissionProgress";
 import { COMPLETE_EVENT } from "./taskModel";
 import TeamLetter from "./TeamLetter";
@@ -348,7 +349,7 @@ export default function TeamScreen({ path, submission, reloads, queue, onChanged
   const step = due ? undefined : tools;
 
   usePublishedPageContext({
-    title: text(submission.title),
+    title: submissionTitle(submission),
     short: text(submission.identifier) || "Draft",
     details: text(submission.pi),
     badges: <><TagChip tags={submission.tags} category="lifecycle" /><TagChip tags={submission.tags} category="approval" /></>,

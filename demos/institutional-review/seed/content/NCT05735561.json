@@ -2,6 +2,7 @@
   "nct": "NCT05735561",
   "title": "Dislocation direction and AVN after ORIF of proximal humerus fracture-dislocations (PHF-D)",
   "answers": {
+    "study/studyTitle": "Dislocation direction and AVN after ORIF of proximal humerus fracture-dislocations (PHF-D)",
     "study/pi": "Dr. Farhad Moola",
     "study/department": "Orthopaedic Surgery, upper extremity and trauma. Co-investigators Dr. Bertrand Perey and Dr. Justin Murphy (clinical fellow). Fracture clinic for the follow-up visits.",
     "study/summary": "Patients who had operative fixation of a proximal humerus fracture-dislocation between January 2011 and July 2021 are grouped by dislocation direction (anterior, posterior, varus, valgus) from their injury x-rays. We compare rates of humeral head avascular necrosis (Cruess) and DASH and Constant scores between groups. Chart and x-ray review, then one clinic visit with x-rays and questionnaires for patients who agree.",
@@ -81,6 +82,14 @@
     "consent/priorConsent is true with the study's own consent form v1.1 attached as the 'original' consent (and access/authority 'consent at original collection'): nobody has signed it yet, and it doesn't cover the eligibility review of all ~70 charts and the phone call, which happen before consent."
   ],
   "extractions": [
+    {
+      "question": "study/studyTitle",
+      "extractedAnswer": "Association between the direction of proximal humerus fracture dislocation and risk of avascular necrosis following open reduction internal fixation- An observational, cohort study (PHF-D)",
+      "quote": "Association between the direction of proximal humerus fracture dislocation and risk of avascular necrosis following open reduction internal fixation- An observational, cohort study (PHF-D)",
+      "page": 1,
+      "confidence": 0.95,
+      "reasoning": "The title on the protocol's first page."
+    },
     {
       "question": "classification/contact",
       "extractedAnswer": "yes",

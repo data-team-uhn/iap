@@ -2,6 +2,7 @@
   "nct": "NCT07570901",
   "title": "Delta MELD and outcomes after liver transplant in high MELD recipients",
   "answers": {
+    "study/studyTitle": "Delta MELD and outcomes after liver transplant in high MELD recipients",
     "study/pi": "Dr. Markus Selzner",
     "study/department": "Multi-Organ Transplant Program, liver transplant, Toronto General Hospital (UHN). Department of Surgery, University of Toronto.",
     "study/summary": "Retrospective cohort of adult liver transplant recipients at TGH with a high NaMELD at transplant, transplanted 2010 to 2025. We want to know if the change in NaMELD before transplant (delta MELD) predicts patient and graft survival, what separates futile transplants (early death) from high MELD recipients who do well, and whether a NaMELD over 30 predicts a poor outcome. Data comes from the MOT liver transplant database and Epic. No patient contact.",
@@ -118,6 +119,14 @@
     "Weak impracticability with a recent end date: the waiver rests on recipients being deceased or lost to follow-up (and the protocol cites the US Common Rule), but the cohort runs to 2025-12-31, so recent recipients are alive and in active TGH follow-up; living donors are not addressed at all."
   ],
   "extractions": [
+    {
+      "question": "study/studyTitle",
+      "extractedAnswer": "Impact of delta MELD on recipient outcomes after orthotopic liver transplantation in adults with high MELD",
+      "quote": "Impact of delta MELD on recipient outcomes after orthotopic liver transplantation in adults with high MELD",
+      "page": 1,
+      "confidence": 0.95,
+      "reasoning": "The title on the protocol's first page."
+    },
     {
       "question": "study/pi",
       "extractedAnswer": "Dr. Markus Selzner",

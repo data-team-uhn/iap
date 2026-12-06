@@ -2,6 +2,7 @@
   "nct": "NCT07430618",
   "title": "Key to Health breath biofeedback program: two-year weight loss outcomes (RWE)",
   "answers": {
+    "study/studyTitle": "Key to Health breath biofeedback program: two-year weight loss outcomes (RWE)",
     "study/pi": "Dr. Morgan Ellis",
     "study/department": "Department of Medicine, Division of Endocrinology and Metabolism, with the Toronto Western Hospital Bariatric Surgery Program. Biostatistics support from the Biostatistics Research Unit.",
     "study/summary": "Retrospective cohort of adult users of the Key to Health digital weight loss program (app plus breath acetone sensor) who started between Nov 2018 and Apr 2023. We look at how much weight users lost at 12, 24, 52 and 104 weeks, and whether the loss lasted to 2 years. The company exports de-identified data from its backend database; we do the analysis at UHN using an MMRM, with sensitivity analyses for missing data.",
