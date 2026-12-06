@@ -75,6 +75,15 @@ describe("SubmissionTasks", () => {
     expect(fetchMock.mock.calls[0][0]).toBe(PATH + "/wf:instances.deep.-dereference.events.json");
   });
 
+  it("offers the step under what completing it does, when its workflow names that", async () => {
+    repository(waitingOn(PATH, { fillIn: { ...SEND, actionLabel: "Send the request" } }));
+
+    renderTasks();
+
+    expect(await screen.findByRole("button", { name: "Send the request" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: SEND_LABEL })).not.toBeInTheDocument();
+  });
+
   it("says what still stands in the way of the step", async () => {
     repository(waitingOn(PATH, { fillIn: SEND }));
 

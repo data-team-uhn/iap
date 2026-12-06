@@ -20,5 +20,11 @@
     "description": "The choices the person can pick when finishing this task, e.g. \"approved\", \"rejected\". Later paths can depend on the choice.",
     "maxValues": 0,
     "xmlLocation": "attribute"
+  },
+  "actionLabel": {
+    "jcr:primaryType": "wf:Parameter",
+    "label": "Action label",
+    "description": "What completing this task is called on the button that does it, e.g. \"Send for review\" for a task named \"Describe the study\". If none is given, the task's name stands for it.",
+    "xmlLocation": "attribute"
   }
 }

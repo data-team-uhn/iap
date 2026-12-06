@@ -69,6 +69,9 @@ public class TaskInstance extends EntityPart
     /** The property listing the outcomes the task may be decided with. */
     public static final String OUTCOME_OPTIONS_PROPERTY = "outcomeOptions";
 
+    /** The property holding what completing the task is called. */
+    public static final String ACTION_LABEL_PROPERTY = "actionLabel";
+
     /** The property listing the principals who may complete the task. */
     public static final String PERFORMERS_PROPERTY = "performers";
 
@@ -101,6 +104,9 @@ public class TaskInstance extends EntityPart
 
     @ValueMapValue
     private String[] outcomeOptions;
+
+    @ValueMapValue
+    private String actionLabel;
 
     @ValueMapValue
     private String[] performers;
@@ -229,6 +235,18 @@ public class TaskInstance extends EntityPart
     public List<String> getOutcomeOptions()
     {
         return this.outcomeOptions == null ? List.of() : List.of(this.outcomeOptions);
+    }
+
+    /**
+     * What completing this task is called, as its {@link Activity#getActionLabel() defining activity} named it when
+     * the task was raised: what the button doing it says, where the {@link #getLabel() label} says what the task is.
+     *
+     * @return the action's label, or {@code null} when the activity names none and the label stands for it
+     */
+    @Nullable
+    public String getActionLabel()
+    {
+        return this.actionLabel;
     }
 
     /**

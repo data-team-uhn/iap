@@ -331,6 +331,12 @@
   // it is done or it is not — and that is the difference a task list needs.
   - outcomeOptions (STRING) multiple
 
+  // What doing this task is called on the button that completes it, e.g. "Send
+  // for review" for a task named "Describe the study". The name says what the
+  // person is doing while the task waits; this says what finishing it does. Only
+  // meaningful on user tasks. Without it, the button shows the name.
+  - actionLabel (STRING)
+
   // Any events that can occur while this activity is active. Nesting them here is
   // what makes them boundary events; the same node type standing directly under
   // the version is an ordinary mid-process catch.

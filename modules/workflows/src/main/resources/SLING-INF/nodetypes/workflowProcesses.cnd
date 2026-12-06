@@ -170,6 +170,10 @@
   // the definition. A task offering none has nothing to decide.
   - outcomeOptions (STRING) multiple
 
+  // What completing this task is called, copied from its defining activity when
+  // the task was raised, as the label is. Absent when the activity names none.
+  - actionLabel (STRING)
+
   // The principals who may complete this task, as its defining activity named
   // them when the task was raised, with "@creator" answered against the host so
   // that every entry stands on its own. Recorded so that "what is waiting for
