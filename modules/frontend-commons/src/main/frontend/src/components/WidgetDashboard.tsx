@@ -80,10 +80,18 @@ function useCollapsedGroups(point: string): [ string[], (id: string) => void ] {
   return [ ids, toggle ];
 }
 
+// How tall a widget filling the window is: all the window leaves between the app bar and what is under the page,
+// which stays in view, less the page's padding
+const FILL_HEIGHT = "calc(100dvh - var(--iap-frame-top, 0px) - var(--iap-frame-bottom, 0px)"
+  + " - var(--iap-page-bottom, 0px) - 48px)";
+
+// The columns a widget asks to span, from its `ext:widgetWidth`
+const spanOf = (widget: WidgetExtension) => WIDTH_SPAN[(widget["ext:widgetWidth"] as string | undefined) ?? "normal"] ?? 1;
+
 // One run of widgets in a grid of one to three columns, each in its Widget frame. The number of
-// columns follows the number of widgets in the run.
+// columns follows the columns the widgets in the run span.
 function WidgetGrid({ widgets }: { widgets: WidgetExtension[] }) {
-  const { sm: smColumns, lg: lgColumns } = gridColumns(widgets.length);
+  const { sm: smColumns, lg: lgColumns } = gridColumns(widgets.map(spanOf));
 
   return (
     <Box
@@ -103,7 +111,7 @@ function WidgetGrid({ widgets }: { widgets: WidgetExtension[] }) {
       {
         widgets.map((widget, index) => {
           const WidgetContent = widget["ext:render"] as ComponentType<WidgetContentProps>;
-          const span = WIDTH_SPAN[(widget["ext:widgetWidth"] as string | undefined) ?? "normal"] ?? 1;
+          const span = spanOf(widget);
           const title = (widget["ext:name"] as string | undefined) ?? "";
           const actionLabel = widget["ext:actionLabel"] as string | undefined;
           // `ext:targetURL` counts only with `ext:actionLabel`, for the title link as well
@@ -134,6 +142,7 @@ function WidgetGrid({ widgets }: { widgets: WidgetExtension[] }) {
                   sm: `span ${Math.min(span, smColumns)}`,
                   lg: `span ${Math.min(span, lgColumns)}`,
                 },
+                ...widget["ext:widgetFill"] ? { height: { lg: FILL_HEIGHT } } : {},
               }}
             >
               <Widget
@@ -145,6 +154,7 @@ function WidgetGrid({ widgets }: { widgets: WidgetExtension[] }) {
                 emphasis={Boolean(widget["ext:widgetEmphasis"])}
                 borderless={Boolean(widget["ext:widgetBorderless"])}
                 hideHeader={Boolean(widget["ext:widgetHideHeader"])}
+                fill={Boolean(widget["ext:widgetFill"])}
               >
                 <WidgetContent extension={widget} />
               </Widget>
@@ -233,6 +243,8 @@ interface WidgetDashboardProps {
 //   - `ext:widgetBorderless`: drops the widget's fill, so it sits on the page.
 //   - `ext:widgetHideHeader`: leaves out the title, subtitle and action, for a widget that draws
 //     its own.
+//   - `ext:widgetFill`: on a wide screen, the widget is as tall as the window leaves it, and its
+//     content shares that height out, scrolling what it lists; the widgets beside it are as tall.
 //   - `ext:actionLabel` with `ext:targetURL`: a text button with a forward arrow in the header,
 //     leading to that in-app path. The title links there too. Both must be set. The label is best a
 //     single verb for what the tool behind the widget does, such as "Manage" or "Triage".

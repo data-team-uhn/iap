@@ -88,9 +88,11 @@ export function groupWidgets(
   return result;
 }
 
-// How many columns a run of `count` widgets takes at the `sm` and `lg` breakpoints; below `sm` it is
-// one. A run of one or two widgets takes as many columns as it has widgets, so no column stays
-// empty. Three or more take two columns at `sm` and three at `lg`.
-export function gridColumns(count: number): { sm: number; lg: number } {
-  return { sm: Math.min(count, 2) || 1, lg: Math.min(count, 3) || 1 };
+// How many columns a run of widgets takes at the `sm` and `lg` breakpoints, from the columns each widget
+// spans; below `sm` it is one. A run takes as many columns as its widgets span together, up to two at
+// `sm` and three at `lg`, so that no column stays empty, and a wide widget beside a normal one takes two
+// thirds of the row.
+export function gridColumns(spans: number[]): { sm: number; lg: number } {
+  const total = spans.reduce((sum, span) => sum + span, 0);
+  return { sm: Math.min(total, 2) || 1, lg: Math.min(total, 3) || 1 };
 }
