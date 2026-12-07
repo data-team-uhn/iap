@@ -31,7 +31,7 @@ import { useMyApprovals } from "./MyReviewQueueWidget";
 import { useCurrentUser, useMyGroups } from "./review/useCurrentUser";
 
 // PRETOTYPE: the tag each approval leaves on a submission, as the demo's workflow sets them
-const APPROVAL_TAGS: Partial<Record<string, string>> = { reb: "reb-approved", digitalReview: "digital-approved",
+export const APPROVAL_TAGS: Partial<Record<string, string>> = { reb: "reb-approved", digitalReview: "digital-approved",
   deptHead: "dept-head-approved", cta: "cta-approved", rqi: "rqi-reviewed", lmp: "lmp-reviewed",
   jdmi: "jdmi-reviewed", crdac: "crdac-reviewed", healthProfessions: "health-professions-reviewed" };
 
@@ -64,7 +64,7 @@ function Ending({ value }: { value: unknown }) {
 }
 
 // The listing of one approval's studies, registered the first time it is asked for
-function approvedType(approval: string): string {
+export function approvedType(approval: string): string {
   const type = `sub/Submission/approved/${approval}`;
   const columns: EntityGridColumn[] = [
     { field: "identifier", headerName: "ID", width: 110, cardSlot: "caption" },

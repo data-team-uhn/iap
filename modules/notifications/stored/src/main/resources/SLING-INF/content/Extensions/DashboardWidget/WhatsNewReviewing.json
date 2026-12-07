@@ -1,0 +1,15 @@
+{
+  "jcr:primaryType": "ext:Extension",
+  "ext:pointId": "iap/dashboard/widget",
+  "ext:name": "What's new",
+  "ext:subtitle": "What happened lately to the studies you review",
+  "ext:renderURL": "asset:iap-stored-notifications.WhatsNewWidget.js",
+  "defaultOrder": 2,
+  // As tall as the window leaves it on a wide screen, scrolling what it lists
+  "ext:widgetFill": true,
+  // The widget draws its own header, with the action marking them all read on the line of the title
+  "ext:widgetHideHeader": true,
+  // What the widget says while it has nothing to list
+  "ext:emptyMessage": "Nothing new yet. You'll see here when studies come in for your group and their teams answer.",
+  "ext:personas": ["reviewer"]
+}

@@ -222,16 +222,19 @@ function MySubmissionsWidget({ extension }: MySubmissionsWidgetProps) {
   );
 }
 
-// PRETOTYPE: one standing's count, which, chosen, lists only the submissions it counts, and, chosen again, all of them
-function StandingTile({ label, count, chosen, onChoose }: {
+// PRETOTYPE: one standing's count, which, chosen, lists only the submissions it counts, and, chosen again, all of them;
+// with what in it needs heeding, such as how many are overdue
+export function StandingTile({ label, count, chosen, onChoose, detail }: {
   label: string;
   count: number;
   chosen: boolean;
   onChoose: () => void;
+  detail?: string;
 }) {
   return (
     <ButtonBase aria-pressed={chosen} onClick={onChoose}
-      sx={theme => ({ display: "flex", flexDirection: "column", alignItems: "flex-start", p: 1.5, borderRadius: 1,
+      sx={theme => ({ display: "flex", flexDirection: "column", alignItems: "flex-start", justifyContent: "flex-start",
+        p: 1.5, borderRadius: 1,
         border: 1, borderColor: chosen ? "primary.main" : "divider", textAlign: "start",
         bgcolor: chosen ? theme.alpha(theme.palette.primary.main, 0.08) : "background.paper",
         "&:hover": { bgcolor: theme.alpha(theme.palette.primary.main, chosen ? 0.12 : 0.04) } })}>
@@ -239,6 +242,7 @@ function StandingTile({ label, count, chosen, onChoose }: {
       <Typography variant="body2" component="span" sx={{ color: chosen ? "primary.main" : "text.secondary" }}>
         {label}
       </Typography>
+      {detail && <Typography variant="caption" component="span" sx={{ color: "warning.main" }}>{detail}</Typography>}
     </ButtonBase>
   );
 }

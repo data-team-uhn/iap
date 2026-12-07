@@ -1,0 +1,15 @@
+{
+  "jcr:primaryType": "ext:Extension",
+  "ext:pointId": "iap/dashboard/widget",
+  "ext:name": "Reviews",
+  "ext:subtitle": "What your group reviews, and where each one stands",
+  "ext:renderURL": "asset:iap-submissions.ReviewsWidget.js",
+  "defaultOrder": 1,
+  // Two of the three columns, the notifications taking the third
+  "ext:widgetWidth": "wide",
+  // As tall as the window leaves it on a wide screen, the list taking what the tiles leave
+  "ext:widgetFill": true,
+  // The widget draws its own header, for the tiles to sit under its title
+  "ext:widgetHideHeader": true,
+  "ext:personas": ["reviewer"]
+}

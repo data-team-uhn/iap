@@ -28,12 +28,13 @@ import { clockOf } from "./reviewModel";
 // PRETOTYPE. Submissions as a reviewer's queue lists them: what they need to know at a glance, the most urgent
 // first, by the reviewer group's own clock. Fast-tracked studies have a shorter deadline, so ordering by deadline puts
 // them where they belong. One listing per group, registered the first time it is asked for.
-export function reviewQueueType(approval: string): string {
-  const type = `sub/Submission/reviewQueue/${approval}`;
+// Narrow, as beside What's new, the PI is left out, for the comments to keep their room.
+export function reviewQueueType(approval: string, narrow = false): string {
+  const type = `sub/Submission/reviewQueue/${approval}${narrow ? "/narrow" : ""}`;
   const due = `${approval}ReviewDue`;
   registerEntityType(type, {
     homepage: "/Submissions",
-    columns: columnsFor(approval, due),
+    columns: columnsFor(approval, due).filter(column => !narrow || column.field !== "pi"),
     defaultSort: { field: due, sort: "asc" },
     rowLink: row => typeof row["@path"] === "string" ? `${row["@path"]}.review` : undefined,
   });
