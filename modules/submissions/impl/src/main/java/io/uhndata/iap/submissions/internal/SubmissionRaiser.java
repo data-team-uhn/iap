@@ -17,6 +17,7 @@
  */
 package io.uhndata.iap.submissions.internal;
 
+import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
@@ -60,7 +61,7 @@ public class SubmissionRaiser
      * Raises a draft submission.
      *
      * @param homepage where the submission is filed
-     * @param title the submission's title
+     * @param title the submission's title; {@code null} to leave it untitled
      * @param versionPath the path of the schema version it answers
      * @return the submission just created, not yet committed
      * @throws InvalidPayloadException when the path does not lead to a schema version taking new submissions
@@ -73,9 +74,12 @@ public class SubmissionRaiser
         final OpenVersion version = requireOpen(resolver, versionPath);
         // A UUID spreads the prefix tree evenly, and leaves the title a label rather than an identity
         final String name = UUID.randomUUID().toString();
+        final Map<String, Object> properties = new HashMap<>(Map.of("jcr:primaryType", "sub:Submission"));
+        if (title != null) {
+            properties.put(TITLE_PROPERTY, title);
+        }
         final Resource submission = resolver.create(
-            PrefixTree.pendingBucketFor(homepage, name, BUCKET_TYPE), name,
-            Map.of("jcr:primaryType", "sub:Submission", TITLE_PROPERTY, title));
+            PrefixTree.pendingBucketFor(homepage, name, BUCKET_TYPE), name, properties);
         ReferenceUtils.setReference(submission, SCHEMA_VERSION_PROPERTY, version.version());
         ReferenceUtils.setReference(submission, SCHEMA_PROPERTY, version.schema());
         // Every resource adapts to Taggable once the tags bundle is active, and it starts before this one
