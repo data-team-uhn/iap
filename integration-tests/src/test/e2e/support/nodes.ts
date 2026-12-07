@@ -25,6 +25,7 @@ export interface SerializedChild {
   'jcr:primaryType': string;
   '@path'?: string;
   tags?: string[];
+  title?: string;
   version?: string;
 }
 

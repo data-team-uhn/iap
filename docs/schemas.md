@@ -113,7 +113,9 @@ a field never lags behind the answers. A template reads:
 | `$date.format(value, pattern)` | A date written with a pattern, such as `d MMMM yyyy` for `3 March 2026` |
 
 **An unanswered question is absent**, so a template that may run before it is answered
-writes `$!answers.kind` or `#if($answers.kind)`. A field that comes out empty is removed.
+writes `$!answers.kind` or `#if($answers.kind)`. A field that comes out empty is removed,
+and the screens then call the submission "New" and what is being submitted, such as "New
+equipment loan".
 A template that cannot be filled in leaves its field as it was, and the problem is
 recorded once.
 

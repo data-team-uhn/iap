@@ -32,7 +32,6 @@ import {
   Radio,
   RadioGroup,
   Stack,
-  TextField,
   Typography,
 } from "@mui/material";
 
@@ -53,27 +52,30 @@ interface NewSubmissionDialogProps {
   onCreated: (path: string) => void;
 }
 
-// Raises a submission. The submitter picks a schema open for submissions and gives a title, and the
-// dialog posts both to /Submissions as a `create` event. It reads the schemas on offer when it mounts.
+// Raises a submission of the schema given, by a `create` event on /Submissions, and answers with its path, or with an
+// empty string when the engine created nothing to open. It is untitled until an answer names it.
+export function createSubmission(doFetch: ReturnType<typeof useAuthenticatedFetch>, schemaVersion: string) {
+  return sendEvent(doFetch, SUBMISSIONS_HOMEPAGE, "create", { schemaVersion }).then(created => created ?? "");
+}
+
+// Raises a submission of the kind the submitter picks among those open for submissions. It reads the schemas on
+// offer when it mounts.
 function NewSubmissionDialog({ onClose, onCreated }: NewSubmissionDialogProps) {
   const doFetch = useAuthenticatedFetch();
   const { choices, loading, error: loadError } = useSchemas();
   const [ selected, setSelected ] = useState("");
-  const [ title, setTitle ] = useState("");
   const [ submitting, setSubmitting ] = useState(false);
   const [ submitError, setSubmitError ] = useState<string>();
 
   const submit = useCallback(() => {
     setSubmitting(true);
     setSubmitError(undefined);
-    sendEvent(doFetch, SUBMISSIONS_HOMEPAGE, "create", { title: title.trim(), schemaVersion: selected })
-      // Without a path, the engine accepted the event without creating anything, so there is nowhere
-      // to send the submitter
-      .then(created => onCreated(created ?? ""))
-      // A refusal carries the engine's reason, such as "A title is required", shown as it stands
+    createSubmission(doFetch, selected)
+      .then(onCreated)
+      // A refusal carries the engine's reason, shown as it stands
       .catch((error: unknown) => setSubmitError(messageOf(error)))
       .finally(() => setSubmitting(false));
-  }, [ doFetch, onCreated, selected, title ]);
+  }, [ doFetch, onCreated, selected ]);
 
   const empty = !loading && !loadError && choices.length === 0;
 
@@ -137,13 +139,6 @@ function NewSubmissionDialog({ onClose, onCreated }: NewSubmissionDialogProps) {
                 )) }
               </RadioGroup>
             </FormControl>
-            <TextField
-              label="Title"
-              required
-              value={title}
-              onChange={event => setTitle(event.target.value)}
-              helperText="How you will recognize this request in your list"
-            />
             { submitError && <Alert severity="error">{submitError}</Alert> }
           </Stack>
         ) }
@@ -152,8 +147,7 @@ function NewSubmissionDialog({ onClose, onCreated }: NewSubmissionDialogProps) {
         <Button onClick={onClose} disabled={submitting}>Cancel</Button>
         <Button
           variant="contained"
-          // The create workflow refuses a submission without both
-          disabled={submitting || !selected || !title.trim()}
+          disabled={submitting || !selected}
           onClick={submit}
         >
           Create
