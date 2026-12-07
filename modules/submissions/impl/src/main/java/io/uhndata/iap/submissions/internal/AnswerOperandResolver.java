@@ -18,9 +18,13 @@
 package io.uhndata.iap.submissions.internal;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 
 import org.osgi.service.component.annotations.Component;
 import org.slf4j.Logger;
@@ -30,10 +34,13 @@ import io.uhndata.iap.conditions.api.AnswerDependencies;
 import io.uhndata.iap.conditions.api.Operand;
 import io.uhndata.iap.conditions.api.OperandType;
 import io.uhndata.iap.conditions.models.ConditionOperand;
+import io.uhndata.iap.conditions.models.Conditionable;
 import io.uhndata.iap.conditions.spi.OperandResolver;
 import io.uhndata.iap.content.models.Content;
 import io.uhndata.iap.errortracking.api.ErrorContext;
 import io.uhndata.iap.errortracking.api.ErrorLogger;
+import io.uhndata.iap.schemas.models.FormItem;
+import io.uhndata.iap.schemas.models.Requirement;
 import io.uhndata.iap.schemas.models.SchemaVersion;
 import io.uhndata.iap.submissions.models.Submission;
 
@@ -49,6 +56,13 @@ import io.uhndata.iap.submissions.models.Submission;
  * first: the context's own subtree, then one ancestor at a time up to the submission holding the context. A
  * condition evaluated inside a node that holds its own answer to the question sees that answer, before any other in
  * the submission. A context outside any submission has no answer.
+ * </p>
+ *
+ * <p>
+ * An answer counts only while the submission is asked its question: while the question, every section around it and
+ * its form all apply. Changing an answer can hide questions that were already answered. Conditions that read their
+ * answers then see none, and what they guard is hidden too. A question whose condition depends on its own answer,
+ * directly or through other questions, counts as not asked.
  * </p>
  *
  * @version $Id$
@@ -76,7 +90,13 @@ public class AnswerOperandResolver implements OperandResolver
     private static final Logger LOGGER = LoggerFactory.getLogger(AnswerOperandResolver.class);
 
     /**
-     * The {@code jcr:uuid} and the data type of the question an operand names.
+     * The {@code jcr:uuid}s of the questions this thread is checking. Meeting one of them again means its condition
+     * depends on its own answer.
+     */
+    private final ThreadLocal<Set<String>> deciding = ThreadLocal.withInitial(HashSet::new);
+
+    /**
+     * The {@code jcr:uuid}, the data type and the node of the question an operand names.
      *
      * @version $Id$
      * @since 0.1.0
@@ -87,10 +107,14 @@ public class AnswerOperandResolver implements OperandResolver
 
         private final OperandType type;
 
-        Question(final String identifier, final OperandType type)
+        /** The question node; {@code null} if this session cannot read it. */
+        private final Content node;
+
+        Question(final String identifier, final Content node)
         {
             this.identifier = identifier;
-            this.type = type;
+            this.type = declaredType(node);
+            this.node = node;
         }
     }
 
@@ -116,6 +140,12 @@ public class AnswerOperandResolver implements OperandResolver
         if (question == null) {
             return Operand.NO_VALUES;
         }
+        return this.isAsked(question, scopes.getLast(), operand) ? this.answerTo(question, scopes)
+            : Operand.of(null, question.type);
+    }
+
+    private Operand answerTo(final Question question, final List<Content> scopes)
+    {
         Content searched = null;
         for (final Content scope : scopes) {
             final Optional<Content> answer = this.findAnswer(scope, searched, question.identifier);
@@ -143,7 +173,7 @@ public class AnswerOperandResolver implements OperandResolver
     {
         if (UUID_FORMAT.matcher(reference).matches()) {
             // The question node is read only for its type. If it cannot be read, the type is inferred from the values.
-            return new Question(reference, declaredType(submission.getReference(reference, Content.class)));
+            return new Question(reference, submission.getReference(reference, Content.class));
         }
         final SchemaVersion version = schemaVersionOf(submission);
         final Content question = version == null ? null : version.getChild(reference, Content.class);
@@ -162,7 +192,40 @@ public class AnswerOperandResolver implements OperandResolver
                 problemIn(operand).with("question", question.getPath()));
             return null;
         }
-        return new Question(questionId, declaredType(question));
+        return new Question(questionId, question);
+    }
+
+    private boolean isAsked(final Question question, final Content submission, final ConditionOperand operand)
+    {
+        final Submission asked = submission.as(Submission.class);
+        if (question.node == null || asked == null) {
+            return true;
+        }
+        if (!this.deciding.get().add(question.identifier)) {
+            LOGGER.warn("Whether question {} is asked depends on its own answer, through the operand at {}",
+                question.node.getPath(), operand.getPath());
+            ErrorLogger.logProblem("Whether a question is asked depends on its own answer",
+                problemIn(operand).with("question", question.node.getPath()));
+            return false;
+        }
+        try {
+            return Stream.iterate(question.node, item -> item != null && !item.isOfType(SchemaVersion.RESOURCE_TYPE),
+                Content::getParent)
+                .map(AnswerOperandResolver::conditionsOf)
+                .filter(Objects::nonNull)
+                .allMatch(asked::isApplicable);
+        } finally {
+            this.deciding.get().remove(question.identifier);
+        }
+    }
+
+    // The type is checked first: adapting a requirement to FormItem returns some other kind of item, not null
+    private static Conditionable conditionsOf(final Content item)
+    {
+        if (item.isOfType(FormItem.RESOURCE_TYPE)) {
+            return item.as(FormItem.class);
+        }
+        return item.isOfType(Requirement.RESOURCE_TYPE) ? item.as(Requirement.class) : null;
     }
 
     private static ErrorContext problemIn(final ConditionOperand operand)
