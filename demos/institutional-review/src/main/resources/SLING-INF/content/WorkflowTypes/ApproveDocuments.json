@@ -1,0 +1,26 @@
+{
+  "jcr:primaryType": "wf:ActivityType",
+  "label": "Approve Documents",
+  "category": [
+    "Service Task",
+    "Institutional review"
+  ],
+  "description": "PRETOTYPE. Records on each document the version the approving group approved.",
+  "priority": 10,
+  "xmlElement": "bpmn:serviceTask",
+  "xmlExtensionElement": "approveDocuments",
+  "jcrNodeType": "wf:Activity",
+  "jcrProperties": "{\"handler\": \"approveDocuments\"}",
+  "requirement": {
+    "jcr:primaryType": "wf:Parameter",
+    "label": "Requirement",
+    "description": "The name of the approval requirement whose review this is, among those the submission's schema version asks, e.g. \"reb\".",
+    "minValues": 1
+  },
+  "subject": {
+    "jcr:primaryType": "wf:Parameter",
+    "label": "Subject",
+    "description": "Which resource the handler works on: \"created\" for what the execution created, if anything, or else the event's target (the default); \"target\" for the event's target even after a creation.",
+    "xmlLocation": "attribute"
+  }
+}

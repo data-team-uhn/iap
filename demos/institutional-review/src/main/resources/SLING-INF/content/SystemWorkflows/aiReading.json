@@ -29,7 +29,7 @@
       "elementId": "write",
       "label": "Read the protocol",
       "handler": "aiReading",
-      "jcr:reference:flowNodeType": "/WorkflowTypes/ServiceTask",
+      "jcr:reference:flowNodeType": "/WorkflowTypes/AiReading",
       "toDone": {
         "jcr:primaryType": "wf:SequenceFlow",
         "elementId": "toDone",

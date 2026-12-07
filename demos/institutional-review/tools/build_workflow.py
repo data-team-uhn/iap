@@ -147,6 +147,14 @@ def build():
                      f'    </bpmn:intermediateThrowEvent>')
         d.shape(eid, x, y, 36, 36)
 
+    # A service task, its handler and the handler's settings in the handler's own extension element, as the
+    # vocabulary entry of each handler reads them
+    def service(eid, name, handler, **settings):
+        values = "".join(f' {key}="{value}"' for key, value in settings.items())
+        nodes.append(f'    <bpmn:serviceTask id="{eid}" name="{name}">\n'
+                     f'      <bpmn:extensionElements>\n        <iap:{handler}{values} />\n      </bpmn:extensionElements>\n'
+                     f'    </bpmn:serviceTask>')
+
     def flow(fid, source, target, extension=""):
         body = f">{extension}</bpmn:sequenceFlow>" if extension else " />"
         flows.append((fid, source, target, f'    <bpmn:sequenceFlow id="{fid}" sourceRef="{source}" targetRef="{target}"{body}'))
@@ -158,15 +166,14 @@ def build():
                  ' iap:actionLabel="Send for review" />')
     d.shape("fillIn", 180, middle - 22, 120, 80)
     flow("toFillIn", "studyStarted", "fillIn")
-    nodes.append('    <!-- Sending it is what makes it submitted: a tag step, since only an end event places a host tag -->\n'
-                 '    <bpmn:serviceTask id="markSubmitted" name="Send it to the reviewers" iap:handler="addTag"'
-                 ' iap:replaceExisting="true" iap:tag="in-review" />')
+    # Sending it is what makes it submitted
+    service("markSubmitted", "Send it to the reviewers", "addTag", tag="in-review", replaceExisting="true")
     d.shape("markSubmitted", 340, middle - 22, 100, 80)
     flow("toMarkSubmitted", "fillIn", "markSubmitted")
     announce("sentAnnounced", "sent-for-review", "Your study “${subjectTitle}” was sent for review",
              "Your study was sent for review", None, "Tell the study team it was sent", 460, middle + 70)
     flow("toSentAnnounced", "markSubmitted", "sentAnnounced")
-    nodes.append('    <bpmn:serviceTask id="prepare" name="Number it for the queue" iap:handler="prepareForReview" />')
+    service("prepare", "Number it for the queue", "prepareForReview")
     d.shape("prepare", 340, middle + 90, 100, 60)
     flow("toPrepare", "sentAnnounced", "prepare")
     nodes.append('    <bpmn:inclusiveGateway id="reviews" name="Who reviews it?" />')
@@ -187,9 +194,8 @@ def build():
         extension = guard("variable", guarded, "true") if guarded else ""
         # PRETOTYPE: each group's own review clock, started as its review is, kept by the steps naming it
         clock = f"{requirement}StartClock"
-        nodes.append(f'    <bpmn:serviceTask id="{clock}" name="Start the review clock" iap:handler="reviewClock"'
-                     f' iap:action="start" iap:requirement="{requirement}" iap:duration="{deadline}"'
-                     f' iap:fastTrackDuration="{fast_track}" />')
+        service(clock, "Start the review clock", "reviewClock", action="start", requirement=requirement,
+                duration=deadline, fastTrackDuration=fast_track)
         d.shape(clock, 545, y + 10, 60, 60)
         flow(f"to{clock[0].upper()}{clock[1:]}", "reviews", clock, extension)
         # PRETOTYPE: and the group hears there is a new study for it, once, coming back to it saying nothing new
@@ -199,8 +205,7 @@ def build():
                  by="Study team", recipients=performers)
         flow(f"to{incoming[0].upper()}{incoming[1:]}", clock, incoming)
         flow(f"to{task[0].upper()}{task[1:]}", incoming, task)
-        nodes.append(f'    <bpmn:serviceTask id="{record}" name="Write the decision down" iap:handler="recordReview"'
-                     f' iap:requirement="{requirement}" />')
+        service(record, "Write the decision down", "recordReview", requirement=requirement)
         d.shape(record, 820, y, 120, 80)
         flow(f"to{record[0].upper()}{record[1:]}", task, record)
         # Any group can send the study back for changes, which pauses the clock until the study team answers and
@@ -218,8 +223,8 @@ def build():
             flow(ident("toDecision"), record, decision)
         # PRETOTYPE: an approval, or a consulting group's finished review, is tagged on the submission with its day
         recorded = ident("recordApproval")
-        nodes.append(f'    <bpmn:serviceTask id="{recorded}" name="Record the approval" iap:handler="recordApproval"'
-                     f' iap:requirement="{requirement}" iap:tag="{APPROVAL_TAGS[requirement]}" />')
+        service(recorded, "Record the approval", "recordApproval", requirement=requirement,
+                tag=APPROVAL_TAGS[requirement])
         d.shape(recorded, 1150, y + 120, 120, 80)
         if requirement == "reb":
             # PRETOTYPE: the REB's reviewers hear the Chair approved it
@@ -232,8 +237,7 @@ def build():
             flow(ident("approvedArc"), decision, recorded)
         if requirement == "reb":
             # PRETOTYPE: the REB approves documents, each in a version, which its approval records on them
-            nodes.append('    <bpmn:serviceTask id="rebApproveDocuments" name="Record the documents approved"'
-                         ' iap:handler="approveDocuments" iap:requirement="reb" />')
+            service("rebApproveDocuments", "Record the documents approved", "approveDocuments", requirement="reb")
             d.shape("rebApproveDocuments", 1150, y + 240, 120, 80)
             flow("rebApprovalRecorded", recorded, "rebApproveDocuments")
             approved_after, approved_y = "rebApproveDocuments", y + 262
@@ -257,8 +261,8 @@ def build():
                      "Tell the REB", 1340, approved_y + 50, by=CHIP_NAMES[requirement], recipients="reb-reviewers")
             flow(ident("approvalAnnouncedArc"), ident("approvalAnnounced"), told)
             flow(ident("rebToldArc"), told, "reviewed")
-        nodes.append(f'    <bpmn:serviceTask id="{ident("markChanges")}" name="Send it back for changes" iap:handler="addTag"'
-                     ' iap:replaceExisting="true" iap:tag="changes-requested" />')
+        service(ident("markChanges"), "Send it back for changes", "addTag", tag="changes-requested",
+                replaceExisting="true")
         d.shape(ident("markChanges"), 1090, y - 20, 100, 60)
         if requirement == "reb":
             # PRETOTYPE: the REB's reviewers hear the Chair sent their letter to the study team
@@ -270,12 +274,10 @@ def build():
         else:
             flow(ident("changesArc"), decision, ident("markChanges"), guard("variable", "outcome", "changes-requested"))
         # PRETOTYPE: a copy of the study as it was sent back, for the reviewers to compare its answer with
-        nodes.append(f'    <bpmn:serviceTask id="{ident("keepCopy")}" name="Keep a copy of what was sent back"'
-                     f' iap:handler="keepCopy" iap:requirement="{requirement}" />')
+        service(ident("keepCopy"), "Keep a copy of what was sent back", "keepCopy", requirement=requirement)
         d.shape(ident("keepCopy"), 1090, y - 110, 100, 60)
         flow(ident("toKeepCopy"), ident("markChanges"), ident("keepCopy"))
-        nodes.append(f'    <bpmn:serviceTask id="{ident("pauseClock")}" name="Pause the review clock" iap:handler="reviewClock"'
-                     f' iap:action="pause" iap:requirement="{requirement}" />')
+        service(ident("pauseClock"), "Pause the review clock", "reviewClock", action="pause", requirement=requirement)
         d.shape(ident("pauseClock"), 1160, y - 110, 60, 60)
         flow(ident("toPauseClock"), ident("keepCopy"), ident("pauseClock"))
         announce(ident("changesAnnounced"), f"{requirement}-changes-requested",
@@ -288,12 +290,11 @@ def build():
                      ' iap:actionLabel="Send your answers" />')
         d.shape(ident("respond"), 1230, y - 20, 120, 60)
         flow(ident("toRespond"), ident("changesAnnounced"), ident("respond"))
-        nodes.append(f'    <bpmn:serviceTask id="{ident("markResubmitted")}" name="Back in review" iap:handler="addTag"'
-                     ' iap:replaceExisting="true" iap:tag="in-review" />')
+        service(ident("markResubmitted"), "Back in review", "addTag", tag="in-review", replaceExisting="true")
         d.shape(ident("markResubmitted"), 1230, y - 110, 120, 60)
         flow(ident("toMarkResubmitted"), ident("respond"), ident("markResubmitted"))
-        nodes.append(f'    <bpmn:serviceTask id="{ident("resumeClock")}" name="Resume the review clock" iap:handler="reviewClock"'
-                     f' iap:action="resume" iap:requirement="{requirement}" />')
+        service(ident("resumeClock"), "Resume the review clock", "reviewClock", action="resume",
+                requirement=requirement)
         d.shape(ident("resumeClock"), 1380, y - 110, 100, 60)
         flow(ident("toResumeClock"), ident("markResubmitted"), ident("resumeClock"))
         answered = ident("answeredAnnounced")
@@ -308,7 +309,7 @@ def build():
         # PRETOTYPE: the coordinator sends their review to the Chair, recommending changes, with their Letter of
         # Review, or approval; the Chair sends the letter to the study team as a request for changes, approves, or
         # returns it to the coordinator; the clock keeps running meanwhile
-        nodes.append('    <bpmn:serviceTask id="rebToChair" name="With the Chair" iap:handler="toChair" />')
+        service("rebToChair", "With the Chair", "toChair")
         d.shape("rebToChair", 700, y + 130, 100, 60)
         flow("rebChairArc", record, "rebToChair")
         nodes.append('    <bpmn:userTask id="chairReview" name="Decide the REB review" iap:performers="reb-chairs"'
@@ -319,8 +320,7 @@ def build():
                  by="REB", recipients="reb-chairs")
         flow("toChairLetterAnnounced", "rebToChair", "chairLetterAnnounced")
         flow("toChairReview", "chairLetterAnnounced", "chairReview")
-        nodes.append('    <bpmn:serviceTask id="chairRecorded" name="Write the Chair\'s decision down"'
-                     ' iap:handler="chairDecision" />')
+        service("chairRecorded", "Write the Chair's decision down", "chairDecision")
         d.shape("chairRecorded", 840, y + 230, 120, 80)
         flow("toChairRecorded", "chairReview", "chairRecorded")
         nodes.append('    <bpmn:exclusiveGateway id="chairChoice" name="The Chair\'s decision" default="chairReturned" />')
@@ -334,12 +334,16 @@ def build():
 
     messages.append("authorized")
     templates["authorized"] = ("Your study “${subjectTitle}” is authorized", "Your study is authorized", "positive", None)
-    nodes.append('    <bpmn:endEvent id="studyApproved" name="Authorized" iap:hostTag="approved"'
+    # Every review done, the study is authorized
+    service("markApproved", "Authorize it", "addTag", tag="approved", replaceExisting="true")
+    d.shape("markApproved", 1580, middle - 22, 100, 80)
+    flow("toMarkApproved", "reviewed", "markApproved")
+    nodes.append('    <bpmn:endEvent id="studyApproved" name="Authorized"'
                  ' iap:template="/libs/iap/notificationTemplates/authorized" iap:recipients="@creator">\n'
                  '      <bpmn:messageEventDefinition id="studyApprovedMessage" messageRef="authorizedMessage" />\n'
                  '    </bpmn:endEvent>')
-    d.shape("studyApproved", 1480, middle, 36, 36)
-    flow("toApproved", "reviewed", "studyApproved")
+    d.shape("studyApproved", 1720, middle, 36, 36)
+    flow("toApproved", "markApproved", "studyApproved")
 
     for fid, source, target, _ in flows:
         d.edge(fid, source, target)

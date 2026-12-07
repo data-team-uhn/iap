@@ -1,0 +1,57 @@
+{
+  "jcr:primaryType": "wf:ActivityType",
+  "label": "Review Clock",
+  "category": [
+    "Service Task",
+    "Institutional review"
+  ],
+  "description": "PRETOTYPE. Starts, pauses or resumes a reviewer group's review clock on the submission: started as its review is, with the deadline the duration gives, or the fast-track one for a fast-tracked study; paused while the study is back with its team; resumed when it comes back.",
+  "priority": 10,
+  "xmlElement": "bpmn:serviceTask",
+  "xmlExtensionElement": "reviewClock",
+  "jcrNodeType": "wf:Activity",
+  "jcrProperties": "{\"handler\": \"reviewClock\"}",
+  "action": {
+    "jcr:primaryType": "wf:Parameter",
+    "label": "Action",
+    "description": "What to do to the clock.",
+    "minValues": 1,
+    "start": {
+      "jcr:primaryType": "wf:ParameterOption",
+      "value": "start",
+      "label": "Start"
+    },
+    "pause": {
+      "jcr:primaryType": "wf:ParameterOption",
+      "value": "pause",
+      "label": "Pause"
+    },
+    "resume": {
+      "jcr:primaryType": "wf:ParameterOption",
+      "value": "resume",
+      "label": "Resume"
+    }
+  },
+  "requirement": {
+    "jcr:primaryType": "wf:Parameter",
+    "label": "Requirement",
+    "description": "The name of the approval requirement whose review this is, among those the submission's schema version asks, e.g. \"reb\".",
+    "minValues": 1
+  },
+  "duration": {
+    "jcr:primaryType": "wf:Parameter",
+    "label": "Duration",
+    "description": "How long the group has to review, as an ISO 8601 duration such as \"P15D\". Read when starting."
+  },
+  "fastTrackDuration": {
+    "jcr:primaryType": "wf:Parameter",
+    "label": "Fast-track duration",
+    "description": "How long the group has to review a fast-tracked study, as an ISO 8601 duration such as \"P5D\". Read when starting."
+  },
+  "subject": {
+    "jcr:primaryType": "wf:Parameter",
+    "label": "Subject",
+    "description": "Which resource the handler works on: \"created\" for what the execution created, if anything, or else the event's target (the default); \"target\" for the event's target even after a creation.",
+    "xmlLocation": "attribute"
+  }
+}

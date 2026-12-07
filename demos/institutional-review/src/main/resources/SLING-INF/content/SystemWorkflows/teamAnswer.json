@@ -25,7 +25,7 @@
       "elementId": "write",
       "label": "Write the answer down",
       "handler": "teamAnswer",
-      "jcr:reference:flowNodeType": "/WorkflowTypes/ServiceTask",
+      "jcr:reference:flowNodeType": "/WorkflowTypes/TeamAnswer",
       "toDone": {
         "jcr:primaryType": "wf:SequenceFlow",
         "elementId": "toDone",

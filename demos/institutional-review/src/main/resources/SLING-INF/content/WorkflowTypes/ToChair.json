@@ -1,0 +1,20 @@
+{
+  "jcr:primaryType": "wf:ActivityType",
+  "label": "To The Chair",
+  "category": [
+    "Service Task",
+    "Institutional review"
+  ],
+  "description": "PRETOTYPE. Hands the REB's review, and its Letter of Review, to the REB Chair.",
+  "priority": 10,
+  "xmlElement": "bpmn:serviceTask",
+  "xmlExtensionElement": "toChair",
+  "jcrNodeType": "wf:Activity",
+  "jcrProperties": "{\"handler\": \"toChair\"}",
+  "subject": {
+    "jcr:primaryType": "wf:Parameter",
+    "label": "Subject",
+    "description": "Which resource the handler works on: \"created\" for what the execution created, if anything, or else the event's target (the default); \"target\" for the event's target even after a creation.",
+    "xmlLocation": "attribute"
+  }
+}

@@ -29,7 +29,7 @@
       "elementId": "write",
       "label": "Check the submission",
       "handler": "aiCheck",
-      "jcr:reference:flowNodeType": "/WorkflowTypes/ServiceTask",
+      "jcr:reference:flowNodeType": "/WorkflowTypes/AiCheck",
       "toDone": {
         "jcr:primaryType": "wf:SequenceFlow",
         "elementId": "toDone",

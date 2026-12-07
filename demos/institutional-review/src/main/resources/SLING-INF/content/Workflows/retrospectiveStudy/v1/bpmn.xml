@@ -78,262 +78,574 @@
   <bpmn:process id="retrospectiveStudy" name="Retrospective data study" isExecutable="true">
     <bpmn:startEvent id="studyStarted" name="Study started" />
     <bpmn:userTask id="fillIn" name="Describe the study" iap:performers="@creator" iap:actionLabel="Send for review" />
-    <!-- Sending it is what makes it submitted: a tag step, since only an end event places a host tag -->
-    <bpmn:serviceTask id="markSubmitted" name="Send it to the reviewers" iap:handler="addTag" iap:replaceExisting="true" iap:tag="in-review" />
+    <bpmn:serviceTask id="markSubmitted" name="Send it to the reviewers">
+      <bpmn:extensionElements>
+        <iap:addTag tag="in-review" replaceExisting="true" />
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
     <bpmn:intermediateThrowEvent id="sentAnnounced" name="Tell the study team it was sent" iap:template="/libs/iap/notificationTemplates/sentForReview" iap:recipients="@creator">
       <bpmn:messageEventDefinition id="sentAnnouncedMessage" messageRef="sent-for-reviewMessage" />
     </bpmn:intermediateThrowEvent>
-    <bpmn:serviceTask id="prepare" name="Number it for the queue" iap:handler="prepareForReview" />
+    <bpmn:serviceTask id="prepare" name="Number it for the queue">
+      <bpmn:extensionElements>
+        <iap:prepareForReview />
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
     <bpmn:inclusiveGateway id="reviews" name="Who reviews it?" />
     <bpmn:inclusiveGateway id="reviewed" name="Reviewed" />
     <bpmn:userTask id="rebTask" name="Research ethics review" iap:performers="reb-reviewers" iap:outcomeOptions="chair-review" />
-    <bpmn:serviceTask id="rebStartClock" name="Start the review clock" iap:handler="reviewClock" iap:action="start" iap:requirement="reb" iap:duration="P15D" iap:fastTrackDuration="P5D" />
+    <bpmn:serviceTask id="rebStartClock" name="Start the review clock">
+      <bpmn:extensionElements>
+        <iap:reviewClock action="start" requirement="reb" duration="P15D" fastTrackDuration="P5D" />
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
     <bpmn:intermediateThrowEvent id="rebToReviewAnnounced" name="Tell the group there is a new study" iap:template="/libs/iap/notificationTemplates/rebToReview" iap:recipients="reb-reviewers">
       <bpmn:messageEventDefinition id="rebToReviewAnnouncedMessage" messageRef="reb-to-reviewMessage" />
     </bpmn:intermediateThrowEvent>
-    <bpmn:serviceTask id="rebRecorded" name="Write the decision down" iap:handler="recordReview" iap:requirement="reb" />
-    <bpmn:serviceTask id="recordApproval" name="Record the approval" iap:handler="recordApproval" iap:requirement="reb" iap:tag="reb-approved" />
+    <bpmn:serviceTask id="rebRecorded" name="Write the decision down">
+      <bpmn:extensionElements>
+        <iap:recordReview requirement="reb" />
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="recordApproval" name="Record the approval">
+      <bpmn:extensionElements>
+        <iap:recordApproval requirement="reb" tag="reb-approved" />
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
     <bpmn:intermediateThrowEvent id="chairApprovedAnnounced" name="Tell the REB the Chair approved" iap:template="/libs/iap/notificationTemplates/chairApproved" iap:recipients="reb-reviewers">
       <bpmn:messageEventDefinition id="chairApprovedAnnouncedMessage" messageRef="chair-approvedMessage" />
     </bpmn:intermediateThrowEvent>
-    <bpmn:serviceTask id="rebApproveDocuments" name="Record the documents approved" iap:handler="approveDocuments" iap:requirement="reb" />
+    <bpmn:serviceTask id="rebApproveDocuments" name="Record the documents approved">
+      <bpmn:extensionElements>
+        <iap:approveDocuments requirement="reb" />
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
     <bpmn:intermediateThrowEvent id="approvalAnnounced" name="Tell the study team the REB approved" iap:template="/libs/iap/notificationTemplates/rebApproved" iap:recipients="@creator">
       <bpmn:messageEventDefinition id="approvalAnnouncedMessage" messageRef="reb-approvedMessage" />
     </bpmn:intermediateThrowEvent>
-    <bpmn:serviceTask id="markChanges" name="Send it back for changes" iap:handler="addTag" iap:replaceExisting="true" iap:tag="changes-requested" />
+    <bpmn:serviceTask id="markChanges" name="Send it back for changes">
+      <bpmn:extensionElements>
+        <iap:addTag tag="changes-requested" replaceExisting="true" />
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
     <bpmn:intermediateThrowEvent id="chairSentAnnounced" name="Tell the REB the Chair sent the letter" iap:template="/libs/iap/notificationTemplates/chairSent" iap:recipients="reb-reviewers">
       <bpmn:messageEventDefinition id="chairSentAnnouncedMessage" messageRef="chair-sentMessage" />
     </bpmn:intermediateThrowEvent>
-    <bpmn:serviceTask id="keepCopy" name="Keep a copy of what was sent back" iap:handler="keepCopy" iap:requirement="reb" />
-    <bpmn:serviceTask id="pauseClock" name="Pause the review clock" iap:handler="reviewClock" iap:action="pause" iap:requirement="reb" />
+    <bpmn:serviceTask id="keepCopy" name="Keep a copy of what was sent back">
+      <bpmn:extensionElements>
+        <iap:keepCopy requirement="reb" />
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="pauseClock" name="Pause the review clock">
+      <bpmn:extensionElements>
+        <iap:reviewClock action="pause" requirement="reb" />
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
     <bpmn:intermediateThrowEvent id="changesAnnounced" name="Tell the study team what was asked" iap:template="/libs/iap/notificationTemplates/rebChangesRequested" iap:recipients="@creator">
       <bpmn:messageEventDefinition id="changesAnnouncedMessage" messageRef="reb-changes-requestedMessage" />
     </bpmn:intermediateThrowEvent>
     <bpmn:userTask id="respond" name="Answer the reviewers" iap:performers="@creator" iap:actionLabel="Send your answers" />
-    <bpmn:serviceTask id="markResubmitted" name="Back in review" iap:handler="addTag" iap:replaceExisting="true" iap:tag="in-review" />
-    <bpmn:serviceTask id="resumeClock" name="Resume the review clock" iap:handler="reviewClock" iap:action="resume" iap:requirement="reb" />
+    <bpmn:serviceTask id="markResubmitted" name="Back in review">
+      <bpmn:extensionElements>
+        <iap:addTag tag="in-review" replaceExisting="true" />
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="resumeClock" name="Resume the review clock">
+      <bpmn:extensionElements>
+        <iap:reviewClock action="resume" requirement="reb" />
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
     <bpmn:intermediateThrowEvent id="answeredAnnounced" name="Tell the group the study team answered" iap:template="/libs/iap/notificationTemplates/rebAnswered" iap:recipients="reb-reviewers">
       <bpmn:messageEventDefinition id="answeredAnnouncedMessage" messageRef="reb-answeredMessage" />
     </bpmn:intermediateThrowEvent>
-    <bpmn:serviceTask id="rebToChair" name="With the Chair" iap:handler="toChair" />
+    <bpmn:serviceTask id="rebToChair" name="With the Chair">
+      <bpmn:extensionElements>
+        <iap:toChair />
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
     <bpmn:userTask id="chairReview" name="Decide the REB review" iap:performers="reb-chairs" iap:outcomeOptions="send,approved,return" />
     <bpmn:intermediateThrowEvent id="chairLetterAnnounced" name="Tell the Chair a letter is waiting" iap:template="/libs/iap/notificationTemplates/chairLetter" iap:recipients="reb-chairs">
       <bpmn:messageEventDefinition id="chairLetterAnnouncedMessage" messageRef="chair-letterMessage" />
     </bpmn:intermediateThrowEvent>
-    <bpmn:serviceTask id="chairRecorded" name="Write the Chair's decision down" iap:handler="chairDecision" />
+    <bpmn:serviceTask id="chairRecorded" name="Write the Chair's decision down">
+      <bpmn:extensionElements>
+        <iap:chairDecision />
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
     <bpmn:exclusiveGateway id="chairChoice" name="The Chair's decision" default="chairReturned" />
     <bpmn:intermediateThrowEvent id="chairReturnedAnnounced" name="Tell the REB the Chair sent it back" iap:template="/libs/iap/notificationTemplates/chairReturned" iap:recipients="reb-reviewers">
       <bpmn:messageEventDefinition id="chairReturnedAnnouncedMessage" messageRef="chair-returnedMessage" />
     </bpmn:intermediateThrowEvent>
     <bpmn:userTask id="digitalReviewTask" name="Digital review" iap:performers="digital-reviewers" iap:outcomeOptions="approved,changes-requested" />
-    <bpmn:serviceTask id="digitalReviewStartClock" name="Start the review clock" iap:handler="reviewClock" iap:action="start" iap:requirement="digitalReview" iap:duration="P15D" iap:fastTrackDuration="P5D" />
+    <bpmn:serviceTask id="digitalReviewStartClock" name="Start the review clock">
+      <bpmn:extensionElements>
+        <iap:reviewClock action="start" requirement="digitalReview" duration="P15D" fastTrackDuration="P5D" />
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
     <bpmn:intermediateThrowEvent id="digitalReviewToReviewAnnounced" name="Tell the group there is a new study" iap:template="/libs/iap/notificationTemplates/digitalReviewToReview" iap:recipients="digital-reviewers">
       <bpmn:messageEventDefinition id="digitalReviewToReviewAnnouncedMessage" messageRef="digitalReview-to-reviewMessage" />
     </bpmn:intermediateThrowEvent>
-    <bpmn:serviceTask id="digitalReviewRecorded" name="Write the decision down" iap:handler="recordReview" iap:requirement="digitalReview" />
+    <bpmn:serviceTask id="digitalReviewRecorded" name="Write the decision down">
+      <bpmn:extensionElements>
+        <iap:recordReview requirement="digitalReview" />
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
     <bpmn:exclusiveGateway id="digitalReviewDecision" name="Digital review: decision" default="digitalReviewApprovedArc" />
-    <bpmn:serviceTask id="digitalReviewRecordApproval" name="Record the approval" iap:handler="recordApproval" iap:requirement="digitalReview" iap:tag="digital-approved" />
+    <bpmn:serviceTask id="digitalReviewRecordApproval" name="Record the approval">
+      <bpmn:extensionElements>
+        <iap:recordApproval requirement="digitalReview" tag="digital-approved" />
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
     <bpmn:intermediateThrowEvent id="digitalReviewApprovalAnnounced" name="Tell the study team Digital approved" iap:template="/libs/iap/notificationTemplates/digitalReviewApproved" iap:recipients="@creator">
       <bpmn:messageEventDefinition id="digitalReviewApprovalAnnouncedMessage" messageRef="digitalReview-approvedMessage" />
     </bpmn:intermediateThrowEvent>
     <bpmn:intermediateThrowEvent id="digitalReviewRebToldAnnounced" name="Tell the REB" iap:template="/libs/iap/notificationTemplates/digitalReviewDecidedForReb" iap:recipients="reb-reviewers">
       <bpmn:messageEventDefinition id="digitalReviewRebToldAnnouncedMessage" messageRef="digitalReview-decided-for-rebMessage" />
     </bpmn:intermediateThrowEvent>
-    <bpmn:serviceTask id="digitalReviewMarkChanges" name="Send it back for changes" iap:handler="addTag" iap:replaceExisting="true" iap:tag="changes-requested" />
-    <bpmn:serviceTask id="digitalReviewKeepCopy" name="Keep a copy of what was sent back" iap:handler="keepCopy" iap:requirement="digitalReview" />
-    <bpmn:serviceTask id="digitalReviewPauseClock" name="Pause the review clock" iap:handler="reviewClock" iap:action="pause" iap:requirement="digitalReview" />
+    <bpmn:serviceTask id="digitalReviewMarkChanges" name="Send it back for changes">
+      <bpmn:extensionElements>
+        <iap:addTag tag="changes-requested" replaceExisting="true" />
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="digitalReviewKeepCopy" name="Keep a copy of what was sent back">
+      <bpmn:extensionElements>
+        <iap:keepCopy requirement="digitalReview" />
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="digitalReviewPauseClock" name="Pause the review clock">
+      <bpmn:extensionElements>
+        <iap:reviewClock action="pause" requirement="digitalReview" />
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
     <bpmn:intermediateThrowEvent id="digitalReviewChangesAnnounced" name="Tell the study team what was asked" iap:template="/libs/iap/notificationTemplates/digitalReviewChangesRequested" iap:recipients="@creator">
       <bpmn:messageEventDefinition id="digitalReviewChangesAnnouncedMessage" messageRef="digitalReview-changes-requestedMessage" />
     </bpmn:intermediateThrowEvent>
     <bpmn:userTask id="digitalReviewRespond" name="Answer the reviewers" iap:performers="@creator" iap:actionLabel="Send your answers" />
-    <bpmn:serviceTask id="digitalReviewMarkResubmitted" name="Back in review" iap:handler="addTag" iap:replaceExisting="true" iap:tag="in-review" />
-    <bpmn:serviceTask id="digitalReviewResumeClock" name="Resume the review clock" iap:handler="reviewClock" iap:action="resume" iap:requirement="digitalReview" />
+    <bpmn:serviceTask id="digitalReviewMarkResubmitted" name="Back in review">
+      <bpmn:extensionElements>
+        <iap:addTag tag="in-review" replaceExisting="true" />
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="digitalReviewResumeClock" name="Resume the review clock">
+      <bpmn:extensionElements>
+        <iap:reviewClock action="resume" requirement="digitalReview" />
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
     <bpmn:intermediateThrowEvent id="digitalReviewAnsweredAnnounced" name="Tell the group the study team answered" iap:template="/libs/iap/notificationTemplates/digitalReviewAnswered" iap:recipients="digital-reviewers">
       <bpmn:messageEventDefinition id="digitalReviewAnsweredAnnouncedMessage" messageRef="digitalReview-answeredMessage" />
     </bpmn:intermediateThrowEvent>
     <bpmn:userTask id="deptHeadTask" name="Department head review" iap:performers="department-heads" iap:outcomeOptions="approved,changes-requested" />
-    <bpmn:serviceTask id="deptHeadStartClock" name="Start the review clock" iap:handler="reviewClock" iap:action="start" iap:requirement="deptHead" iap:duration="P15D" iap:fastTrackDuration="P5D" />
+    <bpmn:serviceTask id="deptHeadStartClock" name="Start the review clock">
+      <bpmn:extensionElements>
+        <iap:reviewClock action="start" requirement="deptHead" duration="P15D" fastTrackDuration="P5D" />
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
     <bpmn:intermediateThrowEvent id="deptHeadToReviewAnnounced" name="Tell the group there is a new study" iap:template="/libs/iap/notificationTemplates/deptHeadToReview" iap:recipients="department-heads">
       <bpmn:messageEventDefinition id="deptHeadToReviewAnnouncedMessage" messageRef="deptHead-to-reviewMessage" />
     </bpmn:intermediateThrowEvent>
-    <bpmn:serviceTask id="deptHeadRecorded" name="Write the decision down" iap:handler="recordReview" iap:requirement="deptHead" />
+    <bpmn:serviceTask id="deptHeadRecorded" name="Write the decision down">
+      <bpmn:extensionElements>
+        <iap:recordReview requirement="deptHead" />
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
     <bpmn:exclusiveGateway id="deptHeadDecision" name="Department head review: decision" default="deptHeadApprovedArc" />
-    <bpmn:serviceTask id="deptHeadRecordApproval" name="Record the approval" iap:handler="recordApproval" iap:requirement="deptHead" iap:tag="dept-head-approved" />
+    <bpmn:serviceTask id="deptHeadRecordApproval" name="Record the approval">
+      <bpmn:extensionElements>
+        <iap:recordApproval requirement="deptHead" tag="dept-head-approved" />
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
     <bpmn:intermediateThrowEvent id="deptHeadApprovalAnnounced" name="Tell the study team your department head approved" iap:template="/libs/iap/notificationTemplates/deptHeadApproved" iap:recipients="@creator">
       <bpmn:messageEventDefinition id="deptHeadApprovalAnnouncedMessage" messageRef="deptHead-approvedMessage" />
     </bpmn:intermediateThrowEvent>
     <bpmn:intermediateThrowEvent id="deptHeadRebToldAnnounced" name="Tell the REB" iap:template="/libs/iap/notificationTemplates/deptHeadDecidedForReb" iap:recipients="reb-reviewers">
       <bpmn:messageEventDefinition id="deptHeadRebToldAnnouncedMessage" messageRef="deptHead-decided-for-rebMessage" />
     </bpmn:intermediateThrowEvent>
-    <bpmn:serviceTask id="deptHeadMarkChanges" name="Send it back for changes" iap:handler="addTag" iap:replaceExisting="true" iap:tag="changes-requested" />
-    <bpmn:serviceTask id="deptHeadKeepCopy" name="Keep a copy of what was sent back" iap:handler="keepCopy" iap:requirement="deptHead" />
-    <bpmn:serviceTask id="deptHeadPauseClock" name="Pause the review clock" iap:handler="reviewClock" iap:action="pause" iap:requirement="deptHead" />
+    <bpmn:serviceTask id="deptHeadMarkChanges" name="Send it back for changes">
+      <bpmn:extensionElements>
+        <iap:addTag tag="changes-requested" replaceExisting="true" />
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="deptHeadKeepCopy" name="Keep a copy of what was sent back">
+      <bpmn:extensionElements>
+        <iap:keepCopy requirement="deptHead" />
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="deptHeadPauseClock" name="Pause the review clock">
+      <bpmn:extensionElements>
+        <iap:reviewClock action="pause" requirement="deptHead" />
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
     <bpmn:intermediateThrowEvent id="deptHeadChangesAnnounced" name="Tell the study team what was asked" iap:template="/libs/iap/notificationTemplates/deptHeadChangesRequested" iap:recipients="@creator">
       <bpmn:messageEventDefinition id="deptHeadChangesAnnouncedMessage" messageRef="deptHead-changes-requestedMessage" />
     </bpmn:intermediateThrowEvent>
     <bpmn:userTask id="deptHeadRespond" name="Answer the reviewers" iap:performers="@creator" iap:actionLabel="Send your answers" />
-    <bpmn:serviceTask id="deptHeadMarkResubmitted" name="Back in review" iap:handler="addTag" iap:replaceExisting="true" iap:tag="in-review" />
-    <bpmn:serviceTask id="deptHeadResumeClock" name="Resume the review clock" iap:handler="reviewClock" iap:action="resume" iap:requirement="deptHead" />
+    <bpmn:serviceTask id="deptHeadMarkResubmitted" name="Back in review">
+      <bpmn:extensionElements>
+        <iap:addTag tag="in-review" replaceExisting="true" />
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="deptHeadResumeClock" name="Resume the review clock">
+      <bpmn:extensionElements>
+        <iap:reviewClock action="resume" requirement="deptHead" />
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
     <bpmn:intermediateThrowEvent id="deptHeadAnsweredAnnounced" name="Tell the group the study team answered" iap:template="/libs/iap/notificationTemplates/deptHeadAnswered" iap:recipients="department-heads">
       <bpmn:messageEventDefinition id="deptHeadAnsweredAnnouncedMessage" messageRef="deptHead-answeredMessage" />
     </bpmn:intermediateThrowEvent>
     <bpmn:userTask id="rqiTask" name="Research quality review" iap:performers="rqi-reviewers" iap:outcomeOptions="approved,changes-requested" />
-    <bpmn:serviceTask id="rqiStartClock" name="Start the review clock" iap:handler="reviewClock" iap:action="start" iap:requirement="rqi" iap:duration="P15D" iap:fastTrackDuration="P5D" />
+    <bpmn:serviceTask id="rqiStartClock" name="Start the review clock">
+      <bpmn:extensionElements>
+        <iap:reviewClock action="start" requirement="rqi" duration="P15D" fastTrackDuration="P5D" />
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
     <bpmn:intermediateThrowEvent id="rqiToReviewAnnounced" name="Tell the group there is a new study" iap:template="/libs/iap/notificationTemplates/rqiToReview" iap:recipients="rqi-reviewers">
       <bpmn:messageEventDefinition id="rqiToReviewAnnouncedMessage" messageRef="rqi-to-reviewMessage" />
     </bpmn:intermediateThrowEvent>
-    <bpmn:serviceTask id="rqiRecorded" name="Write the decision down" iap:handler="recordReview" iap:requirement="rqi" />
+    <bpmn:serviceTask id="rqiRecorded" name="Write the decision down">
+      <bpmn:extensionElements>
+        <iap:recordReview requirement="rqi" />
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
     <bpmn:exclusiveGateway id="rqiDecision" name="Research quality review: decision" default="rqiApprovedArc" />
-    <bpmn:serviceTask id="rqiRecordApproval" name="Record the approval" iap:handler="recordApproval" iap:requirement="rqi" iap:tag="rqi-reviewed" />
+    <bpmn:serviceTask id="rqiRecordApproval" name="Record the approval">
+      <bpmn:extensionElements>
+        <iap:recordApproval requirement="rqi" tag="rqi-reviewed" />
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
     <bpmn:intermediateThrowEvent id="rqiApprovalAnnounced" name="Tell the study team Research Quality and Integrity finished" iap:template="/libs/iap/notificationTemplates/rqiReviewed" iap:recipients="@creator">
       <bpmn:messageEventDefinition id="rqiApprovalAnnouncedMessage" messageRef="rqi-reviewedMessage" />
     </bpmn:intermediateThrowEvent>
     <bpmn:intermediateThrowEvent id="rqiRebToldAnnounced" name="Tell the REB" iap:template="/libs/iap/notificationTemplates/rqiDecidedForReb" iap:recipients="reb-reviewers">
       <bpmn:messageEventDefinition id="rqiRebToldAnnouncedMessage" messageRef="rqi-decided-for-rebMessage" />
     </bpmn:intermediateThrowEvent>
-    <bpmn:serviceTask id="rqiMarkChanges" name="Send it back for changes" iap:handler="addTag" iap:replaceExisting="true" iap:tag="changes-requested" />
-    <bpmn:serviceTask id="rqiKeepCopy" name="Keep a copy of what was sent back" iap:handler="keepCopy" iap:requirement="rqi" />
-    <bpmn:serviceTask id="rqiPauseClock" name="Pause the review clock" iap:handler="reviewClock" iap:action="pause" iap:requirement="rqi" />
+    <bpmn:serviceTask id="rqiMarkChanges" name="Send it back for changes">
+      <bpmn:extensionElements>
+        <iap:addTag tag="changes-requested" replaceExisting="true" />
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="rqiKeepCopy" name="Keep a copy of what was sent back">
+      <bpmn:extensionElements>
+        <iap:keepCopy requirement="rqi" />
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="rqiPauseClock" name="Pause the review clock">
+      <bpmn:extensionElements>
+        <iap:reviewClock action="pause" requirement="rqi" />
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
     <bpmn:intermediateThrowEvent id="rqiChangesAnnounced" name="Tell the study team what was asked" iap:template="/libs/iap/notificationTemplates/rqiChangesRequested" iap:recipients="@creator">
       <bpmn:messageEventDefinition id="rqiChangesAnnouncedMessage" messageRef="rqi-changes-requestedMessage" />
     </bpmn:intermediateThrowEvent>
     <bpmn:userTask id="rqiRespond" name="Answer the reviewers" iap:performers="@creator" iap:actionLabel="Send your answers" />
-    <bpmn:serviceTask id="rqiMarkResubmitted" name="Back in review" iap:handler="addTag" iap:replaceExisting="true" iap:tag="in-review" />
-    <bpmn:serviceTask id="rqiResumeClock" name="Resume the review clock" iap:handler="reviewClock" iap:action="resume" iap:requirement="rqi" />
+    <bpmn:serviceTask id="rqiMarkResubmitted" name="Back in review">
+      <bpmn:extensionElements>
+        <iap:addTag tag="in-review" replaceExisting="true" />
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="rqiResumeClock" name="Resume the review clock">
+      <bpmn:extensionElements>
+        <iap:reviewClock action="resume" requirement="rqi" />
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
     <bpmn:intermediateThrowEvent id="rqiAnsweredAnnounced" name="Tell the group the study team answered" iap:template="/libs/iap/notificationTemplates/rqiAnswered" iap:recipients="rqi-reviewers">
       <bpmn:messageEventDefinition id="rqiAnsweredAnnouncedMessage" messageRef="rqi-answeredMessage" />
     </bpmn:intermediateThrowEvent>
     <bpmn:userTask id="ctaTask" name="Agreements review" iap:performers="cta-reviewers" iap:outcomeOptions="approved,changes-requested" />
-    <bpmn:serviceTask id="ctaStartClock" name="Start the review clock" iap:handler="reviewClock" iap:action="start" iap:requirement="cta" iap:duration="P15D" iap:fastTrackDuration="P5D" />
+    <bpmn:serviceTask id="ctaStartClock" name="Start the review clock">
+      <bpmn:extensionElements>
+        <iap:reviewClock action="start" requirement="cta" duration="P15D" fastTrackDuration="P5D" />
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
     <bpmn:intermediateThrowEvent id="ctaToReviewAnnounced" name="Tell the group there is a new study" iap:template="/libs/iap/notificationTemplates/ctaToReview" iap:recipients="cta-reviewers">
       <bpmn:messageEventDefinition id="ctaToReviewAnnouncedMessage" messageRef="cta-to-reviewMessage" />
     </bpmn:intermediateThrowEvent>
-    <bpmn:serviceTask id="ctaRecorded" name="Write the decision down" iap:handler="recordReview" iap:requirement="cta" />
+    <bpmn:serviceTask id="ctaRecorded" name="Write the decision down">
+      <bpmn:extensionElements>
+        <iap:recordReview requirement="cta" />
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
     <bpmn:exclusiveGateway id="ctaDecision" name="Agreements review: decision" default="ctaApprovedArc" />
-    <bpmn:serviceTask id="ctaRecordApproval" name="Record the approval" iap:handler="recordApproval" iap:requirement="cta" iap:tag="cta-approved" />
+    <bpmn:serviceTask id="ctaRecordApproval" name="Record the approval">
+      <bpmn:extensionElements>
+        <iap:recordApproval requirement="cta" tag="cta-approved" />
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
     <bpmn:intermediateThrowEvent id="ctaApprovalAnnounced" name="Tell the study team Agreements approved" iap:template="/libs/iap/notificationTemplates/ctaApproved" iap:recipients="@creator">
       <bpmn:messageEventDefinition id="ctaApprovalAnnouncedMessage" messageRef="cta-approvedMessage" />
     </bpmn:intermediateThrowEvent>
     <bpmn:intermediateThrowEvent id="ctaRebToldAnnounced" name="Tell the REB" iap:template="/libs/iap/notificationTemplates/ctaDecidedForReb" iap:recipients="reb-reviewers">
       <bpmn:messageEventDefinition id="ctaRebToldAnnouncedMessage" messageRef="cta-decided-for-rebMessage" />
     </bpmn:intermediateThrowEvent>
-    <bpmn:serviceTask id="ctaMarkChanges" name="Send it back for changes" iap:handler="addTag" iap:replaceExisting="true" iap:tag="changes-requested" />
-    <bpmn:serviceTask id="ctaKeepCopy" name="Keep a copy of what was sent back" iap:handler="keepCopy" iap:requirement="cta" />
-    <bpmn:serviceTask id="ctaPauseClock" name="Pause the review clock" iap:handler="reviewClock" iap:action="pause" iap:requirement="cta" />
+    <bpmn:serviceTask id="ctaMarkChanges" name="Send it back for changes">
+      <bpmn:extensionElements>
+        <iap:addTag tag="changes-requested" replaceExisting="true" />
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="ctaKeepCopy" name="Keep a copy of what was sent back">
+      <bpmn:extensionElements>
+        <iap:keepCopy requirement="cta" />
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="ctaPauseClock" name="Pause the review clock">
+      <bpmn:extensionElements>
+        <iap:reviewClock action="pause" requirement="cta" />
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
     <bpmn:intermediateThrowEvent id="ctaChangesAnnounced" name="Tell the study team what was asked" iap:template="/libs/iap/notificationTemplates/ctaChangesRequested" iap:recipients="@creator">
       <bpmn:messageEventDefinition id="ctaChangesAnnouncedMessage" messageRef="cta-changes-requestedMessage" />
     </bpmn:intermediateThrowEvent>
     <bpmn:userTask id="ctaRespond" name="Answer the reviewers" iap:performers="@creator" iap:actionLabel="Send your answers" />
-    <bpmn:serviceTask id="ctaMarkResubmitted" name="Back in review" iap:handler="addTag" iap:replaceExisting="true" iap:tag="in-review" />
-    <bpmn:serviceTask id="ctaResumeClock" name="Resume the review clock" iap:handler="reviewClock" iap:action="resume" iap:requirement="cta" />
+    <bpmn:serviceTask id="ctaMarkResubmitted" name="Back in review">
+      <bpmn:extensionElements>
+        <iap:addTag tag="in-review" replaceExisting="true" />
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="ctaResumeClock" name="Resume the review clock">
+      <bpmn:extensionElements>
+        <iap:reviewClock action="resume" requirement="cta" />
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
     <bpmn:intermediateThrowEvent id="ctaAnsweredAnnounced" name="Tell the group the study team answered" iap:template="/libs/iap/notificationTemplates/ctaAnswered" iap:recipients="cta-reviewers">
       <bpmn:messageEventDefinition id="ctaAnsweredAnnouncedMessage" messageRef="cta-answeredMessage" />
     </bpmn:intermediateThrowEvent>
     <bpmn:userTask id="lmpTask" name="Laboratory Medicine review" iap:performers="lmp-reviewers" iap:outcomeOptions="approved,changes-requested" />
-    <bpmn:serviceTask id="lmpStartClock" name="Start the review clock" iap:handler="reviewClock" iap:action="start" iap:requirement="lmp" iap:duration="P15D" iap:fastTrackDuration="P5D" />
+    <bpmn:serviceTask id="lmpStartClock" name="Start the review clock">
+      <bpmn:extensionElements>
+        <iap:reviewClock action="start" requirement="lmp" duration="P15D" fastTrackDuration="P5D" />
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
     <bpmn:intermediateThrowEvent id="lmpToReviewAnnounced" name="Tell the group there is a new study" iap:template="/libs/iap/notificationTemplates/lmpToReview" iap:recipients="lmp-reviewers">
       <bpmn:messageEventDefinition id="lmpToReviewAnnouncedMessage" messageRef="lmp-to-reviewMessage" />
     </bpmn:intermediateThrowEvent>
-    <bpmn:serviceTask id="lmpRecorded" name="Write the decision down" iap:handler="recordReview" iap:requirement="lmp" />
+    <bpmn:serviceTask id="lmpRecorded" name="Write the decision down">
+      <bpmn:extensionElements>
+        <iap:recordReview requirement="lmp" />
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
     <bpmn:exclusiveGateway id="lmpDecision" name="Laboratory Medicine review: decision" default="lmpApprovedArc" />
-    <bpmn:serviceTask id="lmpRecordApproval" name="Record the approval" iap:handler="recordApproval" iap:requirement="lmp" iap:tag="lmp-reviewed" />
+    <bpmn:serviceTask id="lmpRecordApproval" name="Record the approval">
+      <bpmn:extensionElements>
+        <iap:recordApproval requirement="lmp" tag="lmp-reviewed" />
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
     <bpmn:intermediateThrowEvent id="lmpApprovalAnnounced" name="Tell the study team Laboratory Medicine finished" iap:template="/libs/iap/notificationTemplates/lmpReviewed" iap:recipients="@creator">
       <bpmn:messageEventDefinition id="lmpApprovalAnnouncedMessage" messageRef="lmp-reviewedMessage" />
     </bpmn:intermediateThrowEvent>
     <bpmn:intermediateThrowEvent id="lmpRebToldAnnounced" name="Tell the REB" iap:template="/libs/iap/notificationTemplates/lmpDecidedForReb" iap:recipients="reb-reviewers">
       <bpmn:messageEventDefinition id="lmpRebToldAnnouncedMessage" messageRef="lmp-decided-for-rebMessage" />
     </bpmn:intermediateThrowEvent>
-    <bpmn:serviceTask id="lmpMarkChanges" name="Send it back for changes" iap:handler="addTag" iap:replaceExisting="true" iap:tag="changes-requested" />
-    <bpmn:serviceTask id="lmpKeepCopy" name="Keep a copy of what was sent back" iap:handler="keepCopy" iap:requirement="lmp" />
-    <bpmn:serviceTask id="lmpPauseClock" name="Pause the review clock" iap:handler="reviewClock" iap:action="pause" iap:requirement="lmp" />
+    <bpmn:serviceTask id="lmpMarkChanges" name="Send it back for changes">
+      <bpmn:extensionElements>
+        <iap:addTag tag="changes-requested" replaceExisting="true" />
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="lmpKeepCopy" name="Keep a copy of what was sent back">
+      <bpmn:extensionElements>
+        <iap:keepCopy requirement="lmp" />
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="lmpPauseClock" name="Pause the review clock">
+      <bpmn:extensionElements>
+        <iap:reviewClock action="pause" requirement="lmp" />
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
     <bpmn:intermediateThrowEvent id="lmpChangesAnnounced" name="Tell the study team what was asked" iap:template="/libs/iap/notificationTemplates/lmpChangesRequested" iap:recipients="@creator">
       <bpmn:messageEventDefinition id="lmpChangesAnnouncedMessage" messageRef="lmp-changes-requestedMessage" />
     </bpmn:intermediateThrowEvent>
     <bpmn:userTask id="lmpRespond" name="Answer the reviewers" iap:performers="@creator" iap:actionLabel="Send your answers" />
-    <bpmn:serviceTask id="lmpMarkResubmitted" name="Back in review" iap:handler="addTag" iap:replaceExisting="true" iap:tag="in-review" />
-    <bpmn:serviceTask id="lmpResumeClock" name="Resume the review clock" iap:handler="reviewClock" iap:action="resume" iap:requirement="lmp" />
+    <bpmn:serviceTask id="lmpMarkResubmitted" name="Back in review">
+      <bpmn:extensionElements>
+        <iap:addTag tag="in-review" replaceExisting="true" />
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="lmpResumeClock" name="Resume the review clock">
+      <bpmn:extensionElements>
+        <iap:reviewClock action="resume" requirement="lmp" />
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
     <bpmn:intermediateThrowEvent id="lmpAnsweredAnnounced" name="Tell the group the study team answered" iap:template="/libs/iap/notificationTemplates/lmpAnswered" iap:recipients="lmp-reviewers">
       <bpmn:messageEventDefinition id="lmpAnsweredAnnouncedMessage" messageRef="lmp-answeredMessage" />
     </bpmn:intermediateThrowEvent>
     <bpmn:userTask id="jdmiTask" name="Medical Imaging review" iap:performers="jdmi-reviewers" iap:outcomeOptions="approved,changes-requested" />
-    <bpmn:serviceTask id="jdmiStartClock" name="Start the review clock" iap:handler="reviewClock" iap:action="start" iap:requirement="jdmi" iap:duration="P15D" iap:fastTrackDuration="P5D" />
+    <bpmn:serviceTask id="jdmiStartClock" name="Start the review clock">
+      <bpmn:extensionElements>
+        <iap:reviewClock action="start" requirement="jdmi" duration="P15D" fastTrackDuration="P5D" />
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
     <bpmn:intermediateThrowEvent id="jdmiToReviewAnnounced" name="Tell the group there is a new study" iap:template="/libs/iap/notificationTemplates/jdmiToReview" iap:recipients="jdmi-reviewers">
       <bpmn:messageEventDefinition id="jdmiToReviewAnnouncedMessage" messageRef="jdmi-to-reviewMessage" />
     </bpmn:intermediateThrowEvent>
-    <bpmn:serviceTask id="jdmiRecorded" name="Write the decision down" iap:handler="recordReview" iap:requirement="jdmi" />
+    <bpmn:serviceTask id="jdmiRecorded" name="Write the decision down">
+      <bpmn:extensionElements>
+        <iap:recordReview requirement="jdmi" />
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
     <bpmn:exclusiveGateway id="jdmiDecision" name="Medical Imaging review: decision" default="jdmiApprovedArc" />
-    <bpmn:serviceTask id="jdmiRecordApproval" name="Record the approval" iap:handler="recordApproval" iap:requirement="jdmi" iap:tag="jdmi-reviewed" />
+    <bpmn:serviceTask id="jdmiRecordApproval" name="Record the approval">
+      <bpmn:extensionElements>
+        <iap:recordApproval requirement="jdmi" tag="jdmi-reviewed" />
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
     <bpmn:intermediateThrowEvent id="jdmiApprovalAnnounced" name="Tell the study team Medical Imaging finished" iap:template="/libs/iap/notificationTemplates/jdmiReviewed" iap:recipients="@creator">
       <bpmn:messageEventDefinition id="jdmiApprovalAnnouncedMessage" messageRef="jdmi-reviewedMessage" />
     </bpmn:intermediateThrowEvent>
     <bpmn:intermediateThrowEvent id="jdmiRebToldAnnounced" name="Tell the REB" iap:template="/libs/iap/notificationTemplates/jdmiDecidedForReb" iap:recipients="reb-reviewers">
       <bpmn:messageEventDefinition id="jdmiRebToldAnnouncedMessage" messageRef="jdmi-decided-for-rebMessage" />
     </bpmn:intermediateThrowEvent>
-    <bpmn:serviceTask id="jdmiMarkChanges" name="Send it back for changes" iap:handler="addTag" iap:replaceExisting="true" iap:tag="changes-requested" />
-    <bpmn:serviceTask id="jdmiKeepCopy" name="Keep a copy of what was sent back" iap:handler="keepCopy" iap:requirement="jdmi" />
-    <bpmn:serviceTask id="jdmiPauseClock" name="Pause the review clock" iap:handler="reviewClock" iap:action="pause" iap:requirement="jdmi" />
+    <bpmn:serviceTask id="jdmiMarkChanges" name="Send it back for changes">
+      <bpmn:extensionElements>
+        <iap:addTag tag="changes-requested" replaceExisting="true" />
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="jdmiKeepCopy" name="Keep a copy of what was sent back">
+      <bpmn:extensionElements>
+        <iap:keepCopy requirement="jdmi" />
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="jdmiPauseClock" name="Pause the review clock">
+      <bpmn:extensionElements>
+        <iap:reviewClock action="pause" requirement="jdmi" />
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
     <bpmn:intermediateThrowEvent id="jdmiChangesAnnounced" name="Tell the study team what was asked" iap:template="/libs/iap/notificationTemplates/jdmiChangesRequested" iap:recipients="@creator">
       <bpmn:messageEventDefinition id="jdmiChangesAnnouncedMessage" messageRef="jdmi-changes-requestedMessage" />
     </bpmn:intermediateThrowEvent>
     <bpmn:userTask id="jdmiRespond" name="Answer the reviewers" iap:performers="@creator" iap:actionLabel="Send your answers" />
-    <bpmn:serviceTask id="jdmiMarkResubmitted" name="Back in review" iap:handler="addTag" iap:replaceExisting="true" iap:tag="in-review" />
-    <bpmn:serviceTask id="jdmiResumeClock" name="Resume the review clock" iap:handler="reviewClock" iap:action="resume" iap:requirement="jdmi" />
+    <bpmn:serviceTask id="jdmiMarkResubmitted" name="Back in review">
+      <bpmn:extensionElements>
+        <iap:addTag tag="in-review" replaceExisting="true" />
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="jdmiResumeClock" name="Resume the review clock">
+      <bpmn:extensionElements>
+        <iap:reviewClock action="resume" requirement="jdmi" />
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
     <bpmn:intermediateThrowEvent id="jdmiAnsweredAnnounced" name="Tell the group the study team answered" iap:template="/libs/iap/notificationTemplates/jdmiAnswered" iap:recipients="jdmi-reviewers">
       <bpmn:messageEventDefinition id="jdmiAnsweredAnnouncedMessage" messageRef="jdmi-answeredMessage" />
     </bpmn:intermediateThrowEvent>
     <bpmn:userTask id="crdacTask" name="Princess Margaret data review" iap:performers="crdac-reviewers" iap:outcomeOptions="approved,changes-requested" />
-    <bpmn:serviceTask id="crdacStartClock" name="Start the review clock" iap:handler="reviewClock" iap:action="start" iap:requirement="crdac" iap:duration="P15D" iap:fastTrackDuration="P5D" />
+    <bpmn:serviceTask id="crdacStartClock" name="Start the review clock">
+      <bpmn:extensionElements>
+        <iap:reviewClock action="start" requirement="crdac" duration="P15D" fastTrackDuration="P5D" />
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
     <bpmn:intermediateThrowEvent id="crdacToReviewAnnounced" name="Tell the group there is a new study" iap:template="/libs/iap/notificationTemplates/crdacToReview" iap:recipients="crdac-reviewers">
       <bpmn:messageEventDefinition id="crdacToReviewAnnouncedMessage" messageRef="crdac-to-reviewMessage" />
     </bpmn:intermediateThrowEvent>
-    <bpmn:serviceTask id="crdacRecorded" name="Write the decision down" iap:handler="recordReview" iap:requirement="crdac" />
+    <bpmn:serviceTask id="crdacRecorded" name="Write the decision down">
+      <bpmn:extensionElements>
+        <iap:recordReview requirement="crdac" />
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
     <bpmn:exclusiveGateway id="crdacDecision" name="Princess Margaret data review: decision" default="crdacApprovedArc" />
-    <bpmn:serviceTask id="crdacRecordApproval" name="Record the approval" iap:handler="recordApproval" iap:requirement="crdac" iap:tag="crdac-reviewed" />
+    <bpmn:serviceTask id="crdacRecordApproval" name="Record the approval">
+      <bpmn:extensionElements>
+        <iap:recordApproval requirement="crdac" tag="crdac-reviewed" />
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
     <bpmn:intermediateThrowEvent id="crdacApprovalAnnounced" name="Tell the study team Princess Margaret data review finished" iap:template="/libs/iap/notificationTemplates/crdacReviewed" iap:recipients="@creator">
       <bpmn:messageEventDefinition id="crdacApprovalAnnouncedMessage" messageRef="crdac-reviewedMessage" />
     </bpmn:intermediateThrowEvent>
     <bpmn:intermediateThrowEvent id="crdacRebToldAnnounced" name="Tell the REB" iap:template="/libs/iap/notificationTemplates/crdacDecidedForReb" iap:recipients="reb-reviewers">
       <bpmn:messageEventDefinition id="crdacRebToldAnnouncedMessage" messageRef="crdac-decided-for-rebMessage" />
     </bpmn:intermediateThrowEvent>
-    <bpmn:serviceTask id="crdacMarkChanges" name="Send it back for changes" iap:handler="addTag" iap:replaceExisting="true" iap:tag="changes-requested" />
-    <bpmn:serviceTask id="crdacKeepCopy" name="Keep a copy of what was sent back" iap:handler="keepCopy" iap:requirement="crdac" />
-    <bpmn:serviceTask id="crdacPauseClock" name="Pause the review clock" iap:handler="reviewClock" iap:action="pause" iap:requirement="crdac" />
+    <bpmn:serviceTask id="crdacMarkChanges" name="Send it back for changes">
+      <bpmn:extensionElements>
+        <iap:addTag tag="changes-requested" replaceExisting="true" />
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="crdacKeepCopy" name="Keep a copy of what was sent back">
+      <bpmn:extensionElements>
+        <iap:keepCopy requirement="crdac" />
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="crdacPauseClock" name="Pause the review clock">
+      <bpmn:extensionElements>
+        <iap:reviewClock action="pause" requirement="crdac" />
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
     <bpmn:intermediateThrowEvent id="crdacChangesAnnounced" name="Tell the study team what was asked" iap:template="/libs/iap/notificationTemplates/crdacChangesRequested" iap:recipients="@creator">
       <bpmn:messageEventDefinition id="crdacChangesAnnouncedMessage" messageRef="crdac-changes-requestedMessage" />
     </bpmn:intermediateThrowEvent>
     <bpmn:userTask id="crdacRespond" name="Answer the reviewers" iap:performers="@creator" iap:actionLabel="Send your answers" />
-    <bpmn:serviceTask id="crdacMarkResubmitted" name="Back in review" iap:handler="addTag" iap:replaceExisting="true" iap:tag="in-review" />
-    <bpmn:serviceTask id="crdacResumeClock" name="Resume the review clock" iap:handler="reviewClock" iap:action="resume" iap:requirement="crdac" />
+    <bpmn:serviceTask id="crdacMarkResubmitted" name="Back in review">
+      <bpmn:extensionElements>
+        <iap:addTag tag="in-review" replaceExisting="true" />
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="crdacResumeClock" name="Resume the review clock">
+      <bpmn:extensionElements>
+        <iap:reviewClock action="resume" requirement="crdac" />
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
     <bpmn:intermediateThrowEvent id="crdacAnsweredAnnounced" name="Tell the group the study team answered" iap:template="/libs/iap/notificationTemplates/crdacAnswered" iap:recipients="crdac-reviewers">
       <bpmn:messageEventDefinition id="crdacAnsweredAnnouncedMessage" messageRef="crdac-answeredMessage" />
     </bpmn:intermediateThrowEvent>
     <bpmn:userTask id="healthProfessionsTask" name="Health Professions acknowledgement" iap:performers="health-professions" iap:outcomeOptions="approved,changes-requested" />
-    <bpmn:serviceTask id="healthProfessionsStartClock" name="Start the review clock" iap:handler="reviewClock" iap:action="start" iap:requirement="healthProfessions" iap:duration="P15D" iap:fastTrackDuration="P5D" />
+    <bpmn:serviceTask id="healthProfessionsStartClock" name="Start the review clock">
+      <bpmn:extensionElements>
+        <iap:reviewClock action="start" requirement="healthProfessions" duration="P15D" fastTrackDuration="P5D" />
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
     <bpmn:intermediateThrowEvent id="healthProfessionsToReviewAnnounced" name="Tell the group there is a new study" iap:template="/libs/iap/notificationTemplates/healthProfessionsToReview" iap:recipients="health-professions">
       <bpmn:messageEventDefinition id="healthProfessionsToReviewAnnouncedMessage" messageRef="healthProfessions-to-reviewMessage" />
     </bpmn:intermediateThrowEvent>
-    <bpmn:serviceTask id="healthProfessionsRecorded" name="Write the decision down" iap:handler="recordReview" iap:requirement="healthProfessions" />
+    <bpmn:serviceTask id="healthProfessionsRecorded" name="Write the decision down">
+      <bpmn:extensionElements>
+        <iap:recordReview requirement="healthProfessions" />
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
     <bpmn:exclusiveGateway id="healthProfessionsDecision" name="Health Professions acknowledgement: decision" default="healthProfessionsApprovedArc" />
-    <bpmn:serviceTask id="healthProfessionsRecordApproval" name="Record the approval" iap:handler="recordApproval" iap:requirement="healthProfessions" iap:tag="health-professions-reviewed" />
+    <bpmn:serviceTask id="healthProfessionsRecordApproval" name="Record the approval">
+      <bpmn:extensionElements>
+        <iap:recordApproval requirement="healthProfessions" tag="health-professions-reviewed" />
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
     <bpmn:intermediateThrowEvent id="healthProfessionsApprovalAnnounced" name="Tell the study team Health Professions finished" iap:template="/libs/iap/notificationTemplates/healthProfessionsReviewed" iap:recipients="@creator">
       <bpmn:messageEventDefinition id="healthProfessionsApprovalAnnouncedMessage" messageRef="healthProfessions-reviewedMessage" />
     </bpmn:intermediateThrowEvent>
     <bpmn:intermediateThrowEvent id="healthProfessionsRebToldAnnounced" name="Tell the REB" iap:template="/libs/iap/notificationTemplates/healthProfessionsDecidedForReb" iap:recipients="reb-reviewers">
       <bpmn:messageEventDefinition id="healthProfessionsRebToldAnnouncedMessage" messageRef="healthProfessions-decided-for-rebMessage" />
     </bpmn:intermediateThrowEvent>
-    <bpmn:serviceTask id="healthProfessionsMarkChanges" name="Send it back for changes" iap:handler="addTag" iap:replaceExisting="true" iap:tag="changes-requested" />
-    <bpmn:serviceTask id="healthProfessionsKeepCopy" name="Keep a copy of what was sent back" iap:handler="keepCopy" iap:requirement="healthProfessions" />
-    <bpmn:serviceTask id="healthProfessionsPauseClock" name="Pause the review clock" iap:handler="reviewClock" iap:action="pause" iap:requirement="healthProfessions" />
+    <bpmn:serviceTask id="healthProfessionsMarkChanges" name="Send it back for changes">
+      <bpmn:extensionElements>
+        <iap:addTag tag="changes-requested" replaceExisting="true" />
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="healthProfessionsKeepCopy" name="Keep a copy of what was sent back">
+      <bpmn:extensionElements>
+        <iap:keepCopy requirement="healthProfessions" />
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="healthProfessionsPauseClock" name="Pause the review clock">
+      <bpmn:extensionElements>
+        <iap:reviewClock action="pause" requirement="healthProfessions" />
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
     <bpmn:intermediateThrowEvent id="healthProfessionsChangesAnnounced" name="Tell the study team what was asked" iap:template="/libs/iap/notificationTemplates/healthProfessionsChangesRequested" iap:recipients="@creator">
       <bpmn:messageEventDefinition id="healthProfessionsChangesAnnouncedMessage" messageRef="healthProfessions-changes-requestedMessage" />
     </bpmn:intermediateThrowEvent>
     <bpmn:userTask id="healthProfessionsRespond" name="Answer the reviewers" iap:performers="@creator" iap:actionLabel="Send your answers" />
-    <bpmn:serviceTask id="healthProfessionsMarkResubmitted" name="Back in review" iap:handler="addTag" iap:replaceExisting="true" iap:tag="in-review" />
-    <bpmn:serviceTask id="healthProfessionsResumeClock" name="Resume the review clock" iap:handler="reviewClock" iap:action="resume" iap:requirement="healthProfessions" />
+    <bpmn:serviceTask id="healthProfessionsMarkResubmitted" name="Back in review">
+      <bpmn:extensionElements>
+        <iap:addTag tag="in-review" replaceExisting="true" />
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="healthProfessionsResumeClock" name="Resume the review clock">
+      <bpmn:extensionElements>
+        <iap:reviewClock action="resume" requirement="healthProfessions" />
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
     <bpmn:intermediateThrowEvent id="healthProfessionsAnsweredAnnounced" name="Tell the group the study team answered" iap:template="/libs/iap/notificationTemplates/healthProfessionsAnswered" iap:recipients="health-professions">
       <bpmn:messageEventDefinition id="healthProfessionsAnsweredAnnouncedMessage" messageRef="healthProfessions-answeredMessage" />
     </bpmn:intermediateThrowEvent>
-    <bpmn:endEvent id="studyApproved" name="Authorized" iap:hostTag="approved" iap:template="/libs/iap/notificationTemplates/authorized" iap:recipients="@creator">
+    <bpmn:serviceTask id="markApproved" name="Authorize it">
+      <bpmn:extensionElements>
+        <iap:addTag tag="approved" replaceExisting="true" />
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="studyApproved" name="Authorized" iap:template="/libs/iap/notificationTemplates/authorized" iap:recipients="@creator">
       <bpmn:messageEventDefinition id="studyApprovedMessage" messageRef="authorizedMessage" />
     </bpmn:endEvent>
     <bpmn:sequenceFlow id="toFillIn" sourceRef="studyStarted" targetRef="fillIn" />
@@ -751,7 +1063,8 @@
     <bpmn:sequenceFlow id="healthProfessionsToResumeClock" sourceRef="healthProfessionsMarkResubmitted" targetRef="healthProfessionsResumeClock" />
     <bpmn:sequenceFlow id="healthProfessionsToAnsweredAnnounced" sourceRef="healthProfessionsResumeClock" targetRef="healthProfessionsAnsweredAnnounced" />
     <bpmn:sequenceFlow id="healthProfessionsBackToTask" sourceRef="healthProfessionsAnsweredAnnounced" targetRef="healthProfessionsTask" />
-    <bpmn:sequenceFlow id="toApproved" sourceRef="reviewed" targetRef="studyApproved" />
+    <bpmn:sequenceFlow id="toMarkApproved" sourceRef="reviewed" targetRef="markApproved" />
+    <bpmn:sequenceFlow id="toApproved" sourceRef="markApproved" targetRef="studyApproved" />
   </bpmn:process>
   <bpmndi:BPMNDiagram id="retrospectiveStudyDiagram">
     <bpmndi:BPMNPlane id="retrospectiveStudyPlane" bpmnElement="retrospectiveStudy">
@@ -1229,8 +1542,11 @@
       <bpmndi:BPMNShape id="healthProfessionsAnsweredAnnouncedShape" bpmnElement="healthProfessionsAnsweredAnnounced">
         <dc:Bounds x="1500" y="905" width="36" height="36" />
       </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="markApprovedShape" bpmnElement="markApproved">
+        <dc:Bounds x="1580" y="518" width="100" height="80" />
+      </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="studyApprovedShape" bpmnElement="studyApproved">
-        <dc:Bounds x="1480" y="540" width="36" height="36" />
+        <dc:Bounds x="1720" y="540" width="36" height="36" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="toFillInEdge" bpmnElement="toFillIn">
         <di:waypoint x="136" y="558" />
@@ -2018,9 +2334,13 @@
         <di:waypoint x="690" y="981" />
         <di:waypoint x="690" y="1080" />
       </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="toApprovedEdge" bpmnElement="toApproved">
+      <bpmndi:BPMNEdge id="toMarkApprovedEdge" bpmnElement="toMarkApproved">
         <di:waypoint x="1430" y="558" />
-        <di:waypoint x="1480" y="558" />
+        <di:waypoint x="1580" y="558" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="toApprovedEdge" bpmnElement="toApproved">
+        <di:waypoint x="1680" y="558" />
+        <di:waypoint x="1720" y="558" />
       </bpmndi:BPMNEdge>
     </bpmndi:BPMNPlane>
   </bpmndi:BPMNDiagram>
