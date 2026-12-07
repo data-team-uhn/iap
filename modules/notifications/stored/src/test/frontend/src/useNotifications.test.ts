@@ -97,16 +97,17 @@ describe("useNotifications", () => {
     expect(doFetch).not.toHaveBeenCalled();
   });
 
-  it("keeps the last count when neither marking nor counting again succeeds", async () => {
+  it("shows them read when neither marking nor counting again succeeds, failing nothing", async () => {
     failsOnceMarking();
     const { result } = renderHook(() => useNotifications());
     await settle();
 
     await act(async () => {
-      await expect(result.current.read()).resolves.toBeUndefined();
+      await expect(result.current.readThese(result.current.notifications)).resolves.toBeUndefined();
     });
 
-    expect(result.current.unreadCount).toBe(1);
+    // Read on screen at once, as the server has not said otherwise yet
+    expect(result.current.unreadCount).toBe(0);
     expect(result.current.notifications).toHaveLength(1);
     expect(result.current.failed).toBe(false);
   });
@@ -136,22 +137,21 @@ describe("useNotifications", () => {
 
     const later = { ...UNREAD, "@path": "/Notifications/me/later" };
     doFetch.mockImplementation(listing([ later, UNREAD ]));
-    await act(() => result.current.read());
+    await act(() => result.current.reload());
     server.mockImplementation(listing([ later, UNREAD ]));
     await nextMinute();
 
     expect(FakeNotification.shown).toHaveLength(0);
   });
 
-  it("asks to show notifications when the list is opened, and announces from then on", async () => {
+  it("asks to show notifications when told to, and announces from then on", async () => {
     installNotifications("default");
     vi.stubGlobal("fetch", server);
     server.mockImplementation(listing([]));
-    doFetch.mockImplementation(listing([]));
     const { result } = renderHook(() => useNotifications());
     await settle();
 
-    await act(() => result.current.read());
+    await act(async () => result.current.askToAnnounce());
     expect(FakeNotification.requestPermission).toHaveBeenCalled();
 
     server.mockImplementation(listing([ UNREAD ]));
@@ -164,7 +164,7 @@ describe("useNotifications", () => {
     const { result } = renderHook(() => useNotifications());
     await settle();
 
-    await act(() => result.current.read());
+    await act(() => result.current.reload());
 
     expect(result.current.failed).toBe(true);
   });
