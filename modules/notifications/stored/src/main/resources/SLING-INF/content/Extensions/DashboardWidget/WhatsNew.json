@@ -10,5 +10,7 @@
   // The widget draws its own header, with the action marking them all read on the line of the title. It still takes
   // the title and subtitle from this node.
   "ext:widgetHideHeader": true,
+  // What the widget says while it has nothing to list
+  "ext:emptyMessage": "Nothing new yet. You'll see here when reviewers act on your studies.",
   "ext:personas": ["submitter"]
 }
