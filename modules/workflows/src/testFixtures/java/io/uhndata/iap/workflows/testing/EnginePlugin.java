@@ -30,6 +30,7 @@ import io.uhndata.iap.principals.internal.CreatorResolver;
 import io.uhndata.iap.principals.internal.MeResolver;
 import io.uhndata.iap.principals.internal.PrincipalServiceImpl;
 import io.uhndata.iap.workflows.internal.DeliveryRecorder;
+import io.uhndata.iap.workflows.internal.EntityRefreshers;
 import io.uhndata.iap.workflows.internal.FlowRouting;
 import io.uhndata.iap.workflows.internal.HostAccess;
 import io.uhndata.iap.workflows.internal.InstanceRunners;
@@ -95,6 +96,7 @@ final class EnginePlugin extends AbstractContextPlugin<SlingContextImpl>
         context.registerInjectActivateService(InstanceRunners.class);
         context.registerInjectActivateService(TaskCompletion.class);
         context.registerInjectActivateService(WorkflowQueries.class);
+        context.registerInjectActivateService(EntityRefreshers.class);
         context.registerInjectActivateService(ServiceTaskDispatchers.class);
         context.registerInjectActivateService(WorkflowEngineImpl.class);
     }

@@ -34,8 +34,9 @@ import io.uhndata.iap.workflows.api.WorkflowResult;
  *
  * <p>Each attempt reads the target afresh and has a dispatcher of its own. A lost attempt is reverted, which also
  * brings its session up to date, and the notifications it announced and the work it left are dropped with its
- * writes. The actions its steps registered for a rollback then run. The attempt that commits marks each entity it
- * changed, then finishes what waited for its commit.</p>
+ * writes. The actions its steps registered for a rollback then run. Before it commits, an attempt refreshes what each
+ * entity it changed derives from its content, and marks each one; once committed, it finishes what waited for its
+ * commit.</p>
  *
  * @version $Id$
  * @since 0.1.0
@@ -96,6 +97,7 @@ final class EventDelivery
             }
             dispatcher.consequences().noteTarget(path);
             outcome = run.apply(current, dispatcher);
+            dispatcher.consequences().refreshChangedEntities(resolver);
             EntityRevision.stamp(resolver, dispatcher.consequences().changedPaths());
             this.recorder.commit(resolver, outcome.action());
         } catch (final PersistenceException e) {
