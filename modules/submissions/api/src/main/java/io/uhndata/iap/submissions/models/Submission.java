@@ -22,6 +22,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 import org.apache.sling.api.resource.Resource;
@@ -66,11 +67,20 @@ public class Submission extends Entity
     /** The {@code lifecycle} tag a submission carries once the reviewers have accepted it. */
     public static final String APPROVED_TAG = "approved";
 
+    /**
+     * The properties a schema version may have a submission derive from its own content. The platform's other
+     * properties are its own, and never derived.
+     */
+    public static final Set<String> DERIVABLE_PROPERTIES = Set.of("title");
+
     @OSGiService
     private ConditionEvaluator conditionEvaluator;
 
     @ValueMapValue
     private String title;
+
+    @ValueMapValue
+    private String serialNumber;
 
     @ValueMapValue
     private String schemaVersion;
@@ -81,12 +91,23 @@ public class Submission extends Entity
     /**
      * The submission's title, as people read it.
      *
-     * @return the title
+     * @return the title; {@code null} until something names the submission
      */
-    @NotNull
+    @Nullable
     public String getTitle()
     {
         return this.title;
+    }
+
+    /**
+     * The submission's serial number, such as {@code IA-00042}, given by a workflow step that numbers it.
+     *
+     * @return the serial number; {@code null} if nothing numbered the submission
+     */
+    @Nullable
+    public String getSerialNumber()
+    {
+        return this.serialNumber;
     }
 
     /**

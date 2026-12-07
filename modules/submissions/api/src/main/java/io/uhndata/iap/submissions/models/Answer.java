@@ -17,7 +17,9 @@
  */
 package io.uhndata.iap.submissions.models;
 
+import java.util.Arrays;
 import java.util.List;
+import java.util.stream.Collectors;
 
 import org.apache.sling.api.resource.Resource;
 import org.apache.sling.models.annotations.DefaultInjectionStrategy;
@@ -27,6 +29,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import io.uhndata.iap.entities.models.EntityPart;
+import io.uhndata.iap.schemas.models.AnswerOption;
 import io.uhndata.iap.schemas.models.Question;
 import io.uhndata.iap.utils.Referenceable;
 
@@ -71,6 +74,26 @@ public class Answer extends EntityPart implements Referenceable
     public String[] getValue()
     {
         return this.value == null ? null : this.value.clone();
+    }
+
+    /**
+     * The answer as people read it: the label of each option it picks, or each value as stored where the question
+     * offers no option for it, joined by commas.
+     *
+     * @return the answer as read; {@code null} if it holds no value, or this session cannot resolve its question
+     */
+    @Nullable
+    public String getDisplayValue()
+    {
+        final Question asked = this.getQuestion();
+        if (this.value == null || this.value.length == 0 || asked == null) {
+            return null;
+        }
+        final List<AnswerOption> options = asked.getOptions();
+        return Arrays.stream(this.value)
+            .map(stored -> options.stream().filter(option -> stored.equals(option.getValue()))
+                .map(AnswerOption::getLabel).findFirst().orElse(stored))
+            .collect(Collectors.joining(", "));
     }
 
     /**
