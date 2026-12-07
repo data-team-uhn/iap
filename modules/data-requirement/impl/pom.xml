@@ -143,7 +143,7 @@
       <artifactId>parsson</artifactId>
       <scope>test</scope>
     </dependency>
-    <!-- Whether a request is still a draft is a tag, and the tags service does not run under sling-mock -->
+    <!-- Whether a request is open to changes is read off its tags; the tags service does not run under sling-mock -->
     <dependency>
       <groupId>${project.groupId}</groupId>
       <artifactId>iap-tags-api</artifactId>
