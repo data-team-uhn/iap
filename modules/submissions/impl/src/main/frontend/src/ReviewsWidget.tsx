@@ -28,6 +28,7 @@ import {
 } from "@iap/frontend-commons/entityGrid/pagination";
 import type { EntityGridColumn } from "@iap/frontend-commons/entityGrid/registry";
 import { useAuthenticatedFetch } from "@iap/frontend-commons/reLogin";
+import { useStoredSetting } from "@iap/frontend-commons/useStoredSetting";
 
 import { APPROVAL_TAGS, approvedType } from "./ApprovedStudiesWidget";
 import {
@@ -53,6 +54,11 @@ const READ_AT_MOST = 500;
 const WEEK_DAYS = 7;
 
 type Standing = "review" | "team" | "chair";
+type Tile = Standing | "approved";
+
+// PRETOTYPE: the tile chosen is kept in this browser, none kept as null
+const isTile = (value: unknown): value is Tile | null => value === null
+  || [ "review", "team", "chair", "approved" ].includes(value as string);
 
 type WidgetExtension = Record<string, unknown>;
 
@@ -121,7 +127,7 @@ function ReviewsWidget({ extension }: { extension?: WidgetExtension }) {
   const groups = useMyGroups(me);
   const approvals = useMyApprovalsLabelled(groups);
   const filling = useWidgetFill();
-  const [ chosen, setChosen ] = useState<Standing | "approved">();
+  const [ kept, setChosen ] = useStoredSetting<Tile | null>("iap.dashboard.reviews.standing", null, isTile);
   const commentColumns = useCommentColumns(me, groups);
 
   // PRETOTYPE: a reviewer reviews for one group, whose first approval names it and keeps its clock
@@ -178,6 +184,8 @@ function ReviewsWidget({ extension }: { extension?: WidgetExtension }) {
       count: chairRows?.length } ] : [],
     ...approvedList ? [ { key: "approved" as const, label: "Approved", count: approvedCount } ] : [],
   ];
+  // A tile kept that this reader has not, such as another group's, chooses none
+  const chosen = tiles.find(tile => tile.key === kept)?.key;
   const said = {
     review: "Waiting on your group",
     team: "Sent back by your group, waiting on the study team",
@@ -198,7 +206,7 @@ function ReviewsWidget({ extension }: { extension?: WidgetExtension }) {
         gap: 1, gridTemplateColumns: { xs: "repeat(2, minmax(0, 1fr))", sm: `repeat(${tiles.length}, minmax(0, 1fr))` } }}>
         {tiles.map(tile => (
           <StandingTile key={tile.key} label={tile.label} count={tile.count ?? 0} detail={tile.detail}
-            chosen={chosen === tile.key} onChoose={() => setChosen(chosen === tile.key ? undefined : tile.key)} />
+            chosen={chosen === tile.key} onChoose={() => setChosen(chosen === tile.key ? null : tile.key)} />
         ))}
       </Box>
       <Typography variant="subtitle2" component="h3" sx={{ pt: 0.5 }}>{caption}</Typography>

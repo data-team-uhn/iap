@@ -33,6 +33,7 @@ import type { EntityGridColumn } from "@iap/frontend-commons/entityGrid/registry
 import { usePublishedPageContext } from "@iap/frontend-commons/pageContext";
 import { useAuthenticatedFetch } from "@iap/frontend-commons/reLogin";
 import { messageOf } from "@iap/frontend-commons/requestFailure";
+import { useStoredSetting } from "@iap/frontend-commons/useStoredSetting";
 import TagChip from "@iap/tags/TagChip";
 
 import NewSubmissionDialog, { createSubmission } from "./NewSubmissionDialog";
@@ -54,6 +55,10 @@ const STANDINGS = [
 ] as const;
 
 const SUBMISSIONS_HOMEPAGE = "/Submissions";
+
+// PRETOTYPE: the standing chosen is kept in this browser, none kept as null
+const isStanding = (value: unknown): value is string | null => value === null
+  || STANDINGS.some(one => one.tag === value);
 
 // PRETOTYPE: the dashboard's guided tour, which this widget gives, being the study team's own
 const TOUR_STEPS: TourStep[] = [
@@ -101,7 +106,8 @@ function MySubmissionsWidget({ extension }: MySubmissionsWidgetProps) {
   // Filling the widget's height, the list takes what the header and the standings leave, a page as long as it holds
   const filling = useWidgetFill();
   // The standing chosen, whose submissions alone are listed, and how many each standing counts
-  const [ standing, setStanding ] = useState<string>();
+  const [ kept, setStanding ] = useStoredSetting<string | null>("iap.dashboard.submissions.standing", null, isStanding);
+  const standing = kept ?? undefined;
   const [ counts, setCounts ] = useState<Record<string, number>>({});
   // PRETOTYPE: the tour, shown once the standings are counted, started again from the app bar, or on a phone from
   // beside the action
@@ -198,7 +204,7 @@ function MySubmissionsWidget({ extension }: MySubmissionsWidgetProps) {
           gridTemplateColumns: { xs: "repeat(2, minmax(0, 1fr))", sm: `repeat(${STANDINGS.length}, minmax(0, 1fr))` } }}>
           {STANDINGS.map(one => (
             <StandingTile key={one.tag} label={one.label} count={counts[one.tag] ?? 0} chosen={standing === one.tag}
-              onChoose={() => setStanding(standing === one.tag ? undefined : one.tag)} />
+              onChoose={() => setStanding(standing === one.tag ? null : one.tag)} />
           ))}
         </Box>
       )}
