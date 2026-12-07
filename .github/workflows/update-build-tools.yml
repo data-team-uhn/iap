@@ -1,8 +1,9 @@
-name: Update the Node.js and pnpm versions
+name: Update the Node.js, pnpm and LibreOffice versions
 
 # Dependabot cannot see the Node.js and pnpm versions the frontend-maven-plugin installs: they are
 # plain text in the root pom, not Maven artifacts. This proposes the newest release of each pinned
 # major version the way Dependabot would; moving to a new major remains a manual decision.
+# Nor can it see the LibreOffice version the document images download, an ARG in their Dockerfiles.
 on:
   schedule:
     - cron: "17 6 * * 1"
@@ -15,10 +16,10 @@ permissions:
 jobs:
   update:
     strategy:
-      # Each tool is proposed on its own, so one failing lookup does not hold back the other.
+      # Each tool is proposed on its own, so one failing lookup does not hold back the others.
       fail-fast: false
       matrix:
-        tool: [node, pnpm]
+        tool: [node, pnpm, libreoffice]
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -48,6 +49,7 @@ jobs:
           echo "current=$CURRENT" >> "$GITHUB_ENV"
           echo "latest=$LATEST" >> "$GITHUB_ENV"
           echo "release_notes=https://github.com/nodejs/node/releases/tag/v$LATEST" >> "$GITHUB_ENV"
+          echo "summary=is the newest release of the major version the frontend build pins." >> "$GITHUB_ENV"
       - name: Find The Newest pnpm Release Of The Pinned Major Version
         if: matrix.tool == 'pnpm'
         # The registry has no security flag, so no release skips the cooldown; deprecated and
@@ -63,6 +65,23 @@ jobs:
           echo "current=$CURRENT" >> "$GITHUB_ENV"
           echo "latest=$LATEST" >> "$GITHUB_ENV"
           echo "release_notes=https://github.com/pnpm/pnpm/releases/tag/v$LATEST" >> "$GITHUB_ENV"
+          echo "summary=is the newest release of the major version the frontend build pins." >> "$GITHUB_ENV"
+      - name: Find The Newest LibreOffice Release
+        if: matrix.tool == 'libreoffice'
+        # Any newer release line is proposed, not only fixes to the pinned one: each line gets fixes
+        # for about nine months. No cooldown: a release reaches stable/ only after its release
+        # candidates. The pin is the build number the download archive files the release under.
+        run: |
+          CURRENT=$(sed -n 's/^ARG LIBREOFFICE_VERSION=//p' modules/documents/processing/Dockerfile)
+          RELEASE=$(curl -fsSL https://download.documentfoundation.org/libreoffice/stable/ \
+            | grep -o 'href="[0-9][0-9.]*/"' | tr -dc '0-9.\n' | sort -V | tail -n 1)
+          LATEST=$(curl -fsSL https://downloadarchive.documentfoundation.org/libreoffice/old/ \
+            | grep -o 'href="[0-9][0-9.]*/"' | tr -dc '0-9.\n' \
+            | awk -v release="$RELEASE." 'index($0, release) == 1' | sort -V | tail -n 1)
+          echo "current=$CURRENT" >> "$GITHUB_ENV"
+          echo "latest=$LATEST" >> "$GITHUB_ENV"
+          echo "release_notes=https://www.libreoffice.org/download/release-notes/" >> "$GITHUB_ENV"
+          echo "summary=is the newest LibreOffice release." >> "$GITHUB_ENV"
       - name: Compare With The Pinned Version
         # Only a strictly newer release is proposed: a pin moved by hand past what the cooldown
         # admits must not be proposed back down, and a lookup that found nothing proposes nothing.
@@ -83,6 +102,20 @@ jobs:
           sed -i "s|<pnpmVersion>$current</pnpmVersion>|<pnpmVersion>$latest</pnpmVersion>|" pom.xml
           sed -i "s|\"packageManager\": \"pnpm@$current\"|\"packageManager\": \"pnpm@$latest\"|" \
             aggregated-frontend/src/main/frontend/package.json integration-tests/src/test/e2e/package.json
+      - name: Update LibreOffice
+        if: matrix.tool == 'libreoffice' && env.newer == 'true'
+        # Every image that installs LibreOffice pins it the same way, so they all move together. A
+        # missing checksum stops the step rather than writing an empty pin.
+        run: |
+          ARCHIVE="https://downloadarchive.documentfoundation.org/libreoffice/old/$latest/deb"
+          AMD64=$(curl -fsSL "$ARCHIVE/x86_64/LibreOffice_${latest}_Linux_x86-64_deb.tar.gz.sha256" | cut -d ' ' -f 1)
+          ARM64=$(curl -fsSL "$ARCHIVE/aarch64/LibreOffice_${latest}_Linux_aarch64_deb.tar.gz.sha256" | cut -d ' ' -f 1)
+          grep -qxE '[0-9a-f]{64}' <<< "$AMD64"
+          grep -qxE '[0-9a-f]{64}' <<< "$ARM64"
+          git grep -l '^ARG LIBREOFFICE_VERSION=' -- '*Dockerfile' | xargs sed -i \
+            -e "s|^ARG LIBREOFFICE_VERSION=.*|ARG LIBREOFFICE_VERSION=$latest|" \
+            -e "s|^ARG LIBREOFFICE_SHA256_AMD64=.*|ARG LIBREOFFICE_SHA256_AMD64=$AMD64|" \
+            -e "s|^ARG LIBREOFFICE_SHA256_ARM64=.*|ARG LIBREOFFICE_SHA256_ARM64=$ARM64|"
       - name: Propose The Update
         if: env.newer == 'true'
         # A release already proposed is not proposed again, whether its pull request is still open or
@@ -100,4 +133,4 @@ jobs:
           git commit -am "$TITLE"
           git push --force origin "$BRANCH"
           gh pr create --base "${{ github.ref_name }}" --head "$BRANCH" --title "$TITLE" \
-            --body "[$latest]($release_notes) is the newest release of the major version the frontend build pins."
+            --body "[$latest]($release_notes) $summary"
