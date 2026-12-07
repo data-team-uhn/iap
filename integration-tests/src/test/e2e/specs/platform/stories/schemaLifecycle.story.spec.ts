@@ -18,6 +18,7 @@
 
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 
+import { DashboardPage } from '../../../pages/dashboard.page';
 import { SchemaVersionPage } from '../../../pages/schemaVersion.page';
 import { ADMIN, adminAuth, signInAs } from '../../../support/auth';
 import { childrenOfType, tagsOf } from '../../../support/nodes';
@@ -63,8 +64,6 @@ test.describe('stories: a schema from its first draft to a second version', () =
   const WHEN_BACK = 'When will you bring it back?';
 
   const OPTIONS = [ 'Laptop', 'Monitor', 'Headset' ];
-
-  const TITLE = 'Laptop for the field trip';
 
   // The repository paths, read off the pages as the story goes
   let schema = '';
@@ -231,11 +230,7 @@ test.describe('stories: a schema from its first draft to a second version', () =
     await signInAs(page, ADMIN);
     await page.goto('/');
 
-    await page.getByRole('button', { name: 'New submission' }).click();
-    const dialog = page.getByRole('dialog', { name: 'New submission' });
-    await dialog.getByRole('radio', { name: `${SCHEMA} 1.0` }).check();
-    await dialog.getByRole('textbox', { name: 'Title', exact: true }).fill(TITLE);
-    await dialog.getByRole('button', { name: 'Create' }).click();
+    await new DashboardPage(page).raiseSubmission(new RegExp(`^${SCHEMA} 1\\.0`));
 
     // Named by a UUID, and filed under buckets named after its first three pairs of characters
     await expect(page).toHaveURL(/\/Submissions\/([0-9a-f]{2})\/([0-9a-f]{2})\/([0-9a-f]{2})\/\1\2\3[0-9a-f-]+$/);
@@ -317,7 +312,7 @@ test.describe('stories: a schema from its first draft to a second version', () =
     expect(await activeVersions(request, schema)).toEqual([ '2.0' ]);
 
     expect(await madeAgainst(request, submission, `${schema}/v1`)).toBe(true);
-    const offered = await offeredForSubmission(page);
+    const offered = await offeredForSubmission(request);
     expect(offered).toContain(`${SCHEMA} 2.0`);
     expect(offered).not.toContain(`${SCHEMA} 1.0`);
   });
@@ -332,7 +327,7 @@ test.describe('stories: a schema from its first draft to a second version', () =
     await expect(page.getByText(`${SCHEMA} is retired`)).toBeVisible();
     await expect(page.getByText('This schema is retired. None of its versions accepts new submissions.'))
       .toBeVisible();
-    expect(await offeredForSubmission(page)).not.toContain(`${SCHEMA} 2.0`);
+    expect(await offeredForSubmission(request)).not.toContain(`${SCHEMA} 2.0`);
 
     await page.goto(adminPageOf(schema));
     await headerAction(page, 'Reopen').click();
@@ -343,7 +338,7 @@ test.describe('stories: a schema from its first draft to a second version', () =
     expect(await tagsOf(request, `${schema}/v1`)).toEqual([ 'retired' ]);
     expect(await tagsOf(request, `${schema}/v2`)).toEqual([ 'active' ]);
     expect(await activeVersions(request, schema)).toEqual([ '2.0' ]);
-    expect(await offeredForSubmission(page)).toContain(`${SCHEMA} 2.0`);
+    expect(await offeredForSubmission(request)).toContain(`${SCHEMA} 2.0`);
   });
 });
 
@@ -382,16 +377,18 @@ function headerAction(page: Page, name: string) {
   return page.getByRole('button', { name, exact: true }).and(page.locator(':not([role="row"] *)'));
 }
 
-/** What the New submission dialog offers, then closes it. */
-async function offeredForSubmission(page: Page): Promise<string[]> {
-  await page.goto('/');
-  await page.getByRole('button', { name: 'New submission' }).click();
-  const dialog = page.getByRole('dialog', { name: 'New submission' });
-  await expect(dialog).toBeVisible();
-  const offered = (await dialog.getByRole('radio').evaluateAll(radios => radios
-    .map(radio => radio.closest('label')?.textContent ?? ''))).map(text => text.trim());
-  await dialog.getByRole('button', { name: 'Cancel' }).click();
-  return offered;
+/**
+ * What the New submission button offers, as `<schema> <version>`: each schema that is not retired, by its active
+ * version. Read from the listing the button reads, since with one kind open the button raises it rather than asking.
+ */
+async function offeredForSubmission(request: APIRequestContext): Promise<string[]> {
+  const response = await request.get('/Schemas.2.simple.json', { headers: adminAuth });
+  expect(response.ok(), 'the schemas could not be read').toBeTruthy();
+  return childrenOfType(await response.json(), 'sch:Schema')
+    .filter(schema => !schema.tags?.includes('retired'))
+    .flatMap(schema => childrenOfType(schema, 'sch:SchemaVersion')
+      .filter(version => version.tags?.includes('active'))
+      .map(version => `${schema.title ?? ''} ${version.version ?? ''}`.trim()));
 }
 
 /** The labels of a schema's active versions, read from every version, drafts and retired ones included. */
