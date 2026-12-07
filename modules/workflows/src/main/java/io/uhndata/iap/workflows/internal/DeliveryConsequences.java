@@ -22,6 +22,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Stream;
 
+import org.apache.sling.api.resource.PersistenceException;
 import org.apache.sling.api.resource.Resource;
 import org.apache.sling.api.resource.ResourceResolver;
 import org.slf4j.Logger;
@@ -66,14 +67,18 @@ final class DeliveryConsequences
 
     private String startedInstance;
 
+    private final EntityRefreshers refreshers;
+
     /**
      * Constructor.
      *
      * @param notifications where the delivery's notifications wait for its commit
+     * @param refreshers keep what each changed entity derives from its content up to date
      */
-    DeliveryConsequences(final PendingNotifications notifications)
+    DeliveryConsequences(final PendingNotifications notifications, final EntityRefreshers refreshers)
     {
         this.notifications = notifications;
+        this.refreshers = refreshers;
     }
 
     /**
@@ -111,6 +116,17 @@ final class DeliveryConsequences
     List<String> changedPaths()
     {
         return Stream.concat(this.targets.stream(), this.effects.stream().map(RecordedEffect::path)).toList();
+    }
+
+    /**
+     * Brings what each entity this delivery changed derives from its content up to date, before the delivery commits.
+     *
+     * @param resolver the engine's session, holding the delivery's changes
+     * @throws PersistenceException if an entity cannot be written
+     */
+    void refreshChangedEntities(final ResourceResolver resolver) throws PersistenceException
+    {
+        this.refreshers.refresh(new ChangedEntities(resolver, changedPaths()).list());
     }
 
     /**
