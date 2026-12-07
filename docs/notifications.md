@@ -397,6 +397,12 @@ the caller's own notifications by name. Access control does not apply to an
 administrator, whose bell would otherwise list, and mark read, everybody's
 notifications.
 
+**The What's new widget shows the same list on a dashboard.** It is the
+`WhatsNewWidget` asset, on the `iap/dashboard/widget` point, and takes its title and
+subtitle from its extension, as every widget does. Its `ext:emptyMessage` is what it says
+while there is nothing to list, so that each persona's copy of it can say what will come,
+such as reviewers' actions for a study team; without one, it says "Nothing new yet."
+
 ## Future work
 
 - **A channel that collects notifications instead of sending each at once.** Both

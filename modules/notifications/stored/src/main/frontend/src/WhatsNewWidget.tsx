@@ -56,7 +56,7 @@ function WhatsNewWidget({ extension }: { extension?: WidgetExtension }) {
         <Typography variant="body2" sx={{ color: "text.secondary" }}>The notifications could not be loaded</Typography>
       ) : notifications.length === 0 ? (
         <Typography variant="body2" sx={{ color: "text.secondary" }}>
-          Nothing new yet. You&apos;ll see here when reviewers act on your studies.
+          {text(extension, "ext:emptyMessage") ?? "Nothing new yet."}
         </Typography>
       ) : (
         <NotificationFeed notifications={notifications}
