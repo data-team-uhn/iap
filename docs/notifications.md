@@ -100,20 +100,26 @@ notification.
 
 A notification's template is a folder, kept under `/libs/iap/notificationTemplates/`. It
 holds one rendering per channel. Its `uiMessage` property is the sentence the stored
-notifications show, and its `email` child is the email described below. A folder with no
-`email` child sends no email, and that is not an error. Without a `uiMessage`, a stored
-notification says the subject's title and the event, such as `A long weekend: approved`.
-A subject nothing has titled yet is named after what it was made from, the title of the
-schema a submission answers, such as `Time off request: approved`; that name is
-`$subjectTitle` too.
+notifications show, and its `email` child is the email described below. Two more
+properties serve a list that names the subject apart, such as the dashboard's What's
+new: `uiHeadline`, the sentence without the subject (`The REB approved your study`),
+`uiTone`, what kind of news it is, `positive` or `attention` (something waiting on the
+recipient), drawn as its icon, and `uiBy`, who it is from in a word or two (`REB`),
+shown apart as a chip, the headline then saying only what they did (`approved your
+study`). A folder with no `email` child sends no email, and that is not an error.
+Without a `uiMessage`, a stored notification says the subject's title and the event,
+such as `A long weekend: approved`. A subject nothing has titled yet is named after what
+it was made from, the title of the schema a submission answers, such as `Time off
+request: approved`; that name is `$subjectTitle` too, and what the record keeps.
 
-`uiMessage` is a [template](templates.md). It reads what the platform offers about the
-subject, such as `$date` and a submission's `$answers`, then the variables the workflow
-gave the notification, such as `$days`, then `$subjectTitle`, `$subjectPath` and
-`$event`; each replaces one of the same name before it. A value goes in as it is, so a `$` somebody typed into a title stays as
-typed. A template that cannot be filled in, such as one reading a value the notification
-lacks without `$!`, is recorded once, and the message falls back to the subject's title
-and the event.
+`uiMessage` and `uiHeadline` are [templates](templates.md). They read what the platform
+offers about the subject, such as `$date` and a submission's `$answers`, then the
+variables the workflow gave the notification, such as `$days`, then `$subjectTitle`,
+`$subjectPath` and `$event`; each replaces one of the same name before it. A value goes
+in as it is, so a `$` somebody typed into a title stays as typed. A template that cannot
+be filled in, such as one reading a value the notification lacks without `$!`, is
+recorded once: the message then falls back to the subject's title and the event, and the
+headline is left out.
 
 ## Email
 
@@ -383,9 +389,10 @@ urgency, if it has a message to store: the template's `uiMessage`, or else the s
 title and the event. It declines a notification with neither.
 
 Each record holds the message, the event, the path of the subject, who caused it, the
-urgency, and whether the recipient has marked it read. The message is rendered when the
-notification is stored. It reads the same after the template is reworded or the subject
-is deleted.
+urgency, and whether the recipient has marked it read; and, when its template has them,
+the headline, the tone and who it is from, with the subject's title as it was. The
+message is rendered when the notification is stored. It reads the same after the
+template is reworded or the subject is deleted.
 
 The delivery grants each recipient's folder to that recipient alone, the first time it
 stores a notification for them. Everything in the folder inherits the grant. If the

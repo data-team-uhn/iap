@@ -93,7 +93,7 @@ public class StoredNotificationDelivery implements NotificationDelivery
         }
         try (ResourceResolver resolver = this.resolverFactory
             .getServiceResourceResolver(Map.of(ResourceResolverFactory.SUBSERVICE, SUBSERVICE_NAME))) {
-            store(resolver, notification, recipient, message);
+            this.store(resolver, notification, recipient, message);
             resolver.commit();
             LOGGER.debug("Stored the {} notification about {}", notification.getEvent(),
                 notification.getSubject().getPath());
@@ -119,7 +119,7 @@ public class StoredNotificationDelivery implements NotificationDelivery
      * @throws RepositoryException if the folder or the bucket cannot be created, or the folder cannot be granted
      * @throws PersistenceException if the notification cannot be written
      */
-    private static void store(final ResourceResolver resolver, final NotificationContext notification,
+    private void store(final ResourceResolver resolver, final NotificationContext notification,
         final Recipient recipient, final String message) throws RepositoryException, PersistenceException
     {
         final Node home = recipientHome(resolver, recipient.userId());
@@ -131,6 +131,12 @@ public class StoredNotificationDelivery implements NotificationDelivery
         properties.put("jcr:primaryType", "notif:Notification");
         properties.put(StoredNotifications.RECIPIENT_PROPERTY, recipient.userId());
         properties.put(StoredNotifications.MESSAGE_PROPERTY, message);
+        // For a list naming the subject apart from what happened to it, as it was called then
+        putUnlessBlank(properties, "headline", this.messages.renderHeadline(notification));
+        putUnlessBlank(properties, "subjectTitle", this.messages.nameOf(notification.getSubject()));
+        putUnlessBlank(properties, "tone",
+            this.messages.templateText(notification, StoredNotifications.UI_TONE_PROPERTY));
+        putUnlessBlank(properties, "by", this.messages.templateText(notification, StoredNotifications.UI_BY_PROPERTY));
         properties.put("event", notification.getEvent());
         properties.put("subject", notification.getSubject().getPath());
         properties.put("urgency", notification.getUrgency());
@@ -138,6 +144,20 @@ public class StoredNotificationDelivery implements NotificationDelivery
             properties.put("actor", notification.getActor());
         }
         resolver.create(parent, name, properties);
+    }
+
+    /**
+     * Puts a value into the properties to store, unless it is absent or blank.
+     *
+     * @param properties the properties of the notification to store
+     * @param name the property name
+     * @param value the value, or {@code null}
+     */
+    private static void putUnlessBlank(final Map<String, Object> properties, final String name, final String value)
+    {
+        if (value != null && !value.isBlank()) {
+            properties.put(name, value);
+        }
     }
 
     /**
