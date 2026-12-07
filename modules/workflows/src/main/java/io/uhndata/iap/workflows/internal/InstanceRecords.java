@@ -336,6 +336,9 @@ final class InstanceRecords
         final Calendar started = Calendar.getInstance();
         final Map<String, Object> properties = taskProperties(instance, activity, started);
         properties.put(TaskInstance.OUTCOME_OPTIONS_PROPERTY, activity.getOutcomeOptions().toArray(String[]::new));
+        if (activity.getActionLabel() != null) {
+            properties.put(TaskInstance.ACTION_LABEL_PROPERTY, activity.getActionLabel());
+        }
         armNextDeadline(activity, started, List.of(), properties);
         this.resolver.create(instance, NodeNameUtils.findFreeName(instance, activity.getName()), properties);
     }
