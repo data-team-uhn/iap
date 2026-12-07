@@ -76,6 +76,7 @@ import io.uhndata.iap.workflows.models.WorkflowFixture;
 import io.uhndata.iap.workflows.models.WorkflowInstance;
 import io.uhndata.iap.workflows.models.WorkflowVersion;
 import io.uhndata.iap.workflows.models.WorkflowsHomepage;
+import io.uhndata.iap.workflows.spi.EntityRefresher;
 import io.uhndata.iap.workflows.spi.ServiceTaskHandler;
 import io.uhndata.iap.workflows.spi.WorkflowTaskContext;
 import io.uhndata.iap.workflows.testing.RecordedDeliveries;
@@ -665,6 +666,33 @@ class WorkflowEngineImplTest
             assertThrows(InvalidStateException.class, () -> engine.receiveEvent(task, COMPLETED));
         assertTrue(race.wasLost());
         assertTrue(refusal.getMessage().startsWith(TASK + " "));
+    }
+
+    @Test
+    void refreshesWhatTheEntityDerivesBeforeTheDeliveryCommits() throws Exception
+    {
+        final Resource entity = createEntity();
+        EngineFixture.createSystemWorkflow(this.context, Entity.RESOURCE_TYPE);
+        createNoopGraph();
+        this.context.registerService(EntityRefresher.class, new EntityRefresher()
+        {
+            @Override
+            public String getEntityType()
+            {
+                return Entity.RESOURCE_TYPE;
+            }
+
+            @Override
+            public void refresh(final Resource changed)
+            {
+                changed.adaptTo(ModifiableValueMap.class).put("refreshedFrom", changed.getPath());
+            }
+        });
+
+        engine(new NoopHandler()).receiveEvent(entity, CREATE);
+
+        assertEquals(ENTITY,
+            this.context.resourceResolver().getResource(ENTITY).getValueMap().get("refreshedFrom", String.class));
     }
 
     @Test

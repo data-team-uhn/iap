@@ -18,16 +18,11 @@
 package io.uhndata.iap.workflows.internal;
 
 import java.util.Collection;
-import java.util.List;
-import java.util.Objects;
-import java.util.Optional;
 import java.util.UUID;
-import java.util.stream.Stream;
 
 import org.apache.sling.api.resource.ModifiableValueMap;
 import org.apache.sling.api.resource.Resource;
 import org.apache.sling.api.resource.ResourceResolver;
-import org.apache.sling.api.resource.ResourceUtil;
 
 import io.uhndata.iap.entities.models.Entity;
 import io.uhndata.iap.workflows.api.WorkflowFailedException;
@@ -64,55 +59,9 @@ final class EntityRevision
     static void stamp(final ResourceResolver resolver, final Collection<String> changed)
         throws WorkflowFailedException
     {
-        for (final Resource entity : enclosingEntities(resolver, changed)) {
+        for (final Resource entity : new ChangedEntities(resolver, changed).list()) {
             rewrite(entity);
         }
-    }
-
-    /**
-     * Finds the nearest entity at or above each resource, as the session sees it now.
-     *
-     * @param resolver the session
-     * @param paths the absolute paths of the resources
-     * @return the entities, one for each path that has one
-     */
-    private static List<Resource> enclosingEntities(final ResourceResolver resolver,
-        final Collection<String> paths)
-    {
-        return paths.stream()
-            .map(path -> nearestRemaining(resolver, path))
-            .flatMap(Optional::stream)
-            .map(EntityRevision::enclosingEntity)
-            .flatMap(Optional::stream)
-            .toList();
-    }
-
-    /**
-     * Finds the resource at a path, or the nearest one above it when the session has removed it.
-     *
-     * @param resolver the session
-     * @param path the absolute path
-     * @return the resource; empty if nothing on the path remains
-     */
-    private static Optional<Resource> nearestRemaining(final ResourceResolver resolver, final String path)
-    {
-        return Stream.iterate(path, Objects::nonNull, ResourceUtil::getParent)
-            .map(resolver::getResource)
-            .filter(Objects::nonNull)
-            .findFirst();
-    }
-
-    /**
-     * Finds the nearest entity at or above a resource.
-     *
-     * @param resource the resource
-     * @return the entity; empty when there is none
-     */
-    private static Optional<Resource> enclosingEntity(final Resource resource)
-    {
-        return Stream.iterate(resource, Objects::nonNull, Resource::getParent)
-            .filter(candidate -> candidate.isResourceType(Entity.RESOURCE_TYPE))
-            .findFirst();
     }
 
     /**
