@@ -26,10 +26,12 @@ import { basicAuth } from '../../../support/auth';
 import { childNodes } from '../../../support/nodes';
 import { onePagePdf } from '../../../support/pdf';
 import { APPROVER, REQUESTER } from '../../../support/timeOffDemo';
-import { uniqueTitle } from '../../../support/titles';
 
 /** What the dashboard's dialog offers the demo's schema version as. */
 const TIME_OFF_REQUEST = /Time off request 1\.0/;
+
+// What a time off request is called: no question names it, so its number does
+const TIME_OFF_NUMBER = /^TO-\d{5}$/;
 
 const LAST_DAY_AWAY = /Which is your last day away/;
 
@@ -85,8 +87,8 @@ test.describe('a story: asking for time off, and getting it', () => {
     const dashboard = new DashboardPage(page);
     const submission = new SubmissionPage(page);
 
-    // Her approver and then Priya herself find the request again by this name
-    const REQUEST = uniqueTitle('The last week of November');
+    // Her approver and then Priya herself find the request again by the number it is given
+    let REQUEST = '';
 
     await test.step('she signs in', async () => {
       await login.open();
@@ -95,7 +97,8 @@ test.describe('a story: asking for time off, and getting it', () => {
     });
 
     await test.step('she raises a time off request', async () => {
-      await dashboard.raiseSubmission(TIME_OFF_REQUEST, REQUEST);
+      await dashboard.raiseSubmission(TIME_OFF_REQUEST);
+      REQUEST = await submission.name(TIME_OFF_NUMBER);
     });
 
     await test.step('she fills it in, and the form asks for more as she does', async () => {
@@ -267,9 +270,6 @@ test.describe('a story: being off sick, and having to prove it', () => {
       const dashboard = new DashboardPage(page);
       const submission = new SubmissionPage(page);
 
-      // Declared inside the test, so that every attempt makes a new one
-      const REQUEST = uniqueTitle('A day off sick');
-
       await test.step('she signs in', async () => {
         await login.open();
         await login.signInAs(REQUESTER.username, REQUESTER.password);
@@ -277,7 +277,7 @@ test.describe('a story: being off sick, and having to prove it', () => {
       });
 
       await test.step('she raises a request for the day she was unwell', async () => {
-        await dashboard.raiseSubmission(TIME_OFF_REQUEST, REQUEST);
+        await dashboard.raiseSubmission(TIME_OFF_REQUEST);
       });
 
       await test.step('she answers everything the form asks', async () => {
