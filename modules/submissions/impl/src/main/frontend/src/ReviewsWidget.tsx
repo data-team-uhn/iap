@@ -18,15 +18,19 @@
 
 import { useEffect, useMemo, useState } from "react";
 
-import { Box, Stack, Typography } from "@mui/material";
+import { Box, Stack, Typography, useMediaQuery, useTheme } from "@mui/material";
 
 import GroupChip from "@iap/frontend-commons/components/GroupChip";
+import {
+  GuidedTour, TOUR_AGAIN, TourButton, useTour, type TourStep,
+} from "@iap/frontend-commons/components/GuidedTour";
 import { useWidgetFill } from "@iap/frontend-commons/components/Widget";
 import EntityDataGrid from "@iap/frontend-commons/entityGrid/EntityDataGrid";
 import {
   type DescendantFilter, type EntityRow, fetchEntityPage, type PropertyFilter,
 } from "@iap/frontend-commons/entityGrid/pagination";
 import type { EntityGridColumn } from "@iap/frontend-commons/entityGrid/registry";
+import { usePublishedPageContext } from "@iap/frontend-commons/pageContext";
 import { useAuthenticatedFetch } from "@iap/frontend-commons/reLogin";
 import { useStoredSetting } from "@iap/frontend-commons/useStoredSetting";
 
@@ -129,6 +133,11 @@ function ReviewsWidget({ extension }: { extension?: WidgetExtension }) {
   const filling = useWidgetFill();
   const [ kept, setChosen ] = useStoredSetting<Tile | null>("iap.dashboard.reviews.standing", null, isTile);
   const commentColumns = useCommentColumns(me, groups);
+  // PRETOTYPE: the dashboard's tour, shown once the group's reviews are counted, started again from the app bar, or on
+  // a phone from beside the title
+  const tour = useTour("reviewer-dashboard");
+  const narrow = useMediaQuery(useTheme().breakpoints.down("md"));
+  usePublishedPageContext(useMemo(() => ({ tools: <TourButton onClick={tour.start} /> }), [ tour.start ]));
 
   // PRETOTYPE: a reviewer reviews for one group, whose first approval names it and keeps its clock
   const approval = approvals?.[0];
@@ -193,14 +202,32 @@ function ReviewsWidget({ extension }: { extension?: WidgetExtension }) {
     approved: "Approved by your group",
   };
   const caption = chosen ? said[chosen] : "Everything your group still has to decide";
+  const tourSteps: TourStep[] = [
+    { target: "[data-tour='review-standings']", placement: "bottom-start", title: "Where your group's reviews stand",
+      text: `How many studies wait on your group, are back with the study team${withChair ? ", are with the Chair"
+        : ""}, or are approved. The orange line says how many are overdue or due this week. Select a tile to list `
+        + "only those, and again to list everything." },
+    { target: "[data-tour='review-list']", placement: "top", title: "Everything still to decide",
+      text: "Every study your group still has to decide, the most urgent first. Waiting on says who has it now. "
+        + "Your private comments and those the reviewers share show beside each. Select a study to open its review." },
+    { target: "[data-tour='whats-new']", placement: "left-start", title: "What's new",
+      text: `What happened lately to the studies you review, such as a new study for your group${isChair
+        ? ", a letter waiting for you to check" : ""} or a study team answering. Select an item to open its study.` },
+    { target: "button[aria-label='Notifications']", placement: "bottom-end", title: "Notifications",
+      text: "The same news, on every page. The number says how many you haven't read yet." },
+    TOUR_AGAIN,
+  ];
   const title = text(extension, "ext:name");
   const subtitle = text(extension, "ext:subtitle");
   const height = filling ? "100%" : 560;
   return (
     <Stack spacing={1} sx={filling ? { flex: 1, minHeight: 0 } : undefined}>
-      <Box>
-        {title && <Typography variant="h6">{title}</Typography>}
-        {subtitle && <Typography variant="description">{subtitle}</Typography>}
+      <Box sx={{ display: "flex", alignItems: "flex-start", gap: 2 }}>
+        <Box sx={{ flexGrow: 1, minWidth: 0 }}>
+          {title && <Typography variant="h6">{title}</Typography>}
+          {subtitle && <Typography variant="description">{subtitle}</Typography>}
+        </Box>
+        {narrow && <TourButton onClick={tour.start} />}
       </Box>
       <Box data-tour="review-standings" role="group" aria-label="Where your group's reviews stand" sx={{ display: "grid",
         gap: 1, gridTemplateColumns: { xs: "repeat(2, minmax(0, 1fr))", sm: `repeat(${tiles.length}, minmax(0, 1fr))` } }}>
@@ -223,6 +250,7 @@ function ReviewsWidget({ extension }: { extension?: WidgetExtension }) {
             noResultsMessage="No matching submissions" searchLabel="Search these submissions" />
         )}
       </Box>
+      <GuidedTour steps={tourSteps} open={tour.open(reviewRows !== undefined)} onClose={tour.finish} />
     </Stack>
   );
 }

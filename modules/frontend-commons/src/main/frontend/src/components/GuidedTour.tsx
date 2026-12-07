@@ -284,8 +284,10 @@ export function GuidedTour({ steps, open, onClose }: { steps: TourStep[]; open: 
           sx={theme => ({ zIndex: theme.zIndex.modal + 1, maxWidth: "min(360px, calc(100vw - 32px))" })}
           modifiers={[
             { name: "offset", options: { offset: [ 0, HALO + 10 ] } },
-            { name: "preventOverflow", options: { padding: clear, altAxis: true, tether: false } },
-            { name: "flip", options: { padding: clear } },
+            // Kept within the window, not within a frame its target is in, which would put it over the target
+            { name: "preventOverflow", options: { padding: clear, altAxis: true, tether: false,
+              boundary: document.documentElement } },
+            { name: "flip", options: { padding: clear, boundary: document.documentElement } },
             { name: "arrow", enabled: Boolean(arrow), options: { element: arrow, padding: 12 } },
           ]}
         >
