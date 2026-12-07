@@ -1,7 +1,7 @@
 {
-  // PRETOTYPE: written by tools/build_workflow.py. The wording of one notification to the study team: the
-  // uiMessage the bell shows; the uiHeadline, uiTone and uiBy What's new shows beside the study's title. No
-  // email rendering, so no email is sent.
+  // PRETOTYPE: written by tools/build_workflow.py. The wording of one notification, to the study team or a
+  // reviewer group: the uiMessage the bell shows; the uiHeadline, uiTone and uiBy the dashboard feed
+  // shows beside the title of the study. No email rendering, so no email is sent.
   "jcr:primaryType": "sling:Folder",
   "uiMessage": "The REB sent you a Letter of Review for “${subjectTitle}”",
   "uiHeadline": "sent you a Letter of Review",

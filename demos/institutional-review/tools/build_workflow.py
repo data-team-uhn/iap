@@ -134,15 +134,15 @@ def build():
     d = Diagram()
     row = 120
 
-    # PRETOTYPE: tells the study team what happened, in the app, under the bell: a message throw event, its message
-    # naming what happened, and its template, written beside the workflow, the sentence they read
-    def announce(eid, message, sentence, headline, tone, label, x, y, by=None):
+    # PRETOTYPE: tells the study team, or a reviewer group, what happened, in the app, under the bell: a message throw
+    # event, its message naming what happened, and its template, written beside the workflow, the sentence they read
+    def announce(eid, message, sentence, headline, tone, label, x, y, by=None, recipients="@creator"):
         messages.append(message)
         first, *rest = message.split("-")
         template = first + "".join(part[:1].upper() + part[1:] for part in rest)
         templates[template] = (sentence, headline, tone, by)
         nodes.append(f'    <bpmn:intermediateThrowEvent id="{eid}" name="{label}"'
-                     f' iap:template="/libs/iap/notificationTemplates/{template}" iap:recipients="@creator">\n'
+                     f' iap:template="/libs/iap/notificationTemplates/{template}" iap:recipients="{recipients}">\n'
                      f'      <bpmn:messageEventDefinition id="{eid}Message" messageRef="{message}Message" />\n'
                      f'    </bpmn:intermediateThrowEvent>')
         d.shape(eid, x, y, 36, 36)
@@ -192,7 +192,13 @@ def build():
                      f' iap:fastTrackDuration="{fast_track}" />')
         d.shape(clock, 545, y + 10, 60, 60)
         flow(f"to{clock[0].upper()}{clock[1:]}", "reviews", clock, extension)
-        flow(f"to{task[0].upper()}{task[1:]}", clock, task)
+        # PRETOTYPE: and the group hears there is a new study for it, once, coming back to it saying nothing new
+        incoming = f"{requirement}ToReviewAnnounced"
+        announce(incoming, f"{requirement}-to-review", "A new study, “${subjectTitle}”, is waiting for your review",
+                 "sent a new study for your review", "attention", "Tell the group there is a new study", 560, y + 82,
+                 by="Study team", recipients=performers)
+        flow(f"to{incoming[0].upper()}{incoming[1:]}", clock, incoming)
+        flow(f"to{task[0].upper()}{task[1:]}", incoming, task)
         nodes.append(f'    <bpmn:serviceTask id="{record}" name="Write the decision down" iap:handler="recordReview"'
                      f' iap:requirement="{requirement}" />')
         d.shape(record, 820, y, 120, 80)
@@ -215,8 +221,15 @@ def build():
         nodes.append(f'    <bpmn:serviceTask id="{recorded}" name="Record the approval" iap:handler="recordApproval"'
                      f' iap:requirement="{requirement}" iap:tag="{APPROVAL_TAGS[requirement]}" />')
         d.shape(recorded, 1150, y + 120, 120, 80)
-        flow(ident("approvedArc"), decision, recorded,
-             guard("variable", "outcome", "approved") if requirement == "reb" else "")
+        if requirement == "reb":
+            # PRETOTYPE: the REB's reviewers hear the Chair approved it
+            announce("chairApprovedAnnounced", "chair-approved", "The Chair approved “${subjectTitle}”",
+                     "approved this study", "positive", "Tell the REB the Chair approved", 1080, y + 140,
+                     by="Chair", recipients="reb-reviewers")
+            flow(ident("approvedArc"), decision, "chairApprovedAnnounced", guard("variable", "outcome", "approved"))
+            flow("toRebRecordApproval", "chairApprovedAnnounced", recorded)
+        else:
+            flow(ident("approvedArc"), decision, recorded)
         if requirement == "reb":
             # PRETOTYPE: the REB approves documents, each in a version, which its approval records on them
             nodes.append('    <bpmn:serviceTask id="rebApproveDocuments" name="Record the documents approved"'
@@ -234,12 +247,28 @@ def build():
                  by=CHIP_NAMES[requirement])
         flow("rebDocumentsApproved" if requirement == "reb" else ident("approvalRecorded"), approved_after,
              ident("approvalAnnounced"))
-        flow(ident("approvalAnnouncedArc"), ident("approvalAnnounced"), "reviewed")
+        if requirement == "reb":
+            flow(ident("approvalAnnouncedArc"), ident("approvalAnnounced"), "reviewed")
+        else:
+            # PRETOTYPE: the REB, which waits on the other groups, hears what each decided
+            told = ident("rebToldAnnounced")
+            announce(told, f"{requirement}-decided-for-reb",
+                     f"{CHIP_NAMES[requirement]} {did} “${{subjectTitle}}”", f"{did} this study", "positive",
+                     "Tell the REB", 1340, approved_y + 50, by=CHIP_NAMES[requirement], recipients="reb-reviewers")
+            flow(ident("approvalAnnouncedArc"), ident("approvalAnnounced"), told)
+            flow(ident("rebToldArc"), told, "reviewed")
         nodes.append(f'    <bpmn:serviceTask id="{ident("markChanges")}" name="Send it back for changes" iap:handler="addTag"'
                      ' iap:replaceExisting="true" iap:tag="changes-requested" />')
         d.shape(ident("markChanges"), 1090, y - 20, 100, 60)
-        flow(ident("changesArc"), decision, ident("markChanges"),
-             guard("variable", "outcome", "send" if requirement == "reb" else "changes-requested"))
+        if requirement == "reb":
+            # PRETOTYPE: the REB's reviewers hear the Chair sent their letter to the study team
+            announce("chairSentAnnounced", "chair-sent", "The Chair sent your Letter of Review on “${subjectTitle}” to "
+                     "the study team", "sent your Letter of Review to the study team", None,
+                     "Tell the REB the Chair sent the letter", 1040, y + 20, by="Chair", recipients="reb-reviewers")
+            flow(ident("changesArc"), decision, "chairSentAnnounced", guard("variable", "outcome", "send"))
+            flow("toRebMarkChanges", "chairSentAnnounced", ident("markChanges"))
+        else:
+            flow(ident("changesArc"), decision, ident("markChanges"), guard("variable", "outcome", "changes-requested"))
         # PRETOTYPE: a copy of the study as it was sent back, for the reviewers to compare its answer with
         nodes.append(f'    <bpmn:serviceTask id="{ident("keepCopy")}" name="Keep a copy of what was sent back"'
                      f' iap:handler="keepCopy" iap:requirement="{requirement}" />')
@@ -267,7 +296,13 @@ def build():
                      f' iap:action="resume" iap:requirement="{requirement}" />')
         d.shape(ident("resumeClock"), 1380, y - 110, 100, 60)
         flow(ident("toResumeClock"), ident("markResubmitted"), ident("resumeClock"))
-        flow(ident("backToTask") if requirement != "reb" else "backToReb", ident("resumeClock"), task)
+        answered = ident("answeredAnnounced")
+        letter = "your Letter of Review" if requirement == "reb" else "your request for changes"
+        announce(answered, f"{requirement}-answered", f"The study team answered {letter} on “${{subjectTitle}}”",
+                 f"answered {letter}", "attention", "Tell the group the study team answered", 1500, y - 95,
+                 by="Study team", recipients=performers)
+        flow(ident("toAnsweredAnnounced"), ident("resumeClock"), answered)
+        flow(ident("backToTask") if requirement != "reb" else "backToReb", answered, task)
         if requirement != "reb":
             continue
         # PRETOTYPE: the coordinator sends their review to the Chair, recommending changes, with their Letter of
@@ -279,7 +314,11 @@ def build():
         nodes.append('    <bpmn:userTask id="chairReview" name="Decide the REB review" iap:performers="reb-chairs"'
                      ' iap:outcomeOptions="send,approved,return" />')
         d.shape("chairReview", 840, y + 120, 120, 80)
-        flow("toChairReview", "rebToChair", "chairReview")
+        announce("chairLetterAnnounced", "chair-letter", "A Letter of Review on “${subjectTitle}” is waiting for you",
+                 "sent you a Letter of Review to check", "attention", "Tell the Chair a letter is waiting", 820, y + 75,
+                 by="REB", recipients="reb-chairs")
+        flow("toChairLetterAnnounced", "rebToChair", "chairLetterAnnounced")
+        flow("toChairReview", "chairLetterAnnounced", "chairReview")
         nodes.append('    <bpmn:serviceTask id="chairRecorded" name="Write the Chair\'s decision down"'
                      ' iap:handler="chairDecision" />')
         d.shape("chairRecorded", 840, y + 230, 120, 80)
@@ -287,7 +326,11 @@ def build():
         nodes.append('    <bpmn:exclusiveGateway id="chairChoice" name="The Chair\'s decision" default="chairReturned" />')
         d.shape("chairChoice", 720, y + 245, 50, 50, marker=True)
         flow("toChairChoice", "chairRecorded", "chairChoice")
-        flow("chairReturned", "chairChoice", task)
+        announce("chairReturnedAnnounced", "chair-returned", "The Chair sent your Letter of Review on “${subjectTitle}” "
+                 "back to you", "sent your Letter of Review back to you", "attention",
+                 "Tell the REB the Chair sent it back", 660, y + 320, by="Chair", recipients="reb-reviewers")
+        flow("chairReturned", "chairChoice", "chairReturnedAnnounced")
+        flow("toRebTaskAgain", "chairReturnedAnnounced", task)
 
     messages.append("authorized")
     templates["authorized"] = ("Your study “${subjectTitle}” is authorized", "Your study is authorized", "positive", None)
@@ -324,9 +367,9 @@ def build():
             "</bpmn:definitions>\n")
 
 
-TEMPLATE_NOTE = ("// PRETOTYPE: written by tools/build_workflow.py. The wording of one notification to the study team: the\n"
-                 "  // uiMessage the bell shows; the uiHeadline, uiTone and uiBy What's new shows beside the study's title. No\n"
-                 "  // email rendering, so no email is sent.\n")
+TEMPLATE_NOTE = ("// PRETOTYPE: written by tools/build_workflow.py. The wording of one notification, to the study team or a\n"
+                 "  // reviewer group: the uiMessage the bell shows; the uiHeadline, uiTone and uiBy the dashboard feed\n"
+                 "  // shows beside the title of the study. No email rendering, so no email is sent.\n")
 
 
 if __name__ == "__main__":

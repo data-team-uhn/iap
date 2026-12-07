@@ -26,24 +26,54 @@
                   id="retrospectiveStudyDefinitions"
                   targetNamespace="https://iap.uhndata.io/workflows/retrospectiveStudy">
   <bpmn:message id="sent-for-reviewMessage" name="sent-for-review" />
+  <bpmn:message id="reb-to-reviewMessage" name="reb-to-review" />
+  <bpmn:message id="chair-approvedMessage" name="chair-approved" />
   <bpmn:message id="reb-approvedMessage" name="reb-approved" />
+  <bpmn:message id="chair-sentMessage" name="chair-sent" />
   <bpmn:message id="reb-changes-requestedMessage" name="reb-changes-requested" />
+  <bpmn:message id="reb-answeredMessage" name="reb-answered" />
+  <bpmn:message id="chair-letterMessage" name="chair-letter" />
+  <bpmn:message id="chair-returnedMessage" name="chair-returned" />
+  <bpmn:message id="digitalReview-to-reviewMessage" name="digitalReview-to-review" />
   <bpmn:message id="digitalReview-approvedMessage" name="digitalReview-approved" />
+  <bpmn:message id="digitalReview-decided-for-rebMessage" name="digitalReview-decided-for-reb" />
   <bpmn:message id="digitalReview-changes-requestedMessage" name="digitalReview-changes-requested" />
+  <bpmn:message id="digitalReview-answeredMessage" name="digitalReview-answered" />
+  <bpmn:message id="deptHead-to-reviewMessage" name="deptHead-to-review" />
   <bpmn:message id="deptHead-approvedMessage" name="deptHead-approved" />
+  <bpmn:message id="deptHead-decided-for-rebMessage" name="deptHead-decided-for-reb" />
   <bpmn:message id="deptHead-changes-requestedMessage" name="deptHead-changes-requested" />
+  <bpmn:message id="deptHead-answeredMessage" name="deptHead-answered" />
+  <bpmn:message id="rqi-to-reviewMessage" name="rqi-to-review" />
   <bpmn:message id="rqi-reviewedMessage" name="rqi-reviewed" />
+  <bpmn:message id="rqi-decided-for-rebMessage" name="rqi-decided-for-reb" />
   <bpmn:message id="rqi-changes-requestedMessage" name="rqi-changes-requested" />
+  <bpmn:message id="rqi-answeredMessage" name="rqi-answered" />
+  <bpmn:message id="cta-to-reviewMessage" name="cta-to-review" />
   <bpmn:message id="cta-approvedMessage" name="cta-approved" />
+  <bpmn:message id="cta-decided-for-rebMessage" name="cta-decided-for-reb" />
   <bpmn:message id="cta-changes-requestedMessage" name="cta-changes-requested" />
+  <bpmn:message id="cta-answeredMessage" name="cta-answered" />
+  <bpmn:message id="lmp-to-reviewMessage" name="lmp-to-review" />
   <bpmn:message id="lmp-reviewedMessage" name="lmp-reviewed" />
+  <bpmn:message id="lmp-decided-for-rebMessage" name="lmp-decided-for-reb" />
   <bpmn:message id="lmp-changes-requestedMessage" name="lmp-changes-requested" />
+  <bpmn:message id="lmp-answeredMessage" name="lmp-answered" />
+  <bpmn:message id="jdmi-to-reviewMessage" name="jdmi-to-review" />
   <bpmn:message id="jdmi-reviewedMessage" name="jdmi-reviewed" />
+  <bpmn:message id="jdmi-decided-for-rebMessage" name="jdmi-decided-for-reb" />
   <bpmn:message id="jdmi-changes-requestedMessage" name="jdmi-changes-requested" />
+  <bpmn:message id="jdmi-answeredMessage" name="jdmi-answered" />
+  <bpmn:message id="crdac-to-reviewMessage" name="crdac-to-review" />
   <bpmn:message id="crdac-reviewedMessage" name="crdac-reviewed" />
+  <bpmn:message id="crdac-decided-for-rebMessage" name="crdac-decided-for-reb" />
   <bpmn:message id="crdac-changes-requestedMessage" name="crdac-changes-requested" />
+  <bpmn:message id="crdac-answeredMessage" name="crdac-answered" />
+  <bpmn:message id="healthProfessions-to-reviewMessage" name="healthProfessions-to-review" />
   <bpmn:message id="healthProfessions-reviewedMessage" name="healthProfessions-reviewed" />
+  <bpmn:message id="healthProfessions-decided-for-rebMessage" name="healthProfessions-decided-for-reb" />
   <bpmn:message id="healthProfessions-changes-requestedMessage" name="healthProfessions-changes-requested" />
+  <bpmn:message id="healthProfessions-answeredMessage" name="healthProfessions-answered" />
   <bpmn:message id="authorizedMessage" name="authorized" />
   <bpmn:process id="retrospectiveStudy" name="Retrospective data study" isExecutable="true">
     <bpmn:startEvent id="studyStarted" name="Study started" />
@@ -58,13 +88,22 @@
     <bpmn:inclusiveGateway id="reviewed" name="Reviewed" />
     <bpmn:userTask id="rebTask" name="Research ethics review" iap:performers="reb-reviewers" iap:outcomeOptions="chair-review" />
     <bpmn:serviceTask id="rebStartClock" name="Start the review clock" iap:handler="reviewClock" iap:action="start" iap:requirement="reb" iap:duration="P15D" iap:fastTrackDuration="P5D" />
+    <bpmn:intermediateThrowEvent id="rebToReviewAnnounced" name="Tell the group there is a new study" iap:template="/libs/iap/notificationTemplates/rebToReview" iap:recipients="reb-reviewers">
+      <bpmn:messageEventDefinition id="rebToReviewAnnouncedMessage" messageRef="reb-to-reviewMessage" />
+    </bpmn:intermediateThrowEvent>
     <bpmn:serviceTask id="rebRecorded" name="Write the decision down" iap:handler="recordReview" iap:requirement="reb" />
     <bpmn:serviceTask id="recordApproval" name="Record the approval" iap:handler="recordApproval" iap:requirement="reb" iap:tag="reb-approved" />
+    <bpmn:intermediateThrowEvent id="chairApprovedAnnounced" name="Tell the REB the Chair approved" iap:template="/libs/iap/notificationTemplates/chairApproved" iap:recipients="reb-reviewers">
+      <bpmn:messageEventDefinition id="chairApprovedAnnouncedMessage" messageRef="chair-approvedMessage" />
+    </bpmn:intermediateThrowEvent>
     <bpmn:serviceTask id="rebApproveDocuments" name="Record the documents approved" iap:handler="approveDocuments" iap:requirement="reb" />
     <bpmn:intermediateThrowEvent id="approvalAnnounced" name="Tell the study team the REB approved" iap:template="/libs/iap/notificationTemplates/rebApproved" iap:recipients="@creator">
       <bpmn:messageEventDefinition id="approvalAnnouncedMessage" messageRef="reb-approvedMessage" />
     </bpmn:intermediateThrowEvent>
     <bpmn:serviceTask id="markChanges" name="Send it back for changes" iap:handler="addTag" iap:replaceExisting="true" iap:tag="changes-requested" />
+    <bpmn:intermediateThrowEvent id="chairSentAnnounced" name="Tell the REB the Chair sent the letter" iap:template="/libs/iap/notificationTemplates/chairSent" iap:recipients="reb-reviewers">
+      <bpmn:messageEventDefinition id="chairSentAnnouncedMessage" messageRef="chair-sentMessage" />
+    </bpmn:intermediateThrowEvent>
     <bpmn:serviceTask id="keepCopy" name="Keep a copy of what was sent back" iap:handler="keepCopy" iap:requirement="reb" />
     <bpmn:serviceTask id="pauseClock" name="Pause the review clock" iap:handler="reviewClock" iap:action="pause" iap:requirement="reb" />
     <bpmn:intermediateThrowEvent id="changesAnnounced" name="Tell the study team what was asked" iap:template="/libs/iap/notificationTemplates/rebChangesRequested" iap:recipients="@creator">
@@ -73,17 +112,32 @@
     <bpmn:userTask id="respond" name="Answer the reviewers" iap:performers="@creator" iap:actionLabel="Send your answers" />
     <bpmn:serviceTask id="markResubmitted" name="Back in review" iap:handler="addTag" iap:replaceExisting="true" iap:tag="in-review" />
     <bpmn:serviceTask id="resumeClock" name="Resume the review clock" iap:handler="reviewClock" iap:action="resume" iap:requirement="reb" />
+    <bpmn:intermediateThrowEvent id="answeredAnnounced" name="Tell the group the study team answered" iap:template="/libs/iap/notificationTemplates/rebAnswered" iap:recipients="reb-reviewers">
+      <bpmn:messageEventDefinition id="answeredAnnouncedMessage" messageRef="reb-answeredMessage" />
+    </bpmn:intermediateThrowEvent>
     <bpmn:serviceTask id="rebToChair" name="With the Chair" iap:handler="toChair" />
     <bpmn:userTask id="chairReview" name="Decide the REB review" iap:performers="reb-chairs" iap:outcomeOptions="send,approved,return" />
+    <bpmn:intermediateThrowEvent id="chairLetterAnnounced" name="Tell the Chair a letter is waiting" iap:template="/libs/iap/notificationTemplates/chairLetter" iap:recipients="reb-chairs">
+      <bpmn:messageEventDefinition id="chairLetterAnnouncedMessage" messageRef="chair-letterMessage" />
+    </bpmn:intermediateThrowEvent>
     <bpmn:serviceTask id="chairRecorded" name="Write the Chair's decision down" iap:handler="chairDecision" />
     <bpmn:exclusiveGateway id="chairChoice" name="The Chair's decision" default="chairReturned" />
+    <bpmn:intermediateThrowEvent id="chairReturnedAnnounced" name="Tell the REB the Chair sent it back" iap:template="/libs/iap/notificationTemplates/chairReturned" iap:recipients="reb-reviewers">
+      <bpmn:messageEventDefinition id="chairReturnedAnnouncedMessage" messageRef="chair-returnedMessage" />
+    </bpmn:intermediateThrowEvent>
     <bpmn:userTask id="digitalReviewTask" name="Digital review" iap:performers="digital-reviewers" iap:outcomeOptions="approved,changes-requested" />
     <bpmn:serviceTask id="digitalReviewStartClock" name="Start the review clock" iap:handler="reviewClock" iap:action="start" iap:requirement="digitalReview" iap:duration="P15D" iap:fastTrackDuration="P5D" />
+    <bpmn:intermediateThrowEvent id="digitalReviewToReviewAnnounced" name="Tell the group there is a new study" iap:template="/libs/iap/notificationTemplates/digitalReviewToReview" iap:recipients="digital-reviewers">
+      <bpmn:messageEventDefinition id="digitalReviewToReviewAnnouncedMessage" messageRef="digitalReview-to-reviewMessage" />
+    </bpmn:intermediateThrowEvent>
     <bpmn:serviceTask id="digitalReviewRecorded" name="Write the decision down" iap:handler="recordReview" iap:requirement="digitalReview" />
     <bpmn:exclusiveGateway id="digitalReviewDecision" name="Digital review: decision" default="digitalReviewApprovedArc" />
     <bpmn:serviceTask id="digitalReviewRecordApproval" name="Record the approval" iap:handler="recordApproval" iap:requirement="digitalReview" iap:tag="digital-approved" />
     <bpmn:intermediateThrowEvent id="digitalReviewApprovalAnnounced" name="Tell the study team Digital approved" iap:template="/libs/iap/notificationTemplates/digitalReviewApproved" iap:recipients="@creator">
       <bpmn:messageEventDefinition id="digitalReviewApprovalAnnouncedMessage" messageRef="digitalReview-approvedMessage" />
+    </bpmn:intermediateThrowEvent>
+    <bpmn:intermediateThrowEvent id="digitalReviewRebToldAnnounced" name="Tell the REB" iap:template="/libs/iap/notificationTemplates/digitalReviewDecidedForReb" iap:recipients="reb-reviewers">
+      <bpmn:messageEventDefinition id="digitalReviewRebToldAnnouncedMessage" messageRef="digitalReview-decided-for-rebMessage" />
     </bpmn:intermediateThrowEvent>
     <bpmn:serviceTask id="digitalReviewMarkChanges" name="Send it back for changes" iap:handler="addTag" iap:replaceExisting="true" iap:tag="changes-requested" />
     <bpmn:serviceTask id="digitalReviewKeepCopy" name="Keep a copy of what was sent back" iap:handler="keepCopy" iap:requirement="digitalReview" />
@@ -94,13 +148,22 @@
     <bpmn:userTask id="digitalReviewRespond" name="Answer the reviewers" iap:performers="@creator" iap:actionLabel="Send your answers" />
     <bpmn:serviceTask id="digitalReviewMarkResubmitted" name="Back in review" iap:handler="addTag" iap:replaceExisting="true" iap:tag="in-review" />
     <bpmn:serviceTask id="digitalReviewResumeClock" name="Resume the review clock" iap:handler="reviewClock" iap:action="resume" iap:requirement="digitalReview" />
+    <bpmn:intermediateThrowEvent id="digitalReviewAnsweredAnnounced" name="Tell the group the study team answered" iap:template="/libs/iap/notificationTemplates/digitalReviewAnswered" iap:recipients="digital-reviewers">
+      <bpmn:messageEventDefinition id="digitalReviewAnsweredAnnouncedMessage" messageRef="digitalReview-answeredMessage" />
+    </bpmn:intermediateThrowEvent>
     <bpmn:userTask id="deptHeadTask" name="Department head review" iap:performers="department-heads" iap:outcomeOptions="approved,changes-requested" />
     <bpmn:serviceTask id="deptHeadStartClock" name="Start the review clock" iap:handler="reviewClock" iap:action="start" iap:requirement="deptHead" iap:duration="P15D" iap:fastTrackDuration="P5D" />
+    <bpmn:intermediateThrowEvent id="deptHeadToReviewAnnounced" name="Tell the group there is a new study" iap:template="/libs/iap/notificationTemplates/deptHeadToReview" iap:recipients="department-heads">
+      <bpmn:messageEventDefinition id="deptHeadToReviewAnnouncedMessage" messageRef="deptHead-to-reviewMessage" />
+    </bpmn:intermediateThrowEvent>
     <bpmn:serviceTask id="deptHeadRecorded" name="Write the decision down" iap:handler="recordReview" iap:requirement="deptHead" />
     <bpmn:exclusiveGateway id="deptHeadDecision" name="Department head review: decision" default="deptHeadApprovedArc" />
     <bpmn:serviceTask id="deptHeadRecordApproval" name="Record the approval" iap:handler="recordApproval" iap:requirement="deptHead" iap:tag="dept-head-approved" />
     <bpmn:intermediateThrowEvent id="deptHeadApprovalAnnounced" name="Tell the study team your department head approved" iap:template="/libs/iap/notificationTemplates/deptHeadApproved" iap:recipients="@creator">
       <bpmn:messageEventDefinition id="deptHeadApprovalAnnouncedMessage" messageRef="deptHead-approvedMessage" />
+    </bpmn:intermediateThrowEvent>
+    <bpmn:intermediateThrowEvent id="deptHeadRebToldAnnounced" name="Tell the REB" iap:template="/libs/iap/notificationTemplates/deptHeadDecidedForReb" iap:recipients="reb-reviewers">
+      <bpmn:messageEventDefinition id="deptHeadRebToldAnnouncedMessage" messageRef="deptHead-decided-for-rebMessage" />
     </bpmn:intermediateThrowEvent>
     <bpmn:serviceTask id="deptHeadMarkChanges" name="Send it back for changes" iap:handler="addTag" iap:replaceExisting="true" iap:tag="changes-requested" />
     <bpmn:serviceTask id="deptHeadKeepCopy" name="Keep a copy of what was sent back" iap:handler="keepCopy" iap:requirement="deptHead" />
@@ -111,13 +174,22 @@
     <bpmn:userTask id="deptHeadRespond" name="Answer the reviewers" iap:performers="@creator" iap:actionLabel="Send your answers" />
     <bpmn:serviceTask id="deptHeadMarkResubmitted" name="Back in review" iap:handler="addTag" iap:replaceExisting="true" iap:tag="in-review" />
     <bpmn:serviceTask id="deptHeadResumeClock" name="Resume the review clock" iap:handler="reviewClock" iap:action="resume" iap:requirement="deptHead" />
+    <bpmn:intermediateThrowEvent id="deptHeadAnsweredAnnounced" name="Tell the group the study team answered" iap:template="/libs/iap/notificationTemplates/deptHeadAnswered" iap:recipients="department-heads">
+      <bpmn:messageEventDefinition id="deptHeadAnsweredAnnouncedMessage" messageRef="deptHead-answeredMessage" />
+    </bpmn:intermediateThrowEvent>
     <bpmn:userTask id="rqiTask" name="Research quality review" iap:performers="rqi-reviewers" iap:outcomeOptions="approved,changes-requested" />
     <bpmn:serviceTask id="rqiStartClock" name="Start the review clock" iap:handler="reviewClock" iap:action="start" iap:requirement="rqi" iap:duration="P15D" iap:fastTrackDuration="P5D" />
+    <bpmn:intermediateThrowEvent id="rqiToReviewAnnounced" name="Tell the group there is a new study" iap:template="/libs/iap/notificationTemplates/rqiToReview" iap:recipients="rqi-reviewers">
+      <bpmn:messageEventDefinition id="rqiToReviewAnnouncedMessage" messageRef="rqi-to-reviewMessage" />
+    </bpmn:intermediateThrowEvent>
     <bpmn:serviceTask id="rqiRecorded" name="Write the decision down" iap:handler="recordReview" iap:requirement="rqi" />
     <bpmn:exclusiveGateway id="rqiDecision" name="Research quality review: decision" default="rqiApprovedArc" />
     <bpmn:serviceTask id="rqiRecordApproval" name="Record the approval" iap:handler="recordApproval" iap:requirement="rqi" iap:tag="rqi-reviewed" />
     <bpmn:intermediateThrowEvent id="rqiApprovalAnnounced" name="Tell the study team Research Quality and Integrity finished" iap:template="/libs/iap/notificationTemplates/rqiReviewed" iap:recipients="@creator">
       <bpmn:messageEventDefinition id="rqiApprovalAnnouncedMessage" messageRef="rqi-reviewedMessage" />
+    </bpmn:intermediateThrowEvent>
+    <bpmn:intermediateThrowEvent id="rqiRebToldAnnounced" name="Tell the REB" iap:template="/libs/iap/notificationTemplates/rqiDecidedForReb" iap:recipients="reb-reviewers">
+      <bpmn:messageEventDefinition id="rqiRebToldAnnouncedMessage" messageRef="rqi-decided-for-rebMessage" />
     </bpmn:intermediateThrowEvent>
     <bpmn:serviceTask id="rqiMarkChanges" name="Send it back for changes" iap:handler="addTag" iap:replaceExisting="true" iap:tag="changes-requested" />
     <bpmn:serviceTask id="rqiKeepCopy" name="Keep a copy of what was sent back" iap:handler="keepCopy" iap:requirement="rqi" />
@@ -128,13 +200,22 @@
     <bpmn:userTask id="rqiRespond" name="Answer the reviewers" iap:performers="@creator" iap:actionLabel="Send your answers" />
     <bpmn:serviceTask id="rqiMarkResubmitted" name="Back in review" iap:handler="addTag" iap:replaceExisting="true" iap:tag="in-review" />
     <bpmn:serviceTask id="rqiResumeClock" name="Resume the review clock" iap:handler="reviewClock" iap:action="resume" iap:requirement="rqi" />
+    <bpmn:intermediateThrowEvent id="rqiAnsweredAnnounced" name="Tell the group the study team answered" iap:template="/libs/iap/notificationTemplates/rqiAnswered" iap:recipients="rqi-reviewers">
+      <bpmn:messageEventDefinition id="rqiAnsweredAnnouncedMessage" messageRef="rqi-answeredMessage" />
+    </bpmn:intermediateThrowEvent>
     <bpmn:userTask id="ctaTask" name="Agreements review" iap:performers="cta-reviewers" iap:outcomeOptions="approved,changes-requested" />
     <bpmn:serviceTask id="ctaStartClock" name="Start the review clock" iap:handler="reviewClock" iap:action="start" iap:requirement="cta" iap:duration="P15D" iap:fastTrackDuration="P5D" />
+    <bpmn:intermediateThrowEvent id="ctaToReviewAnnounced" name="Tell the group there is a new study" iap:template="/libs/iap/notificationTemplates/ctaToReview" iap:recipients="cta-reviewers">
+      <bpmn:messageEventDefinition id="ctaToReviewAnnouncedMessage" messageRef="cta-to-reviewMessage" />
+    </bpmn:intermediateThrowEvent>
     <bpmn:serviceTask id="ctaRecorded" name="Write the decision down" iap:handler="recordReview" iap:requirement="cta" />
     <bpmn:exclusiveGateway id="ctaDecision" name="Agreements review: decision" default="ctaApprovedArc" />
     <bpmn:serviceTask id="ctaRecordApproval" name="Record the approval" iap:handler="recordApproval" iap:requirement="cta" iap:tag="cta-approved" />
     <bpmn:intermediateThrowEvent id="ctaApprovalAnnounced" name="Tell the study team Agreements approved" iap:template="/libs/iap/notificationTemplates/ctaApproved" iap:recipients="@creator">
       <bpmn:messageEventDefinition id="ctaApprovalAnnouncedMessage" messageRef="cta-approvedMessage" />
+    </bpmn:intermediateThrowEvent>
+    <bpmn:intermediateThrowEvent id="ctaRebToldAnnounced" name="Tell the REB" iap:template="/libs/iap/notificationTemplates/ctaDecidedForReb" iap:recipients="reb-reviewers">
+      <bpmn:messageEventDefinition id="ctaRebToldAnnouncedMessage" messageRef="cta-decided-for-rebMessage" />
     </bpmn:intermediateThrowEvent>
     <bpmn:serviceTask id="ctaMarkChanges" name="Send it back for changes" iap:handler="addTag" iap:replaceExisting="true" iap:tag="changes-requested" />
     <bpmn:serviceTask id="ctaKeepCopy" name="Keep a copy of what was sent back" iap:handler="keepCopy" iap:requirement="cta" />
@@ -145,13 +226,22 @@
     <bpmn:userTask id="ctaRespond" name="Answer the reviewers" iap:performers="@creator" iap:actionLabel="Send your answers" />
     <bpmn:serviceTask id="ctaMarkResubmitted" name="Back in review" iap:handler="addTag" iap:replaceExisting="true" iap:tag="in-review" />
     <bpmn:serviceTask id="ctaResumeClock" name="Resume the review clock" iap:handler="reviewClock" iap:action="resume" iap:requirement="cta" />
+    <bpmn:intermediateThrowEvent id="ctaAnsweredAnnounced" name="Tell the group the study team answered" iap:template="/libs/iap/notificationTemplates/ctaAnswered" iap:recipients="cta-reviewers">
+      <bpmn:messageEventDefinition id="ctaAnsweredAnnouncedMessage" messageRef="cta-answeredMessage" />
+    </bpmn:intermediateThrowEvent>
     <bpmn:userTask id="lmpTask" name="Laboratory Medicine review" iap:performers="lmp-reviewers" iap:outcomeOptions="approved,changes-requested" />
     <bpmn:serviceTask id="lmpStartClock" name="Start the review clock" iap:handler="reviewClock" iap:action="start" iap:requirement="lmp" iap:duration="P15D" iap:fastTrackDuration="P5D" />
+    <bpmn:intermediateThrowEvent id="lmpToReviewAnnounced" name="Tell the group there is a new study" iap:template="/libs/iap/notificationTemplates/lmpToReview" iap:recipients="lmp-reviewers">
+      <bpmn:messageEventDefinition id="lmpToReviewAnnouncedMessage" messageRef="lmp-to-reviewMessage" />
+    </bpmn:intermediateThrowEvent>
     <bpmn:serviceTask id="lmpRecorded" name="Write the decision down" iap:handler="recordReview" iap:requirement="lmp" />
     <bpmn:exclusiveGateway id="lmpDecision" name="Laboratory Medicine review: decision" default="lmpApprovedArc" />
     <bpmn:serviceTask id="lmpRecordApproval" name="Record the approval" iap:handler="recordApproval" iap:requirement="lmp" iap:tag="lmp-reviewed" />
     <bpmn:intermediateThrowEvent id="lmpApprovalAnnounced" name="Tell the study team Laboratory Medicine finished" iap:template="/libs/iap/notificationTemplates/lmpReviewed" iap:recipients="@creator">
       <bpmn:messageEventDefinition id="lmpApprovalAnnouncedMessage" messageRef="lmp-reviewedMessage" />
+    </bpmn:intermediateThrowEvent>
+    <bpmn:intermediateThrowEvent id="lmpRebToldAnnounced" name="Tell the REB" iap:template="/libs/iap/notificationTemplates/lmpDecidedForReb" iap:recipients="reb-reviewers">
+      <bpmn:messageEventDefinition id="lmpRebToldAnnouncedMessage" messageRef="lmp-decided-for-rebMessage" />
     </bpmn:intermediateThrowEvent>
     <bpmn:serviceTask id="lmpMarkChanges" name="Send it back for changes" iap:handler="addTag" iap:replaceExisting="true" iap:tag="changes-requested" />
     <bpmn:serviceTask id="lmpKeepCopy" name="Keep a copy of what was sent back" iap:handler="keepCopy" iap:requirement="lmp" />
@@ -162,13 +252,22 @@
     <bpmn:userTask id="lmpRespond" name="Answer the reviewers" iap:performers="@creator" iap:actionLabel="Send your answers" />
     <bpmn:serviceTask id="lmpMarkResubmitted" name="Back in review" iap:handler="addTag" iap:replaceExisting="true" iap:tag="in-review" />
     <bpmn:serviceTask id="lmpResumeClock" name="Resume the review clock" iap:handler="reviewClock" iap:action="resume" iap:requirement="lmp" />
+    <bpmn:intermediateThrowEvent id="lmpAnsweredAnnounced" name="Tell the group the study team answered" iap:template="/libs/iap/notificationTemplates/lmpAnswered" iap:recipients="lmp-reviewers">
+      <bpmn:messageEventDefinition id="lmpAnsweredAnnouncedMessage" messageRef="lmp-answeredMessage" />
+    </bpmn:intermediateThrowEvent>
     <bpmn:userTask id="jdmiTask" name="Medical Imaging review" iap:performers="jdmi-reviewers" iap:outcomeOptions="approved,changes-requested" />
     <bpmn:serviceTask id="jdmiStartClock" name="Start the review clock" iap:handler="reviewClock" iap:action="start" iap:requirement="jdmi" iap:duration="P15D" iap:fastTrackDuration="P5D" />
+    <bpmn:intermediateThrowEvent id="jdmiToReviewAnnounced" name="Tell the group there is a new study" iap:template="/libs/iap/notificationTemplates/jdmiToReview" iap:recipients="jdmi-reviewers">
+      <bpmn:messageEventDefinition id="jdmiToReviewAnnouncedMessage" messageRef="jdmi-to-reviewMessage" />
+    </bpmn:intermediateThrowEvent>
     <bpmn:serviceTask id="jdmiRecorded" name="Write the decision down" iap:handler="recordReview" iap:requirement="jdmi" />
     <bpmn:exclusiveGateway id="jdmiDecision" name="Medical Imaging review: decision" default="jdmiApprovedArc" />
     <bpmn:serviceTask id="jdmiRecordApproval" name="Record the approval" iap:handler="recordApproval" iap:requirement="jdmi" iap:tag="jdmi-reviewed" />
     <bpmn:intermediateThrowEvent id="jdmiApprovalAnnounced" name="Tell the study team Medical Imaging finished" iap:template="/libs/iap/notificationTemplates/jdmiReviewed" iap:recipients="@creator">
       <bpmn:messageEventDefinition id="jdmiApprovalAnnouncedMessage" messageRef="jdmi-reviewedMessage" />
+    </bpmn:intermediateThrowEvent>
+    <bpmn:intermediateThrowEvent id="jdmiRebToldAnnounced" name="Tell the REB" iap:template="/libs/iap/notificationTemplates/jdmiDecidedForReb" iap:recipients="reb-reviewers">
+      <bpmn:messageEventDefinition id="jdmiRebToldAnnouncedMessage" messageRef="jdmi-decided-for-rebMessage" />
     </bpmn:intermediateThrowEvent>
     <bpmn:serviceTask id="jdmiMarkChanges" name="Send it back for changes" iap:handler="addTag" iap:replaceExisting="true" iap:tag="changes-requested" />
     <bpmn:serviceTask id="jdmiKeepCopy" name="Keep a copy of what was sent back" iap:handler="keepCopy" iap:requirement="jdmi" />
@@ -179,13 +278,22 @@
     <bpmn:userTask id="jdmiRespond" name="Answer the reviewers" iap:performers="@creator" iap:actionLabel="Send your answers" />
     <bpmn:serviceTask id="jdmiMarkResubmitted" name="Back in review" iap:handler="addTag" iap:replaceExisting="true" iap:tag="in-review" />
     <bpmn:serviceTask id="jdmiResumeClock" name="Resume the review clock" iap:handler="reviewClock" iap:action="resume" iap:requirement="jdmi" />
+    <bpmn:intermediateThrowEvent id="jdmiAnsweredAnnounced" name="Tell the group the study team answered" iap:template="/libs/iap/notificationTemplates/jdmiAnswered" iap:recipients="jdmi-reviewers">
+      <bpmn:messageEventDefinition id="jdmiAnsweredAnnouncedMessage" messageRef="jdmi-answeredMessage" />
+    </bpmn:intermediateThrowEvent>
     <bpmn:userTask id="crdacTask" name="Princess Margaret data review" iap:performers="crdac-reviewers" iap:outcomeOptions="approved,changes-requested" />
     <bpmn:serviceTask id="crdacStartClock" name="Start the review clock" iap:handler="reviewClock" iap:action="start" iap:requirement="crdac" iap:duration="P15D" iap:fastTrackDuration="P5D" />
+    <bpmn:intermediateThrowEvent id="crdacToReviewAnnounced" name="Tell the group there is a new study" iap:template="/libs/iap/notificationTemplates/crdacToReview" iap:recipients="crdac-reviewers">
+      <bpmn:messageEventDefinition id="crdacToReviewAnnouncedMessage" messageRef="crdac-to-reviewMessage" />
+    </bpmn:intermediateThrowEvent>
     <bpmn:serviceTask id="crdacRecorded" name="Write the decision down" iap:handler="recordReview" iap:requirement="crdac" />
     <bpmn:exclusiveGateway id="crdacDecision" name="Princess Margaret data review: decision" default="crdacApprovedArc" />
     <bpmn:serviceTask id="crdacRecordApproval" name="Record the approval" iap:handler="recordApproval" iap:requirement="crdac" iap:tag="crdac-reviewed" />
     <bpmn:intermediateThrowEvent id="crdacApprovalAnnounced" name="Tell the study team Princess Margaret data review finished" iap:template="/libs/iap/notificationTemplates/crdacReviewed" iap:recipients="@creator">
       <bpmn:messageEventDefinition id="crdacApprovalAnnouncedMessage" messageRef="crdac-reviewedMessage" />
+    </bpmn:intermediateThrowEvent>
+    <bpmn:intermediateThrowEvent id="crdacRebToldAnnounced" name="Tell the REB" iap:template="/libs/iap/notificationTemplates/crdacDecidedForReb" iap:recipients="reb-reviewers">
+      <bpmn:messageEventDefinition id="crdacRebToldAnnouncedMessage" messageRef="crdac-decided-for-rebMessage" />
     </bpmn:intermediateThrowEvent>
     <bpmn:serviceTask id="crdacMarkChanges" name="Send it back for changes" iap:handler="addTag" iap:replaceExisting="true" iap:tag="changes-requested" />
     <bpmn:serviceTask id="crdacKeepCopy" name="Keep a copy of what was sent back" iap:handler="keepCopy" iap:requirement="crdac" />
@@ -196,13 +304,22 @@
     <bpmn:userTask id="crdacRespond" name="Answer the reviewers" iap:performers="@creator" iap:actionLabel="Send your answers" />
     <bpmn:serviceTask id="crdacMarkResubmitted" name="Back in review" iap:handler="addTag" iap:replaceExisting="true" iap:tag="in-review" />
     <bpmn:serviceTask id="crdacResumeClock" name="Resume the review clock" iap:handler="reviewClock" iap:action="resume" iap:requirement="crdac" />
+    <bpmn:intermediateThrowEvent id="crdacAnsweredAnnounced" name="Tell the group the study team answered" iap:template="/libs/iap/notificationTemplates/crdacAnswered" iap:recipients="crdac-reviewers">
+      <bpmn:messageEventDefinition id="crdacAnsweredAnnouncedMessage" messageRef="crdac-answeredMessage" />
+    </bpmn:intermediateThrowEvent>
     <bpmn:userTask id="healthProfessionsTask" name="Health Professions acknowledgement" iap:performers="health-professions" iap:outcomeOptions="approved,changes-requested" />
     <bpmn:serviceTask id="healthProfessionsStartClock" name="Start the review clock" iap:handler="reviewClock" iap:action="start" iap:requirement="healthProfessions" iap:duration="P15D" iap:fastTrackDuration="P5D" />
+    <bpmn:intermediateThrowEvent id="healthProfessionsToReviewAnnounced" name="Tell the group there is a new study" iap:template="/libs/iap/notificationTemplates/healthProfessionsToReview" iap:recipients="health-professions">
+      <bpmn:messageEventDefinition id="healthProfessionsToReviewAnnouncedMessage" messageRef="healthProfessions-to-reviewMessage" />
+    </bpmn:intermediateThrowEvent>
     <bpmn:serviceTask id="healthProfessionsRecorded" name="Write the decision down" iap:handler="recordReview" iap:requirement="healthProfessions" />
     <bpmn:exclusiveGateway id="healthProfessionsDecision" name="Health Professions acknowledgement: decision" default="healthProfessionsApprovedArc" />
     <bpmn:serviceTask id="healthProfessionsRecordApproval" name="Record the approval" iap:handler="recordApproval" iap:requirement="healthProfessions" iap:tag="health-professions-reviewed" />
     <bpmn:intermediateThrowEvent id="healthProfessionsApprovalAnnounced" name="Tell the study team Health Professions finished" iap:template="/libs/iap/notificationTemplates/healthProfessionsReviewed" iap:recipients="@creator">
       <bpmn:messageEventDefinition id="healthProfessionsApprovalAnnouncedMessage" messageRef="healthProfessions-reviewedMessage" />
+    </bpmn:intermediateThrowEvent>
+    <bpmn:intermediateThrowEvent id="healthProfessionsRebToldAnnounced" name="Tell the REB" iap:template="/libs/iap/notificationTemplates/healthProfessionsDecidedForReb" iap:recipients="reb-reviewers">
+      <bpmn:messageEventDefinition id="healthProfessionsRebToldAnnouncedMessage" messageRef="healthProfessions-decided-for-rebMessage" />
     </bpmn:intermediateThrowEvent>
     <bpmn:serviceTask id="healthProfessionsMarkChanges" name="Send it back for changes" iap:handler="addTag" iap:replaceExisting="true" iap:tag="changes-requested" />
     <bpmn:serviceTask id="healthProfessionsKeepCopy" name="Keep a copy of what was sent back" iap:handler="keepCopy" iap:requirement="healthProfessions" />
@@ -213,6 +330,9 @@
     <bpmn:userTask id="healthProfessionsRespond" name="Answer the reviewers" iap:performers="@creator" iap:actionLabel="Send your answers" />
     <bpmn:serviceTask id="healthProfessionsMarkResubmitted" name="Back in review" iap:handler="addTag" iap:replaceExisting="true" iap:tag="in-review" />
     <bpmn:serviceTask id="healthProfessionsResumeClock" name="Resume the review clock" iap:handler="reviewClock" iap:action="resume" iap:requirement="healthProfessions" />
+    <bpmn:intermediateThrowEvent id="healthProfessionsAnsweredAnnounced" name="Tell the group the study team answered" iap:template="/libs/iap/notificationTemplates/healthProfessionsAnswered" iap:recipients="health-professions">
+      <bpmn:messageEventDefinition id="healthProfessionsAnsweredAnnouncedMessage" messageRef="healthProfessions-answeredMessage" />
+    </bpmn:intermediateThrowEvent>
     <bpmn:endEvent id="studyApproved" name="Authorized" iap:hostTag="approved" iap:template="/libs/iap/notificationTemplates/authorized" iap:recipients="@creator">
       <bpmn:messageEventDefinition id="studyApprovedMessage" messageRef="authorizedMessage" />
     </bpmn:endEvent>
@@ -222,9 +342,10 @@
     <bpmn:sequenceFlow id="toPrepare" sourceRef="sentAnnounced" targetRef="prepare" />
     <bpmn:sequenceFlow id="toReviews" sourceRef="prepare" targetRef="reviews" />
     <bpmn:sequenceFlow id="toRebStartClock" sourceRef="reviews" targetRef="rebStartClock" />
-    <bpmn:sequenceFlow id="toRebTask" sourceRef="rebStartClock" targetRef="rebTask" />
+    <bpmn:sequenceFlow id="toRebToReviewAnnounced" sourceRef="rebStartClock" targetRef="rebToReviewAnnounced" />
+    <bpmn:sequenceFlow id="toRebTask" sourceRef="rebToReviewAnnounced" targetRef="rebTask" />
     <bpmn:sequenceFlow id="toRebRecorded" sourceRef="rebTask" targetRef="rebRecorded" />
-    <bpmn:sequenceFlow id="rebApproved" sourceRef="chairChoice" targetRef="recordApproval">
+    <bpmn:sequenceFlow id="rebApproved" sourceRef="chairChoice" targetRef="chairApprovedAnnounced">
       <bpmn:extensionElements>
         <sv:node xmlns:sv="http://www.jcp.org/jcr/sv/1.0" sv:name="cond:condition">
           <sv:property sv:name="jcr:primaryType" sv:type="Name"><sv:value>cond:SingleCondition</sv:value></sv:property>
@@ -241,10 +362,11 @@
         </sv:node>
       </bpmn:extensionElements>
     </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="toRebRecordApproval" sourceRef="chairApprovedAnnounced" targetRef="recordApproval" />
     <bpmn:sequenceFlow id="rebApprovalRecorded" sourceRef="recordApproval" targetRef="rebApproveDocuments" />
     <bpmn:sequenceFlow id="rebDocumentsApproved" sourceRef="rebApproveDocuments" targetRef="approvalAnnounced" />
     <bpmn:sequenceFlow id="approvalAnnouncedArc" sourceRef="approvalAnnounced" targetRef="reviewed" />
-    <bpmn:sequenceFlow id="rebChanges" sourceRef="chairChoice" targetRef="markChanges">
+    <bpmn:sequenceFlow id="rebChanges" sourceRef="chairChoice" targetRef="chairSentAnnounced">
       <bpmn:extensionElements>
         <sv:node xmlns:sv="http://www.jcp.org/jcr/sv/1.0" sv:name="cond:condition">
           <sv:property sv:name="jcr:primaryType" sv:type="Name"><sv:value>cond:SingleCondition</sv:value></sv:property>
@@ -261,25 +383,31 @@
         </sv:node>
       </bpmn:extensionElements>
     </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="toRebMarkChanges" sourceRef="chairSentAnnounced" targetRef="markChanges" />
     <bpmn:sequenceFlow id="toKeepCopy" sourceRef="markChanges" targetRef="keepCopy" />
     <bpmn:sequenceFlow id="toPauseClock" sourceRef="keepCopy" targetRef="pauseClock" />
     <bpmn:sequenceFlow id="toChangesAnnounced" sourceRef="pauseClock" targetRef="changesAnnounced" />
     <bpmn:sequenceFlow id="toRespond" sourceRef="changesAnnounced" targetRef="respond" />
     <bpmn:sequenceFlow id="toMarkResubmitted" sourceRef="respond" targetRef="markResubmitted" />
     <bpmn:sequenceFlow id="toResumeClock" sourceRef="markResubmitted" targetRef="resumeClock" />
-    <bpmn:sequenceFlow id="backToReb" sourceRef="resumeClock" targetRef="rebTask" />
+    <bpmn:sequenceFlow id="toAnsweredAnnounced" sourceRef="resumeClock" targetRef="answeredAnnounced" />
+    <bpmn:sequenceFlow id="backToReb" sourceRef="answeredAnnounced" targetRef="rebTask" />
     <bpmn:sequenceFlow id="rebChairArc" sourceRef="rebRecorded" targetRef="rebToChair" />
-    <bpmn:sequenceFlow id="toChairReview" sourceRef="rebToChair" targetRef="chairReview" />
+    <bpmn:sequenceFlow id="toChairLetterAnnounced" sourceRef="rebToChair" targetRef="chairLetterAnnounced" />
+    <bpmn:sequenceFlow id="toChairReview" sourceRef="chairLetterAnnounced" targetRef="chairReview" />
     <bpmn:sequenceFlow id="toChairRecorded" sourceRef="chairReview" targetRef="chairRecorded" />
     <bpmn:sequenceFlow id="toChairChoice" sourceRef="chairRecorded" targetRef="chairChoice" />
-    <bpmn:sequenceFlow id="chairReturned" sourceRef="chairChoice" targetRef="rebTask" />
+    <bpmn:sequenceFlow id="chairReturned" sourceRef="chairChoice" targetRef="chairReturnedAnnounced" />
+    <bpmn:sequenceFlow id="toRebTaskAgain" sourceRef="chairReturnedAnnounced" targetRef="rebTask" />
     <bpmn:sequenceFlow id="toDigitalReviewStartClock" sourceRef="reviews" targetRef="digitalReviewStartClock" />
-    <bpmn:sequenceFlow id="toDigitalReviewTask" sourceRef="digitalReviewStartClock" targetRef="digitalReviewTask" />
+    <bpmn:sequenceFlow id="toDigitalReviewToReviewAnnounced" sourceRef="digitalReviewStartClock" targetRef="digitalReviewToReviewAnnounced" />
+    <bpmn:sequenceFlow id="toDigitalReviewTask" sourceRef="digitalReviewToReviewAnnounced" targetRef="digitalReviewTask" />
     <bpmn:sequenceFlow id="toDigitalReviewRecorded" sourceRef="digitalReviewTask" targetRef="digitalReviewRecorded" />
     <bpmn:sequenceFlow id="digitalReviewToDecision" sourceRef="digitalReviewRecorded" targetRef="digitalReviewDecision" />
     <bpmn:sequenceFlow id="digitalReviewApprovedArc" sourceRef="digitalReviewDecision" targetRef="digitalReviewRecordApproval" />
     <bpmn:sequenceFlow id="digitalReviewApprovalRecorded" sourceRef="digitalReviewRecordApproval" targetRef="digitalReviewApprovalAnnounced" />
-    <bpmn:sequenceFlow id="digitalReviewApprovalAnnouncedArc" sourceRef="digitalReviewApprovalAnnounced" targetRef="reviewed" />
+    <bpmn:sequenceFlow id="digitalReviewApprovalAnnouncedArc" sourceRef="digitalReviewApprovalAnnounced" targetRef="digitalReviewRebToldAnnounced" />
+    <bpmn:sequenceFlow id="digitalReviewRebToldArc" sourceRef="digitalReviewRebToldAnnounced" targetRef="reviewed" />
     <bpmn:sequenceFlow id="digitalReviewChangesArc" sourceRef="digitalReviewDecision" targetRef="digitalReviewMarkChanges">
       <bpmn:extensionElements>
         <sv:node xmlns:sv="http://www.jcp.org/jcr/sv/1.0" sv:name="cond:condition">
@@ -303,14 +431,17 @@
     <bpmn:sequenceFlow id="digitalReviewToRespond" sourceRef="digitalReviewChangesAnnounced" targetRef="digitalReviewRespond" />
     <bpmn:sequenceFlow id="digitalReviewToMarkResubmitted" sourceRef="digitalReviewRespond" targetRef="digitalReviewMarkResubmitted" />
     <bpmn:sequenceFlow id="digitalReviewToResumeClock" sourceRef="digitalReviewMarkResubmitted" targetRef="digitalReviewResumeClock" />
-    <bpmn:sequenceFlow id="digitalReviewBackToTask" sourceRef="digitalReviewResumeClock" targetRef="digitalReviewTask" />
+    <bpmn:sequenceFlow id="digitalReviewToAnsweredAnnounced" sourceRef="digitalReviewResumeClock" targetRef="digitalReviewAnsweredAnnounced" />
+    <bpmn:sequenceFlow id="digitalReviewBackToTask" sourceRef="digitalReviewAnsweredAnnounced" targetRef="digitalReviewTask" />
     <bpmn:sequenceFlow id="toDeptHeadStartClock" sourceRef="reviews" targetRef="deptHeadStartClock" />
-    <bpmn:sequenceFlow id="toDeptHeadTask" sourceRef="deptHeadStartClock" targetRef="deptHeadTask" />
+    <bpmn:sequenceFlow id="toDeptHeadToReviewAnnounced" sourceRef="deptHeadStartClock" targetRef="deptHeadToReviewAnnounced" />
+    <bpmn:sequenceFlow id="toDeptHeadTask" sourceRef="deptHeadToReviewAnnounced" targetRef="deptHeadTask" />
     <bpmn:sequenceFlow id="toDeptHeadRecorded" sourceRef="deptHeadTask" targetRef="deptHeadRecorded" />
     <bpmn:sequenceFlow id="deptHeadToDecision" sourceRef="deptHeadRecorded" targetRef="deptHeadDecision" />
     <bpmn:sequenceFlow id="deptHeadApprovedArc" sourceRef="deptHeadDecision" targetRef="deptHeadRecordApproval" />
     <bpmn:sequenceFlow id="deptHeadApprovalRecorded" sourceRef="deptHeadRecordApproval" targetRef="deptHeadApprovalAnnounced" />
-    <bpmn:sequenceFlow id="deptHeadApprovalAnnouncedArc" sourceRef="deptHeadApprovalAnnounced" targetRef="reviewed" />
+    <bpmn:sequenceFlow id="deptHeadApprovalAnnouncedArc" sourceRef="deptHeadApprovalAnnounced" targetRef="deptHeadRebToldAnnounced" />
+    <bpmn:sequenceFlow id="deptHeadRebToldArc" sourceRef="deptHeadRebToldAnnounced" targetRef="reviewed" />
     <bpmn:sequenceFlow id="deptHeadChangesArc" sourceRef="deptHeadDecision" targetRef="deptHeadMarkChanges">
       <bpmn:extensionElements>
         <sv:node xmlns:sv="http://www.jcp.org/jcr/sv/1.0" sv:name="cond:condition">
@@ -334,14 +465,17 @@
     <bpmn:sequenceFlow id="deptHeadToRespond" sourceRef="deptHeadChangesAnnounced" targetRef="deptHeadRespond" />
     <bpmn:sequenceFlow id="deptHeadToMarkResubmitted" sourceRef="deptHeadRespond" targetRef="deptHeadMarkResubmitted" />
     <bpmn:sequenceFlow id="deptHeadToResumeClock" sourceRef="deptHeadMarkResubmitted" targetRef="deptHeadResumeClock" />
-    <bpmn:sequenceFlow id="deptHeadBackToTask" sourceRef="deptHeadResumeClock" targetRef="deptHeadTask" />
+    <bpmn:sequenceFlow id="deptHeadToAnsweredAnnounced" sourceRef="deptHeadResumeClock" targetRef="deptHeadAnsweredAnnounced" />
+    <bpmn:sequenceFlow id="deptHeadBackToTask" sourceRef="deptHeadAnsweredAnnounced" targetRef="deptHeadTask" />
     <bpmn:sequenceFlow id="toRqiStartClock" sourceRef="reviews" targetRef="rqiStartClock" />
-    <bpmn:sequenceFlow id="toRqiTask" sourceRef="rqiStartClock" targetRef="rqiTask" />
+    <bpmn:sequenceFlow id="toRqiToReviewAnnounced" sourceRef="rqiStartClock" targetRef="rqiToReviewAnnounced" />
+    <bpmn:sequenceFlow id="toRqiTask" sourceRef="rqiToReviewAnnounced" targetRef="rqiTask" />
     <bpmn:sequenceFlow id="toRqiRecorded" sourceRef="rqiTask" targetRef="rqiRecorded" />
     <bpmn:sequenceFlow id="rqiToDecision" sourceRef="rqiRecorded" targetRef="rqiDecision" />
     <bpmn:sequenceFlow id="rqiApprovedArc" sourceRef="rqiDecision" targetRef="rqiRecordApproval" />
     <bpmn:sequenceFlow id="rqiApprovalRecorded" sourceRef="rqiRecordApproval" targetRef="rqiApprovalAnnounced" />
-    <bpmn:sequenceFlow id="rqiApprovalAnnouncedArc" sourceRef="rqiApprovalAnnounced" targetRef="reviewed" />
+    <bpmn:sequenceFlow id="rqiApprovalAnnouncedArc" sourceRef="rqiApprovalAnnounced" targetRef="rqiRebToldAnnounced" />
+    <bpmn:sequenceFlow id="rqiRebToldArc" sourceRef="rqiRebToldAnnounced" targetRef="reviewed" />
     <bpmn:sequenceFlow id="rqiChangesArc" sourceRef="rqiDecision" targetRef="rqiMarkChanges">
       <bpmn:extensionElements>
         <sv:node xmlns:sv="http://www.jcp.org/jcr/sv/1.0" sv:name="cond:condition">
@@ -365,7 +499,8 @@
     <bpmn:sequenceFlow id="rqiToRespond" sourceRef="rqiChangesAnnounced" targetRef="rqiRespond" />
     <bpmn:sequenceFlow id="rqiToMarkResubmitted" sourceRef="rqiRespond" targetRef="rqiMarkResubmitted" />
     <bpmn:sequenceFlow id="rqiToResumeClock" sourceRef="rqiMarkResubmitted" targetRef="rqiResumeClock" />
-    <bpmn:sequenceFlow id="rqiBackToTask" sourceRef="rqiResumeClock" targetRef="rqiTask" />
+    <bpmn:sequenceFlow id="rqiToAnsweredAnnounced" sourceRef="rqiResumeClock" targetRef="rqiAnsweredAnnounced" />
+    <bpmn:sequenceFlow id="rqiBackToTask" sourceRef="rqiAnsweredAnnounced" targetRef="rqiTask" />
     <bpmn:sequenceFlow id="toCtaStartClock" sourceRef="reviews" targetRef="ctaStartClock">
       <bpmn:extensionElements>
         <sv:node xmlns:sv="http://www.jcp.org/jcr/sv/1.0" sv:name="cond:condition">
@@ -383,12 +518,14 @@
         </sv:node>
       </bpmn:extensionElements>
     </bpmn:sequenceFlow>
-    <bpmn:sequenceFlow id="toCtaTask" sourceRef="ctaStartClock" targetRef="ctaTask" />
+    <bpmn:sequenceFlow id="toCtaToReviewAnnounced" sourceRef="ctaStartClock" targetRef="ctaToReviewAnnounced" />
+    <bpmn:sequenceFlow id="toCtaTask" sourceRef="ctaToReviewAnnounced" targetRef="ctaTask" />
     <bpmn:sequenceFlow id="toCtaRecorded" sourceRef="ctaTask" targetRef="ctaRecorded" />
     <bpmn:sequenceFlow id="ctaToDecision" sourceRef="ctaRecorded" targetRef="ctaDecision" />
     <bpmn:sequenceFlow id="ctaApprovedArc" sourceRef="ctaDecision" targetRef="ctaRecordApproval" />
     <bpmn:sequenceFlow id="ctaApprovalRecorded" sourceRef="ctaRecordApproval" targetRef="ctaApprovalAnnounced" />
-    <bpmn:sequenceFlow id="ctaApprovalAnnouncedArc" sourceRef="ctaApprovalAnnounced" targetRef="reviewed" />
+    <bpmn:sequenceFlow id="ctaApprovalAnnouncedArc" sourceRef="ctaApprovalAnnounced" targetRef="ctaRebToldAnnounced" />
+    <bpmn:sequenceFlow id="ctaRebToldArc" sourceRef="ctaRebToldAnnounced" targetRef="reviewed" />
     <bpmn:sequenceFlow id="ctaChangesArc" sourceRef="ctaDecision" targetRef="ctaMarkChanges">
       <bpmn:extensionElements>
         <sv:node xmlns:sv="http://www.jcp.org/jcr/sv/1.0" sv:name="cond:condition">
@@ -412,7 +549,8 @@
     <bpmn:sequenceFlow id="ctaToRespond" sourceRef="ctaChangesAnnounced" targetRef="ctaRespond" />
     <bpmn:sequenceFlow id="ctaToMarkResubmitted" sourceRef="ctaRespond" targetRef="ctaMarkResubmitted" />
     <bpmn:sequenceFlow id="ctaToResumeClock" sourceRef="ctaMarkResubmitted" targetRef="ctaResumeClock" />
-    <bpmn:sequenceFlow id="ctaBackToTask" sourceRef="ctaResumeClock" targetRef="ctaTask" />
+    <bpmn:sequenceFlow id="ctaToAnsweredAnnounced" sourceRef="ctaResumeClock" targetRef="ctaAnsweredAnnounced" />
+    <bpmn:sequenceFlow id="ctaBackToTask" sourceRef="ctaAnsweredAnnounced" targetRef="ctaTask" />
     <bpmn:sequenceFlow id="toLmpStartClock" sourceRef="reviews" targetRef="lmpStartClock">
       <bpmn:extensionElements>
         <sv:node xmlns:sv="http://www.jcp.org/jcr/sv/1.0" sv:name="cond:condition">
@@ -430,12 +568,14 @@
         </sv:node>
       </bpmn:extensionElements>
     </bpmn:sequenceFlow>
-    <bpmn:sequenceFlow id="toLmpTask" sourceRef="lmpStartClock" targetRef="lmpTask" />
+    <bpmn:sequenceFlow id="toLmpToReviewAnnounced" sourceRef="lmpStartClock" targetRef="lmpToReviewAnnounced" />
+    <bpmn:sequenceFlow id="toLmpTask" sourceRef="lmpToReviewAnnounced" targetRef="lmpTask" />
     <bpmn:sequenceFlow id="toLmpRecorded" sourceRef="lmpTask" targetRef="lmpRecorded" />
     <bpmn:sequenceFlow id="lmpToDecision" sourceRef="lmpRecorded" targetRef="lmpDecision" />
     <bpmn:sequenceFlow id="lmpApprovedArc" sourceRef="lmpDecision" targetRef="lmpRecordApproval" />
     <bpmn:sequenceFlow id="lmpApprovalRecorded" sourceRef="lmpRecordApproval" targetRef="lmpApprovalAnnounced" />
-    <bpmn:sequenceFlow id="lmpApprovalAnnouncedArc" sourceRef="lmpApprovalAnnounced" targetRef="reviewed" />
+    <bpmn:sequenceFlow id="lmpApprovalAnnouncedArc" sourceRef="lmpApprovalAnnounced" targetRef="lmpRebToldAnnounced" />
+    <bpmn:sequenceFlow id="lmpRebToldArc" sourceRef="lmpRebToldAnnounced" targetRef="reviewed" />
     <bpmn:sequenceFlow id="lmpChangesArc" sourceRef="lmpDecision" targetRef="lmpMarkChanges">
       <bpmn:extensionElements>
         <sv:node xmlns:sv="http://www.jcp.org/jcr/sv/1.0" sv:name="cond:condition">
@@ -459,7 +599,8 @@
     <bpmn:sequenceFlow id="lmpToRespond" sourceRef="lmpChangesAnnounced" targetRef="lmpRespond" />
     <bpmn:sequenceFlow id="lmpToMarkResubmitted" sourceRef="lmpRespond" targetRef="lmpMarkResubmitted" />
     <bpmn:sequenceFlow id="lmpToResumeClock" sourceRef="lmpMarkResubmitted" targetRef="lmpResumeClock" />
-    <bpmn:sequenceFlow id="lmpBackToTask" sourceRef="lmpResumeClock" targetRef="lmpTask" />
+    <bpmn:sequenceFlow id="lmpToAnsweredAnnounced" sourceRef="lmpResumeClock" targetRef="lmpAnsweredAnnounced" />
+    <bpmn:sequenceFlow id="lmpBackToTask" sourceRef="lmpAnsweredAnnounced" targetRef="lmpTask" />
     <bpmn:sequenceFlow id="toJdmiStartClock" sourceRef="reviews" targetRef="jdmiStartClock">
       <bpmn:extensionElements>
         <sv:node xmlns:sv="http://www.jcp.org/jcr/sv/1.0" sv:name="cond:condition">
@@ -477,12 +618,14 @@
         </sv:node>
       </bpmn:extensionElements>
     </bpmn:sequenceFlow>
-    <bpmn:sequenceFlow id="toJdmiTask" sourceRef="jdmiStartClock" targetRef="jdmiTask" />
+    <bpmn:sequenceFlow id="toJdmiToReviewAnnounced" sourceRef="jdmiStartClock" targetRef="jdmiToReviewAnnounced" />
+    <bpmn:sequenceFlow id="toJdmiTask" sourceRef="jdmiToReviewAnnounced" targetRef="jdmiTask" />
     <bpmn:sequenceFlow id="toJdmiRecorded" sourceRef="jdmiTask" targetRef="jdmiRecorded" />
     <bpmn:sequenceFlow id="jdmiToDecision" sourceRef="jdmiRecorded" targetRef="jdmiDecision" />
     <bpmn:sequenceFlow id="jdmiApprovedArc" sourceRef="jdmiDecision" targetRef="jdmiRecordApproval" />
     <bpmn:sequenceFlow id="jdmiApprovalRecorded" sourceRef="jdmiRecordApproval" targetRef="jdmiApprovalAnnounced" />
-    <bpmn:sequenceFlow id="jdmiApprovalAnnouncedArc" sourceRef="jdmiApprovalAnnounced" targetRef="reviewed" />
+    <bpmn:sequenceFlow id="jdmiApprovalAnnouncedArc" sourceRef="jdmiApprovalAnnounced" targetRef="jdmiRebToldAnnounced" />
+    <bpmn:sequenceFlow id="jdmiRebToldArc" sourceRef="jdmiRebToldAnnounced" targetRef="reviewed" />
     <bpmn:sequenceFlow id="jdmiChangesArc" sourceRef="jdmiDecision" targetRef="jdmiMarkChanges">
       <bpmn:extensionElements>
         <sv:node xmlns:sv="http://www.jcp.org/jcr/sv/1.0" sv:name="cond:condition">
@@ -506,7 +649,8 @@
     <bpmn:sequenceFlow id="jdmiToRespond" sourceRef="jdmiChangesAnnounced" targetRef="jdmiRespond" />
     <bpmn:sequenceFlow id="jdmiToMarkResubmitted" sourceRef="jdmiRespond" targetRef="jdmiMarkResubmitted" />
     <bpmn:sequenceFlow id="jdmiToResumeClock" sourceRef="jdmiMarkResubmitted" targetRef="jdmiResumeClock" />
-    <bpmn:sequenceFlow id="jdmiBackToTask" sourceRef="jdmiResumeClock" targetRef="jdmiTask" />
+    <bpmn:sequenceFlow id="jdmiToAnsweredAnnounced" sourceRef="jdmiResumeClock" targetRef="jdmiAnsweredAnnounced" />
+    <bpmn:sequenceFlow id="jdmiBackToTask" sourceRef="jdmiAnsweredAnnounced" targetRef="jdmiTask" />
     <bpmn:sequenceFlow id="toCrdacStartClock" sourceRef="reviews" targetRef="crdacStartClock">
       <bpmn:extensionElements>
         <sv:node xmlns:sv="http://www.jcp.org/jcr/sv/1.0" sv:name="cond:condition">
@@ -524,12 +668,14 @@
         </sv:node>
       </bpmn:extensionElements>
     </bpmn:sequenceFlow>
-    <bpmn:sequenceFlow id="toCrdacTask" sourceRef="crdacStartClock" targetRef="crdacTask" />
+    <bpmn:sequenceFlow id="toCrdacToReviewAnnounced" sourceRef="crdacStartClock" targetRef="crdacToReviewAnnounced" />
+    <bpmn:sequenceFlow id="toCrdacTask" sourceRef="crdacToReviewAnnounced" targetRef="crdacTask" />
     <bpmn:sequenceFlow id="toCrdacRecorded" sourceRef="crdacTask" targetRef="crdacRecorded" />
     <bpmn:sequenceFlow id="crdacToDecision" sourceRef="crdacRecorded" targetRef="crdacDecision" />
     <bpmn:sequenceFlow id="crdacApprovedArc" sourceRef="crdacDecision" targetRef="crdacRecordApproval" />
     <bpmn:sequenceFlow id="crdacApprovalRecorded" sourceRef="crdacRecordApproval" targetRef="crdacApprovalAnnounced" />
-    <bpmn:sequenceFlow id="crdacApprovalAnnouncedArc" sourceRef="crdacApprovalAnnounced" targetRef="reviewed" />
+    <bpmn:sequenceFlow id="crdacApprovalAnnouncedArc" sourceRef="crdacApprovalAnnounced" targetRef="crdacRebToldAnnounced" />
+    <bpmn:sequenceFlow id="crdacRebToldArc" sourceRef="crdacRebToldAnnounced" targetRef="reviewed" />
     <bpmn:sequenceFlow id="crdacChangesArc" sourceRef="crdacDecision" targetRef="crdacMarkChanges">
       <bpmn:extensionElements>
         <sv:node xmlns:sv="http://www.jcp.org/jcr/sv/1.0" sv:name="cond:condition">
@@ -553,7 +699,8 @@
     <bpmn:sequenceFlow id="crdacToRespond" sourceRef="crdacChangesAnnounced" targetRef="crdacRespond" />
     <bpmn:sequenceFlow id="crdacToMarkResubmitted" sourceRef="crdacRespond" targetRef="crdacMarkResubmitted" />
     <bpmn:sequenceFlow id="crdacToResumeClock" sourceRef="crdacMarkResubmitted" targetRef="crdacResumeClock" />
-    <bpmn:sequenceFlow id="crdacBackToTask" sourceRef="crdacResumeClock" targetRef="crdacTask" />
+    <bpmn:sequenceFlow id="crdacToAnsweredAnnounced" sourceRef="crdacResumeClock" targetRef="crdacAnsweredAnnounced" />
+    <bpmn:sequenceFlow id="crdacBackToTask" sourceRef="crdacAnsweredAnnounced" targetRef="crdacTask" />
     <bpmn:sequenceFlow id="toHealthProfessionsStartClock" sourceRef="reviews" targetRef="healthProfessionsStartClock">
       <bpmn:extensionElements>
         <sv:node xmlns:sv="http://www.jcp.org/jcr/sv/1.0" sv:name="cond:condition">
@@ -571,12 +718,14 @@
         </sv:node>
       </bpmn:extensionElements>
     </bpmn:sequenceFlow>
-    <bpmn:sequenceFlow id="toHealthProfessionsTask" sourceRef="healthProfessionsStartClock" targetRef="healthProfessionsTask" />
+    <bpmn:sequenceFlow id="toHealthProfessionsToReviewAnnounced" sourceRef="healthProfessionsStartClock" targetRef="healthProfessionsToReviewAnnounced" />
+    <bpmn:sequenceFlow id="toHealthProfessionsTask" sourceRef="healthProfessionsToReviewAnnounced" targetRef="healthProfessionsTask" />
     <bpmn:sequenceFlow id="toHealthProfessionsRecorded" sourceRef="healthProfessionsTask" targetRef="healthProfessionsRecorded" />
     <bpmn:sequenceFlow id="healthProfessionsToDecision" sourceRef="healthProfessionsRecorded" targetRef="healthProfessionsDecision" />
     <bpmn:sequenceFlow id="healthProfessionsApprovedArc" sourceRef="healthProfessionsDecision" targetRef="healthProfessionsRecordApproval" />
     <bpmn:sequenceFlow id="healthProfessionsApprovalRecorded" sourceRef="healthProfessionsRecordApproval" targetRef="healthProfessionsApprovalAnnounced" />
-    <bpmn:sequenceFlow id="healthProfessionsApprovalAnnouncedArc" sourceRef="healthProfessionsApprovalAnnounced" targetRef="reviewed" />
+    <bpmn:sequenceFlow id="healthProfessionsApprovalAnnouncedArc" sourceRef="healthProfessionsApprovalAnnounced" targetRef="healthProfessionsRebToldAnnounced" />
+    <bpmn:sequenceFlow id="healthProfessionsRebToldArc" sourceRef="healthProfessionsRebToldAnnounced" targetRef="reviewed" />
     <bpmn:sequenceFlow id="healthProfessionsChangesArc" sourceRef="healthProfessionsDecision" targetRef="healthProfessionsMarkChanges">
       <bpmn:extensionElements>
         <sv:node xmlns:sv="http://www.jcp.org/jcr/sv/1.0" sv:name="cond:condition">
@@ -600,7 +749,8 @@
     <bpmn:sequenceFlow id="healthProfessionsToRespond" sourceRef="healthProfessionsChangesAnnounced" targetRef="healthProfessionsRespond" />
     <bpmn:sequenceFlow id="healthProfessionsToMarkResubmitted" sourceRef="healthProfessionsRespond" targetRef="healthProfessionsMarkResubmitted" />
     <bpmn:sequenceFlow id="healthProfessionsToResumeClock" sourceRef="healthProfessionsMarkResubmitted" targetRef="healthProfessionsResumeClock" />
-    <bpmn:sequenceFlow id="healthProfessionsBackToTask" sourceRef="healthProfessionsResumeClock" targetRef="healthProfessionsTask" />
+    <bpmn:sequenceFlow id="healthProfessionsToAnsweredAnnounced" sourceRef="healthProfessionsResumeClock" targetRef="healthProfessionsAnsweredAnnounced" />
+    <bpmn:sequenceFlow id="healthProfessionsBackToTask" sourceRef="healthProfessionsAnsweredAnnounced" targetRef="healthProfessionsTask" />
     <bpmn:sequenceFlow id="toApproved" sourceRef="reviewed" targetRef="studyApproved" />
   </bpmn:process>
   <bpmndi:BPMNDiagram id="retrospectiveStudyDiagram">
@@ -632,11 +782,17 @@
       <bpmndi:BPMNShape id="rebStartClockShape" bpmnElement="rebStartClock">
         <dc:Bounds x="545" y="50" width="60" height="60" />
       </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="rebToReviewAnnouncedShape" bpmnElement="rebToReviewAnnounced">
+        <dc:Bounds x="560" y="122" width="36" height="36" />
+      </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="rebRecordedShape" bpmnElement="rebRecorded">
         <dc:Bounds x="820" y="40" width="120" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="recordApprovalShape" bpmnElement="recordApproval">
         <dc:Bounds x="1150" y="160" width="120" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="chairApprovedAnnouncedShape" bpmnElement="chairApprovedAnnounced">
+        <dc:Bounds x="1080" y="180" width="36" height="36" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="rebApproveDocumentsShape" bpmnElement="rebApproveDocuments">
         <dc:Bounds x="1150" y="280" width="120" height="80" />
@@ -646,6 +802,9 @@
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="markChangesShape" bpmnElement="markChanges">
         <dc:Bounds x="1090" y="20" width="100" height="60" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="chairSentAnnouncedShape" bpmnElement="chairSentAnnounced">
+        <dc:Bounds x="1040" y="60" width="36" height="36" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="keepCopyShape" bpmnElement="keepCopy">
         <dc:Bounds x="1090" y="-70" width="100" height="60" />
@@ -665,11 +824,17 @@
       <bpmndi:BPMNShape id="resumeClockShape" bpmnElement="resumeClock">
         <dc:Bounds x="1380" y="-70" width="100" height="60" />
       </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="answeredAnnouncedShape" bpmnElement="answeredAnnounced">
+        <dc:Bounds x="1500" y="-55" width="36" height="36" />
+      </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="rebToChairShape" bpmnElement="rebToChair">
         <dc:Bounds x="700" y="170" width="100" height="60" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="chairReviewShape" bpmnElement="chairReview">
         <dc:Bounds x="840" y="160" width="120" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="chairLetterAnnouncedShape" bpmnElement="chairLetterAnnounced">
+        <dc:Bounds x="820" y="115" width="36" height="36" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="chairRecordedShape" bpmnElement="chairRecorded">
         <dc:Bounds x="840" y="270" width="120" height="80" />
@@ -677,11 +842,17 @@
       <bpmndi:BPMNShape id="chairChoiceShape" bpmnElement="chairChoice" isMarkerVisible="true">
         <dc:Bounds x="720" y="285" width="50" height="50" />
       </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="chairReturnedAnnouncedShape" bpmnElement="chairReturnedAnnounced">
+        <dc:Bounds x="660" y="360" width="36" height="36" />
+      </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="digitalReviewTaskShape" bpmnElement="digitalReviewTask">
         <dc:Bounds x="620" y="160" width="140" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="digitalReviewStartClockShape" bpmnElement="digitalReviewStartClock">
         <dc:Bounds x="545" y="170" width="60" height="60" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="digitalReviewToReviewAnnouncedShape" bpmnElement="digitalReviewToReviewAnnounced">
+        <dc:Bounds x="560" y="242" width="36" height="36" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="digitalReviewRecordedShape" bpmnElement="digitalReviewRecorded">
         <dc:Bounds x="820" y="160" width="120" height="80" />
@@ -694,6 +865,9 @@
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="digitalReviewApprovalAnnouncedShape" bpmnElement="digitalReviewApprovalAnnounced">
         <dc:Bounds x="1300" y="302" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="digitalReviewRebToldAnnouncedShape" bpmnElement="digitalReviewRebToldAnnounced">
+        <dc:Bounds x="1340" y="352" width="36" height="36" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="digitalReviewMarkChangesShape" bpmnElement="digitalReviewMarkChanges">
         <dc:Bounds x="1090" y="140" width="100" height="60" />
@@ -716,11 +890,17 @@
       <bpmndi:BPMNShape id="digitalReviewResumeClockShape" bpmnElement="digitalReviewResumeClock">
         <dc:Bounds x="1380" y="50" width="100" height="60" />
       </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="digitalReviewAnsweredAnnouncedShape" bpmnElement="digitalReviewAnsweredAnnounced">
+        <dc:Bounds x="1500" y="65" width="36" height="36" />
+      </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="deptHeadTaskShape" bpmnElement="deptHeadTask">
         <dc:Bounds x="620" y="280" width="140" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="deptHeadStartClockShape" bpmnElement="deptHeadStartClock">
         <dc:Bounds x="545" y="290" width="60" height="60" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="deptHeadToReviewAnnouncedShape" bpmnElement="deptHeadToReviewAnnounced">
+        <dc:Bounds x="560" y="362" width="36" height="36" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="deptHeadRecordedShape" bpmnElement="deptHeadRecorded">
         <dc:Bounds x="820" y="280" width="120" height="80" />
@@ -733,6 +913,9 @@
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="deptHeadApprovalAnnouncedShape" bpmnElement="deptHeadApprovalAnnounced">
         <dc:Bounds x="1300" y="422" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="deptHeadRebToldAnnouncedShape" bpmnElement="deptHeadRebToldAnnounced">
+        <dc:Bounds x="1340" y="472" width="36" height="36" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="deptHeadMarkChangesShape" bpmnElement="deptHeadMarkChanges">
         <dc:Bounds x="1090" y="260" width="100" height="60" />
@@ -755,11 +938,17 @@
       <bpmndi:BPMNShape id="deptHeadResumeClockShape" bpmnElement="deptHeadResumeClock">
         <dc:Bounds x="1380" y="170" width="100" height="60" />
       </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="deptHeadAnsweredAnnouncedShape" bpmnElement="deptHeadAnsweredAnnounced">
+        <dc:Bounds x="1500" y="185" width="36" height="36" />
+      </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="rqiTaskShape" bpmnElement="rqiTask">
         <dc:Bounds x="620" y="400" width="140" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="rqiStartClockShape" bpmnElement="rqiStartClock">
         <dc:Bounds x="545" y="410" width="60" height="60" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="rqiToReviewAnnouncedShape" bpmnElement="rqiToReviewAnnounced">
+        <dc:Bounds x="560" y="482" width="36" height="36" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="rqiRecordedShape" bpmnElement="rqiRecorded">
         <dc:Bounds x="820" y="400" width="120" height="80" />
@@ -772,6 +961,9 @@
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="rqiApprovalAnnouncedShape" bpmnElement="rqiApprovalAnnounced">
         <dc:Bounds x="1300" y="542" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="rqiRebToldAnnouncedShape" bpmnElement="rqiRebToldAnnounced">
+        <dc:Bounds x="1340" y="592" width="36" height="36" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="rqiMarkChangesShape" bpmnElement="rqiMarkChanges">
         <dc:Bounds x="1090" y="380" width="100" height="60" />
@@ -794,11 +986,17 @@
       <bpmndi:BPMNShape id="rqiResumeClockShape" bpmnElement="rqiResumeClock">
         <dc:Bounds x="1380" y="290" width="100" height="60" />
       </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="rqiAnsweredAnnouncedShape" bpmnElement="rqiAnsweredAnnounced">
+        <dc:Bounds x="1500" y="305" width="36" height="36" />
+      </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="ctaTaskShape" bpmnElement="ctaTask">
         <dc:Bounds x="620" y="520" width="140" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="ctaStartClockShape" bpmnElement="ctaStartClock">
         <dc:Bounds x="545" y="530" width="60" height="60" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ctaToReviewAnnouncedShape" bpmnElement="ctaToReviewAnnounced">
+        <dc:Bounds x="560" y="602" width="36" height="36" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="ctaRecordedShape" bpmnElement="ctaRecorded">
         <dc:Bounds x="820" y="520" width="120" height="80" />
@@ -811,6 +1009,9 @@
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="ctaApprovalAnnouncedShape" bpmnElement="ctaApprovalAnnounced">
         <dc:Bounds x="1300" y="662" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ctaRebToldAnnouncedShape" bpmnElement="ctaRebToldAnnounced">
+        <dc:Bounds x="1340" y="712" width="36" height="36" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="ctaMarkChangesShape" bpmnElement="ctaMarkChanges">
         <dc:Bounds x="1090" y="500" width="100" height="60" />
@@ -833,11 +1034,17 @@
       <bpmndi:BPMNShape id="ctaResumeClockShape" bpmnElement="ctaResumeClock">
         <dc:Bounds x="1380" y="410" width="100" height="60" />
       </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ctaAnsweredAnnouncedShape" bpmnElement="ctaAnsweredAnnounced">
+        <dc:Bounds x="1500" y="425" width="36" height="36" />
+      </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="lmpTaskShape" bpmnElement="lmpTask">
         <dc:Bounds x="620" y="640" width="140" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="lmpStartClockShape" bpmnElement="lmpStartClock">
         <dc:Bounds x="545" y="650" width="60" height="60" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="lmpToReviewAnnouncedShape" bpmnElement="lmpToReviewAnnounced">
+        <dc:Bounds x="560" y="722" width="36" height="36" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="lmpRecordedShape" bpmnElement="lmpRecorded">
         <dc:Bounds x="820" y="640" width="120" height="80" />
@@ -850,6 +1057,9 @@
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="lmpApprovalAnnouncedShape" bpmnElement="lmpApprovalAnnounced">
         <dc:Bounds x="1300" y="782" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="lmpRebToldAnnouncedShape" bpmnElement="lmpRebToldAnnounced">
+        <dc:Bounds x="1340" y="832" width="36" height="36" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="lmpMarkChangesShape" bpmnElement="lmpMarkChanges">
         <dc:Bounds x="1090" y="620" width="100" height="60" />
@@ -872,11 +1082,17 @@
       <bpmndi:BPMNShape id="lmpResumeClockShape" bpmnElement="lmpResumeClock">
         <dc:Bounds x="1380" y="530" width="100" height="60" />
       </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="lmpAnsweredAnnouncedShape" bpmnElement="lmpAnsweredAnnounced">
+        <dc:Bounds x="1500" y="545" width="36" height="36" />
+      </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="jdmiTaskShape" bpmnElement="jdmiTask">
         <dc:Bounds x="620" y="760" width="140" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="jdmiStartClockShape" bpmnElement="jdmiStartClock">
         <dc:Bounds x="545" y="770" width="60" height="60" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="jdmiToReviewAnnouncedShape" bpmnElement="jdmiToReviewAnnounced">
+        <dc:Bounds x="560" y="842" width="36" height="36" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="jdmiRecordedShape" bpmnElement="jdmiRecorded">
         <dc:Bounds x="820" y="760" width="120" height="80" />
@@ -889,6 +1105,9 @@
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="jdmiApprovalAnnouncedShape" bpmnElement="jdmiApprovalAnnounced">
         <dc:Bounds x="1300" y="902" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="jdmiRebToldAnnouncedShape" bpmnElement="jdmiRebToldAnnounced">
+        <dc:Bounds x="1340" y="952" width="36" height="36" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="jdmiMarkChangesShape" bpmnElement="jdmiMarkChanges">
         <dc:Bounds x="1090" y="740" width="100" height="60" />
@@ -911,11 +1130,17 @@
       <bpmndi:BPMNShape id="jdmiResumeClockShape" bpmnElement="jdmiResumeClock">
         <dc:Bounds x="1380" y="650" width="100" height="60" />
       </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="jdmiAnsweredAnnouncedShape" bpmnElement="jdmiAnsweredAnnounced">
+        <dc:Bounds x="1500" y="665" width="36" height="36" />
+      </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="crdacTaskShape" bpmnElement="crdacTask">
         <dc:Bounds x="620" y="880" width="140" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="crdacStartClockShape" bpmnElement="crdacStartClock">
         <dc:Bounds x="545" y="890" width="60" height="60" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="crdacToReviewAnnouncedShape" bpmnElement="crdacToReviewAnnounced">
+        <dc:Bounds x="560" y="962" width="36" height="36" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="crdacRecordedShape" bpmnElement="crdacRecorded">
         <dc:Bounds x="820" y="880" width="120" height="80" />
@@ -928,6 +1153,9 @@
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="crdacApprovalAnnouncedShape" bpmnElement="crdacApprovalAnnounced">
         <dc:Bounds x="1300" y="1022" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="crdacRebToldAnnouncedShape" bpmnElement="crdacRebToldAnnounced">
+        <dc:Bounds x="1340" y="1072" width="36" height="36" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="crdacMarkChangesShape" bpmnElement="crdacMarkChanges">
         <dc:Bounds x="1090" y="860" width="100" height="60" />
@@ -950,11 +1178,17 @@
       <bpmndi:BPMNShape id="crdacResumeClockShape" bpmnElement="crdacResumeClock">
         <dc:Bounds x="1380" y="770" width="100" height="60" />
       </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="crdacAnsweredAnnouncedShape" bpmnElement="crdacAnsweredAnnounced">
+        <dc:Bounds x="1500" y="785" width="36" height="36" />
+      </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="healthProfessionsTaskShape" bpmnElement="healthProfessionsTask">
         <dc:Bounds x="620" y="1000" width="140" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="healthProfessionsStartClockShape" bpmnElement="healthProfessionsStartClock">
         <dc:Bounds x="545" y="1010" width="60" height="60" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="healthProfessionsToReviewAnnouncedShape" bpmnElement="healthProfessionsToReviewAnnounced">
+        <dc:Bounds x="560" y="1082" width="36" height="36" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="healthProfessionsRecordedShape" bpmnElement="healthProfessionsRecorded">
         <dc:Bounds x="820" y="1000" width="120" height="80" />
@@ -967,6 +1201,9 @@
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="healthProfessionsApprovalAnnouncedShape" bpmnElement="healthProfessionsApprovalAnnounced">
         <dc:Bounds x="1300" y="1142" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="healthProfessionsRebToldAnnouncedShape" bpmnElement="healthProfessionsRebToldAnnounced">
+        <dc:Bounds x="1340" y="1192" width="36" height="36" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="healthProfessionsMarkChangesShape" bpmnElement="healthProfessionsMarkChanges">
         <dc:Bounds x="1090" y="980" width="100" height="60" />
@@ -988,6 +1225,9 @@
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="healthProfessionsResumeClockShape" bpmnElement="healthProfessionsResumeClock">
         <dc:Bounds x="1380" y="890" width="100" height="60" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="healthProfessionsAnsweredAnnouncedShape" bpmnElement="healthProfessionsAnsweredAnnounced">
+        <dc:Bounds x="1500" y="905" width="36" height="36" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="studyApprovedShape" bpmnElement="studyApproved">
         <dc:Bounds x="1480" y="540" width="36" height="36" />
@@ -1018,8 +1258,12 @@
         <di:waypoint x="530" y="558" />
         <di:waypoint x="545" y="80" />
       </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="toRebTaskEdge" bpmnElement="toRebTask">
+      <bpmndi:BPMNEdge id="toRebToReviewAnnouncedEdge" bpmnElement="toRebToReviewAnnounced">
         <di:waypoint x="605" y="80" />
+        <di:waypoint x="560" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="toRebTaskEdge" bpmnElement="toRebTask">
+        <di:waypoint x="596" y="140" />
         <di:waypoint x="620" y="80" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="toRebRecordedEdge" bpmnElement="toRebRecorded">
@@ -1028,6 +1272,10 @@
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="rebApprovedEdge" bpmnElement="rebApproved">
         <di:waypoint x="770" y="310" />
+        <di:waypoint x="1080" y="198" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="toRebRecordApprovalEdge" bpmnElement="toRebRecordApproval">
+        <di:waypoint x="1116" y="198" />
         <di:waypoint x="1150" y="200" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="rebApprovalRecordedEdge" bpmnElement="rebApprovalRecorded">
@@ -1046,6 +1294,10 @@
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="rebChangesEdge" bpmnElement="rebChanges">
         <di:waypoint x="770" y="310" />
+        <di:waypoint x="1040" y="78" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="toRebMarkChangesEdge" bpmnElement="toRebMarkChanges">
+        <di:waypoint x="1076" y="78" />
         <di:waypoint x="1090" y="50" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="toKeepCopyEdge" bpmnElement="toKeepCopy">
@@ -1078,10 +1330,14 @@
         <di:waypoint x="1350" y="-40" />
         <di:waypoint x="1380" y="-40" />
       </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="toAnsweredAnnouncedEdge" bpmnElement="toAnsweredAnnounced">
+        <di:waypoint x="1480" y="-40" />
+        <di:waypoint x="1500" y="-37" />
+      </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="backToRebEdge" bpmnElement="backToReb">
-        <di:waypoint x="1430" y="-10" />
-        <di:waypoint x="1430" y="30" />
-        <di:waypoint x="690" y="30" />
+        <di:waypoint x="1518" y="-19" />
+        <di:waypoint x="1518" y="21" />
+        <di:waypoint x="690" y="21" />
         <di:waypoint x="690" y="120" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="rebChairArcEdge" bpmnElement="rebChairArc">
@@ -1090,8 +1346,12 @@
         <di:waypoint x="750" y="160" />
         <di:waypoint x="750" y="230" />
       </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="toChairReviewEdge" bpmnElement="toChairReview">
+      <bpmndi:BPMNEdge id="toChairLetterAnnouncedEdge" bpmnElement="toChairLetterAnnounced">
         <di:waypoint x="800" y="200" />
+        <di:waypoint x="820" y="133" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="toChairReviewEdge" bpmnElement="toChairReview">
+        <di:waypoint x="856" y="133" />
         <di:waypoint x="840" y="200" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="toChairRecordedEdge" bpmnElement="toChairRecorded">
@@ -1109,15 +1369,25 @@
       <bpmndi:BPMNEdge id="chairReturnedEdge" bpmnElement="chairReturned">
         <di:waypoint x="745" y="335" />
         <di:waypoint x="745" y="375" />
-        <di:waypoint x="690" y="375" />
+        <di:waypoint x="678" y="375" />
+        <di:waypoint x="678" y="396" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="toRebTaskAgainEdge" bpmnElement="toRebTaskAgain">
+        <di:waypoint x="678" y="396" />
+        <di:waypoint x="678" y="436" />
+        <di:waypoint x="690" y="436" />
         <di:waypoint x="690" y="120" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="toDigitalReviewStartClockEdge" bpmnElement="toDigitalReviewStartClock">
         <di:waypoint x="530" y="558" />
         <di:waypoint x="545" y="200" />
       </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="toDigitalReviewTaskEdge" bpmnElement="toDigitalReviewTask">
+      <bpmndi:BPMNEdge id="toDigitalReviewToReviewAnnouncedEdge" bpmnElement="toDigitalReviewToReviewAnnounced">
         <di:waypoint x="605" y="200" />
+        <di:waypoint x="560" y="260" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="toDigitalReviewTaskEdge" bpmnElement="toDigitalReviewTask">
+        <di:waypoint x="596" y="260" />
         <di:waypoint x="620" y="200" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="toDigitalReviewRecordedEdge" bpmnElement="toDigitalReviewRecorded">
@@ -1138,6 +1408,10 @@
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="digitalReviewApprovalAnnouncedArcEdge" bpmnElement="digitalReviewApprovalAnnouncedArc">
         <di:waypoint x="1336" y="320" />
+        <di:waypoint x="1340" y="370" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="digitalReviewRebToldArcEdge" bpmnElement="digitalReviewRebToldArc">
+        <di:waypoint x="1376" y="370" />
         <di:waypoint x="1380" y="558" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="digitalReviewChangesArcEdge" bpmnElement="digitalReviewChangesArc">
@@ -1174,18 +1448,26 @@
         <di:waypoint x="1350" y="80" />
         <di:waypoint x="1380" y="80" />
       </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="digitalReviewToAnsweredAnnouncedEdge" bpmnElement="digitalReviewToAnsweredAnnounced">
+        <di:waypoint x="1480" y="80" />
+        <di:waypoint x="1500" y="83" />
+      </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="digitalReviewBackToTaskEdge" bpmnElement="digitalReviewBackToTask">
-        <di:waypoint x="1430" y="110" />
-        <di:waypoint x="1430" y="150" />
-        <di:waypoint x="690" y="150" />
+        <di:waypoint x="1518" y="101" />
+        <di:waypoint x="1518" y="141" />
+        <di:waypoint x="690" y="141" />
         <di:waypoint x="690" y="240" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="toDeptHeadStartClockEdge" bpmnElement="toDeptHeadStartClock">
         <di:waypoint x="530" y="558" />
         <di:waypoint x="545" y="320" />
       </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="toDeptHeadTaskEdge" bpmnElement="toDeptHeadTask">
+      <bpmndi:BPMNEdge id="toDeptHeadToReviewAnnouncedEdge" bpmnElement="toDeptHeadToReviewAnnounced">
         <di:waypoint x="605" y="320" />
+        <di:waypoint x="560" y="380" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="toDeptHeadTaskEdge" bpmnElement="toDeptHeadTask">
+        <di:waypoint x="596" y="380" />
         <di:waypoint x="620" y="320" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="toDeptHeadRecordedEdge" bpmnElement="toDeptHeadRecorded">
@@ -1206,6 +1488,10 @@
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="deptHeadApprovalAnnouncedArcEdge" bpmnElement="deptHeadApprovalAnnouncedArc">
         <di:waypoint x="1336" y="440" />
+        <di:waypoint x="1340" y="490" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="deptHeadRebToldArcEdge" bpmnElement="deptHeadRebToldArc">
+        <di:waypoint x="1376" y="490" />
         <di:waypoint x="1380" y="558" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="deptHeadChangesArcEdge" bpmnElement="deptHeadChangesArc">
@@ -1242,18 +1528,26 @@
         <di:waypoint x="1350" y="200" />
         <di:waypoint x="1380" y="200" />
       </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="deptHeadToAnsweredAnnouncedEdge" bpmnElement="deptHeadToAnsweredAnnounced">
+        <di:waypoint x="1480" y="200" />
+        <di:waypoint x="1500" y="203" />
+      </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="deptHeadBackToTaskEdge" bpmnElement="deptHeadBackToTask">
-        <di:waypoint x="1430" y="230" />
-        <di:waypoint x="1430" y="270" />
-        <di:waypoint x="690" y="270" />
+        <di:waypoint x="1518" y="221" />
+        <di:waypoint x="1518" y="261" />
+        <di:waypoint x="690" y="261" />
         <di:waypoint x="690" y="360" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="toRqiStartClockEdge" bpmnElement="toRqiStartClock">
         <di:waypoint x="530" y="558" />
         <di:waypoint x="545" y="440" />
       </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="toRqiTaskEdge" bpmnElement="toRqiTask">
+      <bpmndi:BPMNEdge id="toRqiToReviewAnnouncedEdge" bpmnElement="toRqiToReviewAnnounced">
         <di:waypoint x="605" y="440" />
+        <di:waypoint x="560" y="500" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="toRqiTaskEdge" bpmnElement="toRqiTask">
+        <di:waypoint x="596" y="500" />
         <di:waypoint x="620" y="440" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="toRqiRecordedEdge" bpmnElement="toRqiRecorded">
@@ -1274,6 +1568,10 @@
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="rqiApprovalAnnouncedArcEdge" bpmnElement="rqiApprovalAnnouncedArc">
         <di:waypoint x="1336" y="560" />
+        <di:waypoint x="1340" y="610" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="rqiRebToldArcEdge" bpmnElement="rqiRebToldArc">
+        <di:waypoint x="1376" y="610" />
         <di:waypoint x="1380" y="558" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="rqiChangesArcEdge" bpmnElement="rqiChangesArc">
@@ -1310,18 +1608,26 @@
         <di:waypoint x="1350" y="320" />
         <di:waypoint x="1380" y="320" />
       </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="rqiToAnsweredAnnouncedEdge" bpmnElement="rqiToAnsweredAnnounced">
+        <di:waypoint x="1480" y="320" />
+        <di:waypoint x="1500" y="323" />
+      </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="rqiBackToTaskEdge" bpmnElement="rqiBackToTask">
-        <di:waypoint x="1430" y="350" />
-        <di:waypoint x="1430" y="390" />
-        <di:waypoint x="690" y="390" />
+        <di:waypoint x="1518" y="341" />
+        <di:waypoint x="1518" y="381" />
+        <di:waypoint x="690" y="381" />
         <di:waypoint x="690" y="480" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="toCtaStartClockEdge" bpmnElement="toCtaStartClock">
         <di:waypoint x="530" y="558" />
         <di:waypoint x="545" y="560" />
       </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="toCtaTaskEdge" bpmnElement="toCtaTask">
+      <bpmndi:BPMNEdge id="toCtaToReviewAnnouncedEdge" bpmnElement="toCtaToReviewAnnounced">
         <di:waypoint x="605" y="560" />
+        <di:waypoint x="560" y="620" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="toCtaTaskEdge" bpmnElement="toCtaTask">
+        <di:waypoint x="596" y="620" />
         <di:waypoint x="620" y="560" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="toCtaRecordedEdge" bpmnElement="toCtaRecorded">
@@ -1342,6 +1648,10 @@
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="ctaApprovalAnnouncedArcEdge" bpmnElement="ctaApprovalAnnouncedArc">
         <di:waypoint x="1336" y="680" />
+        <di:waypoint x="1340" y="730" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="ctaRebToldArcEdge" bpmnElement="ctaRebToldArc">
+        <di:waypoint x="1376" y="730" />
         <di:waypoint x="1380" y="558" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="ctaChangesArcEdge" bpmnElement="ctaChangesArc">
@@ -1378,18 +1688,26 @@
         <di:waypoint x="1350" y="440" />
         <di:waypoint x="1380" y="440" />
       </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="ctaToAnsweredAnnouncedEdge" bpmnElement="ctaToAnsweredAnnounced">
+        <di:waypoint x="1480" y="440" />
+        <di:waypoint x="1500" y="443" />
+      </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="ctaBackToTaskEdge" bpmnElement="ctaBackToTask">
-        <di:waypoint x="1430" y="470" />
-        <di:waypoint x="1430" y="510" />
-        <di:waypoint x="690" y="510" />
+        <di:waypoint x="1518" y="461" />
+        <di:waypoint x="1518" y="501" />
+        <di:waypoint x="690" y="501" />
         <di:waypoint x="690" y="600" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="toLmpStartClockEdge" bpmnElement="toLmpStartClock">
         <di:waypoint x="530" y="558" />
         <di:waypoint x="545" y="680" />
       </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="toLmpTaskEdge" bpmnElement="toLmpTask">
+      <bpmndi:BPMNEdge id="toLmpToReviewAnnouncedEdge" bpmnElement="toLmpToReviewAnnounced">
         <di:waypoint x="605" y="680" />
+        <di:waypoint x="560" y="740" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="toLmpTaskEdge" bpmnElement="toLmpTask">
+        <di:waypoint x="596" y="740" />
         <di:waypoint x="620" y="680" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="toLmpRecordedEdge" bpmnElement="toLmpRecorded">
@@ -1410,6 +1728,10 @@
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="lmpApprovalAnnouncedArcEdge" bpmnElement="lmpApprovalAnnouncedArc">
         <di:waypoint x="1336" y="800" />
+        <di:waypoint x="1340" y="850" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="lmpRebToldArcEdge" bpmnElement="lmpRebToldArc">
+        <di:waypoint x="1376" y="850" />
         <di:waypoint x="1380" y="558" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="lmpChangesArcEdge" bpmnElement="lmpChangesArc">
@@ -1446,18 +1768,26 @@
         <di:waypoint x="1350" y="560" />
         <di:waypoint x="1380" y="560" />
       </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="lmpToAnsweredAnnouncedEdge" bpmnElement="lmpToAnsweredAnnounced">
+        <di:waypoint x="1480" y="560" />
+        <di:waypoint x="1500" y="563" />
+      </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="lmpBackToTaskEdge" bpmnElement="lmpBackToTask">
-        <di:waypoint x="1430" y="590" />
-        <di:waypoint x="1430" y="630" />
-        <di:waypoint x="690" y="630" />
+        <di:waypoint x="1518" y="581" />
+        <di:waypoint x="1518" y="621" />
+        <di:waypoint x="690" y="621" />
         <di:waypoint x="690" y="720" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="toJdmiStartClockEdge" bpmnElement="toJdmiStartClock">
         <di:waypoint x="530" y="558" />
         <di:waypoint x="545" y="800" />
       </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="toJdmiTaskEdge" bpmnElement="toJdmiTask">
+      <bpmndi:BPMNEdge id="toJdmiToReviewAnnouncedEdge" bpmnElement="toJdmiToReviewAnnounced">
         <di:waypoint x="605" y="800" />
+        <di:waypoint x="560" y="860" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="toJdmiTaskEdge" bpmnElement="toJdmiTask">
+        <di:waypoint x="596" y="860" />
         <di:waypoint x="620" y="800" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="toJdmiRecordedEdge" bpmnElement="toJdmiRecorded">
@@ -1478,6 +1808,10 @@
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="jdmiApprovalAnnouncedArcEdge" bpmnElement="jdmiApprovalAnnouncedArc">
         <di:waypoint x="1336" y="920" />
+        <di:waypoint x="1340" y="970" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="jdmiRebToldArcEdge" bpmnElement="jdmiRebToldArc">
+        <di:waypoint x="1376" y="970" />
         <di:waypoint x="1380" y="558" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="jdmiChangesArcEdge" bpmnElement="jdmiChangesArc">
@@ -1514,18 +1848,26 @@
         <di:waypoint x="1350" y="680" />
         <di:waypoint x="1380" y="680" />
       </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="jdmiToAnsweredAnnouncedEdge" bpmnElement="jdmiToAnsweredAnnounced">
+        <di:waypoint x="1480" y="680" />
+        <di:waypoint x="1500" y="683" />
+      </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="jdmiBackToTaskEdge" bpmnElement="jdmiBackToTask">
-        <di:waypoint x="1430" y="710" />
-        <di:waypoint x="1430" y="750" />
-        <di:waypoint x="690" y="750" />
+        <di:waypoint x="1518" y="701" />
+        <di:waypoint x="1518" y="741" />
+        <di:waypoint x="690" y="741" />
         <di:waypoint x="690" y="840" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="toCrdacStartClockEdge" bpmnElement="toCrdacStartClock">
         <di:waypoint x="530" y="558" />
         <di:waypoint x="545" y="920" />
       </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="toCrdacTaskEdge" bpmnElement="toCrdacTask">
+      <bpmndi:BPMNEdge id="toCrdacToReviewAnnouncedEdge" bpmnElement="toCrdacToReviewAnnounced">
         <di:waypoint x="605" y="920" />
+        <di:waypoint x="560" y="980" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="toCrdacTaskEdge" bpmnElement="toCrdacTask">
+        <di:waypoint x="596" y="980" />
         <di:waypoint x="620" y="920" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="toCrdacRecordedEdge" bpmnElement="toCrdacRecorded">
@@ -1546,6 +1888,10 @@
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="crdacApprovalAnnouncedArcEdge" bpmnElement="crdacApprovalAnnouncedArc">
         <di:waypoint x="1336" y="1040" />
+        <di:waypoint x="1340" y="1090" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="crdacRebToldArcEdge" bpmnElement="crdacRebToldArc">
+        <di:waypoint x="1376" y="1090" />
         <di:waypoint x="1380" y="558" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="crdacChangesArcEdge" bpmnElement="crdacChangesArc">
@@ -1582,18 +1928,26 @@
         <di:waypoint x="1350" y="800" />
         <di:waypoint x="1380" y="800" />
       </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="crdacToAnsweredAnnouncedEdge" bpmnElement="crdacToAnsweredAnnounced">
+        <di:waypoint x="1480" y="800" />
+        <di:waypoint x="1500" y="803" />
+      </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="crdacBackToTaskEdge" bpmnElement="crdacBackToTask">
-        <di:waypoint x="1430" y="830" />
-        <di:waypoint x="1430" y="870" />
-        <di:waypoint x="690" y="870" />
+        <di:waypoint x="1518" y="821" />
+        <di:waypoint x="1518" y="861" />
+        <di:waypoint x="690" y="861" />
         <di:waypoint x="690" y="960" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="toHealthProfessionsStartClockEdge" bpmnElement="toHealthProfessionsStartClock">
         <di:waypoint x="530" y="558" />
         <di:waypoint x="545" y="1040" />
       </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="toHealthProfessionsTaskEdge" bpmnElement="toHealthProfessionsTask">
+      <bpmndi:BPMNEdge id="toHealthProfessionsToReviewAnnouncedEdge" bpmnElement="toHealthProfessionsToReviewAnnounced">
         <di:waypoint x="605" y="1040" />
+        <di:waypoint x="560" y="1100" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="toHealthProfessionsTaskEdge" bpmnElement="toHealthProfessionsTask">
+        <di:waypoint x="596" y="1100" />
         <di:waypoint x="620" y="1040" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="toHealthProfessionsRecordedEdge" bpmnElement="toHealthProfessionsRecorded">
@@ -1614,6 +1968,10 @@
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="healthProfessionsApprovalAnnouncedArcEdge" bpmnElement="healthProfessionsApprovalAnnouncedArc">
         <di:waypoint x="1336" y="1160" />
+        <di:waypoint x="1340" y="1210" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="healthProfessionsRebToldArcEdge" bpmnElement="healthProfessionsRebToldArc">
+        <di:waypoint x="1376" y="1210" />
         <di:waypoint x="1380" y="558" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="healthProfessionsChangesArcEdge" bpmnElement="healthProfessionsChangesArc">
@@ -1650,10 +2008,14 @@
         <di:waypoint x="1350" y="920" />
         <di:waypoint x="1380" y="920" />
       </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="healthProfessionsToAnsweredAnnouncedEdge" bpmnElement="healthProfessionsToAnsweredAnnounced">
+        <di:waypoint x="1480" y="920" />
+        <di:waypoint x="1500" y="923" />
+      </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="healthProfessionsBackToTaskEdge" bpmnElement="healthProfessionsBackToTask">
-        <di:waypoint x="1430" y="950" />
-        <di:waypoint x="1430" y="990" />
-        <di:waypoint x="690" y="990" />
+        <di:waypoint x="1518" y="941" />
+        <di:waypoint x="1518" y="981" />
+        <di:waypoint x="690" y="981" />
         <di:waypoint x="690" y="1080" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="toApprovedEdge" bpmnElement="toApproved">
