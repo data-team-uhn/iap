@@ -24,6 +24,7 @@ import java.util.Map;
 import org.apache.sling.api.resource.PersistenceException;
 import org.apache.sling.api.resource.Resource;
 import org.apache.sling.api.resource.ResourceResolver;
+import org.apache.sling.api.resource.ValueMap;
 import org.apache.sling.testing.mock.sling.junit5.SlingContext;
 import org.apache.sling.testing.mock.sling.junit5.SlingContextExtension;
 import org.junit.jupiter.api.BeforeEach;
@@ -122,6 +123,29 @@ class AssignSerialNumberHandlerTest
             .performing(this.activity(Map.of(SERIES, REQUESTS, PREFIX, "IA-"))).build());
 
         assertEquals("IA-00007", this.serialNumberOf(numbered));
+        assertEquals(0L, this.counter.lastOf(REQUESTS));
+    }
+
+    @Test
+    void writesTheNumberInThePropertyTheActivityNames() throws Exception
+    {
+        this.handler.execute(this.numbering(Map.of(SERIES, REQUESTS, PREFIX, "TO-", "property", "title")).build());
+
+        final ValueMap host = this.context.resourceResolver().getResource(this.target.getPath()).getValueMap();
+        assertEquals("TO-1", host.get("title", String.class));
+        assertFalse(host.containsKey(SERIAL_NUMBER));
+    }
+
+    @Test
+    void keepsTheValueTheHostHasInThePropertyTheActivityNames() throws Exception
+    {
+        this.context.create().resource(this.target.getPath() + "-titled", "title", "My day off");
+        final Resource titled = this.context.resourceResolver().getResource(this.target.getPath() + "-titled");
+
+        this.handler.execute(RecordingTaskContext.aimedAt(titled).forEvent("send", Map.of())
+            .performing(this.activity(Map.of(SERIES, REQUESTS, "property", "title"))).build());
+
+        assertEquals("My day off", titled.getValueMap().get("title", String.class));
         assertEquals(0L, this.counter.lastOf(REQUESTS));
     }
 

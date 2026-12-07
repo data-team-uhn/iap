@@ -642,7 +642,7 @@ the execution has created, once it has created something, and on the target othe
 | `replaceContent` | `child`, `nodeTypes` | Replaces a child with the tree the event gives as `content` |
 | `copyContent` | `sourceType`, `skipProperties`, `dropTagCategories` | Copies what the event's `source` holds |
 | `addLink` | `linkType`, `to`, `linkLabel` | Links to the content the event names in its `to` entry |
-| `assignSerialNumber` | `series`, `prefix`, `digits` | Gives the host a `serialNumber` such as `IA-00042`: the prefix, if any, then the next number of the series, zero-padded to `digits`; a host that has one keeps it |
+| `assignSerialNumber` | `series`, `prefix`, `digits`, `property` | Gives the host a serial number such as `IA-00042`, in `serialNumber` or the `property` named: the prefix, if any, then the next number of the series, zero-padded to `digits`; a host with a value there keeps it |
 
 `assignSerialNumber` takes its numbers from the series the activity names, through the
 [counters](counters.md) module. The series names the count and the prefix only formats

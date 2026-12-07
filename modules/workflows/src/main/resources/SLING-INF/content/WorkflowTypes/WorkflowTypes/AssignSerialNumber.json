@@ -25,6 +25,11 @@
     "description": "How many digits the number takes at least, zero-padded, e.g. 5 for IA-00042. Default: no padding.",
     "dataType": "long"
   },
+  "property": {
+    "jcr:primaryType": "wf:Parameter",
+    "label": "Property",
+    "description": "Which property of the item the number goes in, e.g. \"title\" to name a submission by its number. An item with a value there already keeps it. Default: serialNumber."
+  },
   "subject": {
     "jcr:primaryType": "wf:Parameter",
     "label": "Subject",
