@@ -15,52 +15,40 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package io.uhndata.iap.emailnotifications.internal;
+package io.uhndata.iap.templates.internal;
 
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import org.junit.jupiter.api.Test;
 
-import io.uhndata.iap.emailnotifications.api.EmailTemplateException;
+import io.uhndata.iap.templates.api.TemplateException;
+import io.uhndata.iap.templates.api.TextTemplate;
+import io.uhndata.iap.templates.api.TextTemplates;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Tests for {@link EmailTemplateRenderer}: what an email template can express, and what it must not be able to do.
+ * Tests for {@link VelocityTextTemplates}: what a template can express, and what it must not be able to do.
  *
  * @version $Id$
- * @since 0.1.0
  */
-class EmailTemplateRendererTest
+class VelocityTextTemplatesTest
 {
-    private final EmailTemplateRenderer renderer = EmailTemplateRenderer.get();
+    private final TextTemplates templates = new VelocityTextTemplates();
 
     private String text(final String template, final Map<String, ?> values)
     {
-        return this.renderer.render(template, values, false);
+        return this.templates.parse("test template", template).render(values);
     }
 
-    private String html(final String template, final Map<String, ?> values)
+    private String markup(final String template, final Map<String, ?> values)
     {
-        return this.renderer.render(template, values, true);
-    }
-
-    @Test
-    void everythingSharesOneRenderer()
-    {
-        assertSame(EmailTemplateRenderer.get(), EmailTemplateRenderer.get());
-    }
-
-    @Test
-    void anAbsentTemplateRendersToNothing()
-    {
-        assertNull(text(null, Map.of()));
+        return this.templates.parse("test template", template).renderEscapingMarkup(values);
     }
 
     @Test
@@ -95,6 +83,15 @@ class EmailTemplateRendererTest
     }
 
     @Test
+    void isFilledInAgainAndAgainOnceParsed()
+    {
+        final TextTemplate template = this.templates.parse("greeting", "Dear $name");
+
+        assertEquals("Dear Alice", template.render(Map.of("name", "Alice")));
+        assertEquals("Dear Bob", template.render(Map.of("name", "Bob")));
+    }
+
+    @Test
     void doesNotWriteBackIntoTheValuesItWasGiven()
     {
         final Map<String, Object> immutable = Map.of("answers", List.of("yes", "no"));
@@ -106,28 +103,28 @@ class EmailTemplateRendererTest
     }
 
     @Test
-    void escapesValuesInAnHtmlBody()
+    void escapesValuesForMarkup()
     {
         assertEquals("<p>A &lt;b&gt;bold&lt;/b&gt; &amp; brave proposal</p>",
-            html("<p>$title</p>", Map.of("title", "A <b>bold</b> & brave proposal")));
+            markup("<p>$title</p>", Map.of("title", "A <b>bold</b> & brave proposal")));
     }
 
     @Test
     void escapesWhatWouldEscapeAnAttributeToo()
     {
         assertEquals("<a title=\"He said &quot;no&quot;\">x</a>",
-            html("<a title=\"$note\">x</a>", Map.of("note", "He said \"no\"")));
+            markup("<a title=\"$note\">x</a>", Map.of("note", "He said \"no\"")));
     }
 
     @Test
     void leavesTheTemplatesOwnMarkupAlone()
     {
         assertEquals("<p><strong>Alice</strong></p>",
-            html("<p><strong>$name</strong></p>", Map.of("name", "Alice")));
+            markup("<p><strong>$name</strong></p>", Map.of("name", "Alice")));
     }
 
     @Test
-    void doesNotEscapeAPlainTextBody()
+    void escapesNothingInPlainText()
     {
         assertEquals("A <b>bold</b> & brave proposal",
             text("$title", Map.of("title", "A <b>bold</b> & brave proposal")));
@@ -136,15 +133,15 @@ class EmailTemplateRendererTest
     @Test
     void leavesAnAccentedNameAlone()
     {
-        assertEquals("Dear Zoë", html("Dear $name", Map.of("name", "Zoë")));
+        assertEquals("Dear Zoë", markup("Dear $name", Map.of("name", "Zoë")));
     }
 
     @Test
     void refusesANameNobodySupplied()
     {
-        final EmailTemplateException failure =
-            assertThrows(EmailTemplateException.class, () -> text("Dear ${name}", Map.of()));
+        final TemplateException failure = assertThrows(TemplateException.class, () -> text("Dear ${name}", Map.of()));
 
+        assertTrue(failure.getMessage().contains("test template"), failure.getMessage());
         assertTrue(failure.getMessage().contains("line 1"), failure.getMessage());
         assertTrue(failure.getMessage().contains("name"), failure.getMessage());
     }
@@ -154,31 +151,34 @@ class EmailTemplateRendererTest
     {
         // A quiet reference does not make a variable that nobody supplied optional
         assertEquals("Hello.", text("#if($note)Note: $note#{else}Hello.#end", Map.of()));
-        assertThrows(EmailTemplateException.class, () -> text("Dear $!{name}", Map.of()));
+        assertThrows(TemplateException.class, () -> text("Dear $!{name}", Map.of()));
     }
 
     @Test
     void aValueSuppliedAsNothingRendersAsNothing()
     {
-        // The HTML escaping writes nothing for it too
+        // The markup escaping writes nothing for it too
         final Map<String, Object> values = new HashMap<>();
         values.put("note", null);
 
         assertEquals("Note: ", text("Note: $!note", values));
-        assertEquals("<p>Note: </p>", html("<p>Note: $!note</p>", values));
+        assertEquals("<p>Note: </p>", markup("<p>Note: $!note</p>", values));
     }
 
     @Test
     void refusesATemplateThatDoesNotParse()
     {
-        assertThrows(EmailTemplateException.class, () -> text("#if($name", Map.of("name", "Alice")));
+        final TemplateException failure =
+            assertThrows(TemplateException.class, () -> this.templates.parse("broken template", "#if($name"));
+
+        assertTrue(failure.getMessage().contains("broken template"), failure.getMessage());
     }
 
     @Test
     void cannotReachTheFilesystem()
     {
-        assertThrows(EmailTemplateException.class, () -> text("#include('/etc/passwd')", Map.of()));
-        assertThrows(EmailTemplateException.class, () -> text("#parse('/etc/passwd')", Map.of()));
+        assertThrows(TemplateException.class, () -> text("#include('/etc/passwd')", Map.of()));
+        assertThrows(TemplateException.class, () -> text("#parse('/etc/passwd')", Map.of()));
     }
 
     @Test
@@ -187,10 +187,20 @@ class EmailTemplateRendererTest
         final Map<String, Object> values = Map.of("name", "Alice");
 
         assertEquals("java.lang.String", text("$name.getClass().getName()", values));
-        assertThrows(EmailTemplateException.class, () -> text("$name.getClass().getClassLoader()", values));
-        assertThrows(EmailTemplateException.class, () -> text("$name.class.classLoader", values));
-        assertThrows(EmailTemplateException.class, () -> text("$name.getClass().getMethods()", values));
-        assertThrows(EmailTemplateException.class,
-            () -> text("$name.getClass().forName('java.lang.Runtime')", values));
+        assertThrows(TemplateException.class, () -> text("$name.getClass().getClassLoader()", values));
+        assertThrows(TemplateException.class, () -> text("$name.class.classLoader", values));
+        assertThrows(TemplateException.class, () -> text("$name.getClass().getMethods()", values));
+        assertThrows(TemplateException.class, () -> text("$name.getClass().forName('java.lang.Runtime')", values));
+    }
+
+    @Test
+    void namesTheVariablesItReads()
+    {
+        final TextTemplate template = this.templates.parse("title",
+            "$!{answers.kind}: ${answers.startDate.format('d MMMM')} #if($submission.serialNumber)"
+                + "($submission.serialNumber)#end #foreach($day in $answers.days[0])$day#end");
+
+        assertEquals(Set.of("answers.kind", "answers.startDate.format", "submission.serialNumber", "answers.days",
+            "day"), template.references());
     }
 }

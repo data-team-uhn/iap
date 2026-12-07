@@ -42,16 +42,6 @@
       "id":"jakarta.activation:jakarta.activation-api:${jakarta.activation.version}",
       "start-order":"24"
     },
-    // The template engine of the subjects and bodies. It needs commons-lang3, which boot.json
-    // installs.
-    {
-      "id":"org.apache.velocity:velocity-engine-core:${velocity.version}",
-      "start-order":"24"
-    },
-    {
-      "id":"org.apache.commons:commons-text:${commons.text.version}",
-      "start-order":"24"
-    },
     {
       "id":"org.apache.servicemix.bundles:org.apache.servicemix.bundles.jasypt:1.9.3_1",
       "start-order":"24"

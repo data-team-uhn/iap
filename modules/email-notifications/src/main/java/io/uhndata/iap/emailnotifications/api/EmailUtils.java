@@ -17,7 +17,6 @@
  */
 package io.uhndata.iap.emailnotifications.api;
 
-import java.util.Map;
 import java.util.Set;
 
 import jakarta.mail.Header;
@@ -26,16 +25,14 @@ import jakarta.mail.MessagingException;
 import org.apache.sling.commons.messaging.mail.MailService;
 import org.apache.sling.commons.messaging.mail.MessageBuilder;
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import io.uhndata.iap.emailnotifications.internal.EmailTemplateRenderer;
 import io.uhndata.iap.errortracking.api.ErrorContext;
 import io.uhndata.iap.errortracking.api.ErrorLogger;
 
 /**
- * Fills in email templates, and sends emails through Sling's mail service.
+ * Sends emails through Sling's mail service.
  *
  * <p>
  * The send methods do not wait for the email to go out. The mail service sends it on a thread pool, so a refused
@@ -54,40 +51,6 @@ public final class EmailUtils
     private EmailUtils()
     {
         // Utility class
-    }
-
-    /**
-     * Fills in a template without escaping its values, for a subject or a plain text body.
-     *
-     * <p>
-     * Templates are written in <a href="https://velocity.apache.org/engine/devel/user-guide.html">Apache Velocity</a>,
-     * in strict mode. A variable that nobody supplied is an error, so write {@code #if($name)} around one that may be
-     * missing.
-     * </p>
-     *
-     * @param template the Velocity template text, or {@code null} for an email with no such part
-     * @param values the values the template may use, by variable name
-     * @return the filled in text, or {@code null} if the template is {@code null}
-     * @throws EmailTemplateException if the template does not parse, or uses a variable that is not among the values
-     */
-    @Nullable
-    public static String render(@Nullable final String template, @NotNull final Map<String, ?> values)
-    {
-        return EmailTemplateRenderer.get().render(template, values, false);
-    }
-
-    /**
-     * Fills in an HTML template, and escapes each value it puts in. Otherwise the same as {@link #render}.
-     *
-     * @param template the Velocity template text, or {@code null} for an email with no HTML body
-     * @param values the values the template may use, by variable name
-     * @return the filled in HTML, or {@code null} if the template is {@code null}
-     * @throws EmailTemplateException if the template does not parse, or uses a variable that is not among the values
-     */
-    @Nullable
-    public static String renderHtml(@Nullable final String template, @NotNull final Map<String, ?> values)
-    {
-        return EmailTemplateRenderer.get().render(template, values, true);
     }
 
     /**

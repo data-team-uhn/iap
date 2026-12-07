@@ -30,6 +30,7 @@ import jakarta.mail.MessagingException;
 import org.apache.sling.api.resource.Resource;
 import org.apache.sling.api.resource.ResourceResolver;
 import org.apache.sling.commons.messaging.mail.MailService;
+import org.osgi.service.component.annotations.Activate;
 import org.osgi.service.component.annotations.Component;
 import org.osgi.service.component.annotations.Reference;
 import org.osgi.service.component.annotations.ReferencePolicy;
@@ -45,6 +46,7 @@ import io.uhndata.iap.errortracking.api.ErrorLogger;
 import io.uhndata.iap.notifications.api.NotificationContext;
 import io.uhndata.iap.notifications.api.Recipient;
 import io.uhndata.iap.notifications.spi.NotificationDelivery;
+import io.uhndata.iap.templates.api.TextTemplates;
 
 /**
  * Emails a notification to its recipient as soon as it is offered.
@@ -79,6 +81,19 @@ public class EmailDelivery implements NotificationDelivery
     // Dynamic and greedy, so that a mail service registered later with a higher ranking replaces this one at once
     @Reference(policy = ReferencePolicy.DYNAMIC, policyOption = ReferencePolicyOption.GREEDY)
     private volatile MailService mailService;
+
+    private final TextTemplates templates;
+
+    /**
+     * Binds what fills in the templates.
+     *
+     * @param templates parses and fills in the subject and bodies
+     */
+    @Activate
+    public EmailDelivery(@Reference final TextTemplates templates)
+    {
+        this.templates = templates;
+    }
 
     @Override
     public boolean deliver(final NotificationContext notification, final Recipient recipient)
@@ -138,7 +153,7 @@ public class EmailDelivery implements NotificationDelivery
             final Node templateNode = Objects.requireNonNull(emailRendering.adaptTo(Node.class),
                 "A template read from the repository is always backed by a node");
             final EmailTemplate template = EmailTemplate.builder(templateNode, resolver).build();
-            final Email email = template.getEmailBuilder(variables(notification))
+            final Email email = template.getEmailBuilder(this.templates, variables(notification))
                 .withRecipient(address, recipient.name())
                 .build();
             EmailUtils.sendEmail(email, this.mailService);

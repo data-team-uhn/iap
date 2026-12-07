@@ -37,6 +37,7 @@ import org.mockito.Mockito;
 
 import io.uhndata.iap.notifications.api.NotificationContext;
 import io.uhndata.iap.notifications.api.Recipient;
+import io.uhndata.iap.templates.testing.TestTextTemplates;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -60,7 +61,7 @@ class EmailDeliveryTest
     // JCR-backed: a template is read through the JCR API, from nt:file children
     private final SlingContext context = new SlingContext(ResourceResolverType.JCR_MOCK);
 
-    private final EmailDelivery delivery = new EmailDelivery();
+    private final EmailDelivery delivery = new EmailDelivery(new TestTextTemplates());
 
     private MailService mailService;
 

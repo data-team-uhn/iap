@@ -122,6 +122,7 @@ Stand-ins needed by more than one module live beside the code they stand in for,
 | `TestResolverFactory` | `iap-java-utils` | Serves the code under test's service logins with resolvers the test chooses |
 | `Referenceables` | `iap-java-utils` | Gives `JCR_MOCK` nodes the `jcr:uuid` Oak gives them, and points REFERENCE properties at them |
 | `PropertyTagging` | `iap-tags-api` | Makes every resource taggable, keeping its tags in its own `tags` property |
+| `TestTextTemplates` | `iap-templates` | The text templates the platform runs, sandbox included, without an OSGi framework |
 | `RecordingTaskContext` | `iap-workflows` | The context a service task handler runs in, recording what the handler leaves behind |
 | `WorkflowPlugins.ENGINE` | `iap-workflows` | The real workflow engine and its services, for a `JCR_OAK` context |
 | `WorkflowPlugins.MOCK_ENGINE` | `iap-workflows` | A Mockito mock of the engine, ranked above any other |

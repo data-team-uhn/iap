@@ -42,10 +42,14 @@ import org.apache.sling.api.resource.ResourceResolver;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import io.uhndata.iap.templates.api.TemplateException;
+import io.uhndata.iap.templates.api.TextTemplate;
+import io.uhndata.iap.templates.api.TextTemplates;
+
 /**
  * The sender, subject and body of an email the platform sends. A template stored in the repository lets a deployment
- * reword an email without touching code. {@link #getEmailBuilder(Map) Filling in its variables} and setting a
- * recipient turns it into an {@link Email}.
+ * reword an email without touching code. {@link #getEmailBuilder(TextTemplates, Map) Filling in its variables} and
+ * setting a recipient turns it into an {@link Email}.
  *
  * <p>
  * The subject and both bodies are <a href="https://velocity.apache.org/engine/devel/user-guide.html">Apache
@@ -55,7 +59,7 @@ import org.jetbrains.annotations.Nullable;
  *
  * <p>
  * <strong>The HTML body escapes its values</strong>, and the subject and the plain text body do not. See
- * {@link EmailUtils#render} and {@link EmailUtils#renderHtml}.
+ * {@link TextTemplate#render(Map)} and {@link TextTemplate#renderEscapingMarkup(Map)}.
  * </p>
  *
  * @version $Id$
@@ -209,8 +213,8 @@ public class EmailTemplate
     }
 
     /**
-     * The variables the template sets for its subject and bodies. A value passed to {@link #getEmailBuilder(Map)}
-     * replaces the one of the same name.
+     * The variables the template sets for its subject and bodies. A value passed to
+     * {@link #getEmailBuilder(TextTemplates, Map)} replaces the one of the same name.
      *
      * @return a copy of the map from variable name to value, empty if the template sets none
      */
@@ -257,6 +261,7 @@ public class EmailTemplate
      * Starts an email from this template, with the subject and both bodies filled in. The email still needs a
      * {@link Email.Builder#withRecipient recipient} before it can be built.
      *
+     * @param templates parses and fills in the subject and bodies
      * @param variables the values the subject and bodies may use, by variable name; each replaces the template's own
      *            property of the same name. A value can be any object, such as a {@code Resource} or a {@code List}.
      *            {@code null} to use only the template's own properties
@@ -265,17 +270,39 @@ public class EmailTemplate
      *             template nor the caller supplied
      */
     @NotNull
-    public Email.Builder getEmailBuilder(@Nullable final Map<String, ?> variables)
+    public Email.Builder getEmailBuilder(@NotNull final TextTemplates templates,
+        @Nullable final Map<String, ?> variables)
     {
         final Map<String, Object> values = new HashMap<>(getExtraProperties());
         if (variables != null) {
             values.putAll(variables);
         }
-        final Email.Builder builder = new Email.Builder(this);
-        builder.withSubject(EmailUtils.render(this.subject, values));
-        // Only the HTML body escapes its values, since it is the only part a mail client reads as markup
-        return builder.withBody(EmailUtils.renderHtml(this.htmlTemplate, values),
-            EmailUtils.render(this.textTemplate, values));
+        try {
+            final Email.Builder builder = new Email.Builder(this);
+            builder.withSubject(parsed(templates, "subject", this.subject).map(part -> part.render(values))
+                .orElse(null));
+            // Only the HTML body escapes its values, since it is the only part a mail client reads as markup
+            return builder.withBody(
+                parsed(templates, "HTML body", this.htmlTemplate).map(part -> part.renderEscapingMarkup(values))
+                    .orElse(null),
+                parsed(templates, "plain text body", this.textTemplate).map(part -> part.render(values))
+                    .orElse(null));
+        } catch (final TemplateException e) {
+            throw new EmailTemplateException("The email template could not be rendered: " + e.getMessage(), e);
+        }
+    }
+
+    /**
+     * One part of this template, parsed.
+     *
+     * @param templates parses the part
+     * @param part which part, for error messages
+     * @param text the part's template, {@code null} when the email has no such part
+     * @return the parsed part; empty when the email has no such part
+     */
+    private static Optional<TextTemplate> parsed(final TextTemplates templates, final String part, final String text)
+    {
+        return Optional.ofNullable(text).map(template -> templates.parse("email " + part, template));
     }
 
     /**

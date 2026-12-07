@@ -157,8 +157,9 @@ holds for HTML.
 ### Writing one
 
 The subject and both bodies are
-[Apache Velocity](https://velocity.apache.org/engine/devel/user-guide.html) templates, so
-a template can branch and loop as well as substitute.
+[Apache Velocity](https://velocity.apache.org/engine/devel/user-guide.html) templates,
+filled in by the [templates](templates.md) module, so a template can branch and loop as
+well as substitute.
 
 ```
 Dear ${name},

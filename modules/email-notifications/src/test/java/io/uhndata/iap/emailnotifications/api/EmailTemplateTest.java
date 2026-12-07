@@ -31,6 +31,9 @@ import org.apache.sling.testing.mock.sling.junit5.SlingContextExtension;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 
+import io.uhndata.iap.templates.api.TextTemplates;
+import io.uhndata.iap.templates.testing.TestTextTemplates;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -45,6 +48,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @ExtendWith(SlingContextExtension.class)
 class EmailTemplateTest
 {
+    /** Fills in the subject and bodies, as the platform does. */
+    private static final TextTemplates TEMPLATES = new TestTextTemplates();
+
     private final SlingContext context = new SlingContext(ResourceResolverType.JCR_MOCK);
 
     @Test
@@ -106,6 +112,17 @@ class EmailTemplateTest
     }
 
     @Test
+    void namesThePartThatCouldNotBeFilledIn()
+    {
+        final EmailTemplate template = minimal().withSubject("Hello").withTextTemplate("Dear ${name}").build();
+
+        final EmailTemplateException failure =
+            assertThrows(EmailTemplateException.class, () -> template.getEmailBuilder(TEMPLATES, Map.of()));
+
+        assertTrue(failure.getMessage().contains("email plain text body"), failure.getMessage());
+    }
+
+    @Test
     void fillsInTheSubjectAndBothBodies()
     {
         final Email email = minimal()
@@ -114,7 +131,7 @@ class EmailTemplateTest
             .withTextTemplate("Dear ${name}, you are ${role}")
             .withProperty("role", "a reviewer")
             .build()
-            .getEmailBuilder(Map.of("name", "Alice"))
+            .getEmailBuilder(TEMPLATES, Map.of("name", "Alice"))
             .withRecipient("alice@example.invalid", "Alice")
             .build();
 
@@ -131,7 +148,7 @@ class EmailTemplateTest
             .withHtmlTemplate("<p>${title}</p>")
             .withTextTemplate("${title}")
             .build()
-            .getEmailBuilder(Map.of("title", "Cats & <b>dogs</b>"))
+            .getEmailBuilder(TEMPLATES, Map.of("title", "Cats & <b>dogs</b>"))
             .withRecipient("alice@example.invalid", "Alice")
             .build();
 
@@ -146,7 +163,7 @@ class EmailTemplateTest
         final Email email = minimal()
             .withTextTemplate("#foreach($a in $answers)- $a\n#end#if($urgent)Please hurry.#end")
             .build()
-            .getEmailBuilder(Map.of("answers", List.of("first", "second"), "urgent", Boolean.TRUE))
+            .getEmailBuilder(TEMPLATES, Map.of("answers", List.of("first", "second"), "urgent", Boolean.TRUE))
             .withRecipient("alice@example.invalid", null)
             .build();
 
@@ -160,7 +177,7 @@ class EmailTemplateTest
             .withTextTemplate("${role}")
             .withProperty("role", "a reviewer")
             .build()
-            .getEmailBuilder(Map.of("role", "an approver"))
+            .getEmailBuilder(TEMPLATES, Map.of("role", "an approver"))
             .withRecipient("alice@example.invalid", null)
             .build();
 
@@ -173,7 +190,7 @@ class EmailTemplateTest
         final Email email = minimal()
             .withTextTemplate("nothing to substitute")
             .build()
-            .getEmailBuilder(null)
+            .getEmailBuilder(TEMPLATES, null)
             .withRecipient("alice@example.invalid", null)
             .build();
 
@@ -285,7 +302,7 @@ class EmailTemplateTest
         assertNull(read.getTextTemplate());
 
         // The email has no plain text body either
-        final Email email = read.getEmailBuilder(Map.of()).withRecipient("a@example.invalid", null).build();
+        final Email email = read.getEmailBuilder(TEMPLATES, Map.of()).withRecipient("a@example.invalid", null).build();
         assertNull(email.getTextBody());
     }
 
@@ -307,7 +324,7 @@ class EmailTemplateTest
         assertTrue(read.getInlineAttachments().isEmpty());
         assertEquals("The email has neither an HTML nor a plain text body",
             assertThrows(IllegalStateException.class,
-                () -> read.getEmailBuilder(Map.of()).withRecipient("a@example.invalid", null).build())
+                () -> read.getEmailBuilder(TEMPLATES, Map.of()).withRecipient("a@example.invalid", null).build())
                 .getMessage());
     }
 
