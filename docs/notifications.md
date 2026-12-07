@@ -388,8 +388,11 @@ grant fails, the notification is not stored. A recipient marks a notification re
 the notification does not name, an administrator included.
 
 **The bell in the app bar shows them.** Every minute it asks the server how many of the
-current user's notifications are unread. Opening it lists the ten newest, and marks the
-unread ones among them as read. An entry leads to what it is about. The listing asks for
+current user's notifications are unread. Opening it lists the newest hundred, grouped by
+day, as the What's new dashboard widget does, and reads none of them. Opening an entry
+reads it and leads to what it is about, and the dropdown's header marks them all read.
+With none unread, it says "You're all caught up" above those read. Marking them read in
+the bell or in the widget shows them read in both at once. The listing asks for
 the caller's own notifications by name. Access control does not apply to an
 administrator, whose bell would otherwise list, and mark read, everybody's
 notifications.
@@ -402,5 +405,5 @@ notifications.
 - **Settings that belong to the person, not the workflow.** Each person could choose how
   they hear about a notification, and turn a channel off. A delivery would read the
   settings from the account on `Recipient`.
-- **Somewhere to see all of them.** The bell shows the ten newest, and nothing lists the
-  others. A page over the same listing could also mark chosen notifications read.
+- **Somewhere to see all of them.** The bell and the What's new widget show the newest
+  hundred, and nothing lists the older ones.

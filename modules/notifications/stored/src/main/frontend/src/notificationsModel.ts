@@ -30,12 +30,6 @@ export const RECIPIENT = "recipient";
 /** The property holding the read marker. A filter value of `false` matches an unread one. */
 export const READ = "read";
 
-/**
- * How many notifications the dropdown shows. Opening it marks those it shows as read, so the markup
- * and the marking both use this one count.
- */
-export const SHOWN = 10;
-
 /** One thing the current user was told. */
 export interface Notification {
   /** The path of the notification, where the read marker is posted. */
