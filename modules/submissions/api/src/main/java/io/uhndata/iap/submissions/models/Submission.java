@@ -81,9 +81,10 @@ public class Submission extends Entity
     /**
      * The submission's title, as people read it.
      *
-     * @return the title
+     * @return the title; {@code null} until something names the submission, such as an answer to a question whose
+     *     {@code submissionProperty} is the title
      */
-    @NotNull
+    @Nullable
     public String getTitle()
     {
         return this.title;
