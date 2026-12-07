@@ -41,7 +41,8 @@ function WhatsNewWidget({ extension }: { extension?: WidgetExtension }) {
   const title = text(extension, "ext:name");
   const subtitle = text(extension, "ext:subtitle");
   return (
-    <Stack spacing={1} sx={filling ? { flex: 1, minHeight: 0 } : undefined}>
+    // PRETOTYPE: what the dashboard's tour knows it by
+    <Stack data-tour="whats-new" spacing={1} sx={filling ? { flex: 1, minHeight: 0 } : undefined}>
       <Box sx={{ display: "flex", alignItems: "flex-start", gap: 2 }}>
         <Box sx={{ flexGrow: 1, minWidth: 0 }}>
           {title && <Typography variant="h6">{title}</Typography>}

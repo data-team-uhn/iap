@@ -19,14 +19,18 @@
 import { useEffect, useMemo, useState } from "react";
 
 import AddIcon from "@mui/icons-material/Add";
-import { Box, Button, ButtonBase, Stack, Typography } from "@mui/material";
+import { Box, Button, ButtonBase, Stack, Typography, useMediaQuery, useTheme } from "@mui/material";
 import { useNavigate } from "react-router";
 
+import {
+  GuidedTour, TOUR_AGAIN, TourButton, useTour, type TourStep,
+} from "@iap/frontend-commons/components/GuidedTour";
 import { useNotice } from "@iap/frontend-commons/components/NoticeSnackbar";
 import { useWidgetFill } from "@iap/frontend-commons/components/Widget";
 import EntityDataGrid from "@iap/frontend-commons/entityGrid/EntityDataGrid";
 import { fetchEntityPage, type PropertyFilter } from "@iap/frontend-commons/entityGrid/pagination";
 import type { EntityGridColumn } from "@iap/frontend-commons/entityGrid/registry";
+import { usePublishedPageContext } from "@iap/frontend-commons/pageContext";
 import { useAuthenticatedFetch } from "@iap/frontend-commons/reLogin";
 import { messageOf } from "@iap/frontend-commons/requestFailure";
 import TagChip from "@iap/tags/TagChip";
@@ -50,6 +54,24 @@ const STANDINGS = [
 ] as const;
 
 const SUBMISSIONS_HOMEPAGE = "/Submissions";
+
+// PRETOTYPE: the dashboard's guided tour, which this widget gives, being the study team's own
+const TOUR_STEPS: TourStep[] = [
+  { target: "[data-tour='standings']", placement: "bottom-start", title: "Where your studies stand",
+    text: "How many of your submissions are drafts, waiting on you, in review or approved. Select one to list only "
+      + "those, and again to list them all." },
+  { target: "[data-tour='new-submission']", placement: "bottom-end", title: "Start a submission",
+    text: "Starts a new submission at once. Upload your study protocol first, and the AI can read it and suggest "
+      + "answers for you to confirm." },
+  { target: "[data-tour='submissions']", placement: "top", title: "Your submissions",
+    text: "Every submission you started, the latest changed first. Select one to open it." },
+  { target: "[data-tour='whats-new']", placement: "left-start", title: "What's new",
+    text: "What happened lately to your studies, such as a reviewer group approving one or asking for changes. "
+      + "Select an item to open its study." },
+  { target: "button[aria-label='Notifications']", placement: "bottom-end", title: "Notifications",
+    text: "The same news, on every page. The number says how many you haven't read yet." },
+  TOUR_AGAIN,
+];
 
 // One dashboard widget extension, as the dashboard hands it to the widget it renders.
 type WidgetExtension = Record<string, unknown>;
@@ -81,13 +103,20 @@ function MySubmissionsWidget({ extension }: MySubmissionsWidgetProps) {
   // The standing chosen, whose submissions alone are listed, and how many each standing counts
   const [ standing, setStanding ] = useState<string>();
   const [ counts, setCounts ] = useState<Record<string, number>>({});
+  // PRETOTYPE: the tour, shown once the standings are counted, started again from the app bar, or on a phone from
+  // beside the action
+  const [ counted, setCounted ] = useState(false);
+  const tour = useTour("team-dashboard");
+  const narrow = useMediaQuery(useTheme().breakpoints.down("md"));
+  usePublishedPageContext(useMemo(() => ({ tools: <TourButton onClick={tour.start} /> }), [ tour.start ]));
   useEffect(() => {
     let current = true;
     void Promise.all(STANDINGS.map(one => fetchEntityPage(doFetch, { homepage: SUBMISSIONS_HOMEPAGE, limit: 1,
       filters: [ ...MY_SUBMISSIONS, { name: "tags", value: one.tag } ] }).then(page => [ one.tag, page.totalrows ] as const)))
       .then(read => current && setCounts(Object.fromEntries(read)))
       // Counts that cannot be read are left out, the list still showing every submission
-      .catch(() => undefined);
+      .catch(() => undefined)
+      .finally(() => current && setCounted(true));
     return () => {
       current = false;
     };
@@ -150,7 +179,8 @@ function MySubmissionsWidget({ extension }: MySubmissionsWidgetProps) {
             <Typography variant="description">{text(extension, "ext:subtitle")}</Typography>
           ) }
         </Box>
-        <Button variant="contained" startIcon={<AddIcon />} disabled={creating} onClick={() => {
+        {narrow && <TourButton onClick={tour.start} />}
+        <Button data-tour="new-submission" variant="contained" startIcon={<AddIcon />} disabled={creating} onClick={() => {
           if (loading || choices.length !== 1) {
             setDialogOpen(true);
             return;
@@ -164,7 +194,7 @@ function MySubmissionsWidget({ extension }: MySubmissionsWidgetProps) {
         </Button>
       </Box>
       {Object.keys(counts).length > 0 && (
-        <Box role="group" aria-label="Where your submissions stand" sx={{ display: "grid", gap: 1,
+        <Box data-tour="standings" role="group" aria-label="Where your submissions stand" sx={{ display: "grid", gap: 1,
           gridTemplateColumns: { xs: "repeat(2, minmax(0, 1fr))", sm: `repeat(${STANDINGS.length}, minmax(0, 1fr))` } }}>
           {STANDINGS.map(one => (
             <StandingTile key={one.tag} label={one.label} count={counts[one.tag] ?? 0} chosen={standing === one.tag}
@@ -172,7 +202,7 @@ function MySubmissionsWidget({ extension }: MySubmissionsWidgetProps) {
           ))}
         </Box>
       )}
-      <Box sx={filling ? { flex: 1, minHeight: 0 } : undefined}>
+      <Box data-tour="submissions" sx={filling ? { flex: 1, minHeight: 0 } : undefined}>
         <EntityDataGrid
           entityType={SUBMISSION_TYPE}
           filters={filters}
@@ -187,6 +217,7 @@ function MySubmissionsWidget({ extension }: MySubmissionsWidgetProps) {
       { /* Mounted only while open, so that each opening reads the schemas on offer again and starts
            empty */ }
       { dialogOpen && <NewSubmissionDialog onClose={() => setDialogOpen(false)} onCreated={created} /> }
+      <GuidedTour steps={TOUR_STEPS} open={tour.open(counted)} onClose={tour.finish} />
     </Stack>
   );
 }

@@ -30,6 +30,9 @@ import {
 
 import type { Mark } from "@iap/documents-pdf-viewer/marksModel";
 import PdfViewer from "@iap/documents-pdf-viewer/PdfViewer";
+import {
+  GuidedTour, TOUR_AGAIN, TourButton, useTour, type TourStep,
+} from "@iap/frontend-commons/components/GuidedTour";
 import LoadError from "@iap/frontend-commons/components/LoadError";
 import LoadingOverlay from "@iap/frontend-commons/components/LoadingOverlay";
 import StepProgress from "@iap/frontend-commons/components/StepProgress";
@@ -323,6 +326,10 @@ export default function TeamScreen({ path, submission, reloads, queue, onChanged
   // On a phone, the submission, the AI's notes or the review status; beside the page, the notes or the status
   const [ tab, setTab ] = useState<"submission" | "notes" | "progress" | "check">("submission");
   const [ sideTab, setSideTab ] = useState<"notes" | "progress" | "check">();
+  // PRETOTYPE: a guided tour of the screen, one while the team fills the submission in, another once it is sent
+  const draftTour = useTour("team-draft");
+  const sentTour = useTour("team-sent");
+  const tour = form?.editable ? draftTour : sentTour;
   // PRETOTYPE: asked to send, the AI's check shows beside the page, as React adjusts state to a prop
   const [ checkOpened, setCheckOpened ] = useState<number>();
   if (check?.opened !== checkOpened) {
@@ -354,7 +361,7 @@ export default function TeamScreen({ path, submission, reloads, queue, onChanged
     details: text(submission.pi),
     badges: <><TagChip tags={submission.tags} category="lifecycle" /><TagChip tags={submission.tags} category="approval" /></>,
     // PRETOTYPE: the next step is under the page, with the way through it
-    tools: undefined,
+    tools: <TourButton onClick={tour.start} />,
     workspace: true,
   });
 
@@ -727,7 +734,8 @@ export default function TeamScreen({ path, submission, reloads, queue, onChanged
       sx={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", ...narrow ? {} : { minHeight: 0 } }}>
       {/* PRETOTYPE: a form is headed as a part of the Submission form, as the reviewers' are, the heading staying put
           as what is under it scrolls */}
-      <Typography variant="h6" component="h2" sx={{ mb: 0.5, ...narrow ? {} : { px: 2, pt: 1.5 } }}>
+      <Typography data-tour="page-title" variant="h6" component="h2"
+        sx={{ mb: 0.5, alignSelf: "flex-start", ...narrow ? {} : { px: 2, pt: 1.5 } }}>
         {readWhole ? <PartTitle requirement={readWhole} reading={forms.find(one => one.name === formPart)} />
           : part && whole && isFormRequirement(part) ? <PartTitle requirement={whole} reading={part} />
             : part && <PartTitle requirement={part} />}
@@ -890,8 +898,55 @@ export default function TeamScreen({ path, submission, reloads, queue, onChanged
         textAlign: "center", py: 2 } }} />
   ) : <PanelBody><Box sx={{ p: 1.5 }}>{cards}</Box></PanelBody>;
 
+  // PRETOTYPE: the tours' steps, as the submission's standing and the screen's width have them
+  const contentsStep: TourStep = { target: "[data-tour='contents']", placement: narrow ? "bottom" : "right-start",
+    title: "Your submission", text: editable
+      ? "Its parts, the sections of the form and then the documents. Select one to go to it. Each says when "
+        + "questions are still to answer."
+      : "Its parts, each with the reviewer groups looking at it and how many notes the AI left on it. Select one "
+        + "to read it." };
+  const stepsStep: TourStep = { target: "[data-tour='steps']", placement: "top", title: "One part after another",
+    text: editable
+      ? "Back and Next take you through the parts in order. Once you upload the protocol, the AI can read it from "
+        + "here and suggest answers. After the last part, you send the submission from here."
+      : "Back and Next take you through the parts in order." };
+  const tourSteps: TourStep[] = editable ? [
+    contentsStep,
+    { target: "[data-tour='page-title']", placement: "bottom-start", title: "The part you're on",
+      text: "Answer its questions, or upload its document. Each answer is saved as you go. The chips beside a "
+        + "question name the reviewer groups who will look at it." },
+    ...confirmLeft > 0 ? [ { target: "[data-suggestion]", placement: "bottom-start" as const,
+      title: "Answers suggested by AI",
+      text: "A dashed frame marks an answer the AI suggested from your protocol. Check it, then confirm it or "
+        + "change it." } ] : [],
+    stepsStep,
+    { target: narrow ? "[data-tour='side-tabs']" : "[data-tour='side']", placement: narrow ? "bottom" : "left-start",
+      title: "AI notes",
+      text: "What the AI found for each answer, with the passage of the protocol it comes from. Select a note to "
+        + "see its answer. Before you send, the AI checks the whole submission and lists anything to look at." },
+    TOUR_AGAIN,
+  ] : [
+    contentsStep,
+    { target: "[data-tour='page-title']", placement: "bottom-start", title: "What you sent",
+      text: "The part you're on, as the reviewers read it." },
+    stepsStep,
+    { target: narrow ? "[data-tour='side-tabs']" : "[data-tour='side']", placement: narrow ? "bottom" : "left-start",
+      title: "Review status",
+      text: "Where the review stands, each reviewer group's approval, and anything they ask you to change or "
+        + "answer.",
+      before: () => {
+        if (progress && !narrow) {
+          setSideTab("progress");
+          setProgressOpen(true);
+        }
+      } },
+    TOUR_AGAIN,
+  ];
+
   return (
     <AnswerMarksContext value={answerMarks}>
+      <GuidedTour key={editable ? "draft" : "sent"} steps={tourSteps} open={tour.open(!lettering && !readingNow)}
+        onClose={tour.finish} />
       {/* On a wide screen, the workspace fills the window under the app bar, the panels side by side, each as tall
           as the others, scrolling on its own; on a phone, the submission, the AI's notes or the review status, chosen
           above them */}
@@ -904,7 +959,12 @@ export default function TeamScreen({ path, submission, reloads, queue, onChanged
             {teamLetter}
           </Paper>
         )}
-        {narrow && !lettering && sideTabs}
+        {narrow && !lettering && (
+          <Stack direction="row" sx={{ alignItems: "flex-end", gap: 1 }}>
+            <Box data-tour="side-tabs" sx={{ flex: 1, minWidth: 0 }}>{sideTabs}</Box>
+            <TourButton onClick={tour.start} />
+          </Stack>
+        )}
         {narrow && !lettering && tab === "progress" && progress && <Paper sx={{ p: 2 }}>{progress}</Paper>}
         {narrow && !lettering && tab === "notes" && <Paper sx={{ p: 1.5 }}>{readingPanel}{cards}</Paper>}
         {narrow && !lettering && tab === "check" && checked && (
@@ -915,9 +975,10 @@ export default function TeamScreen({ path, submission, reloads, queue, onChanged
             ...narrow && (tab !== "submission" || lettering) ? { display: "none" } : {},
             ...lettering && !narrow ? { mt: -1.5 } : {} }}>
           {railOpen || narrow
-            ? <ContentsRail title="Submission contents" narrow={narrow} onFold={() => setRailOpen(false)}>{list}</ContentsRail>
-            : <FoldedContents label="Submission contents" onOpen={() => setRailOpen(true)} />}
-          <WorkspacePage narrow={narrow} joined={railOpen}>
+            ? <ContentsRail title="Submission contents" narrow={narrow} onFold={() => setRailOpen(false)}
+              tour="contents">{list}</ContentsRail>
+            : <FoldedContents label="Submission contents" onOpen={() => setRailOpen(true)} tour="contents" />}
+          <WorkspacePage narrow={narrow} joined={railOpen} tour="page">
             {narrow ? page ?? navigation : (
               <Box ref={setWorkArea} sx={{ display: "flex", height: "100%", minHeight: 0 }}>
                 {page ?? (
@@ -935,7 +996,7 @@ export default function TeamScreen({ path, submission, reloads, queue, onChanged
                 <SidePanel width={sideWidth} shown={progressOpen && !lettering} onWidth={setSideWidth}
                   container={() => workArea}
                   least={SIDE_LEAST} pageLeast={PAGE_LEAST} onReset={() => setSideWidth(SIDE_WIDTH)}
-                  resizeLabel="Resize the panel beside the page" header={sideTabs}
+                  resizeLabel="Resize the panel beside the page" header={sideTabs} tour="side"
                   onFold={() => setProgressOpen(false)} foldLabel="Hide the AI notes and review status">
                   {/* Both kept, the inactive one hidden, so the document's list of passages stays in step */}
                   <Box sx={{ flex: 1, minHeight: 0, flexDirection: "column", display: side === "notes" ? "flex" : "none" }}>

@@ -67,8 +67,8 @@ export default function PartNavigation({ previous, next, at, count, step, offer,
     </Button>
   ) : step;
   return (
-    <Box sx={{ px: { xs: 1.5, md: 2 }, py: 1, flexShrink: 0, borderTop: 1, borderColor: "divider",
-      bgcolor: "background.paper", ...narrow ? { position: "sticky", bottom: 0, zIndex: 2 } : {} }}>
+    <Box data-tour="steps" sx={{ px: { xs: 1.5, md: 2 }, py: 1, flexShrink: 0, borderTop: 1,
+      borderColor: "divider", bgcolor: "background.paper", ...narrow ? { position: "sticky", bottom: 0, zIndex: 2 } : {} }}>
       {/* On a phone, what the offered step does says it over the buttons, having no room beside them */}
       {narrow && offer && !running
         && <Typography variant="description" sx={{ display: "block", mb: 1 }}>{offer.note}</Typography>}
@@ -83,7 +83,8 @@ export default function PartNavigation({ previous, next, at, count, step, offer,
           )}
         </Box>
         <Box sx={{ display: "flex", justifyContent: "center" }}>
-          {at !== undefined && count > 1 && (
+          {/* On a phone, an offered step takes the room it would have */}
+          {at !== undefined && count > 1 && !(narrow && offer) && (
             <Typography variant="body2" sx={{ color: "text.secondary", whiteSpace: "nowrap" }}>
               {`${at + 1} of ${count}`}
             </Typography>

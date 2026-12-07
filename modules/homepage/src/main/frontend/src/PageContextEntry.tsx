@@ -28,7 +28,7 @@ import { usePageContext } from "@iap/frontend-commons/pageContext";
 // nothing. A long title is cut short, whole on hover.
 function PageContextEntry() {
   const context = usePageContext();
-  if (!context) {
+  if (!context?.title) {
     return null;
   }
   return (

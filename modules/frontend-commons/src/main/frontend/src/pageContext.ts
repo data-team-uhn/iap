@@ -22,7 +22,8 @@ import { useEffect, useSyncExternalStore, type ReactNode } from "react";
 // title; its short form, such as an identifier, which is all a phone's bar has room for; details to go with the
 // short form, such as a person; badges such as its status tags; and something to end with, such as a countdown.
 export interface PageContext {
-  title: string;
+  // PRETOTYPE: none for a page that only has tools for the bar, such as a dashboard's tour
+  title?: string;
   short?: string;
   details?: string;
   // PRETOTYPE: which version of it is shown, right after its short form, such as a choice of the submission's versions
