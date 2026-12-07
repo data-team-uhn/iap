@@ -29,9 +29,18 @@
   <bpmn:message id="rejectedMessage" name="rejected" />
   <bpmn:process id="timeOffRequest" name="Time off request" isExecutable="true">
     <bpmn:startEvent id="requestSubmitted" name="Request raised">
-      <bpmn:outgoing>toBudget</bpmn:outgoing>
+      <bpmn:outgoing>toNumber</bpmn:outgoing>
     </bpmn:startEvent>
-    <bpmn:sequenceFlow id="toBudget" sourceRef="requestSubmitted" targetRef="checkBudget" />
+    <bpmn:sequenceFlow id="toNumber" sourceRef="requestSubmitted" targetRef="numberRequest" />
+    <!-- No question names a request, so its number does: the title is what lists, headings and searches show -->
+    <bpmn:serviceTask id="numberRequest" name="Number the request">
+      <bpmn:extensionElements>
+        <iap:assignSerialNumber series="timeOffRequests" prefix="TO-" digits="5" property="title" />
+      </bpmn:extensionElements>
+      <bpmn:incoming>toNumber</bpmn:incoming>
+      <bpmn:outgoing>toBudget</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="toBudget" sourceRef="numberRequest" targetRef="checkBudget" />
     <bpmn:serviceTask id="checkBudget" name="Check the time off budget">
       <bpmn:extensionElements>
         <iap:checkTimeOffBudget />
@@ -195,141 +204,148 @@
           <dc:Bounds x="139" y="223" width="79" height="14" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="checkBudgetShape" bpmnElement="checkBudget">
+      <bpmndi:BPMNShape id="numberRequestShape" bpmnElement="numberRequest">
         <dc:Bounds x="250" y="158" width="100" height="80" />
       </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="fillInShape" bpmnElement="fillIn">
+      <bpmndi:BPMNShape id="checkBudgetShape" bpmnElement="checkBudget">
         <dc:Bounds x="400" y="158" width="100" height="80" />
       </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="markSubmittedShape" bpmnElement="markSubmitted">
+      <bpmndi:BPMNShape id="fillInShape" bpmnElement="fillIn">
         <dc:Bounds x="550" y="158" width="100" height="80" />
       </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="markUrgencyShape" bpmnElement="markUrgency">
+      <bpmndi:BPMNShape id="markSubmittedShape" bpmnElement="markSubmitted">
         <dc:Bounds x="700" y="158" width="100" height="80" />
       </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="approveRequestShape" bpmnElement="approveRequest">
+      <bpmndi:BPMNShape id="markUrgencyShape" bpmnElement="markUrgency">
         <dc:Bounds x="850" y="158" width="100" height="80" />
       </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="recordReviewShape" bpmnElement="recordReview">
+      <bpmndi:BPMNShape id="approveRequestShape" bpmnElement="approveRequest">
         <dc:Bounds x="1000" y="158" width="100" height="80" />
       </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="recordReviewShape" bpmnElement="recordReview">
+        <dc:Bounds x="1150" y="158" width="100" height="80" />
+      </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="approvalReminderShape" bpmnElement="approvalReminder">
-        <dc:Bounds x="844" y="220" width="36" height="36" />
+        <dc:Bounds x="994" y="220" width="36" height="36" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="750" y="262" width="90" height="14" />
+          <dc:Bounds x="900" y="262" width="90" height="14" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="approvalOverdueShape" bpmnElement="approvalOverdue">
-        <dc:Bounds x="920" y="220" width="36" height="36" />
+        <dc:Bounds x="1070" y="220" width="36" height="36" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="962" y="262" width="95" height="14" />
+          <dc:Bounds x="1112" y="262" width="95" height="14" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="remindedShape" bpmnElement="reminded">
-        <dc:Bounds x="1080" y="342" width="36" height="36" />
+        <dc:Bounds x="1230" y="342" width="36" height="36" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1062" y="385" width="72" height="14" />
+          <dc:Bounds x="1212" y="385" width="72" height="14" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="requestExpiredShape" bpmnElement="requestExpired">
-        <dc:Bounds x="1080" y="452" width="36" height="36" />
+        <dc:Bounds x="1230" y="452" width="36" height="36" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1053" y="495" width="90" height="14" />
+          <dc:Bounds x="1203" y="495" width="90" height="14" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="decisionShape" bpmnElement="decision" isMarkerVisible="true">
-        <dc:Bounds x="1160" y="173" width="50" height="50" />
+        <dc:Bounds x="1310" y="173" width="50" height="50" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1159" y="143" width="53" height="14" />
+          <dc:Bounds x="1309" y="143" width="53" height="14" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="requestApprovedShape" bpmnElement="requestApproved">
-        <dc:Bounds x="1430" y="100" width="36" height="36" />
+        <dc:Bounds x="1580" y="100" width="36" height="36" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1408" y="143" width="81" height="14" />
+          <dc:Bounds x="1558" y="143" width="81" height="14" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="requestRejectedShape" bpmnElement="requestRejected">
-        <dc:Bounds x="1430" y="260" width="36" height="36" />
+        <dc:Bounds x="1580" y="260" width="36" height="36" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1410" y="303" width="77" height="14" />
+          <dc:Bounds x="1560" y="303" width="77" height="14" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="markApprovedShape" bpmnElement="markApproved">
-        <dc:Bounds x="1260" y="78" width="100" height="80" />
+        <dc:Bounds x="1410" y="78" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="markRejectedShape" bpmnElement="markRejected">
-        <dc:Bounds x="1260" y="238" width="100" height="80" />
+        <dc:Bounds x="1410" y="238" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="markOverdueShape" bpmnElement="markOverdue">
-        <dc:Bounds x="960" y="320" width="100" height="80" />
+        <dc:Bounds x="1110" y="320" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="markExpiredShape" bpmnElement="markExpired">
-        <dc:Bounds x="960" y="430" width="100" height="80" />
+        <dc:Bounds x="1110" y="430" width="100" height="80" />
       </bpmndi:BPMNShape>
-      <bpmndi:BPMNEdge id="toBudgetEdge" bpmnElement="toBudget">
+      <bpmndi:BPMNEdge id="toNumberEdge" bpmnElement="toNumber">
         <di:waypoint x="196" y="198" />
         <di:waypoint x="250" y="198" />
       </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="toFillInEdge" bpmnElement="toFillIn">
+      <bpmndi:BPMNEdge id="toBudgetEdge" bpmnElement="toBudget">
         <di:waypoint x="350" y="198" />
         <di:waypoint x="400" y="198" />
       </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="toApprovalEdge" bpmnElement="toApproval">
+      <bpmndi:BPMNEdge id="toFillInEdge" bpmnElement="toFillIn">
         <di:waypoint x="500" y="198" />
         <di:waypoint x="550" y="198" />
       </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="toUrgencyEdge" bpmnElement="toUrgency">
+      <bpmndi:BPMNEdge id="toApprovalEdge" bpmnElement="toApproval">
         <di:waypoint x="650" y="198" />
         <di:waypoint x="700" y="198" />
       </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="toApprovalTaskEdge" bpmnElement="toApprovalTask">
+      <bpmndi:BPMNEdge id="toUrgencyEdge" bpmnElement="toUrgency">
         <di:waypoint x="800" y="198" />
         <di:waypoint x="850" y="198" />
       </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="toRecordReviewEdge" bpmnElement="toRecordReview">
+      <bpmndi:BPMNEdge id="toApprovalTaskEdge" bpmnElement="toApprovalTask">
         <di:waypoint x="950" y="198" />
         <di:waypoint x="1000" y="198" />
       </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="toDecisionEdge" bpmnElement="toDecision">
+      <bpmndi:BPMNEdge id="toRecordReviewEdge" bpmnElement="toRecordReview">
         <di:waypoint x="1100" y="198" />
-        <di:waypoint x="1160" y="198" />
+        <di:waypoint x="1150" y="198" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="toDecisionEdge" bpmnElement="toDecision">
+        <di:waypoint x="1250" y="198" />
+        <di:waypoint x="1310" y="198" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="toRemindedEdge" bpmnElement="toReminded">
-        <di:waypoint x="862" y="256" />
-        <di:waypoint x="862" y="360" />
-        <di:waypoint x="960" y="360" />
+        <di:waypoint x="1012" y="256" />
+        <di:waypoint x="1012" y="360" />
+        <di:waypoint x="1110" y="360" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="toExpiredEdge" bpmnElement="toExpired">
-        <di:waypoint x="938" y="256" />
-        <di:waypoint x="938" y="470" />
-        <di:waypoint x="960" y="470" />
+        <di:waypoint x="1088" y="256" />
+        <di:waypoint x="1088" y="470" />
+        <di:waypoint x="1110" y="470" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="toApprovedEdge" bpmnElement="toApproved">
-        <di:waypoint x="1185" y="173" />
-        <di:waypoint x="1185" y="118" />
-        <di:waypoint x="1260" y="118" />
+        <di:waypoint x="1335" y="173" />
+        <di:waypoint x="1335" y="118" />
+        <di:waypoint x="1410" y="118" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="toRejectedEdge" bpmnElement="toRejected">
-        <di:waypoint x="1185" y="223" />
-        <di:waypoint x="1185" y="278" />
-        <di:waypoint x="1260" y="278" />
+        <di:waypoint x="1335" y="223" />
+        <di:waypoint x="1335" y="278" />
+        <di:waypoint x="1410" y="278" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="approvedTaggedEdge" bpmnElement="approvedTagged">
-        <di:waypoint x="1360" y="118" />
-        <di:waypoint x="1430" y="118" />
+        <di:waypoint x="1510" y="118" />
+        <di:waypoint x="1580" y="118" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="rejectedTaggedEdge" bpmnElement="rejectedTagged">
-        <di:waypoint x="1360" y="278" />
-        <di:waypoint x="1430" y="278" />
+        <di:waypoint x="1510" y="278" />
+        <di:waypoint x="1580" y="278" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="overdueTaggedEdge" bpmnElement="overdueTagged">
-        <di:waypoint x="1060" y="360" />
-        <di:waypoint x="1080" y="360" />
+        <di:waypoint x="1210" y="360" />
+        <di:waypoint x="1230" y="360" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="expiredTaggedEdge" bpmnElement="expiredTagged">
-        <di:waypoint x="1060" y="470" />
-        <di:waypoint x="1080" y="470" />
+        <di:waypoint x="1210" y="470" />
+        <di:waypoint x="1230" y="470" />
       </bpmndi:BPMNEdge>
     </bpmndi:BPMNPlane>
   </bpmndi:BPMNDiagram>
