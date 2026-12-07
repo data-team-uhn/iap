@@ -18,21 +18,16 @@
 
 import { useMemo, useState } from "react";
 
-import AddIcon from "@mui/icons-material/Add";
-import { Box, Button, Stack, Typography } from "@mui/material";
+import { Box, Stack, Typography } from "@mui/material";
 import { useNavigate } from "react-router";
 
-import { useNotice } from "@iap/frontend-commons/components/NoticeSnackbar";
 import EntityDataGrid from "@iap/frontend-commons/entityGrid/EntityDataGrid";
 import type { PropertyFilter } from "@iap/frontend-commons/entityGrid/pagination";
 import type { EntityGridColumn } from "@iap/frontend-commons/entityGrid/registry";
-import { useAuthenticatedFetch } from "@iap/frontend-commons/reLogin";
-import { messageOf } from "@iap/frontend-commons/requestFailure";
 
-import NewSubmissionDialog, { createSubmission } from "./NewSubmissionDialog";
+import NewSubmissionButton from "./NewSubmissionButton";
 import SubmissionActions from "./SubmissionActions";
 import { SUBMISSION_TYPE, submissionTitle } from "./submissionGrid";
-import { useSchemas } from "./useSchemas";
 
 // The submissions the current user raised. The server resolves `@me`. `createdBy` is the person the
 // engine acted for, while `jcr:createdBy` names the engine's service user.
@@ -54,15 +49,9 @@ interface MySubmissionsWidgetProps {
 // first. It draws its own header, with the action for raising a submission on the title's line. The
 // title and subtitle come from the extension, which sets `ext:widgetHideHeader`.
 function MySubmissionsWidget({ extension }: MySubmissionsWidgetProps) {
-  const [ dialogOpen, setDialogOpen ] = useState(false);
   // Bumped to have the grid read the listing again, after a deletion or a creation it cannot see
   const [ refreshToken, setRefreshToken ] = useState(0);
   const navigate = useNavigate();
-  const doFetch = useAuthenticatedFetch();
-  const notify = useNotice();
-  // With one kind of submission open, a new one is raised at once, there being nothing to choose
-  const { choices, loading } = useSchemas();
-  const [ creating, setCreating ] = useState(false);
 
   const extraColumns: EntityGridColumn[] = useMemo(() => [ {
     field: "__actions__",
@@ -84,7 +73,6 @@ function MySubmissionsWidget({ extension }: MySubmissionsWidgetProps) {
 
   // The grid reads the listing again whether or not there is a submission to open
   const created = (path: string) => {
-    setDialogOpen(false);
     setRefreshToken(current => current + 1);
     if (path) {
       void navigate(path);
@@ -104,18 +92,7 @@ function MySubmissionsWidget({ extension }: MySubmissionsWidgetProps) {
             <Typography variant="description">{text(extension, "ext:subtitle")}</Typography>
           ) }
         </Box>
-        <Button variant="contained" startIcon={<AddIcon />} disabled={creating} onClick={() => {
-          if (loading || choices.length !== 1) {
-            setDialogOpen(true);
-            return;
-          }
-          setCreating(true);
-          createSubmission(doFetch, choices[0].path).then(created)
-            .catch((error: unknown) => notify({ title: "The submission was not created", message: messageOf(error) }))
-            .finally(() => setCreating(false));
-        }}>
-          New submission
-        </Button>
+        <NewSubmissionButton onCreated={created} />
       </Box>
       <EntityDataGrid
         entityType={SUBMISSION_TYPE}
@@ -125,9 +102,6 @@ function MySubmissionsWidget({ extension }: MySubmissionsWidgetProps) {
         emptyMessage="No submissions"
         noResultsMessage="No matching submissions"
       />
-      { /* Mounted only while open, so that each opening reads the schemas on offer again and starts
-           empty */ }
-      { dialogOpen && <NewSubmissionDialog onClose={() => setDialogOpen(false)} onCreated={created} /> }
     </Stack>
   );
 }
