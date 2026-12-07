@@ -11,7 +11,8 @@
   "series": {
     "jcr:primaryType": "wf:Parameter",
     "label": "Series",
-    "description": "Which count the number comes from, e.g. \"requests\": letters, digits, hyphens and underscores. Workflows naming the same series share its count. Default: the series without a name."
+    "description": "Which count the number comes from, e.g. \"requests\": letters, digits, hyphens and underscores. Workflows naming the same series share its count.",
+    "minValues": 1
   },
   "prefix": {
     "jcr:primaryType": "wf:Parameter",

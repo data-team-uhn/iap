@@ -32,8 +32,8 @@ import org.osgi.service.component.annotations.Component;
 import io.uhndata.iap.counters.api.SeriesCounter;
 
 /**
- * Counts each series in the repository, at {@code /Counters/<series>}, and the series without a name on
- * {@code /Counters} itself, which no name can reach. The last number handed out is the counter's {@code last}.
+ * Counts each series in the repository, at {@code /Counters/<series>}. The last number handed out is the counter's
+ * {@code last}.
  *
  * <p>Two callers numbering at once would read the same count and write the same next value, which the repository
  * merges silently, handing out one number twice. So each also writes a claim of its own: the two commits then
@@ -55,7 +55,7 @@ public class SeriesCounterImpl implements SeriesCounter
     static final String CLAIM_PROPERTY = "claim";
 
     /** A series names its counter node, so it is kept to characters a node name holds as they are. */
-    private static final Pattern SERIES_NAME = Pattern.compile("[A-Za-z0-9_-]*");
+    private static final Pattern SERIES_NAME = Pattern.compile("[A-Za-z0-9_-]+");
 
     @Override
     public long next(@NotNull final ResourceResolver resolver, @NotNull final String series)
@@ -79,9 +79,6 @@ public class SeriesCounterImpl implements SeriesCounter
         final Resource counters = resolver.getResource(COUNTERS_PATH);
         if (counters == null) {
             throw new PersistenceException("There is no " + COUNTERS_PATH + " to count series in");
-        }
-        if (series.isEmpty()) {
-            return counters;
         }
         final Resource existing = counters.getChild(series);
         return existing != null ? existing

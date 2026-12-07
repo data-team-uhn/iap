@@ -16,13 +16,10 @@ long number = counter.next(resolver, "requests");   // 1, then 2, ...
 
 ## Series
 
-| Series | Counted at |
-|---|---|
-| A name: letters, digits, hyphens and underscores | `/Counters/<name>` |
-| None, the empty name | `/Counters` itself, which no name reaches |
-
-A counter's `last` property holds the last number handed out. Any other name is refused
-with an `IllegalArgumentException`.
+A series is named with letters, digits, hyphens and underscores, such as `requests`, and
+counted at `/Counters/<name>`. The counter's `last` property holds the last number
+handed out. Any other name, the empty one included, is refused with an
+`IllegalArgumentException`.
 
 ## Taking a number
 

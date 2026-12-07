@@ -160,12 +160,13 @@ class AssignSerialNumberHandlerTest
     }
 
     @Test
-    void countsInTheSeriesWithoutANameWhenTheActivityNamesNone() throws Exception
+    void refusesAnActivityNamingNoSeries()
     {
-        this.handler.execute(this.numbering(Map.of(PREFIX, "IA-")).build());
-
-        assertEquals("IA-1", this.serialNumberOf(this.target));
-        assertEquals(1L, this.counter.lastOf(""));
+        assertThrows(WorkflowDefinitionException.class,
+            () -> this.handler.execute(this.numbering(Map.of(PREFIX, "IA-")).build()));
+        assertThrows(WorkflowDefinitionException.class,
+            () -> this.handler.execute(this.numbering(Map.of(SERIES, "", PREFIX, "IA-")).build()));
+        assertFalse(this.target.getValueMap().containsKey(SERIAL_NUMBER));
     }
 
     @Test

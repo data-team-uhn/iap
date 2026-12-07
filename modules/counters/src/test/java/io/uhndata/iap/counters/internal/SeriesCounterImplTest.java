@@ -81,17 +81,6 @@ class SeriesCounterImplTest
     }
 
     @Test
-    void countsTheSeriesWithoutANameOnTheFolderItself() throws PersistenceException
-    {
-        this.context.create().resource("/Counters/IA-", "last", 41L);
-
-        assertEquals(1L, this.counter.next(this.resolver, ""));
-        assertEquals(2L, this.counter.next(this.resolver, ""));
-        assertEquals(2L, this.counterOf("/Counters").get("last", Long.class));
-        assertEquals(41L, this.counterOf("/Counters/IA-").get("last", Long.class));
-    }
-
-    @Test
     void writesAClaimOfItsOwnEachTime() throws PersistenceException
     {
         this.counter.next(this.resolver, SERIES);
@@ -106,6 +95,13 @@ class SeriesCounterImplTest
     {
         assertThrows(IllegalArgumentException.class, () -> this.counter.next(this.resolver, "IA/"));
         assertNull(this.resolver.getResource("/Counters/IA"));
+        assertFalse(this.counterOf("/Counters").containsKey("last"));
+    }
+
+    @Test
+    void refusesTheEmptyName()
+    {
+        assertThrows(IllegalArgumentException.class, () -> this.counter.next(this.resolver, ""));
         assertFalse(this.counterOf("/Counters").containsKey("last"));
     }
 

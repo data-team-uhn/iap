@@ -37,9 +37,8 @@ import io.uhndata.iap.workflows.spi.WorkflowTaskContext;
 /**
  * The built-in service task that gives its host a serial number, such as {@code IA-00042}: the next number of the
  * activity's {@code series}, zero-padded to {@code digits} digits when the activity sets them, after its
- * {@code prefix}, if it has one. Workflows numbering from one series share its count, whatever their prefixes; an
- * activity naming no series counts in the one series without a name. A host keeps the number it has, so a step run
- * again, as when a submission comes back for review, leaves it alone.
+ * {@code prefix}, if it has one. Workflows numbering from one series share its count, whatever their prefixes. A host
+ * keeps the number it has, so a step run again, as when a submission comes back for review, leaves it alone.
  *
  * @version $Id$
  * @since 0.1.0
@@ -87,7 +86,11 @@ public class AssignSerialNumberHandler implements ServiceTaskHandler
     private long next(final WorkflowTaskContext context) throws WorkflowDefinitionException, PersistenceException
     {
         final Activity activity = context.getActivity();
-        final String series = Objects.requireNonNullElse(activity.get(SERIES_PARAMETER, String.class), "");
+        final String series = activity.get(SERIES_PARAMETER, String.class);
+        if (series == null || series.isEmpty()) {
+            throw new WorkflowDefinitionException("The activity " + activity.getPath()
+                + " numbers its host without naming a series");
+        }
         try {
             return this.counter.next(context.getResourceResolver(), series);
         } catch (final IllegalArgumentException e) {

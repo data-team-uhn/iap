@@ -36,7 +36,8 @@ public interface SeriesCounter
      * Takes the next number of a series.
      *
      * @param resolver the resolver whose commit hands the number out: the engine's, in a service task
-     * @param series the series: letters, digits, hyphens and underscores, or empty for the one series without a name
+     * @param series the name of the series, made of letters, digits, hyphens and underscores, such as
+     *     {@code requests}
      * @return the number taken, 1 for a series not counted before
      * @throws IllegalArgumentException if the name holds any other character
      * @throws PersistenceException if the count cannot be written

@@ -646,10 +646,9 @@ the execution has created, once it has created something, and on the target othe
 
 `assignSerialNumber` takes its numbers from the series the activity names, through the
 [counters](counters.md) module. The series names the count and the prefix only formats
-the number, so workflows sharing a series share one count whatever their prefixes. An
-activity naming no series counts in the series without a name. Two deliveries numbering
-at once conflict when committed, and the engine runs the loser again on the winner's
-count.
+the number, so workflows sharing a series share one count whatever their prefixes. Two
+deliveries numbering at once conflict when committed, and the engine runs the loser
+again on the winner's count.
 
 A call activity, BPMN's `bpmn:callActivity`, hands work on to another workflow and waits
 for it to finish, by sending the event named in its `message` to the host with the
