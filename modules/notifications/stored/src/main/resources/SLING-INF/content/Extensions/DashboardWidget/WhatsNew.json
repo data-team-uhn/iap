@@ -7,5 +7,8 @@
   "defaultOrder": 1,
   // As tall as the window leaves it on a wide screen, scrolling what it lists
   "ext:widgetFill": true,
+  // The widget draws its own header, with the action marking them all read on the line of the title. It still takes
+  // the title and subtitle from this node.
+  "ext:widgetHideHeader": true,
   "ext:personas": ["submitter"]
 }

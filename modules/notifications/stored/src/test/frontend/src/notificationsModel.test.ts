@@ -16,7 +16,7 @@
  * limitations under the License.
  */
 
-import { howLongAgo, markReadUrl, parseNotification } from "@iap/stored-notifications/notificationsModel";
+import { dayOf, howLongAgo, markReadUrl, parseNotification } from "@iap/stored-notifications/notificationsModel";
 
 describe("parseNotification", () => {
   it("reads what a row says", () => {
@@ -26,12 +26,20 @@ describe("parseNotification", () => {
       read: false,
       subject: "/Submissions/by-id/x",
       "jcr:created": "2026-09-08T10:00:00.000-04:00",
+      headline: "It was approved",
+      subjectTitle: "A long weekend",
+      tone: "positive",
+      by: "HR",
     })).toStrictEqual({
       path: "/Notifications/me/aa/bb/cc/one",
       message: "Your request was approved",
       read: false,
       subject: "/Submissions/by-id/x",
       created: "2026-09-08T10:00:00.000-04:00",
+      headline: "It was approved",
+      subjectTitle: "A long weekend",
+      tone: "positive",
+      by: "HR",
     });
   });
 
@@ -84,5 +92,24 @@ describe("howLongAgo", () => {
   it("says nothing of a time it cannot read", () => {
     expect(howLongAgo(undefined, now)).toBe("");
     expect(howLongAgo("not a date", now)).toBe("");
+  });
+});
+
+describe("dayOf", () => {
+  // Noon on a Wednesday, by the reader's calendar
+  const now = new Date(2026, 11, 9, 12, 0).getTime();
+  const at = (day: number, hour: number) => new Date(2026, 11, day, hour, 0).toISOString();
+
+  it("groups by the reader's calendar days", () => {
+    expect(dayOf(at(9, 0), now)).toBe("Today");
+    expect(dayOf(at(8, 23), now)).toBe("Yesterday");
+    expect(dayOf(at(8, 0), now)).toBe("Yesterday");
+    expect(dayOf(at(4, 9), now)).toBe("Earlier this week");
+    expect(dayOf(at(2, 9), now)).toBe("Earlier");
+  });
+
+  it("counts a time it cannot read as earlier", () => {
+    expect(dayOf(undefined, now)).toBe("Earlier");
+    expect(dayOf("not a date", now)).toBe("Earlier");
   });
 });
