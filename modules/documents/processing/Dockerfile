@@ -47,23 +47,54 @@
 # readability.
 #
 # What this does *not* freeze: the apt packages installed below. `apt-get install` resolves
-# against Debian's archive at build time, so LibreOffice, the JRE and the imaging libraries
-# still float even with the base image fixed. Freezing those means pinning versions in the
-# install list, or a snapshot.debian.org source.
+# against Debian's archive at build time, so the imaging libraries still float even with the
+# base image fixed. Freezing those means pinning versions in the install list, or a
+# snapshot.debian.org source. LibreOffice is pinned below.
 FROM python:3.15-slim@sha256:08a4c22c92b79ec821a7ad49768480039ee5b7accac3955228e75366e30abc8e AS base
 
-# Docling's PDF pipeline needs native imaging/OpenMP; LibreOffice handles DOC/DOCX→PDF/DOCX.
+# Docling's PDF pipeline needs native imaging/OpenMP. The rest of the list is what
+# LibreOffice links against, since its own packages declare no dependencies.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
         libgl1 \
         libglib2.0-0 \
         libgomp1 \
         curl \
-        libreoffice-writer \
-        libreoffice-java-common \
-        default-jre-headless \
         fonts-dejavu-core \
+        libcairo2 \
+        libcups2 \
+        libdbus-1-3 \
+        libfontconfig1 \
+        libfreetype6 \
+        libnss3 \
+        libx11-6 \
+        libx11-xcb1 \
+        libxext6 \
+        libxinerama1 \
     && rm -rf /var/lib/apt/lists/*
+
+# LibreOffice handles DOC/DOCX→PDF/DOCX. It comes from The Document Foundation, not Debian,
+# whose archive keeps the release it shipped with. The download archive keeps every release,
+# so an old commit still builds. update-build-tools.yml proposes new versions.
+ARG LIBREOFFICE_VERSION=26.8.3.1
+ARG LIBREOFFICE_SHA256_AMD64=e7cd3538e85818ff9dd9bb65386769fde927011242aace5a144989f4000dcabf
+ARG LIBREOFFICE_SHA256_ARM64=378a0766e4a815a5a96fb7473f346d072e23e3cc28606bdc8cd6f834cfaa14db
+# Only the Writer packages. No JRE: headless conversion does not use one.
+RUN case "$(dpkg --print-architecture)" in \
+        amd64) folder=x86_64 platform=x86-64 sha256="$LIBREOFFICE_SHA256_AMD64" ;; \
+        arm64) folder=aarch64 platform=aarch64 sha256="$LIBREOFFICE_SHA256_ARM64" ;; \
+        *) echo "No LibreOffice build for $(dpkg --print-architecture)" >&2; exit 1 ;; \
+    esac \
+    && curl -fsSL -o /tmp/libreoffice.tar.gz "https://downloadarchive.documentfoundation.org/libreoffice/old/$LIBREOFFICE_VERSION/deb/$folder/LibreOffice_${LIBREOFFICE_VERSION}_Linux_${platform}_deb.tar.gz" \
+    && echo "$sha256  /tmp/libreoffice.tar.gz" | sha256sum -c - \
+    && mkdir /tmp/libreoffice \
+    && tar -xzf /tmp/libreoffice.tar.gz -C /tmp/libreoffice --strip-components=1 \
+    && cd /tmp/libreoffice/DEBS \
+    && dpkg -i *-ure_*.deb *-ooofonts_*.deb *-core_*.deb *-images_*.deb *-graphicfilter_*.deb \
+        *-writer_*.deb *-en-us_*.deb libreoffice*.[0-9]_*.deb \
+    && ln -s /opt/libreoffice*/program/soffice /usr/local/bin/soffice \
+    && cd / \
+    && rm -rf /tmp/libreoffice /tmp/libreoffice.tar.gz
 
 ENV PYTHONUNBUFFERED=1 \
     PIP_NO_CACHE_DIR=1 \
