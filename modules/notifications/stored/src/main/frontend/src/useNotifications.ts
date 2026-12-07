@@ -94,6 +94,8 @@ export interface NotificationsFeed {
   failed: boolean;
   /** Loads the list again, then marks as read the unread ones the dropdown shows. Never rejects. */
   read: () => Promise<void>;
+  /** Marks notifications read, at once in the list, then on the server. Never rejects. */
+  readThese: (chosen: Notification[]) => Promise<void>;
 }
 
 /**
@@ -144,5 +146,19 @@ export function useNotifications(): NotificationsFeed {
     await countUnread(doFetch).then(setUnreadCount, () => undefined);
   }, [ doFetch, refresh ]);
 
-  return { notifications, unreadCount, failed, read };
+  const readThese = useCallback(async (chosen: Notification[]): Promise<void> => {
+    const unread = chosen.filter(one => !one.read);
+    if (unread.length === 0) {
+      return;
+    }
+    // Read on screen at once; a mark the server refuses shows again as unread at the next reading
+    const paths = new Set(unread.map(one => one.path));
+    setNotifications(current => current.map(one => (paths.has(one.path) ? { ...one, read: true } : one)));
+    setUnreadCount(count => Math.max(0, count - unread.length));
+    await Promise.all(unread.map(one => mark(doFetch, one).catch(() => undefined)));
+    // The server's own count, which may hold unread ones the list does not show
+    await countUnread(doFetch).then(setUnreadCount, () => undefined);
+  }, [ doFetch ]);
+
+  return { notifications, unreadCount, failed, read, readThese };
 }
