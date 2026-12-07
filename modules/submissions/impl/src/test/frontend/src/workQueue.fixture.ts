@@ -18,10 +18,10 @@
 
 import { renderHook } from "@testing-library/react";
 
-import { type Enqueue, useWorkQueue } from "@iap/frontend-commons/useWorkQueue";
+import { useWorkQueue, type WorkQueue } from "@iap/frontend-commons/useWorkQueue";
 
 // A queue for the work on one submission, as the page hands one over
-export function aQueue(): Enqueue {
+export function aQueue(): WorkQueue {
   return renderHook(() => useWorkQueue()).result.current;
 }
 

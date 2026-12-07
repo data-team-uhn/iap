@@ -24,7 +24,7 @@ import ErrorBoundary from "@iap/frontend-commons/components/ErrorBoundary";
 import Panel from "@iap/frontend-commons/components/Panel";
 import { useAuthenticatedFetch } from "@iap/frontend-commons/reLogin";
 import { messageOf } from "@iap/frontend-commons/requestFailure";
-import type { Enqueue } from "@iap/frontend-commons/useWorkQueue";
+import type { WorkQueue } from "@iap/frontend-commons/useWorkQueue";
 
 import {
   getRequirementComponent,
@@ -60,16 +60,16 @@ function RequirementBody(props: RequirementComponentProps) {
 // again. Which questions apply depends on the answers, and only the server decides it. A question
 // that stops applying is absent from the next read.
 //
-// Each save, of an answer or of a file a requirement's component attaches, goes through `queueSave`,
-// the queue of the work on this submission. It starts once the work before it has settled. Two saves
+// Each save, of an answer or of a file a requirement's component attaches, goes through `queue`, the
+// queue of the work on this submission. It starts once the work before it has settled. Two saves
 // of one submission in flight together would be rival commits, and the engine refuses the one that
 // loses.
 //
 // `onChanged` hears that a save or an attachment went through, so that the page can read the
 // submission again.
-function SubmissionEditor({ path, queueSave, onChanged }: {
+function SubmissionEditor({ path, queue, onChanged }: {
   path: string;
-  queueSave: Enqueue;
+  queue: WorkQueue;
   onChanged?: () => void;
 }) {
   const [ form, setForm ] = useState<SubmissionForm>();
@@ -101,7 +101,7 @@ function SubmissionEditor({ path, queueSave, onChanged }: {
     const token = latestFormRead.current + 1;
     latestFormRead.current = token;
     setStates(current => ({ ...current, [question.path]: { state: "saving" } }));
-    queueSave(() => saveAnswer(doFetch, path, question.path, values))
+    queue.enqueue(() => saveAnswer(doFetch, path, question.path, values))
       // The field's own outcome, applied even when a later answer has overtaken this one. Handled
       // here rather than in the trailing catch, which is for the read alone.
       .then(
@@ -117,16 +117,17 @@ function SubmissionEditor({ path, queueSave, onChanged }: {
       .then(() => reload(token))
       // A failed read is reported for the form, not for the field
       .catch((e: unknown) => setError(messageOf(e)));
-  }, [ doFetch, path, reload, queueSave, onChanged ]);
+  }, [ doFetch, path, reload, queue, onChanged ]);
 
   // Reads the form again after a requirement's component changed the submission, such as by
-  // attaching a file
+  // attaching a file. The read holds the newest token, so it waits for the saves queued before it: read
+  // before one of them committed, it would put back what that save replaced.
   const changed = useCallback(() => {
     const token = latestFormRead.current + 1;
     latestFormRead.current = token;
     onChanged?.();
-    reload(token).catch((e: unknown) => setError(messageOf(e)));
-  }, [ reload, onChanged ]);
+    queue.afterQueued(() => reload(token)).catch((e: unknown) => setError(messageOf(e)));
+  }, [ queue, reload, onChanged ]);
 
   if (error) {
     return <Alert severity="error">{error}</Alert>;
@@ -152,7 +153,7 @@ function SubmissionEditor({ path, queueSave, onChanged }: {
               disabled={!form.editable}
               states={states}
               onAnswered={answered}
-              queueSave={queueSave}
+              queueSave={queue.enqueue}
               onChanged={changed}
             />
           </ErrorBoundary>

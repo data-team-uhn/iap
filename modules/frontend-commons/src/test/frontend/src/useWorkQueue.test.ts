@@ -32,7 +32,7 @@ describe("useWorkQueue", () => {
     const { result } = renderHook(() => useWorkQueue());
     const start = vi.fn(() => Promise.resolve());
 
-    void result.current(start);
+    void result.current.enqueue(start);
     await settle();
 
     expect(start).toHaveBeenCalledTimes(1);
@@ -43,8 +43,8 @@ describe("useWorkQueue", () => {
     const first = Promise.withResolvers<undefined>();
     const second = vi.fn(() => Promise.resolve());
 
-    void result.current(() => first.promise);
-    void result.current(second);
+    void result.current.enqueue(() => first.promise);
+    void result.current.enqueue(second);
     await settle();
     expect(second).not.toHaveBeenCalled();
 
@@ -58,8 +58,8 @@ describe("useWorkQueue", () => {
     const first = Promise.withResolvers<undefined>();
     const second = vi.fn(() => Promise.resolve());
 
-    const failing = result.current(() => first.promise);
-    void result.current(second);
+    const failing = result.current.enqueue(() => first.promise);
+    void result.current.enqueue(second);
     await settle();
     expect(second).not.toHaveBeenCalled();
 
@@ -72,11 +72,37 @@ describe("useWorkQueue", () => {
   it("gives each caller the result of its own work", async () => {
     const { result } = renderHook(() => useWorkQueue());
 
-    const failing = result.current(() => Promise.reject(new Error("refused")));
-    const succeeding = result.current(() => Promise.resolve("saved"));
+    const failing = result.current.enqueue(() => Promise.reject(new Error("refused")));
+    const succeeding = result.current.enqueue(() => Promise.resolve("saved"));
 
     await expect(failing).rejects.toThrow("refused");
     await expect(succeeding).resolves.toBe("saved");
+  });
+
+  it("runs work after everything queued so far has settled", async () => {
+    const { result } = renderHook(() => useWorkQueue());
+    const first = Promise.withResolvers<undefined>();
+    const after = vi.fn(() => Promise.resolve("read"));
+
+    void result.current.enqueue(() => first.promise);
+    const reading = result.current.afterQueued(after);
+    await settle();
+    expect(after).not.toHaveBeenCalled();
+
+    first.reject(new Error("refused"));
+    await expect(reading).resolves.toBe("read");
+  });
+
+  it("holds up none of the work queued after it", async () => {
+    const { result } = renderHook(() => useWorkQueue());
+    const held = Promise.withResolvers<undefined>();
+    const next = vi.fn(() => Promise.resolve());
+
+    void result.current.afterQueued(() => held.promise);
+    void result.current.enqueue(next);
+    await settle();
+
+    expect(next).toHaveBeenCalledTimes(1);
   });
 
   it("keeps one queue across renders", async () => {
@@ -85,9 +111,9 @@ describe("useWorkQueue", () => {
     const second = vi.fn(() => Promise.resolve());
     const before = result.current;
 
-    void before(() => first.promise);
+    void before.enqueue(() => first.promise);
     rerender();
-    void result.current(second);
+    void result.current.enqueue(second);
     await settle();
 
     expect(result.current).toBe(before);
