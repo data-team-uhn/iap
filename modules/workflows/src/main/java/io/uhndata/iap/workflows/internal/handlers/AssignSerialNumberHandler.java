@@ -37,8 +37,10 @@ import io.uhndata.iap.workflows.spi.WorkflowTaskContext;
 /**
  * The built-in service task that gives its host a serial number, such as {@code IA-00042}: the next number of the
  * activity's {@code series}, zero-padded to {@code digits} digits when the activity sets them, after its
- * {@code prefix}, if it has one. Workflows numbering from one series share its count, whatever their prefixes. A host
- * keeps the number it has, so a step run again, as when a submission comes back for review, leaves it alone.
+ * {@code prefix}, if it has one. Workflows numbering from one series share its count, whatever their prefixes. The
+ * number goes in the host's {@value #SERIAL_NUMBER_PROPERTY}, or in the {@code property} the activity names, such as
+ * a submission's title. A host keeps the value it has there, so a step run again, as when a submission comes back for
+ * review, leaves it alone.
  *
  * @version $Id$
  * @since 0.1.0
@@ -49,8 +51,10 @@ public class AssignSerialNumberHandler implements ServiceTaskHandler
     /** The name activities use to point at this handler. */
     public static final String HANDLER_NAME = "assignSerialNumber";
 
-    /** The host property holding its serial number. */
+    /** The host property holding its serial number, unless the activity names another. */
     public static final String SERIAL_NUMBER_PROPERTY = "serialNumber";
+
+    private static final String PROPERTY_PARAMETER = "property";
 
     private static final String SERIES_PARAMETER = "series";
 
@@ -71,15 +75,17 @@ public class AssignSerialNumberHandler implements ServiceTaskHandler
     public void execute(final WorkflowTaskContext context) throws WorkflowException, PersistenceException
     {
         final Resource host = ExecutionHost.of(context);
-        if (host.getValueMap().containsKey(SERIAL_NUMBER_PROPERTY)) {
+        final Activity activity = context.getActivity();
+        final String property =
+            Objects.requireNonNullElse(activity.get(PROPERTY_PARAMETER, String.class), SERIAL_NUMBER_PROPERTY);
+        if (host.getValueMap().containsKey(property)) {
             return;
         }
-        final Activity activity = context.getActivity();
         final String prefix = Objects.requireNonNullElse(activity.get(PREFIX_PARAMETER, String.class), "");
         final String serialNumber = prefix + String.format("%0" + width(activity) + "d", this.next(context));
         VersioningUtils.checkOut(host);
         Objects.requireNonNull(host.adaptTo(ModifiableValueMap.class), "The engine can write its host")
-            .put(SERIAL_NUMBER_PROPERTY, serialNumber);
+            .put(property, serialNumber);
         context.recordRole(host, "numbered " + serialNumber);
     }
 
