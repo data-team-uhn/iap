@@ -40,6 +40,10 @@ GROUP_NAMES = {"reb": "The REB", "digitalReview": "Digital", "deptHead": "Your d
                "rqi": "Research Quality and Integrity", "lmp": "Laboratory Medicine", "jdmi": "Medical Imaging",
                "crdac": "Princess Margaret data review", "healthProfessions": "Health Professions"}
 CONSULTING = {"rqi", "lmp", "jdmi", "crdac", "healthProfessions"}
+# PRETOTYPE: each group as its chip names it everywhere else, which What's new shows apart from what the group did
+CHIP_NAMES = {"reb": "REB", "digitalReview": "Digital", "deptHead": "Dept. head", "cta": "Agreements",
+              "rqi": "RQI", "lmp": "Laboratory Medicine", "jdmi": "Medical Imaging", "crdac": "CRDAC",
+              "healthProfessions": "Health Professions"}
 
 REVIEWS = [
     ("reb", "Research ethics review", "reb-reviewers", "chair-review", None),
@@ -132,11 +136,11 @@ def build():
 
     # PRETOTYPE: tells the study team what happened, in the app, under the bell: a message throw event, its message
     # naming what happened, and its template, written beside the workflow, the sentence they read
-    def announce(eid, message, sentence, label, x, y):
+    def announce(eid, message, sentence, headline, tone, label, x, y, by=None):
         messages.append(message)
         first, *rest = message.split("-")
         template = first + "".join(part[:1].upper() + part[1:] for part in rest)
-        templates[template] = sentence
+        templates[template] = (sentence, headline, tone, by)
         nodes.append(f'    <bpmn:intermediateThrowEvent id="{eid}" name="{label}"'
                      f' iap:template="/libs/iap/notificationTemplates/{template}" iap:recipients="@creator">\n'
                      f'      <bpmn:messageEventDefinition id="{eid}Message" messageRef="{message}Message" />\n'
@@ -160,7 +164,7 @@ def build():
     d.shape("markSubmitted", 340, middle - 22, 100, 80)
     flow("toMarkSubmitted", "fillIn", "markSubmitted")
     announce("sentAnnounced", "sent-for-review", "Your study “${subjectTitle}” was sent for review",
-             "Tell the study team it was sent", 460, middle + 70)
+             "Your study was sent for review", None, "Tell the study team it was sent", 460, middle + 70)
     flow("toSentAnnounced", "markSubmitted", "sentAnnounced")
     nodes.append('    <bpmn:serviceTask id="prepare" name="Number it for the queue" iap:handler="prepareForReview" />')
     d.shape("prepare", 340, middle + 90, 100, 60)
@@ -223,10 +227,11 @@ def build():
         else:
             approved_after, approved_y = recorded, y + 142
         group = GROUP_NAMES[requirement]
+        did = "finished reviewing" if requirement in CONSULTING else "approved"
         announce(ident("approvalAnnounced"), f"{requirement}-{'reviewed' if requirement in CONSULTING else 'approved'}",
-                 f"{group} {'finished reviewing' if requirement in CONSULTING else 'approved'} your study"
-                 " “${subjectTitle}”", f"Tell the study team {group[0].lower() + group[1:] if group.split()[0] in ('The', 'Your') else group}"
-                 f" {'finished' if requirement in CONSULTING else 'approved'}", 1300, approved_y)
+                 f"{group} {did} your study “${{subjectTitle}}”", f"{did} your study", "positive", f"Tell the study team {group[0].lower() + group[1:] if group.split()[0] in ('The', 'Your') else group}"
+                 f" {'finished' if requirement in CONSULTING else 'approved'}", 1300, approved_y,
+                 by=CHIP_NAMES[requirement])
         flow("rebDocumentsApproved" if requirement == "reb" else ident("approvalRecorded"), approved_after,
              ident("approvalAnnounced"))
         flow(ident("approvalAnnouncedArc"), ident("approvalAnnounced"), "reviewed")
@@ -247,7 +252,8 @@ def build():
         announce(ident("changesAnnounced"), f"{requirement}-changes-requested",
                  ("The REB sent you a Letter of Review for “${subjectTitle}”" if requirement == "reb"
                   else f"{group} asked for changes to “${{subjectTitle}}”"),
-                 "Tell the study team what was asked", 1050, y - 95)
+                 ("sent you a Letter of Review" if requirement == "reb" else "asked for changes"), "attention",
+                 "Tell the study team what was asked", 1050, y - 95, by=CHIP_NAMES[requirement])
         flow(ident("toChangesAnnounced"), ident("pauseClock"), ident("changesAnnounced"))
         nodes.append(f'    <bpmn:userTask id="{ident("respond")}" name="Answer the reviewers" iap:performers="@creator"'
                      ' iap:actionLabel="Send your answers" />')
@@ -284,7 +290,7 @@ def build():
         flow("chairReturned", "chairChoice", task)
 
     messages.append("authorized")
-    templates["authorized"] = "Your study “${subjectTitle}” is authorized"
+    templates["authorized"] = ("Your study “${subjectTitle}” is authorized", "Your study is authorized", "positive", None)
     nodes.append('    <bpmn:endEvent id="studyApproved" name="Authorized" iap:hostTag="approved"'
                  ' iap:template="/libs/iap/notificationTemplates/authorized" iap:recipients="@creator">\n'
                  '      <bpmn:messageEventDefinition id="studyApprovedMessage" messageRef="authorizedMessage" />\n'
@@ -318,8 +324,9 @@ def build():
             "</bpmn:definitions>\n")
 
 
-TEMPLATE_NOTE = ("// PRETOTYPE: written by tools/build_workflow.py. The wording of one notification to the study team; the\n"
-                 "  // uiMessage is the sentence the in-app list shows. No email rendering, so no email is sent.\n")
+TEMPLATE_NOTE = ("// PRETOTYPE: written by tools/build_workflow.py. The wording of one notification to the study team: the\n"
+                 "  // uiMessage the bell shows; the uiHeadline, uiTone and uiBy What's new shows beside the study's title. No\n"
+                 "  // email rendering, so no email is sent.\n")
 
 
 if __name__ == "__main__":
@@ -327,7 +334,12 @@ if __name__ == "__main__":
     written, bpmn = build()
     OUT.write_text(bpmn)
     TEMPLATES.mkdir(parents=True, exist_ok=True)
-    for name, sentence in written.items():
-        (TEMPLATES / f"{name}.json").write_text('{\n  ' + TEMPLATE_NOTE + '  "jcr:primaryType": "sling:Folder",\n'
-                                               f'  "uiMessage": {json.dumps(sentence, ensure_ascii=False)}\n}}\n')
+    for name, (sentence, headline, tone, by) in written.items():
+        fields = {"jcr:primaryType": "sling:Folder", "uiMessage": sentence, "uiHeadline": headline}
+        if tone:
+            fields["uiTone"] = tone
+        if by:
+            fields["uiBy"] = by
+        body = ",\n".join(f"  {json.dumps(k)}: {json.dumps(v, ensure_ascii=False)}" for k, v in fields.items())
+        (TEMPLATES / f"{name}.json").write_text("{\n  " + TEMPLATE_NOTE + body + "\n}\n")
     print(f"{len(REVIEWS)} reviews, {len(written)} notification templates")

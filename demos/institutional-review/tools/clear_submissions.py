@@ -14,7 +14,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""Deletes every submission on an instance, to seed it again. PRETOTYPE.
+"""Deletes every submission on an instance, and every notification, to seed it again. PRETOTYPE.
 
     python3 demos/institutional-review/tools/clear_submissions.py http://localhost:8083
 """
@@ -32,3 +32,8 @@ def walk(path, depth):
             yield from walk(f"{path}/{name}", depth + 1)
 for path, title in list(walk("/Submissions", 0)):
     r = s.delete(f"{URL}{path}", params={"permanent": "true"}); print(r.status_code, path, title)
+# The notifications go too, being about submissions just deleted: each recipient's folder, which the delivery makes and
+# grants again the next time it tells them something
+for name, child in s.get(f"{URL}/Notifications.1.json").json().items():
+    if isinstance(child, dict) and child.get("jcr:primaryType") == "sling:Folder":
+        r = s.post(f"{URL}/Notifications/{name}", data={":operation": "delete"}); print(r.status_code, "notifications of", name)

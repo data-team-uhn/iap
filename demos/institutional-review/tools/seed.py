@@ -22,7 +22,7 @@ open reviews, the review clock running for days) is written as admin, with the S
 
     python3 demos/institutional-review/tools/seed.py --url http://localhost:8083
 
-Needs Python 3 with `requests`. `--clear` deletes every submission first, to start over.
+Needs Python 3 with `requests`. `--clear` deletes every submission and every notification first, to start over.
 """
 
 import argparse
@@ -705,7 +705,7 @@ def main():
     parser.add_argument("--url", default="http://localhost:8083")
     parser.add_argument("--content", default=str(pathlib.Path(__file__).resolve().parent.parent / "seed"))
     parser.add_argument("--only", nargs="*")
-    parser.add_argument("--clear", action="store_true", help="delete every submission first, to start over")
+    parser.add_argument("--clear", action="store_true", help="delete every submission and notification first, to start over")
     parser.add_argument("--drafts", action="store_true",
                         help="only file the drafts the AI has read, leaving every other study as it is")
     parser.add_argument("--resubmit", action="store_true",
