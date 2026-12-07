@@ -108,7 +108,8 @@ function Entry({ notification, now, onOpen }: { notification: Notification; now:
         <Icon sx={{ fontSize: "1.2rem" }} />
       </Box>
       <Box sx={{ flex: 1, minWidth: 0 }}>
-        <Typography variant="body2" sx={{ fontWeight: "fontWeightMedium" }}>
+        {/* Not a paragraph, which may not hold the chip */}
+        <Typography variant="body2" component="div" sx={{ fontWeight: "fontWeightMedium" }}>
           {notification.headline && notification.by && (
             <Box component="span" sx={{ mr: 0.75, verticalAlign: "text-bottom" }}>
               <GroupChip label={notification.by} />
