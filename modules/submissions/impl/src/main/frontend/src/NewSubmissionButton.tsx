@@ -1,0 +1,73 @@
+/*
+ * Copyright 2026 DATA @ UHN. See the NOTICE file
+ * distributed with this work for additional information
+ * regarding copyright ownership.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+import { useState } from "react";
+
+import AddIcon from "@mui/icons-material/Add";
+import { Button } from "@mui/material";
+
+import { useNotice } from "@iap/frontend-commons/components/NoticeSnackbar";
+import { useAuthenticatedFetch } from "@iap/frontend-commons/reLogin";
+import { messageOf } from "@iap/frontend-commons/requestFailure";
+
+import NewSubmissionDialog, { createSubmission } from "./NewSubmissionDialog";
+import { useSchemas } from "./useSchemas";
+
+interface NewSubmissionButtonProps {
+  // Called with the path of the submission raised, or with an empty string when the engine created
+  // nothing to open
+  onCreated: (path: string) => void;
+}
+
+// The action raising a submission. With one kind of submission open it raises one at once, there
+// being nothing to choose; otherwise the New submission dialog asks which.
+function NewSubmissionButton({ onCreated }: NewSubmissionButtonProps) {
+  const doFetch = useAuthenticatedFetch();
+  const notify = useNotice();
+  const { choices, loading } = useSchemas();
+  const [ dialogOpen, setDialogOpen ] = useState(false);
+  const [ creating, setCreating ] = useState(false);
+
+  const created = (path: string) => {
+    setDialogOpen(false);
+    onCreated(path);
+  };
+
+  const raise = () => {
+    if (loading || choices.length !== 1) {
+      setDialogOpen(true);
+      return;
+    }
+    setCreating(true);
+    createSubmission(doFetch, choices[0].path).then(created)
+      .catch((error: unknown) => notify({ title: "The submission was not created", message: messageOf(error) }))
+      .finally(() => setCreating(false));
+  };
+
+  return (
+    <>
+      <Button variant="contained" startIcon={<AddIcon />} disabled={creating} onClick={raise}>
+        New submission
+      </Button>
+      { /* Mounted only while open, so that each opening reads the schemas on offer again and starts
+           empty */ }
+      { dialogOpen && <NewSubmissionDialog onClose={() => setDialogOpen(false)} onCreated={created} /> }
+    </>
+  );
+}
+
+export default NewSubmissionButton;
