@@ -221,6 +221,18 @@ class FlowNodeTest
     }
 
     @Test
+    void exposesWhatCompletingAUserTaskIsCalled()
+    {
+        final Resource plain = this.context.create().resource(VERSION_PATH + "/task_p", Map.of(
+            TYPE, Activity.RESOURCE_TYPE, ELEMENT_ID, "task_p"));
+        final Resource named = this.context.create().resource(VERSION_PATH + "/task_a", Map.of(
+            TYPE, Activity.RESOURCE_TYPE, ELEMENT_ID, "task_a", "actionLabel", "Send for review"));
+
+        assertNull(((Activity) plain.adaptTo(FlowNode.class)).getActionLabel());
+        assertEquals("Send for review", ((Activity) named.adaptTo(FlowNode.class)).getActionLabel());
+    }
+
+    @Test
     void distinguishesCatchingFromThrowingEvents()
     {
         final Resource start = this.context.create().resource(VERSION_PATH + "/start_1", Map.of(

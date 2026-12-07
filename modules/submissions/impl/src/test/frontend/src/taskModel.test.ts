@@ -21,6 +21,7 @@ import {
   OPEN_STATUS,
   TASK_INSTANCE_TYPE,
   WORKFLOW_INSTANCE_TYPE,
+  actionOf,
   tasksFrom
 } from "@iap/submissions/taskModel";
 
@@ -93,6 +94,21 @@ describe("tasksFrom", () => {
 
     expect(task.outcomeOptions).toEqual([ "acknowledged" ]);
     expect(task["@events"]).toEqual([ COMPLETE_EVENT ]);
+  });
+
+  it("reads what completing a task is called, which a button says rather than the task's label", () => {
+    const [ task ] = tasksFrom(holding({ "@path": INSTANCES + "/i/t", "status": OPEN_STATUS,
+      "label": "Describe the study", "actionLabel": "Send for review" }));
+
+    expect(task.actionLabel).toBe("Send for review");
+    expect(actionOf(task)).toBe("Send for review");
+  });
+
+  it("lets a task's label stand for its action when its workflow names none", () => {
+    const [ task ] = tasksFrom(holding({ "@path": INSTANCES + "/i/t", "status": OPEN_STATUS, "label": "Send it" }));
+
+    expect(task.actionLabel).toBeUndefined();
+    expect(actionOf(task)).toBe("Send it");
   });
 
   it("falls back to a task's node name when it carries no label", () => {

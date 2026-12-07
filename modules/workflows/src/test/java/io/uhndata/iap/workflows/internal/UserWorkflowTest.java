@@ -810,6 +810,27 @@ class UserWorkflowTest
     }
 
     @Test
+    void raisesTasksCarryingWhatTheirDefinitionCallsCompletingThem() throws Exception
+    {
+        createProcess(EngineFixture.REQUESTERS);
+        addToTheUserTask(Map.of("actionLabel", "Send the request"));
+
+        started();
+
+        assertEquals("Send the request", read(TASK).get(TaskInstance.ACTION_LABEL_PROPERTY));
+    }
+
+    @Test
+    void raisesTasksWithoutAnActionLabelWhenTheirDefinitionNamesNone() throws Exception
+    {
+        createProcess(EngineFixture.REQUESTERS);
+
+        started();
+
+        assertNull(read(TASK).get(TaskInstance.ACTION_LABEL_PROPERTY));
+    }
+
+    @Test
     void raisesTasksOfferingNothingWhenThereIsNothingToDecide() throws Exception
     {
         createProcess(EngineFixture.REQUESTERS);

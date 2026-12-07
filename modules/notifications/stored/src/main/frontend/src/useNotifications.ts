@@ -29,7 +29,6 @@ import {
   READ,
   parseNotification,
   RECIPIENT,
-  SHOWN,
 } from "./notificationsModel";
 
 // The requests of the notification bell: what it asks for, how often, and how it marks
@@ -38,8 +37,12 @@ import {
 // How often the bell asks again, so that a page left open does not show a stale count
 const REFRESH_MILLIS = 60_000;
 
-/** How many notifications to ask for. The dropdown shows fewer. */
+/** How many notifications to ask for. */
 const LIMIT = 100;
+
+// Told to every feed on the page when some are read, so that the bell and the What's new panel agree at once
+const READ_EVENT = "iap-notifications-read";
+interface ReadNews { paths: string[]; unreadCount: number }
 
 /**
  * The current user's notifications, newest first. It asks for the caller's own by name, as well as
@@ -79,12 +82,6 @@ const mark = async (fetchUtil: AuthenticatedFetch, notification: Notification): 
   }
 };
 
-/** Marks as read the unread notifications the dropdown shows. Nothing can mark one unread again. */
-const markShownRead = async (fetchUtil: AuthenticatedFetch, recent: Notification[]): Promise<void> => {
-  await Promise.all(recent.slice(0, SHOWN).filter(notification => !notification.read)
-    .map(notification => mark(fetchUtil, notification)));
-};
-
 export interface NotificationsFeed {
   /** The current user's notifications, newest first. */
   notifications: Notification[];
@@ -92,18 +89,17 @@ export interface NotificationsFeed {
   unreadCount: number;
   /** Whether the list failed to load when it was last opened. The next load that succeeds clears it. */
   failed: boolean;
-  /** Loads the list again, then marks as read the unread ones the dropdown shows. Never rejects. */
-  read: () => Promise<void>;
+  /** Loads the list again, saying so in `failed` if it cannot. Never rejects. */
+  reload: () => Promise<void>;
+  /** Marks notifications read, at once in the list, then on the server. Never rejects. */
+  readThese: (chosen: Notification[]) => Promise<void>;
 }
 
 /**
  * The current user's notifications and unread count, asked for again every minute while the page
- * is open.
+ * is open. Those read through one of them are read in all of them on the page.
  *
- * Opening the list marks as read the unread notifications it shows. `read` does both in one call,
- * so that the count and the list cannot disagree.
- *
- * @returns the notifications, the unread count, whether loading failed, and `read`
+ * @returns the notifications, the unread count, whether loading failed, `reload` and `readThese`
  */
 export function useNotifications(): NotificationsFeed {
   const doFetch = useAuthenticatedFetch();
@@ -129,20 +125,36 @@ export function useNotifications(): NotificationsFeed {
     return () => clearInterval(timer);
   }, [ refresh ]);
 
-  const read = useCallback(async (): Promise<void> => {
-    let recent: Notification[];
-    try {
-      recent = await refresh();
-    } catch {
-      // The dropdown says the list could not be loaded, instead of looking empty
-      setFailed(true);
+  useEffect(() => {
+    const heard = (event: Event) => {
+      const { paths, unreadCount: count } = (event as CustomEvent<ReadNews>).detail;
+      const read = new Set(paths);
+      setNotifications(current => current.map(one => (read.has(one.path) ? { ...one, read: true } : one)));
+      setUnreadCount(count);
+    };
+    window.addEventListener(READ_EVENT, heard);
+    return () => window.removeEventListener(READ_EVENT, heard);
+  }, []);
+
+  const reload = useCallback(async (): Promise<void> => {
+    // The list says it could not be loaded, instead of looking empty
+    await refresh().catch(() => setFailed(true));
+  }, [ refresh ]);
+
+  const readThese = useCallback(async (chosen: Notification[]): Promise<void> => {
+    const unread = chosen.filter(one => !one.read);
+    if (unread.length === 0) {
       return;
     }
-    // The list loaded, so a failure from here on leaves it on screen
-    await markShownRead(doFetch, recent).catch(() => undefined);
-    // A count that cannot be loaded keeps its last value until the next try
-    await countUnread(doFetch).then(setUnreadCount, () => undefined);
-  }, [ doFetch, refresh ]);
+    const paths = unread.map(one => one.path);
+    const tell = (count: number) => window.dispatchEvent(new CustomEvent<ReadNews>(READ_EVENT,
+      { detail: { paths, unreadCount: count } }));
+    // Read on screen at once; a mark the server refuses shows again as unread at the next reading
+    tell(Math.max(0, unreadCount - unread.length));
+    await Promise.all(unread.map(one => mark(doFetch, one).catch(() => undefined)));
+    // The server's own count, which may hold unread ones the list does not show
+    await countUnread(doFetch).then(tell, () => undefined);
+  }, [ doFetch, unreadCount ]);
 
-  return { notifications, unreadCount, failed, read };
+  return { notifications, unreadCount, failed, reload, readThese };
 }

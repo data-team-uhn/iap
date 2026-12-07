@@ -16,9 +16,9 @@
  * limitations under the License.
  */
 
-import { createElement, useState } from "react";
+import { createElement, useState, type ReactNode } from "react";
 
-import type { AnswerComponent } from "@iap/submissions/answerComponents";
+import type { AnswerComponent, AnswerSuggestion } from "@iap/submissions/answerComponents";
 import type { FormQuestion } from "@iap/submissions/submissionForm";
 
 interface ControlledAnswerProps {
@@ -26,6 +26,8 @@ interface ControlledAnswerProps {
   question: FormQuestion;
   initial?: string[];
   onAnswered: (values: string[]) => void;
+  suggestion?: AnswerSuggestion;
+  status?: ReactNode;
 }
 
 /**
@@ -33,7 +35,9 @@ interface ControlledAnswerProps {
  * The components are controlled. Without a caller feeding `onChange` back in as `values`, typing
  * would not change the input, and a test would assert against an input that never changed.
  */
-export function ControlledAnswer({ component, question, initial = [], onAnswered }: ControlledAnswerProps) {
+export function ControlledAnswer({ component, question, initial = [], onAnswered, suggestion, status }:
+  ControlledAnswerProps) {
   const [ values, setValues ] = useState(initial);
-  return createElement(component, { question, values, disabled: false, onChange: setValues, onAnswered });
+  return createElement(component,
+    { question, values, disabled: false, onChange: setValues, onAnswered, suggestion, status });
 }

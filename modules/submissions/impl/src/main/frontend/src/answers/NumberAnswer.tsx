@@ -16,29 +16,42 @@
  * limitations under the License.
  */
 
+import { useId } from "react";
+
 import { TextField } from "@mui/material";
 
 import { registerAnswerComponent } from "../answerComponents";
 import { isRequired } from "../submissionForm";
 import { answerWhenLeft } from "./answerWhenLeft";
-import { questionLabel } from "./label";
+import { QuestionHeading } from "./QuestionHeading";
+import { fieldEnd, pendingSuggestion, suggestedFieldSx, SuggestionLabel } from "./suggestion";
 
 import type { AnswerComponentCandidate, AnswerComponentProps } from "../answerComponents";
 
 // A number.
-function NumberAnswer({ question, values, disabled, onChange, onAnswered }: AnswerComponentProps) {
+function NumberAnswer({ question, values, disabled, onChange, onAnswered, suggestion, status }: AnswerComponentProps) {
+  const id = useId();
+  const pending = pendingSuggestion(suggestion, values);
   const whole = question.dataType === "long";
 
-  return (
+  return (<>
+    <QuestionHeading question={question} htmlFor={id} />
     <TextField
-      label={questionLabel(question)}
+      id={id}
+      // PRETOTYPE: until confirmed or changed, the frame calls it an AI suggestion
+      label={pending && <SuggestionLabel />}
       type="number"
       required={isRequired(question)}
       disabled={disabled}
       fullWidth
-      value={values[0] ?? ""}
+      value={(pending?.values ?? values)[0] ?? ""}
+      sx={pending ? suggestedFieldSx : undefined}
+      // PRETOTYPE: a click on an AI suggestion chooses its note, which says where the AI read it
+      onClick={pending?.onShow}
+      data-suggestion={pending ? true : undefined}
       slotProps={{
-        inputLabel: { shrink: true },
+        inputLabel: pending && { shrink: true, required: false },
+        input: fieldEnd(pending, status),
         // A step of 1 makes the browser refuse decimals, and `any` allows them. A long's bounds are
         // rounded inwards, since `min` is also where the steps start counting from.
         htmlInput: {
@@ -50,9 +63,9 @@ function NumberAnswer({ question, values, disabled, onChange, onAnswered }: Answ
       }}
       helperText={question.description}
       onChange={event => onChange([ event.target.value ])}
-      onBlur={answerWhenLeft(onAnswered)}
+      onBlur={pending ? undefined : answerWhenLeft(onAnswered)}
     />
-  );
+  </>);
 }
 
 export const numberAnswerCandidate: AnswerComponentCandidate = question =>

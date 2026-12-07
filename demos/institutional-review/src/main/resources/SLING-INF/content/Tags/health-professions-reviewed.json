@@ -1,0 +1,14 @@
+{
+  "jcr:primaryType": "tag:Definition",
+  "label": "Health Professions reviewed",
+  "description": "Health Professions finished its review, consulting for the approving groups.",
+  "category": [
+    "approval"
+  ],
+  "color": "#2e7d32",
+  "icon": "FactCheckOutlined",
+  "order": 90,
+  "targetResourceTypes": [
+    "sub/Submission"
+  ]
+}

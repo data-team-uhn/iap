@@ -61,16 +61,17 @@ describe("useNotifications", () => {
     vi.clearAllMocks();
   });
 
-  it("keeps the last count when neither marking nor counting again succeeds", async () => {
+  it("shows them read when neither marking nor counting again succeeds, failing nothing", async () => {
     failsOnceMarking();
     const { result } = renderHook(() => useNotifications());
     await waitFor(() => expect(result.current.unreadCount).toBe(1));
 
     await act(async () => {
-      await expect(result.current.read()).resolves.toBeUndefined();
+      await expect(result.current.readThese(result.current.notifications)).resolves.toBeUndefined();
     });
 
-    expect(result.current.unreadCount).toBe(1);
+    // Read on screen at once, as the server has not said otherwise yet
+    expect(result.current.unreadCount).toBe(0);
     expect(result.current.notifications).toHaveLength(1);
     expect(result.current.failed).toBe(false);
   });

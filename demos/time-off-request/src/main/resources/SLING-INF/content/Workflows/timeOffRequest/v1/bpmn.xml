@@ -40,7 +40,8 @@
       <bpmn:outgoing>toFillIn</bpmn:outgoing>
     </bpmn:serviceTask>
     <bpmn:sequenceFlow id="toFillIn" sourceRef="checkBudget" targetRef="fillIn" />
-    <bpmn:userTask id="fillIn" iap:performers="@creator" name="Say when you want to be away">
+    <bpmn:userTask id="fillIn" iap:performers="@creator" name="Say when you want to be away"
+                   iap:actionLabel="Send the request">
       <bpmn:incoming>toFillIn</bpmn:incoming>
       <bpmn:outgoing>toApproval</bpmn:outgoing>
     </bpmn:userTask>

@@ -44,6 +44,9 @@ import type { MarkPlaces } from "./useMarkPlaces";
 import type { OpenedDocument } from "./usePdfDocument";
 import type { EventBus, PDFPageView, PDFViewer } from "pdfjs-dist/web/pdf_viewer.mjs";
 
+// How much room a page fitted to the width leaves on either side, in pixels
+const PAGE_MARGIN = 8;
+
 // The frame a document is shown in, once PDF.js has laid out its pages, and the event bus of the viewer
 // showing it.
 export interface ShownDocument {
@@ -169,6 +172,16 @@ export function usePdfView(
     // Passed to the viewer when it is built, which is the only time PDF.js tells the search which pages are
     // in view. The next match is then searched for from where the reader is.
     const findController = createFindController(components, { container: frame, linkService, eventBus });
+    // A page fitted to the width leaves a narrow margin on either side, room for its shadow: PDF.js fits it to
+    // the width it reads off the frame, which the frame gives it that much short. A frame spanning a phone's
+    // width keeps all of it for the page.
+    if (frame.dataset.edgeToEdge === undefined) {
+      Object.defineProperty(frame, "clientWidth", { configurable: true,
+        get(this: Element) {
+          const width = Object.getOwnPropertyDescriptor(Element.prototype, "clientWidth")?.get?.call(this) as number;
+          return Math.max(0, width - 2 * PAGE_MARGIN);
+        } });
+    }
     // Aborting it removes the listeners on the frame, and stops the viewer watching the frame's size and
     // scrolling.
     const stop = new AbortController();
@@ -178,10 +191,8 @@ export function usePdfView(
       eventBus,
       linkService,
       findController,
-      // With page borders, a page fitted to the width leaves room on either side of it, where the frame shows
-      // around it; their look is replaced in the frame's styles. A frame spanning a phone's width keeps all of
-      // it for the page.
-      removePageBorders: frame.dataset.edgeToEdge !== undefined,
+      // The page's look is the frame's to give, its margin the width the frame gives PDF.js, above
+      removePageBorders: true,
       abortSignal: stop.signal,
       // The viewer edits nothing. PDF.js's editor would listen for files dropped anywhere on the page.
       annotationEditorMode: components.AnnotationEditorType.DISABLE,
@@ -383,6 +394,7 @@ export function usePdfView(
       stopCounting();
       countRef.current = undefined;
       stop.abort();
+      Reflect.deleteProperty(frame, "clientWidth");
       viewer.setDocument(null);
       viewerRef.current = undefined;
       eventBusRef.current = undefined;

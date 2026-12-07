@@ -26,10 +26,11 @@ import { useAsyncAction } from "@iap/frontend-commons/useAsyncAction";
 import type { Enqueue } from "@iap/frontend-commons/useWorkQueue";
 import { offers, sendEvent } from "@iap/frontend-commons/workflowEvents";
 
-import { COMPLETE_EVENT, type SubmissionTask } from "./taskModel";
+import { actionOf, COMPLETE_EVENT, type SubmissionTask } from "./taskModel";
 import { useSubmissionTasks } from "./useSubmissionTasks";
 
-// The tasks a submission is waiting for, as buttons labelled with each task's label.
+// The tasks a submission is waiting for, as buttons saying what completing each does, as its workflow names it, or
+// else labelled with the task's label.
 //
 // Only a task whose `@events` offers the reader `complete` is shown. Another person's task is absent,
 // not disabled. A task with outcome options is left out, since the button sends no outcome.
@@ -38,12 +39,15 @@ import { useSubmissionTasks } from "./useSubmissionTasks";
 // submission. It starts once the saves before it have settled, and a save asked for meanwhile waits
 // for it. It first calls `checkReady`. When that rejects, nothing is completed, and the reader is told
 // why. `readinessNote`, when given, says what still stands between the submission and its next step.
-function SubmissionTasks({ path, readinessNote, queue, checkReady, onCompleted }: {
+// PRETOTYPE: `intercept`, when given, is handed the click instead, with the way to complete the task, for the page to
+// show something first.
+function SubmissionTasks({ path, readinessNote, queue, checkReady, onCompleted, intercept }: {
   path: string;
   readinessNote?: string;
   queue: Enqueue;
   checkReady?: () => Promise<void>;
   onCompleted?: () => void;
+  intercept?: (task: SubmissionTask, complete: () => void) => void;
 }) {
   const { tasks, reload } = useSubmissionTasks(path);
   const doFetch = useAuthenticatedFetch();
@@ -60,7 +64,7 @@ function SubmissionTasks({ path, readinessNote, queue, checkReady, onCompleted }
       return reload();
     })
     // Says why: the engine's reason when it refused, or else why the step was not sent
-    .catch((error: unknown) => notify({ title: `${task.label} did not go through`, message: messageOf(error) })));
+    .catch((error: unknown) => notify({ title: `${actionOf(task)} did not go through`, message: messageOf(error) })));
 
   const offered = tasks.filter(task => offers(task, COMPLETE_EVENT) && task.outcomeOptions.length === 0);
   if (offered.length === 0) {
@@ -75,9 +79,9 @@ function SubmissionTasks({ path, readinessNote, queue, checkReady, onCompleted }
           variant="contained"
           startIcon={<SendOutlinedIcon />}
           disabled={working}
-          onClick={() => complete(task)}
+          onClick={() => (intercept ? intercept(task, () => complete(task)) : complete(task))}
         >
-          {task.label}
+          {actionOf(task)}
         </Button>
       )) }
     </Stack>

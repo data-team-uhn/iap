@@ -20,6 +20,7 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 
+import { NoticeProvider } from "@iap/frontend-commons/components/NoticeSnackbar";
 import { jsonResponse, stubFetch } from "@iap/frontend-commons/fetch.fixture";
 import { LocationProbe, probedPath } from "@iap/frontend-commons/location.fixture";
 import MySubmissionsWidget from "@iap/submissions/MySubmissionsWidget";
@@ -62,12 +63,18 @@ const SCHEMAS = {
 
 function inRouter({ children }: { children: React.ReactNode }) {
   return (
-    <MemoryRouter>
-      {children}
-      <LocationProbe />
-    </MemoryRouter>
+    <NoticeProvider>
+      <MemoryRouter>
+        {children}
+        <LocationProbe />
+      </MemoryRouter>
+    </NoticeProvider>
   );
 }
+
+// Two kinds of submission open, for the submitter to choose between
+const TWO_KINDS = { ...SCHEMAS, trip: { ...SCHEMAS.timeOffRequest, "@path": "/Schemas/trip", "@name": "trip",
+  "title": "Business trip", "v1": { ...SCHEMAS.timeOffRequest.v1, "@path": "/Schemas/trip/v1" } } };
 
 function page(rows: unknown[]) {
   return { rows, offset: 0, limit: 5, returnedrows: rows.length, totalrows: rows.length, totalIsApproximate: false };
@@ -76,15 +83,15 @@ function page(rows: unknown[]) {
 // A fetch covering everything the widget and the controls inside it ask for. The listing, the
 // schemas on offer, the POST that raises a submission, and the two DELETEs: the dry run the
 // confirmation is built from, then the deletion itself.
-function stubWidgetServer(options: { rows?: unknown[]; creates?: boolean } = {}) {
-  const { rows = [], creates = true } = options;
+function stubWidgetServer(options: { rows?: unknown[]; creates?: boolean; schemas?: unknown } = {}) {
+  const { rows = [], creates = true, schemas = SCHEMAS } = options;
   return stubFetch(request => {
     if (request.method === "DELETE") {
       return jsonResponse(request.url.includes("dryRun=true")
         ? { "status.code": 200, "status": "dryRun", "executable": true, "items": [ SUBMISSION_PATH ] }
         : { "status.code": 200, "status": "archived", "archiveEntry": "/Archive/ab/cd/ef/entry" });
     }
-    return request.url.startsWith("/Schemas") ? jsonResponse(SCHEMAS) : undefined;
+    return request.url.startsWith("/Schemas") ? jsonResponse(schemas) : undefined;
   }, {
     "POST /Submissions.create.json": creates
       ? jsonResponse({ status: "created", path: SUBMISSION_PATH }, 201)
@@ -146,26 +153,45 @@ describe("MySubmissionsWidget", () => {
     await waitFor(() => expect(listings()).toBeGreaterThan(before));
   });
 
-  it("offers raising a new submission, and opens the one that was raised", async () => {
+  it("raises a new submission at once when only one kind is open, and opens it", async () => {
     const fetchMock = stubWidgetServer();
 
     render(<MySubmissionsWidget extension={EXTENSION} />, { wrapper: inRouter });
+    await waitFor(() => expect(fetchMock.mock.calls.some(([ url ]) => url.startsWith("/Schemas"))).toBe(true));
+    await userEvent.click(screen.getByRole("button", { name: /New submission/ }));
 
-    // The schemas are read only once the dialog opens
-    expect(fetchMock.mock.calls.some(([ url ]) => url.startsWith("/Schemas"))).toBe(false);
+    await waitFor(() => expect(probedPath()).toBe(SUBMISSION_PATH));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
 
+  it("asks which kind to raise when several are open, and opens the one raised", async () => {
+    stubWidgetServer({ schemas: TWO_KINDS });
+
+    render(<MySubmissionsWidget extension={EXTENSION} />, { wrapper: inRouter });
     await raiseOne();
 
-    await waitFor(() => expect(screen.queryByRole("radio")).not.toBeInTheDocument());
     await waitFor(() => expect(probedPath()).toBe(SUBMISSION_PATH));
   });
 
-  it("stays on the dashboard when the engine created nothing to open, and re-reads the listing", async () => {
-    const fetchMock = stubWidgetServer({ creates: false });
+  it("says when a submission could not be raised", async () => {
+    const fetchMock = stubFetch(request => (request.url.startsWith("/Schemas") ? jsonResponse(SCHEMAS) : undefined),
+      { "POST /Submissions.create.json": jsonResponse({ error: "Closed for the holidays" }, 403) },
+      tagAware(page([])));
 
     render(<MySubmissionsWidget extension={EXTENSION} />, { wrapper: inRouter });
+    await waitFor(() => expect(fetchMock.mock.calls.some(([ url ]) => url.startsWith("/Schemas"))).toBe(true));
+    await userEvent.click(screen.getByRole("button", { name: /New submission/ }));
+
+    expect(await screen.findByText("Closed for the holidays")).toBeInTheDocument();
+  });
+
+  it("stays on the dashboard when the engine created nothing to open, and re-reads the listing", async () => {
+    const fetchMock = stubWidgetServer({ creates: false, schemas: TWO_KINDS });
+
+    render(<MySubmissionsWidget extension={EXTENSION} />, { wrapper: inRouter });
+    // The list's own readings, not the counts of the standings over it
     const listings = () => fetchMock.mock.calls
-      .filter(call => call[0].startsWith("/Submissions.paginate.json")).length;
+      .filter(call => call[0].startsWith("/Submissions.paginate.json") && !call[0].includes("limit=1&")).length;
     await waitFor(() => expect(listings()).toBe(1));
 
     await raiseOne();
@@ -175,10 +201,27 @@ describe("MySubmissionsWidget", () => {
     await waitFor(() => expect(listings()).toBe(2));
   });
 
+  it("counts where the submissions stand, and lists only those of the standing chosen", async () => {
+    const fetchMock = stubWidgetServer({ rows: [ ROW ] });
+
+    render(<MySubmissionsWidget extension={EXTENSION} />, { wrapper: inRouter });
+    const waiting = await screen.findByRole("button", { name: /Waiting on you/ });
+    expect(screen.getByRole("group", { name: "Where your submissions stand" })).toBeInTheDocument();
+    await userEvent.click(waiting);
+
+    expect(waiting).toHaveAttribute("aria-pressed", "true");
+    await waitFor(() => expect(fetchMock.mock.calls.some(([ url ]) => {
+      const asked = new URL(url, "http://localhost").searchParams;
+      return asked.get("limit") !== "1" && asked.getAll("fieldValue").includes("changes-requested");
+    })).toBe(true));
+    await userEvent.click(waiting);
+    expect(waiting).toHaveAttribute("aria-pressed", "false");
+  });
+
   it("renders without a title when the dashboard passes no extension", async () => {
     stubWidgetServer();
 
-    render(<MySubmissionsWidget />, { wrapper: MemoryRouter });
+    render(<MySubmissionsWidget />, { wrapper: inRouter });
 
     expect(await screen.findByRole("button", { name: /New submission/ })).toBeInTheDocument();
     expect(screen.queryByRole("heading")).not.toBeInTheDocument();
@@ -190,7 +233,6 @@ async function raiseOne() {
   // Scoped to the dialog: the grid behind it has a "Title" column, whose own menu button would
   // otherwise match too
   const dialog = within(await screen.findByRole("dialog"));
-  await userEvent.click(dialog.getByRole("radio"));
-  await userEvent.type(dialog.getByLabelText(/Title/), "A long weekend");
+  await userEvent.click(dialog.getAllByRole("radio")[0]);
   await userEvent.click(dialog.getByRole("button", { name: "Create" }));
 }

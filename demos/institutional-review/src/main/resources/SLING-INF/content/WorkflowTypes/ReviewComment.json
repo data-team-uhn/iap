@@ -1,0 +1,20 @@
+{
+  "jcr:primaryType": "wf:ActivityType",
+  "label": "Review Comment",
+  "category": [
+    "Service Task",
+    "Institutional review"
+  ],
+  "description": "PRETOTYPE. Writes, edits or removes a reviewer's comment on a submission.",
+  "priority": 10,
+  "xmlElement": "bpmn:serviceTask",
+  "xmlExtensionElement": "reviewComment",
+  "jcrNodeType": "wf:Activity",
+  "jcrProperties": "{\"handler\": \"reviewComment\"}",
+  "subject": {
+    "jcr:primaryType": "wf:Parameter",
+    "label": "Subject",
+    "description": "Which resource the handler works on: \"created\" for what the execution created, if anything, or else the event's target (the default); \"target\" for the event's target even after a creation.",
+    "xmlLocation": "attribute"
+  }
+}

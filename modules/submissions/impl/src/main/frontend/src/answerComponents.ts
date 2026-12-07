@@ -16,7 +16,7 @@
  * limitations under the License.
  */
 
-import type { ReactElement } from "react";
+import type { ReactElement, ReactNode } from "react";
 
 import { type Candidate, createCandidateRegistry } from "@iap/frontend-commons/candidateRegistry";
 
@@ -34,6 +34,19 @@ export interface AnswerComponentProps {
   // Called with the values to save when the answer is finished. Each component decides when that is
   // for its own kind of input, such as when a field is left or an option picked.
   onAnswered: (values: string[]) => void;
+  // How the save of the answer stands, while there is something to say: shown at the bottom right, inside a text
+  // field or under the options, so that it takes no room of its own
+  status?: ReactNode;
+  // PRETOTYPE: what the AI read for a question not answered yet, shown in the input for the team to confirm, or
+  // change, which makes it theirs; never saved until then
+  suggestion?: AnswerSuggestion;
+}
+
+export interface AnswerSuggestion {
+  values: string[];
+  onConfirm: () => void;
+  // Where the AI read it, beside the page
+  onShow: () => void;
 }
 
 export type AnswerComponent = (props: AnswerComponentProps) => ReactElement | null;

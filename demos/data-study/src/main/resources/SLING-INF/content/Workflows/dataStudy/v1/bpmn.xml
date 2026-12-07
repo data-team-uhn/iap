@@ -30,7 +30,7 @@
     </bpmn:startEvent>
     <bpmn:sequenceFlow id="toFillIn" sourceRef="studyStarted" targetRef="fillIn" />
     <bpmn:userTask id="fillIn" name="Describe the study and choose its data"
-                   iap:performers="@creator">
+                   iap:performers="@creator" iap:actionLabel="Send the request">
       <bpmn:incoming>toFillIn</bpmn:incoming>
       <bpmn:outgoing>toMarkSubmitted</bpmn:outgoing>
     </bpmn:userTask>

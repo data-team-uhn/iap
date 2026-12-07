@@ -16,17 +16,18 @@
  * limitations under the License.
  */
 
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter, Route, Routes } from "react-router";
+import { MemoryRouter } from "react-router";
 
 import { NoticeProvider } from "@iap/frontend-commons/components/NoticeSnackbar";
 import { jsonResponse, stubFetch, type FetchRoute } from "@iap/frontend-commons/fetch.fixture";
-import { LocationProbe, probedPath } from "@iap/frontend-commons/location.fixture";
+import { usePageContext } from "@iap/frontend-commons/pageContext";
 import { loadAnswerComponents } from "@iap/submissions/answers";
 // Registers the text answer component, which a browser would fetch as an asset of its own
 import "@iap/submissions/answers/TextAnswer";
 import {
+  DOCUMENT_REQUIREMENT_TYPE,
   FORM_REQUIREMENT_TYPE,
   type FormRequirement,
   QUESTION,
@@ -35,12 +36,20 @@ import {
 import SubmissionView from "@iap/submissions/SubmissionView";
 import { tagAware } from "@iap/tags/tagDefinitions.fixture";
 
-import { NEEDS_APPROVAL, approval } from "./approvals.fixture";
+import { approval } from "./approvals.fixture";
 import { SEND, SEND_LABEL, waitingOn } from "./workflowTasks.fixture";
 import { settle } from "./workQueue.fixture";
 
 vi.mock("@iap/ui-extension/extensionManager", () => ({
   loadExtensions: vi.fn(() => Promise.resolve([])),
+}));
+
+// jsdom lays nothing out, and has no scrollIntoView, which keeps the part chosen in view in the contents
+Element.prototype.scrollIntoView = vi.fn();
+
+// The viewer draws PDFs, which a test has none of: it says which file it shows
+vi.mock("@iap/documents-pdf-viewer/PdfViewer", () => ({
+  default: ({ url }: { url: string }) => <p>{`Showing ${url}`}</p>,
 }));
 
 // A submission as returned by the `deep` serialization: children nested, references expanded
@@ -275,18 +284,63 @@ const pageOf = (submission: unknown, form: unknown): FetchRoute => request => re
 const bothModes = (submission: unknown = DEEP_SUBMISSION, form: SubmissionForm = EMPTY_FORM) =>
   stubFetch(pageOf(submission, form));
 
+// What the app bar shows of the page: the submission's name, and its next step
+function AppBar() {
+  const context = usePageContext();
+  return <header><span>{context?.short}</span><span>{context?.title}</span>{context?.tools}</header>;
+}
+
 function renderAt(path: string) {
   return render(
     <MemoryRouter initialEntries={[path]}>
+      <AppBar />
       <SubmissionView />
     </MemoryRouter>,
     { wrapper: NoticeProvider }
   );
 }
 
+// The form a sent study is served once its team can no longer change it: a form and a document
+const BASIC: FormRequirement = { name: "BasicInformation", path: "/Schemas/ClinicalTrial/1.0/BasicInformation",
+  type: FORM_REQUIREMENT_TYPE, label: "Basic information", description: "General information about the study",
+  items: [] };
+const PROTOCOL = { name: "Protocol", path: "/Schemas/ClinicalTrial/1.0/Protocol", type: DOCUMENT_REQUIREMENT_TYPE,
+  label: "Study protocol", required: true, acceptedFileTypes: [ "application/pdf" ], attached: [] };
+const READ_ONLY: SubmissionForm = { ...EMPTY_FORM, editable: false, requirements: [ BASIC, PROTOCOL ] };
+
+// The request once its team sent it
+const SENT = { ...DEEP_SUBMISSION, submittedAt: "2026-07-02T10:00:00.000-04:00" };
+
 describe("SubmissionView", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
+    window.localStorage.clear();
+  });
+
+  it("names the submission in the app bar, and reads it with the deep serialization", async () => {
+    const fetchMock = bothModes(DEEP_SUBMISSION, READ_ONLY);
+
+    renderAt("/Submissions/demo-1");
+
+    expect(await screen.findByText("Test my drug")).toBeInTheDocument();
+    expect(screen.getByText("Draft")).toBeInTheDocument();
+    expect(fetchMock.mock.calls.map(call => call[0])).toContain("/Submissions/demo-1.deep.json");
+  });
+
+  it("lists its forms under the Submission form, then its documents, and reads its answers per the schema's structure", async () => {
+    bothModes(DEEP_SUBMISSION, READ_ONLY);
+
+    renderAt("/Submissions/demo-1");
+
+    const contents = await screen.findByRole("list", { name: "Parts of the submission" });
+    expect(within(contents).getAllByRole("button").map(entry => entry.textContent))
+      .toEqual([ "Submission form", "Basic information", "Study protocol" ]);
+    expect(screen.getByRole("heading", { name: "Basic information" })).toBeInTheDocument();
+    expect(screen.getByText("Contact details")).toBeInTheDocument();
+    expect(screen.getByText("A wonder drug against everything")).toBeInTheDocument();
+    expect(screen.getByText("pharmacology, Yes")).toBeInTheDocument();
+    expect(screen.getByText("No")).toBeInTheDocument();
+    expect(screen.getAllByText("Not answered yet").length).toBeGreaterThan(0);
   });
 
   it("shows the label of the option an answer picked, not its stored value", async () => {
@@ -296,7 +350,7 @@ describe("SubmissionView", () => {
         "sling:resourceType": "sch/AnswerOption", value: "A wonder drug against everything", label: "The wonder drug",
       },
     });
-    bothModes(submission);
+    bothModes(submission, READ_ONLY);
 
     renderAt("/Submissions/demo-1");
 
@@ -304,384 +358,93 @@ describe("SubmissionView", () => {
     expect(screen.queryByText("A wonder drug against everything")).toBeNull();
   });
 
-  it("displays the submission's answers, per the schema's structure, and its reviews", async () => {
-    const fetchMock = bothModes(DEEP_SUBMISSION);
-
-    renderAt("/Submissions/demo-1");
-
-    // Header: title, the lifecycle tag chip, schema, creator
-    expect(await screen.findByText("Test my drug")).toBeInTheDocument();
-    expect(await screen.findByText("In review")).toBeInTheDocument();
-    expect(screen.getByText(/Clinical trial 1.0/)).toBeInTheDocument();
-    expect(screen.getByText(/by admin/)).toBeInTheDocument();
-
-    // The submission was read with the deep serialization. It need not be the first request: the header
-    // also asks what the request is waiting for, and a child's effect runs first.
-    expect(fetchMock.mock.calls.map(call => call[0])).toContain("/Submissions/demo-1.deep.json");
-
-    // The form requirement, its section, and its questions, with and without answers
-    expect(screen.getByText("Basic information")).toBeInTheDocument();
-    expect(screen.getByText("Contact details")).toBeInTheDocument();
-    expect(screen.getByText("What is the full title of the study?")).toBeInTheDocument();
-    expect(screen.getByText("A wonder drug against everything")).toBeInTheDocument();
-    expect(screen.getByText("What is the contact email?")).toBeInTheDocument();
-    expect(screen.getAllByText("Not answered yet").length).toBeGreaterThan(0);
-
-    // Answer values are written out by type: several values joined, booleans as words, numbers as
-    // text, and a nested node as no answer
-    expect(screen.getByText("pharmacology, Yes")).toBeInTheDocument();
-    expect(screen.getByText("No")).toBeInTheDocument();
-    expect(screen.getByText("36")).toBeInTheDocument();
-    expect(screen.getAllByText("Not answered yet").length).toBe(2);
-
-    // Four fallbacks at once. A question with no text takes its node name, and a child that is
-    // neither a question nor a section is skipped. A nested section shows its description a level
-    // deeper. Untitled sections and forms take their node names.
-    expect(screen.getByText("Duration")).toBeInTheDocument();
-    expect(screen.queryByText("Fill this form carefully")).toBeNull();
-    expect(screen.getByText("Mailing address")).toBeInTheDocument();
-    expect(screen.getByText("Where to send paper mail")).toBeInTheDocument();
-    expect(screen.getByText("Fax")).toBeInTheDocument();
-    expect(screen.getByText("ExtraForm")).toBeInTheDocument();
-
-    // The documents come from the form, which asks for none here
-    expect(screen.getByText("This request asks for no documents")).toBeInTheDocument();
-
-    // The review with its threaded comment ("jdoe" appears as reviewer and as comment author);
-    // its state is a review-category tag chip
-    expect(screen.getAllByText("jdoe").length).toBeGreaterThan(0);
-    expect(await screen.findByText("Changes requested")).toBeInTheDocument();
-    expect(await screen.findByText("Approved")).toBeInTheDocument();
-    expect(screen.getByText(/Please clarify the dosage/)).toBeInTheDocument();
-    expect(screen.getByText(/Clarified in the summary/)).toBeInTheDocument();
-
-    // The second review is scoped to a requirement, and its comment is marked resolved
-    expect(screen.getByText("on Study protocol")).toBeInTheDocument();
-    expect(screen.getByText(/Formatting fixed/)).toBeInTheDocument();
-    expect(screen.getByText(/✓/)).toBeInTheDocument();
-  });
-
-  it("credits whoever raised the submission, not the engine that wrote it", async () => {
-    bothModes({ ...DEEP_SUBMISSION,
-      "jcr:createdBy": "workflows", "createdBy": "demo-requester" });
-
-    renderAt("/Submissions/demo-1");
-
-    expect(await screen.findByText(/by demo-requester/)).toBeInTheDocument();
-  });
-
-  it("falls back on who wrote it when nothing recorded who it was for", async () => {
-    bothModes({ ...DEEP_SUBMISSION,
-      "jcr:createdBy": "sling-jcr-content-loader" });
-
-    renderAt("/Submissions/demo-1");
-
-    expect(await screen.findByText(/by sling-jcr-content-loader/)).toBeInTheDocument();
-  });
-
-  it("displays attached documents with download links, and minimal submissions without extras", async () => {
-    bothModes(BARE_SUBMISSION);
-
+  it("shows a document part's newest file", async () => {
+    bothModes(BARE_SUBMISSION, READ_ONLY);
+    const user = userEvent.setup();
     renderAt("/Submissions/demo-2");
 
-    // No title: the header falls back to the node name; no creation info line
-    expect(await screen.findByRole("heading", { name: "demo-2" })).toBeInTheDocument();
-    expect(screen.queryByText(/Created/)).toBeNull();
-    expect(screen.queryByText(/Last modified/)).toBeNull();
+    await user.click(await screen.findByRole("button", { name: "Study protocol" }));
 
-    // The document with its title, requirement and description, and a link to its newest file, saved
-    // under the title
-    expect(await screen.findByText(/— fulfills "Study protocol"/)).toBeInTheDocument();
-    expect(screen.getByText("The full protocol")).toBeInTheDocument();
-    const link = screen.getByRole("link", { name: "Protocol document" });
-    expect(link).toHaveAttribute("href", "/Submissions/demo-2/d1/v2/file/uploadedFile");
-    expect(link).toHaveAttribute("download", "Protocol document");
-    expect(screen.getAllByRole("link", { name: "Protocol document" })).toHaveLength(1);
-
-    // The bare document falls back to its node name; the schema reference is not expanded, so
-    // there are no forms; no reviews yet either
-    expect(screen.getByText("d2")).toBeInTheDocument();
-    expect(screen.getByText("No reviews yet")).toBeInTheDocument();
+    expect(await screen.findByText("Showing /Submissions/demo-2/d1/v2/file/uploadedFile")).toBeInTheDocument();
   });
 
-  it("reports a fetch failure through its error message", async () => {
-    stubFetch(() => Promise.reject(new Error("network down")));
+  it("edits a part in place while the study is its team's to change, and says what it still lacks", async () => {
+    await loadAnswerComponents();
+    const details: FormRequirement = { name: "details", path: "/Schemas/ClinicalTrial/1.0/details",
+      type: FORM_REQUIREMENT_TYPE, label: "Request details", items: [ { name: "why", type: QUESTION,
+        path: "details/why", text: "Why?", dataType: "text", minAnswers: 1, maxAnswers: 1, options: [], value: [] } ] };
+    bothModes(DEEP_SUBMISSION, { ...EMPTY_FORM, requirements: [ details ] });
 
     renderAt("/Submissions/demo-1");
 
-    expect(await screen.findByText(/network down/)).toBeInTheDocument();
+    expect(await screen.findByLabelText(/Why\?/)).toBeInTheDocument();
+    // Said, not warned of, until the team has been there and left it lacking
+    expect(screen.getByText("To answer")).toBeInTheDocument();
   });
 
-  it("stringifies non-Error fetch rejections", async () => {
-    stubFetch(() => Promise.reject("catastrophe"));
+  it("warns of what a part lacks once the team has been there and gone on", async () => {
+    await loadAnswerComponents();
+    const ask = (name: string, label: string): FormRequirement => ({ name, path: `/Schemas/ClinicalTrial/1.0/${name}`,
+      type: FORM_REQUIREMENT_TYPE, label, items: [ { name: "why", type: QUESTION, path: `${name}/why`, text: "Why?",
+        dataType: "text", minAnswers: 1, maxAnswers: 1, options: [], value: [] } ] });
+    bothModes(DEEP_SUBMISSION, { ...EMPTY_FORM, requirements: [ ask("details", "Request details"),
+      ask("more", "More details") ] });
+    renderAt("/Submissions/demo-1");
+
+    await userEvent.click(await screen.findByRole("button", { name: "Next, More details" }));
+
+    expect(await screen.findByText("Still to answer")).toBeInTheDocument();
+    expect(screen.getByText("To answer")).toBeInTheDocument();
+  });
+
+  it("reads a projection that lists no requirements as asking for nothing", async () => {
+    bothModes(DEEP_SUBMISSION, { ...EMPTY_FORM, requirements: undefined } as unknown as SubmissionForm);
 
     renderAt("/Submissions/demo-1");
 
-    expect(await screen.findByText(/catastrophe/)).toBeInTheDocument();
+    expect(await screen.findByRole("list", { name: "Parts of the submission" })).toBeEmptyDOMElement();
   });
 
-  it("ignores responses that arrive after the view is gone", async () => {
-    const settlers: { resolve: (response: Response) => void; reject: (reason: unknown) => void }[] = [];
-    stubFetch(() => new Promise<Response>((resolve, reject) => {
-      settlers.push({ resolve, reject });
-    }));
-
-    // A response landing after unmount must not update state
-    const first = renderAt("/Submissions/demo-1");
-    first.unmount();
-    settlers[0].resolve(jsonResponse(DEEP_SUBMISSION));
-    await act(() => Promise.resolve());
-
-    // Same for a failure landing after unmount
-    const second = renderAt("/Submissions/demo-1");
-    second.unmount();
-    settlers[1].reject(new Error("too late"));
-    await act(() => Promise.resolve());
-
-    expect(screen.queryByText("too late")).toBeNull();
-  });
-
-  it("reports an empty response as an undisplayable submission", async () => {
-    stubFetch(() => jsonResponse(null));
+  it("says once that what was asked could not be read", async () => {
+    stubFetch(request => (request.url.endsWith(".form.json") ? Promise.reject(new Error("no projection"))
+      : tagAware(DEEP_SUBMISSION)(request)));
 
     renderAt("/Submissions/demo-1");
 
-    expect(await screen.findByText("This submission cannot be displayed")).toBeInTheDocument();
+    expect(await screen.findAllByText("What this request asks for could not be read")).toHaveLength(1);
   });
 
-  it("tolerates a .html suffix in the page URL", async () => {
-    const fetchMock = stubFetch(() => jsonResponse(DEEP_SUBMISSION));
-
-    renderAt("/Submissions/demo-1.html");
-
-    expect(await screen.findByText("Test my drug")).toBeInTheDocument();
-    expect(fetchMock.mock.calls.map(call => call[0])).toContain("/Submissions/demo-1.deep.json");
-  });
-
-  it("reports inaccessible submissions", async () => {
-    stubFetch(() => new Response(null, { status: 404 }));
-
-    renderAt("/Submissions/nonexistent");
-
-    // The shared wording for a status
-    expect(await screen.findByText(/It could not be found on the server/)).toBeInTheDocument();
-  });
-
-  describe("the documents and approvals sections", () => {
-    const PROTOCOL = {
-      name: "Protocol",
-      path: "/Schemas/ClinicalTrial/1.0/Protocol",
-      type: "sch/DocumentRequirement",
-      label: "Study protocol",
-      description: "The full protocol, signed",
-      required: true,
-      acceptedFileTypes: ["application/pdf"],
-      attached: [],
-    };
-
-    const serving = (form: unknown, submission: unknown = DEEP_SUBMISSION) => stubFetch(pageOf(submission, form));
-
-    function projection(requirements: unknown[] = [PROTOCOL]) {
-      return { ...EMPTY_FORM, requirements };
-    }
-
-    function attachment(title: string, extra: Record<string, unknown> = {}) {
-      return {
-        "@path": "/Submissions/demo-1/d1",
-        "@name": "d1",
-        "sling:resourceType": "sub/Document",
-        "title": title,
-        "fulfills": { "@path": "/Schemas/ClinicalTrial/1.0/Protocol", "@name": "Protocol" },
-        ...extra,
-      };
-    }
-
-    it("lists what the request is being asked for, and says nothing answers it yet", async () => {
-      serving(projection());
+  describe("its progress", () => {
+    it("says where a sent request stands with each approval it needs", async () => {
+      bothModes(SENT, { ...READ_ONLY, requirements: [ BASIC, approval() ] });
 
       renderAt("/Submissions/demo-1");
 
-      expect(await screen.findByRole("heading", { name: "Study protocol" })).toBeInTheDocument();
-      expect(screen.getByText("The full protocol, signed")).toBeInTheDocument();
-      expect(screen.getByText("Nothing attached yet")).toBeInTheDocument();
+      expect(await screen.findByRole("tab", { name: "Review status" })).toBeInTheDocument();
+      expect(screen.getByText("Approval")).toBeInTheDocument();
+      expect(screen.getByText("Not started yet")).toBeInTheDocument();
+      expect(screen.getByRole("progressbar", { name: "Reviews complete" })).toBeInTheDocument();
     });
 
-    it("says when a document nobody has attached was optional", async () => {
-      serving(projection([{ ...PROTOCOL, required: false }]));
+    it("leaves the progress out until the request is sent", async () => {
+      bothModes(DEEP_SUBMISSION, { ...READ_ONLY, requirements: [ BASIC, approval() ] });
 
       renderAt("/Submissions/demo-1");
 
-      expect(await screen.findByText("Nothing attached yet — optional")).toBeInTheDocument();
+      expect(await screen.findByRole("heading", { name: "Basic information" })).toBeInTheDocument();
+      expect(screen.queryByRole("tab", { name: "Review status" })).toBeNull();
     });
 
-    it("never offers to attach one, whoever is reading", async () => {
-      serving(projection());
-
+    it("folds the AI notes and review status away, and brings the review status back", async () => {
+      bothModes(SENT, { ...READ_ONLY, requirements: [ BASIC, approval() ] });
+      const user = userEvent.setup();
       renderAt("/Submissions/demo-1");
 
-      expect(await screen.findByRole("heading", { name: "Study protocol" })).toBeInTheDocument();
-      expect(screen.queryByLabelText(/Attach a file/)).toBeNull();
-    });
+      await user.click(await screen.findByRole("button", { name: "Hide the AI notes and review status" }));
+      expect(screen.queryByRole("tab", { name: "Review status" })).toBeNull();
+      await user.click(screen.getAllByRole("button", { name: "Show the review status" })[0]);
 
-    it("names a requirement by its node name when it carries no label", async () => {
-      serving(projection([{ ...PROTOCOL, label: "" }]));
-
-      renderAt("/Submissions/demo-1");
-
-      expect(await screen.findByRole("heading", { name: "Protocol" })).toBeInTheDocument();
-    });
-
-    it("shows a requirement that says nothing beyond its name", async () => {
-      serving(projection([{ ...PROTOCOL, description: undefined }]));
-
-      renderAt("/Submissions/demo-1");
-
-      expect(await screen.findByRole("heading", { name: "Study protocol" })).toBeInTheDocument();
-      expect(screen.queryByText("The full protocol, signed")).toBeNull();
-    });
-
-    it("groups an attached document under the requirement it answers", async () => {
-      const answered = {
-        ...DEEP_SUBMISSION,
-        d1: attachment("protocol.pdf", { v1: version("/Submissions/demo-1/d1", "v1") }),
-      };
-      serving(projection(), answered);
-
-      renderAt("/Submissions/demo-1");
-
-      // The requirement first: the documents come from the submission and the requirements from the
-      // form, so the grouping is settled only once both have arrived
-      expect(await screen.findByRole("heading", { name: "Study protocol" })).toBeInTheDocument();
-      expect(await screen.findByRole("link", { name: "protocol.pdf" })).toBeInTheDocument();
-      await waitFor(() => expect(screen.queryByText("Nothing attached yet")).toBeNull());
-      // Under its requirement, the document does not name the requirement again
-      expect(screen.queryByText(/fulfills/)).toBeNull();
-    });
-
-    it("does not group a document under a requirement that only shares its name", async () => {
-      // The same name in another schema version is a different requirement
-      const elsewhere = attachment("old.pdf", {
-        fulfills: { "@path": "/Schemas/ClinicalTrial/0.9/Protocol", "@name": "Protocol" },
-      });
-      serving(projection(), { ...DEEP_SUBMISSION, d1: elsewhere });
-
-      renderAt("/Submissions/demo-1");
-
-      expect(await screen.findByText("old.pdf")).toBeInTheDocument();
-      expect(screen.getByText("Nothing attached yet")).toBeInTheDocument();
-    });
-
-    it("still shows a document whose requirement no longer applies", async () => {
-      // A condition held when the file was attached, and no longer does, so the form leaves the
-      // requirement out
-      serving(projection([]), { ...DEEP_SUBMISSION, d1: attachment("note.pdf") });
-
-      renderAt("/Submissions/demo-1");
-
-      expect(await screen.findByText("note.pdf")).toBeInTheDocument();
-    });
-
-    it("says so when a request asks for no documents and holds none", async () => {
-      serving(projection([]));
-
-      renderAt("/Submissions/demo-1");
-
-      expect(await screen.findByText("This request asks for no documents")).toBeInTheDocument();
-    });
-
-    // Answers the submission, and the form however `projectionAnswer` says
-    function withAProjection(
-      projectionAnswer: () => Response | Promise<Response>, submission: unknown = DEEP_SUBMISSION) {
-      return stubFetch(request => request.url.endsWith(".form.json") ? projectionAnswer() : undefined,
-        tagAware(submission));
-    }
-
-    it("says once that what was asked could not be read, rather than that nothing was", async () => {
-      withAProjection(() => Promise.reject(new Error("no projection")),
-        { ...DEEP_SUBMISSION, d1: attachment("note.pdf") });
-
-      renderAt("/Submissions/demo-1");
-
-      expect(await screen.findAllByText("What this request asks for could not be read")).toHaveLength(1);
-      expect(screen.getByText("note.pdf")).toBeInTheDocument();
-      expect(screen.queryByText("This request asks for no documents")).toBeNull();
-    });
-
-    it("leaves the approvals out when what was asked could not be read", async () => {
-      withAProjection(() => Promise.reject(new Error("no projection")));
-
-      renderAt("/Submissions/demo-1");
-
-      expect(await screen.findByText("No documents attached")).toBeInTheDocument();
-      expect(screen.queryByRole("heading", { name: "Approvals" })).toBeNull();
-    });
-
-    it("reads what was asked again when told to retry", async () => {
-      let attempts = 0;
-      withAProjection(() => {
-        attempts += 1;
-        return attempts === 1 ? Promise.reject(new Error("no projection")) : jsonResponse(projection([ approval() ]));
-      });
-
-      renderAt("/Submissions/demo-1");
-      await userEvent.click(await screen.findByRole("button", { name: "Retry" }));
-
-      expect(await screen.findByText(NEEDS_APPROVAL)).toBeInTheDocument();
-      expect(screen.queryByText("What this request asks for could not be read")).toBeNull();
-    });
-
-    it("says nothing about the documents asked for while the projection is on its way", async () => {
-      withAProjection(() => new Promise<Response>(() => undefined));
-
-      renderAt("/Submissions/demo-1");
-
-      expect(await screen.findByRole("progressbar", { name: "Loading the documents" })).toBeInTheDocument();
-      expect(screen.queryByText("This request asks for no documents")).toBeNull();
-    });
-
-    it("says nothing about the approvals needed while the projection is on its way", async () => {
-      withAProjection(() => new Promise<Response>(() => undefined));
-
-      renderAt("/Submissions/demo-1");
-
-      expect(await screen.findByRole("progressbar", { name: "Loading the approvals" })).toBeInTheDocument();
-      expect(screen.queryByText("This request needs no approvals")).toBeNull();
-    });
-
-    it("says which approvals the request needs, and where each stands", async () => {
-      serving(projection([ approval() ]));
-
-      renderAt("/Submissions/demo-1");
-
-      expect(await screen.findByRole("heading", { name: "Approval" })).toBeInTheDocument();
-      expect(screen.getByText(NEEDS_APPROVAL)).toBeInTheDocument();
-    });
-
-    it("reads a projection that lists no requirements as asking for nothing", async () => {
-      serving({ ...EMPTY_FORM, requirements: undefined });
-
-      renderAt("/Submissions/demo-1");
-
-      expect(await screen.findByText("This request needs no approvals")).toBeInTheDocument();
-      expect(screen.getByText("This request asks for no documents")).toBeInTheDocument();
-    });
-
-    it("says so when the request needs no approval at all", async () => {
-      serving(projection());
-
-      renderAt("/Submissions/demo-1");
-
-      expect(await screen.findByText("This request needs no approvals")).toBeInTheDocument();
-    });
-
-    it("reads what the request is asked for once, for both sections", async () => {
-      const fetchMock = serving(projection([ PROTOCOL, approval() ]));
-
-      renderAt("/Submissions/demo-1");
-
-      expect(await screen.findByRole("heading", { name: "Approval" })).toBeInTheDocument();
-      expect(screen.getByRole("heading", { name: "Study protocol" })).toBeInTheDocument();
-      expect(fetchMock.mock.calls.filter(([ url ]) => url.endsWith(".form.json"))).toHaveLength(1);
+      expect(screen.getByRole("tab", { name: "Review status" })).toBeInTheDocument();
     });
   });
 
@@ -833,105 +596,24 @@ describe("SubmissionView", () => {
       await waitFor(() => expect(projections()).toHaveLength(2));
     });
 
-    it("goes back to reading the request once the step is done, and reads it again", async () => {
+    it("reads the request again once the step is done, and offers it no more", async () => {
       withATaskWaiting();
       const user = userEvent.setup();
-      renderAt("/Submissions/demo-1.edit");
+      renderAt("/Submissions/demo-1");
 
       await user.click(await screen.findByRole("button", { name: SEND_LABEL }));
 
-      // In the order it happens: the page changes mode at once, then reads the submission again
-      expect(await screen.findByRole("button", { name: "View", pressed: true })).toBeInTheDocument();
-      expect(await screen.findByText("Test my drug")).toBeInTheDocument();
-      expect(screen.queryByRole("button", { name: SEND_LABEL })).toBeNull();
-    });
-
-    it("leaves the reader where they went when the step completes after they left", async () => {
-      const completion = Promise.withResolvers<undefined>();
-      withATaskWaiting({ completion: completion.promise });
-      const user = userEvent.setup();
-      render(
-        <MemoryRouter initialEntries={["/Submissions/demo-1.edit"]}>
-          <Routes>
-            <Route path="/" element={<LocationProbe />} />
-            <Route path="*" element={<SubmissionView />} />
-          </Routes>
-        </MemoryRouter>,
-        { wrapper: NoticeProvider }
-      );
-      await user.click(await screen.findByRole("button", { name: SEND_LABEL }));
-
-      await user.click(screen.getByRole("link", { name: "← Back to the dashboard" }));
-      await act(async () => {
-        completion.resolve(undefined);
-        await completion.promise;
-      });
-
-      expect(probedPath()).toBe("/");
+      await waitFor(() => expect(screen.queryByRole("button", { name: SEND_LABEL })).toBeNull());
+      expect(screen.getByText("Test my drug")).toBeInTheDocument();
     });
   });
 
-  describe("switching between reading and filling in", () => {
-    it("opens the editor, which asks the server what the form is", async () => {
-      const fetchMock = bothModes();
-      const user = userEvent.setup();
-      renderAt("/Submissions/demo-1");
-      await screen.findByText("Test my drug");
+  it("says so when a submission cannot be loaded", async () => {
+    stubFetch(() => new Response(null, { status: 403 }));
 
-      await user.click(screen.getByRole("button", { name: "Edit" }));
+    renderAt("/Submissions/secret");
 
-      expect(await screen.findByText("This request asks nothing yet.")).toBeInTheDocument();
-      expect(fetchMock.mock.calls.map(call => call[0])).toContain("/Submissions/demo-1.form.json");
-    });
-
-    it("reads the submission while the editor is open", async () => {
-      const fetchMock = bothModes();
-
-      renderAt("/Submissions/demo-1.edit");
-
-      await waitFor(() => expect(fetchMock.mock.calls.map(call => call[0])).toContain("/Submissions/demo-1.deep.json"));
-    });
-
-    it("comes back out of the editor, reading the submission afresh", async () => {
-      const fetchMock = bothModes();
-      const user = userEvent.setup();
-      renderAt("/Submissions/demo-1.edit");
-      await screen.findByText("This request asks nothing yet.");
-
-      await user.click(screen.getByRole("button", { name: "View" }));
-
-      expect(await screen.findByText("Test my drug")).toBeInTheDocument();
-      expect(fetchMock.mock.calls.map(call => call[0])).toContain("/Submissions/demo-1.deep.json");
-    });
-
-    it("says which of the two is showing", async () => {
-      bothModes();
-      renderAt("/Submissions/demo-1.edit");
-
-      expect(await screen.findByRole("button", { name: "Edit", pressed: true })).toBeInTheDocument();
-      expect(screen.getByRole("button", { name: "View", pressed: false })).toBeInTheDocument();
-    });
-
-    it("stays where it is when the mode already showing is chosen again", async () => {
-      bothModes();
-      const user = userEvent.setup();
-      renderAt("/Submissions/demo-1");
-      await screen.findByText("Test my drug");
-
-      await user.click(screen.getByRole("button", { name: "View" }));
-
-      expect(screen.getByText("Test my drug")).toBeInTheDocument();
-      expect(screen.getByRole("button", { name: "View", pressed: true })).toBeInTheDocument();
-    });
-
-    it("keeps the way out of a submission that cannot be loaded", async () => {
-      stubFetch(() => new Response(null, { status: 403 }));
-
-      renderAt("/Submissions/secret");
-
-      expect(await screen.findByText(/You do not have permission to do this/)).toBeInTheDocument();
-      expect(screen.getByRole("link", { name: /Back to the dashboard/ })).toBeInTheDocument();
-      expect(screen.getByRole("button", { name: "Edit" })).toBeInTheDocument();
-    });
+    expect(await screen.findByText(/You do not have permission to do this/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Back to the dashboard/ })).toBeInTheDocument();
   });
 });

@@ -32,10 +32,12 @@ import {
   type RequirementComponentProps,
 } from "./requirementComponents";
 import { registerBuiltinRequirementComponents, useRequirementComponents } from "./requirements";
+import { AskedByProvider } from "./review/AskedBy";
 import {
   type FormQuestion,
   type SubmissionForm,
   fetchForm,
+  isApprovalRequirement,
   saveAnswer,
 } from "./submissionForm";
 
@@ -67,10 +69,12 @@ function RequirementBody(props: RequirementComponentProps) {
 //
 // `onChanged` hears that a save or an attachment went through, so that the page can read the
 // submission again.
-function SubmissionEditor({ path, queueSave, onChanged }: {
+function SubmissionEditor({ path, queueSave, onChanged, only }: {
   path: string;
   queueSave: Enqueue;
   onChanged?: () => void;
+  // PRETOTYPE: one requirement only, by name, as the study team's page shows one part at a time, under its own heading
+  only?: string;
 }) {
   const [ form, setForm ] = useState<SubmissionForm>();
   const [ error, setError ] = useState<string>();
@@ -135,33 +139,50 @@ function SubmissionEditor({ path, queueSave, onChanged }: {
     return <CircularProgress aria-label="Loading the request" />;
   }
 
+  // PRETOTYPE: what the study team fills in; where the approvals stand is the submission page's review status
+  const toFill = form.requirements.filter(requirement => !isApprovalRequirement(requirement));
+  if (only !== undefined) {
+    const requirement = toFill.find(one => one.name === only);
+    return requirement ? (
+      <AskedByProvider approvals={form.requirements.filter(isApprovalRequirement).map(one => one.path)}>
+        <ErrorBoundary fallback={CANNOT_COMPLETE_HERE}>
+          <RequirementBody path={path} requirement={requirement} disabled={!form.editable} states={states}
+            onAnswered={answered} queueSave={queueSave} onChanged={changed} />
+        </ErrorBoundary>
+      </AskedByProvider>
+    ) : null;
+  }
   return (
-    <Stack spacing={2}>
-      <Typography variant="h5">{form.title}</Typography>
-      { !form.editable && (
-        <Alert severity="info">
-          This request can no longer be changed. It is shown as it was submitted.
-        </Alert>
-      ) }
-      { form.requirements.map(requirement => (
-        <Panel key={requirement.name} title={requirement.label || requirement.name} subtitle={requirement.description}>
-          <ErrorBoundary fallback={CANNOT_COMPLETE_HERE}>
-            <RequirementBody
-              path={path}
-              requirement={requirement}
-              disabled={!form.editable}
-              states={states}
-              onAnswered={answered}
-              queueSave={queueSave}
-              onChanged={changed}
-            />
-          </ErrorBoundary>
-        </Panel>
-      )) }
-      { form.requirements.length === 0 && (
-        <Typography variant="placeholder">This request asks nothing yet.</Typography>
-      ) }
-    </Stack>
+    <AskedByProvider approvals={form.requirements.filter(isApprovalRequirement).map(one => one.path)}>
+      <Stack spacing={2}>
+        <Typography variant="h5">{form.title}</Typography>
+        { !form.editable && (
+          <Alert severity="info">
+            This request can no longer be changed. It is shown as it was submitted.
+          </Alert>
+        ) }
+        { toFill.map(requirement => (
+          <Panel
+            key={requirement.name} title={requirement.label || requirement.name} subtitle={requirement.description}
+          >
+            <ErrorBoundary fallback={CANNOT_COMPLETE_HERE}>
+              <RequirementBody
+                path={path}
+                requirement={requirement}
+                disabled={!form.editable}
+                states={states}
+                onAnswered={answered}
+                queueSave={queueSave}
+                onChanged={changed}
+              />
+            </ErrorBoundary>
+          </Panel>
+        )) }
+        { toFill.length === 0 && (
+          <Typography variant="placeholder">This request asks nothing yet.</Typography>
+        ) }
+      </Stack>
+    </AskedByProvider>
   );
 }
 

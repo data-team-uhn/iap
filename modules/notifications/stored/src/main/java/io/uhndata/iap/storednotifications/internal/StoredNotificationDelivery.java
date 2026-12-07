@@ -129,6 +129,23 @@ public class StoredNotificationDelivery implements NotificationDelivery
         properties.put("jcr:primaryType", "notif:Notification");
         properties.put(StoredNotifications.RECIPIENT_PROPERTY, recipient.userId());
         properties.put(StoredNotifications.MESSAGE_PROPERTY, message);
+        // For a list naming the subject apart from what happened to it, as it was called then
+        final String headline = render(notification,
+            templateText(notification, StoredNotifications.UI_HEADLINE_PROPERTY));
+        if (headline != null && !headline.isBlank()) {
+            properties.put("headline", headline);
+        }
+        final String title = notification.getSubject().getValueMap().get("title", String.class);
+        if (title != null && !title.isBlank()) {
+            properties.put("subjectTitle", title);
+        }
+        for (final String[] kept : new String[][] { { StoredNotifications.UI_TONE_PROPERTY, "tone" },
+            { StoredNotifications.UI_BY_PROPERTY, "by" } }) {
+            final String value = templateText(notification, kept[0]);
+            if (value != null && !value.isBlank()) {
+                properties.put(kept[1], value);
+            }
+        }
         properties.put("event", notification.getEvent());
         properties.put("subject", notification.getSubject().getPath());
         properties.put("urgency", notification.getUrgency());
@@ -227,35 +244,50 @@ public class StoredNotificationDelivery implements NotificationDelivery
      */
     private static String renderMessage(final NotificationContext notification)
     {
-        final Map<String, String> variables = variables(notification);
-        final String template = messageTemplate(notification);
-        if (template != null) {
-            final StringSubstitutor substitutor = new StringSubstitutor(variables);
-            // A value is often text somebody typed, so a ${...} inside it is kept as typed.
-            // A placeholder with no value is kept as written.
-            substitutor.setDisableSubstitutionInValues(true);
-            return substitutor.replace(template);
+        final String rendered = render(notification, templateText(notification,
+            StoredNotifications.UI_MESSAGE_PROPERTY));
+        if (rendered != null) {
+            return rendered;
         }
-        // variables() always sets subjectTitle, to an empty string if the subject has no title
-        final String title = variables.get("subjectTitle");
+        final String title = notification.getSubject().getValueMap().get("title", "");
         return title.isBlank() ? null : title + ": " + notification.getEvent();
     }
 
     /**
-     * The {@code uiMessage} of the notification's template folder, read through the subject's session.
+     * A sentence of the template with the notification's values in place of its placeholders.
      *
      * @param notification what happened
-     * @return the message with its placeholders, or {@code null} if the notification names no template, the folder
-     *         is missing, or it has no {@code uiMessage}
+     * @param template the sentence with its placeholders, or {@code null}
+     * @return the sentence, or {@code null} without a template
      */
-    private static String messageTemplate(final NotificationContext notification)
+    private static String render(final NotificationContext notification, final String template)
+    {
+        if (template == null) {
+            return null;
+        }
+        final StringSubstitutor substitutor = new StringSubstitutor(variables(notification));
+        // A value is often text somebody typed, so a ${...} inside it is kept as typed.
+        // A placeholder with no value is kept as written.
+        substitutor.setDisableSubstitutionInValues(true);
+        return substitutor.replace(template);
+    }
+
+    /**
+     * One property of the notification's template folder, read through the subject's session.
+     *
+     * @param notification what happened
+     * @param property the property, such as {@code uiMessage}
+     * @return its text, with any placeholders, or {@code null} if the notification names no template, the folder is
+     *         missing, or it has no such property
+     */
+    private static String templateText(final NotificationContext notification, final String property)
     {
         final String template = notification.getTemplate();
         if (template == null) {
             return null;
         }
         final Resource folder = notification.getSubject().getResourceResolver().getResource(template);
-        return folder == null ? null : folder.getValueMap().get(StoredNotifications.UI_MESSAGE_PROPERTY, String.class);
+        return folder == null ? null : folder.getValueMap().get(property, String.class);
     }
 
     /**

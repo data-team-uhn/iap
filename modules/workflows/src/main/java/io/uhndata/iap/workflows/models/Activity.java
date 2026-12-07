@@ -51,6 +51,9 @@ public class Activity extends FlowNode
     @ValueMapValue
     private String[] outcomeOptions;
 
+    @ValueMapValue
+    private String actionLabel;
+
     /**
      * The name of the {@code ServiceTaskHandler} that performs this activity. Only meaningful on
      * service-task-typed activities: user tasks are performed by people, so they wait instead of naming a
@@ -92,6 +95,19 @@ public class Activity extends FlowNode
     public List<String> getOutcomeOptions()
     {
         return this.outcomeOptions == null ? List.of() : List.of(this.outcomeOptions);
+    }
+
+    /**
+     * What completing this task is called on the button that does it, e.g. {@code Send for review} for a task
+     * {@link #getLabel() named} {@code Describe the study}. The name says what a person does while the task waits;
+     * this says what finishing it does, which is what a button has to say. Only meaningful on user tasks.
+     *
+     * @return the action's label, or {@code null} when the activity names none and its name stands for it
+     */
+    @Nullable
+    public String getActionLabel()
+    {
+        return this.actionLabel;
     }
 
     /**

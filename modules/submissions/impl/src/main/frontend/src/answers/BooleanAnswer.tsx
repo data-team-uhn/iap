@@ -20,27 +20,39 @@ import {
   FormControl,
   FormControlLabel,
   FormHelperText,
-  FormLabel,
   Radio,
   RadioGroup,
 } from "@mui/material";
 
 import { registerAnswerComponent } from "../answerComponents";
 import { isRequired } from "../submissionForm";
-import { questionLabel } from "./label";
+import { QuestionHeading } from "./QuestionHeading";
+import { StatusCorner } from "./StatusCorner";
+import { pendingSuggestion, SuggestedLabel, suggestedOptionClick, suggestedOptionSx } from "./suggestion";
 
 import type { AnswerComponentCandidate, AnswerComponentProps } from "../answerComponents";
 
 // A yes or no answer, as a pair of radio buttons. A pick is a finished answer, so it is saved at once.
 // A single checkbox would show "no" and "not answered yet" the same way.
-function BooleanAnswer({ question, values, disabled, onAnswered }: AnswerComponentProps) {
+function BooleanAnswer({ question, values, disabled, onAnswered, suggestion, status }: AnswerComponentProps) {
+  const pending = pendingSuggestion(suggestion, values);
+  const labelId = `${question.path}-label`;
+  // PRETOTYPE: the option the AI picked, marked so, a click on it also choosing the AI's note
+  const option = (value: string, label: string) => (pending?.values[0] === value
+    ? <FormControlLabel value={value} control={<Radio required={isRequired(question)} />}
+      label={<SuggestedLabel label={label} suggestion={pending} confirm />} sx={suggestedOptionSx}
+      onClick={suggestedOptionClick(pending)} data-suggestion />
+    : <FormControlLabel value={value} control={<Radio required={isRequired(question)} />} label={label} />);
   return (
-    <FormControl required={isRequired(question)} disabled={disabled} component="fieldset">
-      <FormLabel component="legend">{questionLabel(question)}</FormLabel>
-      {/* `required` is on each radio, since the FormControl does not forward it */}
-      <RadioGroup row value={values[0] ?? ""} onChange={event => onAnswered([ event.target.value ])}>
-        <FormControlLabel value="true" control={<Radio required={isRequired(question)} />} label="Yes" />
-        <FormControlLabel value="false" control={<Radio required={isRequired(question)} />} label="No" />
+    <FormControl disabled={disabled} fullWidth>
+      <QuestionHeading question={question} id={labelId} />
+      {/* `required` is on each radio, since the FormControl does not forward it; the question says it, not each
+          option */}
+      <RadioGroup row aria-labelledby={labelId} sx={{ position: "relative", "& .MuiFormControlLabel-asterisk": { display: "none" } }} value={values[0] ?? ""}
+        onChange={event => onAnswered([ event.target.value ])}>
+        {option("true", "Yes")}
+        {option("false", "No")}
+        <StatusCorner status={status} />
       </RadioGroup>
       {question.description && <FormHelperText>{question.description}</FormHelperText>}
     </FormControl>

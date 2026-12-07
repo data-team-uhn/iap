@@ -1,0 +1,10 @@
+{
+  // PRETOTYPE: written by tools/build_workflow.py. The wording of one notification, to the study team or a
+  // reviewer group: the uiMessage the bell shows; the uiHeadline, uiTone and uiBy the dashboard feed
+  // shows beside the title of the study. No email rendering, so no email is sent.
+  "jcr:primaryType": "sling:Folder",
+  "uiMessage": "Research Quality and Integrity asked for changes to “${subjectTitle}”",
+  "uiHeadline": "asked for changes",
+  "uiTone": "attention",
+  "uiBy": "RQI"
+}

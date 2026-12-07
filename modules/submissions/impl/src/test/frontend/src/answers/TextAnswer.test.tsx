@@ -46,6 +46,15 @@ describe("TextAnswer", () => {
     expect(onAnswered).toHaveBeenCalledWith([ "Family visit" ]);
   });
 
+  it("keeps one value to one line, wrapping it rather than breaking it", async () => {
+    const { input, onAnswered } = renderText();
+
+    await userEvent.type(input, "Family{Enter} visit");
+    await userEvent.tab();
+
+    expect(onAnswered).toHaveBeenCalledWith([ "Family visit" ]);
+  });
+
   it("stores nothing at all when the field is cleared", async () => {
     const { input, onAnswered } = renderText({}, [ "Family visit" ]);
 

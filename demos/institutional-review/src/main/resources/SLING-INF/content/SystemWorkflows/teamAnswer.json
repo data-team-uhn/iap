@@ -1,0 +1,42 @@
+{
+  "jcr:primaryType": "wf:WorkflowDefinition",
+  "title": "Answer a reviewer's point",
+  "v1": {
+    "jcr:primaryType": "wf:WorkflowVersion",
+    "version": "1.0",
+    "tags": ["active"],
+    "targetResourceType": "sub/Submission",
+    "description": "PRETOTYPE. The study team answers one of the points a reviewer group sent the study back with, and says where it stands.",
+    "requested": {
+      "jcr:primaryType": "wf:StartEvent",
+      "elementId": "requested",
+      "label": "Answer written",
+      "messageName": "teamAnswer",
+      "performers": ["@creator"],
+      "jcr:reference:flowNodeType": "/WorkflowTypes/MessageStartEvent",
+      "toWrite": {
+        "jcr:primaryType": "wf:SequenceFlow",
+        "elementId": "toWrite",
+        "targetRef": "write"
+      }
+    },
+    "write": {
+      "jcr:primaryType": "wf:Activity",
+      "elementId": "write",
+      "label": "Write the answer down",
+      "handler": "teamAnswer",
+      "jcr:reference:flowNodeType": "/WorkflowTypes/TeamAnswer",
+      "toDone": {
+        "jcr:primaryType": "wf:SequenceFlow",
+        "elementId": "toDone",
+        "targetRef": "done"
+      }
+    },
+    "done": {
+      "jcr:primaryType": "wf:EndEvent",
+      "elementId": "done",
+      "label": "Answer written",
+      "jcr:reference:flowNodeType": "/WorkflowTypes/EndEvent"
+    }
+  }
+}

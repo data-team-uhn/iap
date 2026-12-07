@@ -43,6 +43,24 @@ public final class StoredNotifications
     /** The property of a template folder holding that sentence, with {@code ${name}} placeholders. */
     public static final String UI_MESSAGE_PROPERTY = "uiMessage";
 
+    /**
+     * The property of a template folder holding the headline: the sentence without the subject, for a list that
+     * names the subject apart, such as {@code The REB approved your study}.
+     */
+    public static final String UI_HEADLINE_PROPERTY = "uiHeadline";
+
+    /**
+     * The property of a template folder saying what kind of news it is, for a list to show: {@code positive}, such as
+     * an approval, or {@code attention}, something waiting on the recipient; neither for plain news.
+     */
+    public static final String UI_TONE_PROPERTY = "uiTone";
+
+    /**
+     * The property of a template folder naming, in a word or two, who it is from, such as {@code REB}, for a list to
+     * show apart, the headline then saying only what they did.
+     */
+    public static final String UI_BY_PROPERTY = "uiBy";
+
     /** The property saying whether the recipient has marked a notification read. */
     public static final String READ_PROPERTY = "read";
 

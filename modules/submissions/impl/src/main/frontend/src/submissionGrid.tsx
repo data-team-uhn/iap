@@ -36,6 +36,16 @@ export function schemaLabel(schemaVersion: unknown, schema: unknown): string {
   return [title ?? schemaName(schemaVersion), schemaVersion.version].filter(Boolean).join(" ");
 }
 
+// What to call a submission: its title, or, while no answer names it yet, "New" and what is being submitted, such as
+// "New time off request"; "New submission" when the schema is not served with it
+export function submissionTitle(submission: SerializedNode): string {
+  const kind = isNode(submission.schema) ? textOf(submission.schema, "title") : undefined;
+  return textOf(submission, "title") ?? (kind ? `New ${lowerFirst(kind)}` : "New submission");
+}
+
+// A word written in lower case after "New", unless it is an acronym, such as REB
+const lowerFirst = (text: string) => (/^.[a-z]/.test(text) ? text.charAt(0).toLowerCase() + text.slice(1) : text);
+
 // The schema's node name, read from its version's path (/Schemas/<schema>/<version>)
 function schemaName(version: SerializedNode): string {
   const pathSegments = ((version["@path"] as string | undefined) ?? "").split("/");
@@ -52,8 +62,8 @@ const SUBMISSION_COLUMNS: EntityGridColumn[] = [
     flex: 2,
     minWidth: 160,
     cardSlot: "title",
-    // The card is tapped by its title, so an untitled submission shows its node name there
-    cardValue: row => (row.title as string | undefined) ?? (row["@name"] as string | undefined),
+    valueGetter: (_title, row) => submissionTitle(row),
+    cardValue: row => submissionTitle(row),
   },
   {
     field: "schemaVersion",

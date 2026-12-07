@@ -64,6 +64,22 @@
   // The sentence shown to the recipient, such as `Your request was approved`
   - message (STRING) mandatory
 
+  // The sentence without the subject, for a list that names the subject
+  // apart, such as `The REB approved your study`, if its template has one
+  - headline (STRING)
+
+  // The subject's title when it was stored, for such a list
+  - subjectTitle (STRING)
+
+  // What kind of news it is, as its template says: `positive`, or
+  // `attention` for something waiting on the recipient; none for plain news
+  - tone (STRING)
+
+  // Who it is from, in a word or two, such as `REB`, which such a list shows
+  // apart, the headline then saying what they did; none for news from nobody
+  // in particular
+  - by (STRING)
+
   // What happened, as the event name, such as `approved`
   - event (STRING)
 

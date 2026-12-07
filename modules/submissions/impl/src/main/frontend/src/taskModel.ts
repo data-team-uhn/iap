@@ -36,6 +36,9 @@ export interface SubmissionTask {
   // The decisions this task may be completed with. Empty for a step with nothing to decide, such as
   // sending the request.
   outcomeOptions: string[];
+  // What completing it is called, when its workflow names it: "Send for review" for a task labelled "Describe the
+  // study"
+  actionLabel?: string;
   // The events the reader may send the task, as the server listed them: `complete` when the task
   // is theirs to do
   "@events": string[];
@@ -50,8 +53,14 @@ function asTask(node: SerializedNode): SubmissionTask | null {
     path,
     label: typeof node.label === "string" ? node.label : lastSegmentOf(path),
     outcomeOptions: stringsOf(node.outcomeOptions),
+    actionLabel: typeof node.actionLabel === "string" ? node.actionLabel : undefined,
     "@events": stringsOf(node["@events"]),
   };
+}
+
+// What the button completing a task says: what its workflow calls completing it, or else what the task is called
+export function actionOf(task: SubmissionTask): string {
+  return task.actionLabel ?? task.label;
 }
 
 // The open tasks in a submission's serialized workflow container.

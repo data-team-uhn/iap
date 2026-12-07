@@ -21,7 +21,6 @@ import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { Box, Button, Checkbox, FormControlLabel, MenuItem, Stack, TextField, Typography } from "@mui/material";
 
 import {
-  PASSAGE_KINDS,
   type Mark,
   type PassageKind,
   type TextAnchor,
@@ -38,6 +37,7 @@ type Shown = Pick<PdfViewerProps, "url" | "page" | "title" | "compareWith"> & {
 
 // Whose marks the passages are: one kind for all, or both in turn.
 type MarkedBy = PassageKind | "both";
+const BOTH: PassageKind[] = [ "assistant", "annotation" ];
 
 // A comment on a passage, with its anchor kept as text. A draft has not been saved yet.
 interface PassageComment {
@@ -96,7 +96,7 @@ function PdfViewerTestWidget() {
         id: `passage-${index + 1}`,
         quote,
         page: firstPage,
-        kind: markedBy === "both" ? PASSAGE_KINDS[index % PASSAGE_KINDS.length] : markedBy,
+        kind: markedBy === "both" ? BOTH[index % BOTH.length] : markedBy,
       })),
       compareWith: olderUrl.trim().length > 0 ? { url: olderUrl.trim() } : undefined,
       commenting,

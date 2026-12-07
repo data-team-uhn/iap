@@ -33,14 +33,15 @@ function Items({ items, disabled, states, onAnswered }: {
     <Stack spacing={2}>
       { items.map(item => isQuestion(item)
         ? (
-          <AnswerField
-            key={item.path}
-            question={item}
-            disabled={disabled}
-            state={states[item.path]?.state ?? "idle"}
-            error={states[item.path]?.error}
-            onAnswered={values => onAnswered(item, values)}
-          />
+          <Box key={item.path}>
+            <AnswerField
+              question={item}
+              disabled={disabled}
+              state={states[item.path]?.state ?? "idle"}
+              error={states[item.path]?.error}
+              onAnswered={values => onAnswered(item, values)}
+            />
+          </Box>
         )
         : (
           <Box key={item.name}>

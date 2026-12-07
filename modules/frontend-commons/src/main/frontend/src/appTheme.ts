@@ -17,10 +17,12 @@
  */
 
 import type { CSSProperties } from 'react';
+import type {} from '@mui/x-data-grid/themeAugmentation';
 
 import {
   alpha,
   createTheme,
+  darken,
   lighten,
   type Breakpoint,
   type PaletteColor,
@@ -82,6 +84,10 @@ declare module "@mui/material/styles" {
     word: string;
   }
   // `assistant` colours whatever an AI assistant contributed. `annotation` colours what a person marked.
+  // PRETOTYPE: on a review, `evidence` colours what an extracted answer was read from, `issue` what a reviewer
+  // raises with the study team, `otherIssue` what another reviewer raises, and `discussion` what reviewers say to
+  // each other. `draft` is neutral: a passage
+  // a note is being started on, before it is anything.
   // `highlight` holds the marks both make over a document's content, and those a comparison of two
   // versions of a document makes. A `…Marker` colour is for strokes on a mark, such as its outline.
   interface TypeHighlight {
@@ -91,6 +97,32 @@ declare module "@mui/material/styles" {
     annotation: string;
     annotationCurrent: string;
     annotationMarker: string;
+    // PRETOTYPE: the reviewer's own marker pen, a highlight with nothing written on it
+    highlighter: string;
+    highlighterCurrent: string;
+    highlighterMarker: string;
+    evidence: string;
+    evidenceCurrent: string;
+    evidenceMarker: string;
+    issue: string;
+    issueCurrent: string;
+    issueMarker: string;
+    otherIssue: string;
+    otherIssueCurrent: string;
+    otherIssueMarker: string;
+    discussion: string;
+    discussionCurrent: string;
+    discussionMarker: string;
+    // PRETOTYPE: a reviewer's private comment, which only they read
+    privateComment: string;
+    privateCommentCurrent: string;
+    privateCommentMarker: string;
+    draft: string;
+    draftCurrent: string;
+    draftMarker: string;
+    warning: string;
+    warningCurrent: string;
+    warningMarker: string;
     search: string;
     searchCurrent: string;
     added: string;
@@ -107,6 +139,13 @@ declare module "@mui/material/styles" {
     diff: { added: DiffColors; removed: DiffColors; moved: Omit<DiffColors, "word">; hunk: Omit<DiffColors, "word"> };
     assistant: PaletteColor;
     annotation: PaletteColor;
+    highlighter: PaletteColor;
+    evidence: PaletteColor;
+    issue: PaletteColor;
+    otherIssue: PaletteColor;
+    discussion: PaletteColor;
+    privateComment: PaletteColor;
+    draft: PaletteColor;
     highlight: TypeHighlight;
   }
   interface PaletteOptions {
@@ -114,6 +153,13 @@ declare module "@mui/material/styles" {
     diff?: { added: DiffColors; removed: DiffColors; moved: Omit<DiffColors, "word">; hunk: Omit<DiffColors, "word"> };
     assistant?: PaletteColorOptions;
     annotation?: PaletteColorOptions;
+    highlighter?: PaletteColorOptions;
+    evidence?: PaletteColorOptions;
+    issue?: PaletteColorOptions;
+    otherIssue?: PaletteColorOptions;
+    discussion?: PaletteColorOptions;
+    privateComment?: PaletteColorOptions;
+    draft?: PaletteColorOptions;
     highlight?: TypeHighlight;
   }
   // The custom text roles. `pageTitle` is the main title of a screen, and `subheading` a muted heading
@@ -122,6 +168,7 @@ declare module "@mui/material/styles" {
   interface TypographyVariants {
     pageTitle: CSSProperties;
     subheading: CSSProperties;
+    panelTitle: CSSProperties;
     description: CSSProperties;
     placeholder: CSSProperties;
     code: CSSProperties;
@@ -129,6 +176,7 @@ declare module "@mui/material/styles" {
   interface TypographyVariantsOptions {
     pageTitle?: CSSProperties;
     subheading?: CSSProperties;
+    panelTitle?: CSSProperties;
     description?: CSSProperties;
     placeholder?: CSSProperties;
     code?: CSSProperties;
@@ -139,6 +187,7 @@ declare module "@mui/material/Typography" {
   interface TypographyPropsVariantOverrides {
     pageTitle: true;
     subheading: true;
+    panelTitle: true;
     description: true;
     placeholder: true;
     code: true;
@@ -170,6 +219,11 @@ const LILAC = "#C58BBD";
 const SOFT_YELLOW = "#F6D96B";
 // The matches of a search are no one's mark, and take the brand's cobalt instead.
 const COBALT = "#255CAA";
+// PRETOTYPE: the review's own accents. Extracted answers are the AI's too, so purple like the rest of what it
+// contributes, but a lighter, bluer lavender beside the assistant's pinker lilac, so the two stay apart.
+const LAVENDER = "#AFA0E6";
+const CORAL = "#F08A7E";
+const SKY = "#7FB2E5";
 
 // The darker shades that write each accent on a light surface.
 const ASSISTANT_INK = "#76506F";
@@ -195,6 +249,33 @@ const ANNOTATION_DARK: PaletteColorOptions = {
   contrastText: "rgba(0, 0, 0, 0.87)",
 };
 
+function accent(fill: string, text: string): { light: PaletteColorOptions; dark: PaletteColorOptions } {
+  return {
+    light: { main: text, light: fill, dark: darken(text, 0.25), contrastText: "#fff" },
+    dark: { main: fill, light: lighten(fill, 0.3), dark: text, contrastText: "rgba(0, 0, 0, 0.87)" },
+  };
+}
+// PRETOTYPE: the reviewer's own marker pen. Its colour lives here alone; everything draws it from the theme.
+const HIGHLIGHTER_COLOUR = "#CCFF00";
+const HIGHLIGHTER = accent(HIGHLIGHTER_COLOUR, "#6F8A00");
+const EVIDENCE = accent(LAVENDER, "#5A4A9E");
+const ISSUE = accent(CORAL, "#9E3B2B");
+// Another reviewer's issue: the issue's coral, greyed, so it reads as an issue but not the reviewer's own
+const DUSTY_CORAL = "#D2ADA6";
+const OTHER_ISSUE = accent(DUSTY_CORAL, "#7A524B");
+const DISCUSSION = accent(SKY, "#2F5F96");
+const GREY = "#A3A8B0";
+// PRETOTYPE: a private comment, in a warm grey, apart from the cool grey of a note being written
+const WARM_GREY = "#B0ABA5";
+const PRIVATE_COMMENT = accent(WARM_GREY, "#5C5752");
+// PRETOTYPE: what a contradiction between an answer and the protocol marks, the amber of a warning
+const AMBER = "#F2A93B";
+// A draft's card is tinted as lightly as a muted surface
+const DRAFT = {
+  light: { main: "#5F6670", light: "#D5D8DC", dark: "#474D55", contrastText: "#fff" },
+  dark: { main: "#9AA0A8", light: "#5A5F66", dark: "#5F6670", contrastText: "rgba(0, 0, 0, 0.87)" },
+};
+
 // What a comparison marks as added or removed, in the light scheme.
 const ADDED_LIGHT = { main: "#1a7f37", line: "#e6ffec", word: "#abf2bc" };
 // The added word colour, translucent as the removed one is, so a mark under it shows through. Over white
@@ -211,6 +292,31 @@ const HIGHLIGHT = {
   annotation: alpha(SOFT_YELLOW, 0.55),
   annotationCurrent: alpha(SOFT_YELLOW, 0.85),
   annotationMarker: ANNOTATION_INK,
+  // PRETOTYPE: the marker pen's fill, stronger than the soft yellow of a note to self
+  highlighter: alpha(lighten(HIGHLIGHTER_COLOUR, 0.25), 0.75),
+  highlighterCurrent: alpha(lighten(HIGHLIGHTER_COLOUR, 0.1), 1),
+  highlighterMarker: "#6F8A00",
+  evidence: alpha(LAVENDER, 0.4),
+  evidenceCurrent: alpha(LAVENDER, 0.65),
+  evidenceMarker: "#5A4A9E",
+  issue: alpha(CORAL, 0.35),
+  issueCurrent: alpha(CORAL, 0.6),
+  issueMarker: "#A8402F",
+  otherIssue: alpha(DUSTY_CORAL, 0.4),
+  otherIssueCurrent: alpha(DUSTY_CORAL, 0.7),
+  otherIssueMarker: "#7A524B",
+  discussion: alpha(SKY, 0.35),
+  discussionCurrent: alpha(SKY, 0.6),
+  discussionMarker: "#2F5F96",
+  privateComment: alpha(WARM_GREY, 0.45),
+  privateCommentCurrent: alpha(WARM_GREY, 0.75),
+  privateCommentMarker: "#5C5752",
+  draft: alpha(GREY, 0.35),
+  draftCurrent: alpha(GREY, 0.6),
+  draftMarker: "#5F6670",
+  warning: alpha(AMBER, 0.4),
+  warningCurrent: alpha(AMBER, 0.65),
+  warningMarker: darken(AMBER, 0.35),
   search: alpha(COBALT, 0.2),
   searchCurrent: alpha(COBALT, 0.45),
   added: ADDED_FILL,
@@ -250,6 +356,15 @@ const appTheme = createTheme({
     subheading: {
       ...baseTypography.overline,
       color: mutedColor,
+    },
+    // PRETOTYPE: the title of a panel beside the page, such as a submission's contents: shaped like a subheading,
+    // but in the heading colour and a little larger, since it names what the whole panel is
+    panelTitle: {
+      ...baseTypography.overline,
+      fontSize: "0.875rem",
+      fontWeight: baseTypography.fontWeightBold,
+      lineHeight: 1.5,
+      color: headingColor,
     },
     // Small print, such as field labels and metadata lines, is always muted.
     caption: { color: mutedColor },
@@ -294,6 +409,13 @@ const appTheme = createTheme({
         error: { main: "#C8471E" },
         assistant: ASSISTANT_LIGHT,
         annotation: ANNOTATION_LIGHT,
+        highlighter: HIGHLIGHTER.light,
+        evidence: EVIDENCE.light,
+        issue: ISSUE.light,
+        otherIssue: OTHER_ISSUE.light,
+        discussion: DISCUSSION.light,
+        privateComment: PRIVATE_COMMENT.light,
+        draft: DRAFT.light,
         highlight: HIGHLIGHT,
         // A gray canvas, against which paper stands out. `muted` is translucent, so it shades
         // whatever it lies on
@@ -304,6 +426,9 @@ const appTheme = createTheme({
           tinted: TINTED_SURFACE,
           tintedStrong: STRONGLY_TINTED_SURFACE,
         },
+        // A table's header row set apart from its rows, in the canvas's gray, opaque since the header cells scroll
+        // under its pinned ones
+        DataGrid: { headerBg: "#ebedf0" },
         condition: { main: "#0277bd", surface: "#e6f2fa" },
         diff: {
           added: ADDED_LIGHT,
@@ -322,6 +447,13 @@ const appTheme = createTheme({
         error: { main: "#EE5F55" },
         assistant: ASSISTANT_DARK,
         annotation: ANNOTATION_DARK,
+        highlighter: HIGHLIGHTER.dark,
+        evidence: EVIDENCE.dark,
+        issue: ISSUE.dark,
+        otherIssue: OTHER_ISSUE.dark,
+        discussion: DISCUSSION.dark,
+        privateComment: PRIVATE_COMMENT.dark,
+        draft: DRAFT.dark,
         highlight: HIGHLIGHT,
         background: {
           default: "#101010",
@@ -330,6 +462,7 @@ const appTheme = createTheme({
           tinted: TINTED_SURFACE,
           tintedStrong: STRONGLY_TINTED_SURFACE,
         },
+        DataGrid: { headerBg: "#333333" },
         condition: { main: "#4fc3f7", surface: "rgba(79, 195, 247, 0.14)" },
         diff: {
           added: { main: "#3fb950", line: "rgba(46, 160, 67, 0.15)", word: "rgba(46, 160, 67, 0.4)" },
@@ -341,6 +474,19 @@ const appTheme = createTheme({
     },
   },
   components: {
+    // A table's toolbar and header row are one gray block, its controls, ending on a stronger line than the rows
+    // between them, so they stand apart from its content
+    MuiDataGrid: {
+      styleOverrides: {
+        root: ({ theme }) => ({
+          "& .MuiDataGrid-toolbar": { backgroundColor: theme.vars.palette.DataGrid.headerBg,
+            borderTopLeftRadius: "calc(var(--unstable_DataGrid-radius) - 1px)",
+            borderTopRightRadius: "calc(var(--unstable_DataGrid-radius) - 1px)" },
+          "& .MuiDataGrid-row--borderBottom :is(.MuiDataGrid-columnHeader, .MuiDataGrid-filler, .MuiDataGrid-scrollbarFiller)":
+            { borderBottom: `2px solid ${theme.vars.palette.text.disabled}` },
+        }),
+      },
+    },
     // Paper is outlined, not elevated
     MuiPaper: {
       defaultProps: {
@@ -360,6 +506,7 @@ const appTheme = createTheme({
         variantMapping: {
           pageTitle: "h1",
           subheading: "h2",
+          panelTitle: "h2",
           description: "p",
           placeholder: "p",
           code: "code",
