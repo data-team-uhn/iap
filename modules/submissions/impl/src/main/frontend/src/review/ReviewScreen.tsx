@@ -59,7 +59,9 @@ import type { MarkKind } from "@iap/documents-pdf-viewer/marksModel";
 import { getPassageCardStyle } from "@iap/documents-pdf-viewer/passageStyles";
 import type { DocumentSearch } from "@iap/documents-pdf-viewer/pdfViewerModel";
 import ConfirmActionDialog from "@iap/frontend-commons/components/ConfirmActionDialog";
-import { GuidedTour, TourButton, useTour, type TourStep } from "@iap/frontend-commons/components/GuidedTour";
+import {
+  GuidedTour, TOUR_AGAIN, TourButton, useTour, type TourStep,
+} from "@iap/frontend-commons/components/GuidedTour";
 import LoadError from "@iap/frontend-commons/components/LoadError";
 import LoadingOverlay from "@iap/frontend-commons/components/LoadingOverlay";
 import { usePublishedPageContext } from "@iap/frontend-commons/pageContext";
@@ -1847,8 +1849,7 @@ export default function ReviewScreen({ path }: { path: string }) {
   const packageEntry = listed.find(one => one.name === PACKAGE);
 
   // PRETOTYPE: the tours' steps, as the reader's role and the screen's width have them
-  const tourEnd: TourStep = { target: "[data-tour='tour']", placement: "bottom-end", title: "Take the tour again",
-    text: "Come back to this tour any time from here." };
+  const tourEnd = TOUR_AGAIN;
   const showSide = (tab: SideTab) => () => {
     setSideTab(tab);
     setSideOpen(true);
