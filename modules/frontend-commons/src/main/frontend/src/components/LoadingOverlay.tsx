@@ -39,7 +39,9 @@ function LoadingOverlay({ open, message, progress }: LoadingOverlayProps) {
         flexDirection: "column",
         rowGap: 2,
         color: theme.palette.text.primary,
-        backgroundColor: alpha(theme.palette.background.paper, 0.7),
+        backgroundColor: theme.vars
+          ? `rgba(${theme.vars.palette.background.paperChannel} / 0.7)`
+          : alpha(theme.palette.background.paper, 0.7),
         zIndex: theme.zIndex.drawer + 1,
       })}
     >

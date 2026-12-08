@@ -18,7 +18,7 @@
 
 import type { ComponentProps } from "react";
 
-import { ThemeProvider } from "@mui/material/styles";
+import { ThemeProvider, createTheme } from "@mui/material/styles";
 import { render, screen } from "@testing-library/react";
 
 import { appTheme } from "@iap/frontend-commons/appTheme";
@@ -67,5 +67,27 @@ describe("LoadingOverlay", () => {
     renderOverlay({ open: false });
 
     expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
+  });
+
+  it("dims with the paper colour of the active scheme, not the light one", () => {
+    render(
+      <ThemeProvider theme={appTheme} defaultMode="dark">
+        <LoadingOverlay open />
+      </ThemeProvider>
+    );
+
+    const backdrop = screen.getByRole("progressbar").parentElement!;
+    expect(getComputedStyle(backdrop).backgroundColor).toBe("rgba(26, 26, 26, 0.7)");
+  });
+
+  it("dims with the paper colour of a theme without CSS variables", () => {
+    render(
+      <ThemeProvider theme={createTheme()}>
+        <LoadingOverlay open />
+      </ThemeProvider>
+    );
+
+    const backdrop = screen.getByRole("progressbar").parentElement!;
+    expect(getComputedStyle(backdrop).backgroundColor).toBe("rgba(255, 255, 255, 0.7)");
   });
 });
