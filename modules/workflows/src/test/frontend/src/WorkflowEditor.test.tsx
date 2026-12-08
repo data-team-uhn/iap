@@ -22,6 +22,7 @@ import userEvent from "@testing-library/user-event";
 import { createMemoryRouter, RouterProvider, useLocation } from "react-router";
 
 import { clearActions } from "@iap/frontend-commons/actionsManager";
+import { useAppBarBackRequest } from "@iap/frontend-commons/appBarSlot";
 import { appTheme } from "@iap/frontend-commons/appTheme";
 import { NoticeProvider } from "@iap/frontend-commons/components/NoticeSnackbar";
 import { jsonResponse, stubFailingFetch, stubFetch, type FetchRoute } from "@iap/frontend-commons/fetch.fixture";
@@ -159,15 +160,32 @@ afterEach(() => {
 });
 
 describe("WorkflowEditor", () => {
+  it("asks the app bar for a back arrow, in place of the breadcrumb trail", async () => {
+    stubServer();
+    const asked = vi.fn();
+    function Asked() {
+      asked(useAppBarBackRequest());
+      return null;
+    }
+
+    renderEditor();
+    render(<Asked />);
+
+    await waitFor(() => expect(asked).toHaveBeenLastCalledWith({}));
+  });
+
   it("names the version it has open, with its lifecycle", async () => {
     stubServer();
 
     renderEditor();
 
     // The workflow it belongs to heads the title, as a schema heads its versions' pages
-    expect(await screen.findByRole("heading", { name: "Standard review Version 2.0" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Standard review" })).toBeInTheDocument();
+    expect(screen.getByText("Version 2.0")).toBeInTheDocument();
     expect(await screen.findByText("Draft")).toBeInTheDocument();
-    expect(screen.getByText("With an escalation")).toBeInTheDocument();
+    // The description is not on the bar's line, only under "More details"
+    await userEvent.click(screen.getByRole("button", { name: /More details/ }));
+    expect(await screen.findByText("With an escalation")).toBeInTheDocument();
     // No link of its own back to the workflow: the shell's breadcrumb trail is the way back, and this page
     // adds the steps its path cannot name, under their own titles
     expect(screen.queryByRole("link", { name: /Standard review/ })).not.toBeInTheDocument();
@@ -536,7 +554,7 @@ describe("WorkflowEditor", () => {
 
     renderEditor({ edit: false, path: "/Workflows/review/1-0" });
 
-    expect(await screen.findByRole("heading", { name: "Standard review Version 1.0" })).toBeInTheDocument();
+    expect(await screen.findByText("Version 1.0")).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Edit" })).not.toBeInTheDocument();
   });
 
@@ -568,7 +586,8 @@ describe("WorkflowEditor", () => {
 
     renderEditor();
 
-    expect(await screen.findByRole("heading", { name: "Standard review Version 2-0" })).toBeInTheDocument();
+    expect(await screen.findByText("Version 2-0")).toBeInTheDocument();
+    expect(screen.getByText("Standard review")).toBeInTheDocument();
   });
 
   it("displays whatever is at the path when the workflow has no such version", async () => {

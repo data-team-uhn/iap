@@ -829,7 +829,8 @@ The console registers a single view, `/admin/workflows/*`, whose page works out 
 URL addresses and names its breadcrumbs with `usePageCrumbs`: a trail reads
 `Administration / Workflows / Time off requests`. A workflow's page is headed by its
 title and whether it runs; a version's by its label after its workflow's title, its
-lifecycle and its description.
+lifecycle and its description. A version's page is a [workspace page](ui-extensions.md#page-shell), with its
+heading and buttons in the app bar, and a back arrow to the workflow in place of the breadcrumb trail.
 
 **The read-only view is a different bpmn-js class**, a `NavigatedViewer` rather than a
 `Modeler`: it pans and zooms with no palette, context pad or editing behaviour.

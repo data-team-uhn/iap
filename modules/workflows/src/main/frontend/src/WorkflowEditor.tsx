@@ -31,6 +31,7 @@ import {
 import { useBlocker, useNavigate } from "react-router";
 
 import AdminScreen from "@iap/admin-console/AdminScreen";
+import { useAppBarBack } from "@iap/frontend-commons/appBarSlot";
 import LoadError from "@iap/frontend-commons/components/LoadError";
 import { useNotice } from "@iap/frontend-commons/components/NoticeSnackbar";
 import ResponsiveDialog from "@iap/frontend-commons/components/ResponsiveDialog";
@@ -40,6 +41,7 @@ import { messageOf } from "@iap/frontend-commons/requestFailure";
 import { lastSegmentOf, stringsOf } from "@iap/frontend-commons/serializedNode";
 import { readNode } from "@iap/frontend-commons/useNode";
 import { offers } from "@iap/frontend-commons/workflowEvents";
+import { useWorkspacePage } from "@iap/frontend-commons/workspacePage";
 import LifecycleChip from "@iap/tags/LifecycleChip";
 
 import BpmnEditor, { type DiagramEditor } from "./BpmnEditor";
@@ -75,6 +77,10 @@ interface WorkflowEditorProps {
 function WorkflowEditor({ path, homepage, editing }: WorkflowEditorProps) {
   const requestedEdit = editing;
   const navigate = useNavigate();
+  // The canvas wants the screen: no footer, and the heading in the app bar. The back arrow leads to the workflow
+  // in place of the breadcrumb trail.
+  useWorkspacePage();
+  useAppBarBack();
 
   const [ dirty, setDirty ] = useState(false);
   // The same, readable at once: a save clears it and navigates in one go, before a render could catch up
@@ -210,6 +216,7 @@ function WorkflowEditor({ path, homepage, editing }: WorkflowEditorProps) {
 
   return (
     <AdminScreen
+      heading="appBar"
       title={`Version ${label}`}
       titlePrefix={workflow?.title}
       status={version && <LifecycleChip tags={version.tags} />}
