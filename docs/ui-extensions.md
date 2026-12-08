@@ -128,11 +128,11 @@ own. `ext:appBarSection` places an entry in the `start`, `middle` or `end` secti
 entry without one is at the start. The `middle` section is centered between the other
 two. `defaultOrder` orders the entries within a section.
 
-The entries are the logo and the page heading (start), then at the end the page tools,
+The entries are the logo and the page heading (start), then at the end the page search, the page tools,
 the Administration button for administrators, the dark mode toggle, the notifications
 bell, and the user menu with the persona choice. No entry uses `middle`.
 
-The page heading and the page tools are empty slots that the current page fills, from
+The page heading, the page search and the page tools are empty slots that the current page fills, from
 `frontend-commons/appBarSlot`. `<AppBarHeading>` portals its children into the heading
 slot, and `<AppBarTools>` its children into the tools slot, ahead of the bar's own
 controls. Each renders its children in place where the bar has no such slot. The
@@ -141,6 +141,13 @@ can hold a button that opens one of the page's dialogs. They render into an elem
 their own, which the slot adopts, so they keep their state as they move between the
 page and the bar. Page tools moving into the `⋮` menu or out of it remount, and lose
 their state.
+A page puts a search field in the search slot with `<AppBarSearch>`, which sits at the right of the bar,
+ahead of the page's tools. From `md` up it is the field, 300px wide and widening to 440px while it has the focus. Below `md` it is a search button, with a dot while a query
+is active, and the button opens the field across the whole bar. The entry is `high` priority, so a compact bar keeps the button out of
+its `⋮` menu. The page keeps the query. The field is
+`components/FindField`: a count, previous and next buttons and a clear button once there is a query, with Enter,
+Shift+Enter, the arrow keys and Escape for the same.
+
 `components/AppBarTitle` lays a heading out for the bar: a line of identifier, version, status chips
 and details over an ellipsized `<h1>`. A detail shows its value alone; its label is in the drop-down.
 The items wrap away from the end of the line, which clips them, and
@@ -161,8 +168,9 @@ otherwise, the breadcrumb trail is left out while it shows, and the user menu ga
 Below the `md` breakpoint the bar is compact, and a page can make it compact at any
 width with `useAppBarCompact()`. An end entry whose `ext:appBarPriority` is `high`
 stays in the bar, and the others become the lines of one `⋮` menu, in their order. The
-default entries give only the page tools and the notifications bell `high`. An entry
-that opens a menu of its own needs `high`, since a menu does not nest in a menu.
+default entries give only the page search, the page tools and the notifications bell
+`high`. An entry that opens a menu of its own needs `high`, since a menu does not nest in
+a menu.
 
 Page tools follow the same rule: `<AppBarTools priority="high">` stays in the bar, and
 the default, `normal`, goes to the top of the `⋮` menu while the bar is compact, above
