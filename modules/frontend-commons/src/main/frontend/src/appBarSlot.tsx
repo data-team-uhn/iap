@@ -26,9 +26,10 @@ import { ActionsMenuContext, type InMenu } from "./components/ActionsMenu";
 
 // A place in the app bar that the current page fills:
 // - heading: the page's title and what goes with it, after the logo
+// - search: the page's search field, at the start of the bar's end section
 // - tools: the page's actions that stay in the bar, before the bar's own controls
 // - menu: the page's other actions while the bar is compact, at the top of its `⋮` menu
-export type AppBarSlotName = "heading" | "tools" | "menu";
+export type AppBarSlotName = "heading" | "search" | "tools" | "menu";
 
 // The `window` property that holds the slots, so that the page and the bar share them, whichever bundles
 // they come from
@@ -161,6 +162,11 @@ function SlotPortal({ slot, children }: { slot: HTMLElement | null; children: Re
 // The children stay in the page's tree, with its state and its providers.
 export function AppBarHeading({ children }: { children: ReactNode }) {
   return <SlotPortal slot={useAppBarSlot("heading")}>{children}</SlotPortal>;
+}
+
+// For AppBarSearch: shows its children in the search slot, or in place when the bar has none
+export function AppBarSearchPortal({ children }: { children: ReactNode }) {
+  return <SlotPortal slot={useAppBarSlot("search")}>{children}</SlotPortal>;
 }
 
 interface AppBarToolsProps {
