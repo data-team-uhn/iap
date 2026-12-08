@@ -64,10 +64,9 @@ export function adminSessionFile(): string {
  * The browser counterpart of {@link adminAuth}, for tests that drive the interface rather than call the
  * repository. It leaves the browser on no page a test may rely on, so the test goes next to where it starts.
  * The administrator loads no page at all: it reuses the session its project's sign-in setup saved rather than
- * filling the form at every one of some fifty sign-ins. Signing out elsewhere does not end that session: Sling
- * checks its cookie, it stores none. The cookie is a form-login token, valid for Sling's default 30 minutes from
- * the setup's sign-in, and the saved copy is never refreshed: a suite running longer than that would find the
- * administrator signed out partway.
+ * filling the form at every one of some fifty sign-ins. Every test holding a copy uses the one session, which lasts
+ * while the suite keeps using it. Signing out ends it on the server, for every copy at once, so a test that signs
+ * out signs the administrator in through the form instead, with {@link signInThroughForm}.
  */
 export async function signInAs(page: Page, user: Credentials): Promise<void> {
   if (user !== ADMIN) {

@@ -51,6 +51,7 @@ import org.mockito.quality.Strictness;
 
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.io.Encoders;
+import io.uhndata.iap.auth.keys.api.KeyStorage;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -336,10 +337,9 @@ public class JwtPeerRegistrationServletTest
     private IapJwtTokenManagerImpl managerTrusting(final String fingerprint, final Map<String, Object> properties)
         throws Exception
     {
-        final KeyPair ownPair = Jwts.SIG.RS256.keyPair().build();
-        final Resource own = keyNodeResource(Map.of(
-            IapJwtTokenManagerImpl.SIGNING_KEY_PROP, Encoders.BASE64.encode(ownPair.getPrivate().getEncoded()),
-            IapJwtTokenManagerImpl.VERIFY_PROP, Encoders.BASE64.encode(ownPair.getPublic().getEncoded())));
+        final KeyStorage keys = mock(KeyStorage.class);
+        doReturn(Jwts.SIG.RS256.keyPair().build()).when(keys)
+            .getKeyPair(IapJwtTokenManagerImpl.SIGNING_KEY_NAME, "RSA");
         final Resource peer = keyNodeResource(properties);
 
         final ResourceResolverFactory factory = mock(ResourceResolverFactory.class);
@@ -347,9 +347,8 @@ public class JwtPeerRegistrationServletTest
         doReturn(resolver).when(factory).getServiceResourceResolver(any());
         doAnswer(invocation -> new NonExistingResource(resolver, invocation.getArgument(0)))
             .when(resolver).resolve(anyString());
-        doReturn(own).when(resolver).resolve(IapJwtTokenManagerImpl.KEY_PATH);
         doReturn(peer).when(resolver).resolve(IapJwtTokenManagerImpl.KEY_ROOT + "/" + fingerprint);
-        return new IapJwtTokenManagerImpl(factory, IapJwtTokenManagerImplTest.configWithIdentity(SELF_ID));
+        return new IapJwtTokenManagerImpl(factory, keys, IapJwtTokenManagerImplTest.configWithIdentity(SELF_ID));
     }
 
     /**

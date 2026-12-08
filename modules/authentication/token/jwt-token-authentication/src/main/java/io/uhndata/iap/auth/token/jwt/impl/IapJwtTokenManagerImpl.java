@@ -17,7 +17,6 @@
  */
 package io.uhndata.iap.auth.token.jwt.impl;
 
-import java.security.GeneralSecurityException;
 import java.security.KeyPair;
 import java.security.PrivateKey;
 import java.security.PublicKey;
@@ -25,12 +24,7 @@ import java.util.Calendar;
 import java.util.Map;
 import java.util.Set;
 
-import javax.jcr.RepositoryException;
-
 import org.apache.commons.codec.digest.DigestUtils;
-import org.apache.sling.api.resource.LoginException;
-import org.apache.sling.api.resource.PersistenceException;
-import org.apache.sling.api.resource.ResourceResolver;
 import org.apache.sling.api.resource.ResourceResolverFactory;
 import org.osgi.service.component.annotations.Activate;
 import org.osgi.service.component.annotations.Component;
@@ -44,6 +38,8 @@ import io.jsonwebtoken.Jws;
 import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.io.Encoders;
+import io.uhndata.iap.auth.keys.api.KeyStorage;
+import io.uhndata.iap.auth.keys.api.KeyUnavailableException;
 import io.uhndata.iap.auth.token.TokenManager;
 import io.uhndata.iap.errortracking.api.ErrorContext;
 import io.uhndata.iap.errortracking.api.ErrorLogger;
@@ -51,9 +47,9 @@ import io.uhndata.iap.errortracking.api.ErrorLogger;
 /**
  * Issues and verifies the signed JWTs that IAP instances authenticate to each other with.
  *
- * <p>This instance signs with RS256 and its own RSA key pair, kept on the node at {@link #KEY_PATH}. The first
- * activation creates the pair. A token names its signer in its {@code kid} header, as the fingerprint of the
- * signer's public key.</p>
+ * <p>This instance signs with RS256 and its own RSA key pair, which the key store keeps and generates the first time
+ * it is asked for. A token names its signer in its {@code kid} header, as the fingerprint of the signer's public
+ * key.</p>
  *
  * <p>{@link TokenManager#parse(String) parse} accepts a token signed by this instance or by a registered peer. The
  * token must not have expired, must name this instance's identity in {@code aud}, and must carry the {@code iss}
@@ -66,20 +62,17 @@ import io.uhndata.iap.errortracking.api.ErrorLogger;
 @Designate(ocd = IapJwtTokenManagerConfiguration.class)
 public final class IapJwtTokenManagerImpl implements TokenManager
 {
-    /** The property holding this instance's private key, PKCS#8-encoded in BASE64. */
-    public static final String SIGNING_KEY_PROP = "key";
-
-    /** The property holding a public key, X.509-encoded in BASE64: this instance's own, or a peer's. */
+    /** The property of a peer's node holding its public key, X.509-encoded in BASE64. */
     public static final String VERIFY_PROP = "verify";
 
     /** The property of a peer's node holding the {@code iss} its tokens must carry. */
     public static final String ISSUER_PROP = "iss";
 
-    /** The JCR path under which every key node lives: this instance's own, and one per peer named by fingerprint. */
+    /** The JCR path under which each peer's key node lives, named by the fingerprint of its public key. */
     public static final String KEY_ROOT = "/jcr:system/iap-jwt";
 
-    /** The JCR path of the node holding this instance's own key pair. */
-    public static final String KEY_PATH = KEY_ROOT + "/JWTRSA256Key";
+    /** The name this instance's key pair has in the key store. */
+    static final String SIGNING_KEY_NAME = "signing";
 
     private static final Logger LOGGER = LoggerFactory.getLogger(IapJwtTokenManagerImpl.class);
 
@@ -96,18 +89,17 @@ public final class IapJwtTokenManagerImpl implements TokenManager
     private final ResourceResolverFactory rrf;
 
     /**
-     * Load this instance's key pair, or create and store one if the key node holds none. If the key node cannot be
-     * read, the component does not activate. If the service user cannot log in, or the keys cannot be decoded or
-     * stored, it activates but neither mints nor accepts tokens.
+     * Gets this instance's key pair from the key store, which generates it the first time. If the key store cannot
+     * give it, the component activates but neither mints nor accepts tokens.
      *
-     * @param rrf supplies the service user that reads and writes the key nodes
+     * @param rrf supplies the service user that reads peers' key nodes
+     * @param keys keeps this instance's key pair
      * @param config this instance's identity
      * @throws IllegalArgumentException if the configured identity is not usable; the component then does not
      *     activate
-     * @throws IllegalStateException if the key node cannot be read; the component then does not activate
      */
     @Activate
-    public IapJwtTokenManagerImpl(@Reference final ResourceResolverFactory rrf,
+    public IapJwtTokenManagerImpl(@Reference final ResourceResolverFactory rrf, @Reference final KeyStorage keys,
         final IapJwtTokenManagerConfiguration config)
     {
         if (!JwtIssuers.isUsable(config.identity())) {
@@ -117,15 +109,12 @@ public final class IapJwtTokenManagerImpl implements TokenManager
         this.identity = config.identity();
         PrivateKey signing = null;
         PublicKey verification = null;
-        try (ResourceResolver resolver = rrf.getServiceResourceResolver(null)) {
-            final KeyPair keys = new JwtKeyPairStore(resolver).readOrCreate();
-            signing = keys.getPrivate();
-            verification = keys.getPublic();
-        } catch (LoginException e) {
-            LOGGER.error("Service access not granted: {}", e.getMessage());
-            ErrorLogger.logError(e, ErrorContext.of(IapJwtTokenManagerImpl.class, "serviceLogin"));
-        } catch (RepositoryException | GeneralSecurityException | PersistenceException e) {
-            LOGGER.error("Failed to load JWT Signing key from node: {}", e.getMessage(), e);
+        try {
+            final KeyPair pair = keys.getKeyPair(SIGNING_KEY_NAME, "RSA");
+            signing = pair.getPrivate();
+            verification = pair.getPublic();
+        } catch (final KeyUnavailableException e) {
+            LOGGER.error("No JWT can be signed or checked: {}", e.getMessage(), e);
             ErrorLogger.logError(e, ErrorContext.of(IapJwtTokenManagerImpl.class, "loadKeys"));
         }
         this.signingKey = signing;
