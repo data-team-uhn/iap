@@ -84,13 +84,14 @@ export function TeamAskDialog({ about, groups, onClose, onSend }: {
 
 // The team's questions so far, each with the group it was for, what it was about and what the group answered, the
 // team asking again in the same conversation
-export default function TeamQuestions({ questions, labelOf, aboutOf, onAsk }: {
+export default function TeamQuestions({ questions, labelOf, aboutOf, onAsk, onRead }: {
   questions: ReviewNote[];
   // What each group is called, by principal name
   labelOf: (group: string) => string;
   // What a question is about, as the form says it
   aboutOf: (question: ReviewNote) => string | undefined;
   onAsk?: (question: ReviewNote, text: string) => Promise<void>;
+  onRead?: (threadPath: string) => void;
 }) {
   if (questions.length === 0) {
     return null;
@@ -109,6 +110,7 @@ export default function TeamQuestions({ questions, labelOf, aboutOf, onAsk }: {
               </Stack>
               <Typography variant="body2" sx={{ whiteSpace: "pre-wrap" }}>{question.text}</Typography>
               <TeamConversation timeline={question.timeline}
+                unreadThread={question.unread ? question.threadPath : undefined} onRead={onRead}
                 onAsk={onAsk && !question.resolvedBy ? text => onAsk(question, text) : undefined} />
             </Box>
           );

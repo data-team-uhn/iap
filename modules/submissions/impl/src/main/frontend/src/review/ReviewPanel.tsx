@@ -33,6 +33,7 @@ import InfoOutlined from "@mui/icons-material/InfoOutlined";
 import LibraryBooksOutlined from "@mui/icons-material/LibraryBooksOutlined";
 import MenuBookOutlined from "@mui/icons-material/MenuBookOutlined";
 import OpenInFullOutlined from "@mui/icons-material/OpenInFullOutlined";
+import QuestionAnswerOutlined from "@mui/icons-material/QuestionAnswerOutlined";
 import RateReviewOutlined from "@mui/icons-material/RateReviewOutlined";
 import SearchOutlined from "@mui/icons-material/SearchOutlined";
 import SendOutlined from "@mui/icons-material/SendOutlined";
@@ -50,12 +51,12 @@ import { useStoredSetting } from "@iap/frontend-commons/useStoredSetting";
 
 import AiGrid from "./AiGrid";
 import Composer from "./Composer";
-import IssuesGrid from "./IssuesGrid";
+import IssuesGrid, { EmptyBox } from "./IssuesGrid";
 import LibraryGrid, { LibraryKind, libraryRows } from "./LibraryGrid";
 import { KindCount } from "./noteIcons";
 import PolicyCitation from "./PolicyCitation";
 import { pulseWhenThere } from "./pulse";
-import { AiCards, IssueCards, LibraryCards, matches } from "./ReviewCards";
+import { AiCards, IssueCards, LibraryCards, matches, ReviewCards } from "./ReviewCards";
 import { IMPORTANCE_NAMES, NATURE_NAMES, severityShown, SEVERITIES, type Nature, type NoteKind, type ReviewNote,
   type Topic } from "./reviewData";
 import ReviewSummary from "./ReviewSummary";
@@ -151,6 +152,8 @@ export interface DecisionActions {
 }
 
 interface ReviewProps {
+  // PRETOTYPE: the submission's conversations: with the study team, and among the reviewers
+  conversations?: ReviewNote[];
   risks: RiskReview[];
   unfiled: ReviewNote[];
   issueCount: number;
@@ -226,8 +229,9 @@ export default function ReviewPanel(props: ReviewProps & {
   const [ grouping, setGrouping ] = useStoredSetting<Grouping>("iap.review.grouping", "source", isGrouping);
   const bySource = grouping === "source";
   const library = hasLibrary(risks);
-  const known = [ SUMMARY, ...bySource ? [ AI_TAB, ...library ? [ LIBRARY ] : [], ALL_ISSUES ]
-    : [ ...risks.map(one => one.topic.path), UNFILED ] ];
+  const known = [ SUMMARY, ...(props.conversations?.length ?? 0) > 0 ? [ CONVERSATIONS ] : [],
+    ...bySource ? [ AI_TAB, ...library ? [ LIBRARY ] : [], ALL_ISSUES ]
+      : [ ...risks.map(one => one.topic.path), UNFILED ] ];
   const chosen = stored !== null && known.includes(stored) ? stored : undefined;
   const setChosen = (entry: string | undefined) => setStored(entry ?? null);
   // A mark followed opens the entry listing it, set as the mark is followed, as React adjusts state to a prop. By
@@ -323,6 +327,21 @@ export default function ReviewPanel(props: ReviewProps & {
           {/* An open entry's name stays at the top, which the fade would hide */}
           <PanelBody fadeTop={chosen === undefined}>
             {/* The entries the whole review lists, unfolding in place */}
+            {(props.conversations?.length ?? 0) > 0 && (
+              <Box sx={{ borderTop: 1, borderColor: "divider", ...openSx(chosen === CONVERSATIONS) }}>
+                <PanelEntry open={chosen === CONVERSATIONS}
+                  onClick={() => setChosen(chosen === CONVERSATIONS ? undefined : CONVERSATIONS)}
+                  icon={<QuestionAnswerOutlined sx={{ fontSize: "1rem", color: "primary.main" }} />}>
+                  <ConversationsName conversations={props.conversations ?? []} />
+                </PanelEntry>
+                {chosen === CONVERSATIONS && (
+                  <Box sx={{ px: 1.5, pb: 1.5 }}>
+                    <Conversations conversations={props.conversations ?? []} actions={doing.actions}
+                      about={props.about} onShow={show} />
+                  </Box>
+                )}
+              </Box>
+            )}
             {bySource ? <>
               <Box sx={{ borderTop: 1, borderColor: "divider", ...openSx(chosen === AI_TAB) }}>
                 <PanelEntry open={chosen === AI_TAB} onClick={() => setChosen(chosen === AI_TAB ? undefined : AI_TAB)}
@@ -652,6 +671,52 @@ function WideReview(props: ReviewProps & {
 }
 
 const UNFILED = "unfiled";
+
+// PRETOTYPE: the conversations' entry, saying how many wait on the reviewers and how many they have not read
+function ConversationsName({ conversations }: { conversations: ReviewNote[] }) {
+  const waiting = conversations.filter(one => one.waitingOnUs && !one.done).length;
+  const unread = conversations.filter(one => one.unread).length;
+  return (
+    <Typography variant="body2" sx={{ color: "primary.main", fontWeight: "fontWeightMedium" }}>
+      {`Conversations (${String(conversations.length)})`}
+      {(waiting > 0 || unread > 0) && (
+        <Box component="span" sx={{ color: "text.secondary", fontWeight: "fontWeightRegular" }}>
+          {[ waiting > 0 && ` · ${String(waiting)} waiting on you`, unread > 0 && ` · ${String(unread)} unread` ]
+            .filter(Boolean).join("")}
+        </Box>
+      )}
+    </Typography>
+  );
+}
+
+// PRETOTYPE: the submission's conversations, those waiting on the reviewers, the ones still open, or those resolved,
+// each a card as everywhere else, opening in place
+const CONVERSATION_FILTERS = [ [ "waiting", "Waiting on you" ], [ "open", "Open" ], [ "resolved", "Resolved" ] ] as const;
+type ConversationFilter = typeof CONVERSATION_FILTERS[number][0];
+
+function Conversations({ conversations, actions, about, onShow }: {
+  conversations: ReviewNote[];
+  actions: ReviewActions;
+  about: (note: ReviewNote) => string;
+  onShow: (note: ReviewNote) => void;
+}) {
+  const [ filter, setFilter ] = useState<ConversationFilter>(
+    conversations.some(one => one.waitingOnUs && !one.done) ? "waiting" : "open");
+  const shown = conversations.filter(one => (filter === "resolved" ? Boolean(one.done)
+    : !one.done && (filter === "open" || one.waitingOnUs)));
+  return (
+    <Stack spacing={1}>
+      <ToggleButtonGroup exclusive size="small" value={filter} aria-label="Which conversations"
+        onChange={(_event, next: ConversationFilter | null) => next && setFilter(next)}>
+        {CONVERSATION_FILTERS.map(([ value, label ]) => (
+          <ToggleButton key={value} value={value} sx={{ textTransform: "none", py: 0.25 }}>{label}</ToggleButton>
+        ))}
+      </ToggleButtonGroup>
+      {shown.length > 0 ? <ReviewCards notes={shown} actions={actions} about={about} onShow={onShow} />
+        : <EmptyBox>{filter === "waiting" ? "Nothing waits on you" : "None"}</EmptyBox>}
+    </Stack>
+  );
+}
 const SUMMARY = "summary";
 // PRETOTYPE: the colour along the top of a page, its source's, as its name in the list is
 const bandOf = (page: string) => (page === AI_TAB ? "assistant.main" : page === ALL_ISSUES ? "issue.main"
@@ -660,6 +725,7 @@ const isFlag = (value: unknown): value is boolean => typeof value === "boolean";
 const isEntry = (value: unknown): value is string | null => typeof value === "string" || value === null;
 const ALL_ISSUES = "all";
 const AI_TAB = "ai";
+const CONVERSATIONS = "conversations";
 const LIBRARY = "library";
 
 // PRETOTYPE: what the review lists its entries by: who raised what, the AI, the issue library and the reviewer, or the

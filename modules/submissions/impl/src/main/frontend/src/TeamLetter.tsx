@@ -38,8 +38,10 @@ import TeamConversation from "./TeamConversation";
 export interface TeamPoint {
   answer?: string;
   status?: TeamStatus;
-  // PRETOTYPE: what went between the team and the reviewers about it since it was sent
+  // PRETOTYPE: what went between the team and the reviewers about it since it was sent; its conversation, by path,
+  // while the team has not read what the reviewers sent there
   timeline?: TimelineEntry[];
+  unreadThread?: string;
 }
 
 type Save = (fields: { text?: string; status?: string }) => Promise<void>;
@@ -158,7 +160,7 @@ export function ResponseBlock({ answer, status, actions, lines }: {
   );
 }
 
-export default function TeamLetter({ letter, points, editable, onAnswer, onAsk, onShow }: {
+export default function TeamLetter({ letter, points, editable, onAnswer, onAsk, onRead, onShow }: {
   letter: DraftedLetter;
   points: Map<string, TeamPoint>;
   // Whether the answers can still be written, as until they are sent
@@ -166,6 +168,7 @@ export default function TeamLetter({ letter, points, editable, onAnswer, onAsk, 
   onAnswer: (id: string, fields: { text?: string; status?: string }) => Promise<void>;
   // PRETOTYPE: asking the reviewers about a point, which goes to them at once
   onAsk?: (id: string, text: string) => Promise<void>;
+  onRead?: (threadPath: string) => void;
   // Going to what a point is about, in the submission beside the letter
   onShow: (id: string) => void;
 }) {
@@ -178,7 +181,8 @@ export default function TeamLetter({ letter, points, editable, onAnswer, onAsk, 
         pointAfter={id => (
           <>
             <Box sx={{ ml: "28px" }}>
-              <TeamConversation timeline={points.get(id)?.timeline}
+              <TeamConversation timeline={points.get(id)?.timeline} unreadThread={points.get(id)?.unreadThread}
+                onRead={onRead}
                 onAsk={onAsk && points.get(id)?.timeline ? text => onAsk(id, text) : undefined} />
             </Box>
             <Answer point={points.get(id)} editable={editable} onSave={fields => onAnswer(id, fields)} />

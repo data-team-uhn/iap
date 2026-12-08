@@ -28,10 +28,23 @@ import Timeline from "./review/Timeline";
 // it, and asking the reviewers about it, which goes to them at once. The point itself shows above it, and the team's
 // answer being written under it.
 
-export default function TeamConversation({ timeline, onAsk }: {
+export default function TeamConversation({ timeline, onAsk, unreadThread, onRead }: {
   timeline?: TimelineEntry[];
   onAsk?: (text: string) => Promise<void>;
+  // The conversation, by path, while the team has not read what the reviewers sent there; and saying it read it
+  unreadThread?: string;
+  onRead?: (threadPath: string) => void;
 }) {
+  // Shown, the conversation is read, once for what it holds now
+  const reading = useRef(onRead);
+  useEffect(() => {
+    reading.current = onRead;
+  });
+  useEffect(() => {
+    if (unreadThread) {
+      reading.current?.(unreadThread);
+    }
+  }, [ unreadThread ]);
   const [ asking, setAsking ] = useState(false);
   const [ text, setText ] = useState("");
   const [ sending, setSending ] = useState(false);

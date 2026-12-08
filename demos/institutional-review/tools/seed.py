@@ -64,6 +64,13 @@ SENT_BACK = {
 
 # The study the REB sent back and its team answered: the REB's issues, then the answers the team changed and the
 # protocol they revised, version 2 kept with the seed. The team left the harm of a breach as it was.
+# What a study team asked a reviewer group while the study was back with it: (group, question, text)
+TEAM_QUESTIONS = {
+    "NCT06821139": [("reb-reviewers", "identifiability/keyHolder",
+                     "Does the linking file count as kept by the team if it sits on the hospital's secure drive, "
+                     "which only the PI can open?")],
+}
+
 RESUBMITTED = {
     "NCT07351084": {
         # What the study team answered each point with, in order, as it sent the study back
@@ -801,6 +808,9 @@ def main():
         open_review(admin, path, schema, "reb-reviewer", "reb")
         if nct in SENT_BACK:
             send_back(admin, path, answers, documents, SENT_BACK[nct], args.url, when["sent_back"])
+        for group, question, text in TEAM_QUESTIONS.get(nct, []):
+            researcher.post(f"{path}.teamAnswer.json", {"start": text, "owner": group, "question": question,
+                                                        "subjects": answers.get(question, ("", ""))[1]})
         if nct in RESUBMITTED:
             resubmit(admin, researcher, path, content, nct, RESUBMITTED[nct], answers, documents, args.url, when)
         add_activity(args.url, path, ACTIVITY.get(nct, {}))

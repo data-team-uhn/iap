@@ -16,7 +16,7 @@
  * limitations under the License.
  */
 
-import { useContext, useState, type ReactNode } from "react";
+import { useContext, useEffect, useState, type ReactNode } from "react";
 
 import DifferenceOutlined from "@mui/icons-material/DifferenceOutlined";
 import EditOutlined from "@mui/icons-material/EditOutlined";
@@ -35,7 +35,7 @@ import NoteKindIcon from "./noteIcons";
 import { GroupChip, GroupLabels, PersonName } from "./people";
 import PolicyLine from "./PolicyLine";
 import RemoveButton from "./RemoveButton";
-import { IMPORTANCE_NAMES, isAnswered, isPrivate, kindInfo, markOf, NATURE_NAMES, severityShown, wordingOf, type Nature, type ReviewNote } from "./reviewData";
+import { IMPORTANCE_NAMES, isAnswered, isPrivate, kindInfo, markOf, NATURE_NAMES, severityShown, shortDate, wordingOf, type Nature, type ReviewNote } from "./reviewData";
 import { TEAM_STATUS_COLOURS, TEAM_STATUS_NAMES } from "../progressModel";
 import { ResponseBlock } from "../TeamLetter";
 import TeamAnswer from "./TeamAnswer";
@@ -327,6 +327,13 @@ export default function NoteCard({ note, answerLabel, onReply, onEdit, onRemove,
   const canReword = inLetter && !note.mine;
   const [ rewording, setRewording ] = useState(false);
   const wording = wordingOf(note);
+  // PRETOTYPE: a conversation shown open is read
+  const unreadThread = note.unread ? note.threadPath : undefined;
+  useEffect(() => {
+    if (unreadThread && write) {
+      void write({ read: unreadThread });
+    }
+  }, [ unreadThread, write ]);
 
   if (isEditing && onEdit) {
     return (
@@ -416,6 +423,13 @@ export default function NoteCard({ note, answerLabel, onReply, onEdit, onRemove,
           timeline under it */}
       {note.timeline && (
         <Timeline entries={note.timeline} current={note.text} onEdit={onEditReply} onRemove={onRemoveReply} />
+      )}
+      {/* PRETOTYPE: who read the conversation: the study team, when, for one with them; how many reviewers else */}
+      {(note.seenByTeam ?? (note.kind === "comment" && note.threadPath && note.seenBy)) && (
+        <Typography variant="caption" sx={{ display: "block", color: "text.secondary", mt: 0.5, textAlign: "end" }}>
+          {note.seenByTeam ? `Seen by the study team · ${shortDate(note.seenByTeam)}`
+            : `Seen by ${String(note.seenBy)} ${note.seenBy === 1 ? "reviewer" : "reviewers"}`}
+        </Typography>
       )}
       {note.suggestion && (
         <Box sx={{ mt: 0.5 }}>

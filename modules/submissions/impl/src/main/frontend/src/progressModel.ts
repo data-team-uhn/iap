@@ -77,8 +77,11 @@ export interface ProgressIssue {
   status?: TeamStatus;
   // PRETOTYPE: asked of the team while the study stays in review, when; answered there, never in a round
   asked?: string;
-  // PRETOTYPE: what went between the team and the reviewers about it, as the team reads it, oldest first
+  // PRETOTYPE: what went between the team and the reviewers about it, as the team reads it, oldest first; its
+  // conversation, by path, and whether the team has read what the reviewers sent there since
   timeline?: TimelineEntry[];
+  threadPath?: string;
+  unread?: boolean;
 }
 
 // One reviewer's review of an approval
@@ -235,7 +238,15 @@ const createdAt = (node: SerializedNode) => text(node.dated) || text(node["jcr:c
 // its words as they were sent, when, whether it was asked while the study stayed in review, and the team's answer
 // since the group last followed it up
 interface SentPoint { text: string; at: string; asked: boolean; answer?: string; status?: string;
-  timeline: TimelineEntry[] }
+  timeline: TimelineEntry[]; threadPath: string; unread: boolean }
+
+// PRETOTYPE: whether the study team's author has not read what the reviewers sent in a conversation since they last did
+function unreadByTeam(thread: SerializedNode, messages: SerializedNode[], team: string): boolean {
+  const reads = isNode(thread.reads) ? thread.reads : {};
+  const read = text(reads[team]);
+  return messages.some(message => text(message.side) !== "team" && message.held !== true
+    && (!read || Date.parse(createdAt(message)) > Date.parse(read)));
+}
 
 function sentPoints(submission: SerializedNode): Map<string, SentPoint> {
   const conversations = isNode(submission.conversations) ? submission.conversations : undefined;
@@ -265,6 +276,7 @@ function sentPoints(submission: SerializedNode): Map<string, SentPoint> {
       at: first ? text(first.sentAt) || createdAt(first) : "", asked: thread.asked === true,
       answer: answer ? text(answer.text) || undefined : undefined,
       status: answer ? text(answer.status) || undefined : undefined,
+      threadPath: text(thread["@path"]), unread: unreadByTeam(thread, messages, text(submission.createdBy)),
       timeline: messages.map((message, index) => ({ path: text(message["@path"]), text: text(message.text),
         author: text(message.author), created: createdAt(message), internal: false,
         side: text(message.side) === "team" ? "team" as const : "reviewers" as const, mine: false,
@@ -298,7 +310,7 @@ export function reviewsOf(submission: SerializedNode): ProgressReview[] {
             ? subject["jcr:uuid"] : subject)).filter(Boolean),
           ...answer ? { answer: text(answer.text) } : {}, ...status ? { status } : {},
           ...sentAs?.asked ? { asked: sentAs.at } : text(one.askedAt) ? { asked: text(one.askedAt) } : {},
-          ...sentAs ? { timeline: sentAs.timeline } : {} };
+          ...sentAs ? { timeline: sentAs.timeline, threadPath: sentAs.threadPath, unread: sentAs.unread } : {} };
       }),
     };
   });

@@ -161,6 +161,14 @@ export interface ReviewNote {
   // PRETOTYPE: a point sent to the study team, its conversation in one timeline, oldest first: what reviewers said
   // among themselves and what went between them and the team
   timeline?: TimelineEntry[];
+  // PRETOTYPE: a conversation, its thread by path; whether the reader has not read what others wrote in it since they
+  // last did; whether its last word is the study team's, which waits on the reviewers; when the study team last read
+  // it; and how many have read it, its writer left out
+  threadPath?: string;
+  unread?: boolean;
+  waitingOnUs?: boolean;
+  seenByTeam?: string;
+  seenBy?: number;
   // PRETOTYPE: what the AI read for a question the study team has not answered yet, for them to confirm
   suggested?: boolean;
 }
@@ -330,6 +338,21 @@ function replies(node: Node, me: string): Message[] {
   }));
 }
 
+// PRETOTYPE. When each reader last read a conversation, by user id
+const readsOf = (thread: Node): Map<string, string> => {
+  const reads = isNode(thread.reads) ? thread.reads : {};
+  return new Map(Object.entries(reads).filter(([ name, value ]) => !name.includes(":") && !name.startsWith("@")
+    && typeof value === "string")
+    .map(([ name, value ]) => [ name, value as string ]));
+};
+
+// PRETOTYPE. Whether the reader has not read something others wrote in a conversation since they last read it
+const isUnread = (thread: Node, entries: { author: string; created: string; held?: boolean }[], me: string) => {
+  const read = readsOf(thread).get(me);
+  return entries.some(entry => entry.author !== me && !entry.held
+    && (!read || Date.parse(entry.created) > Date.parse(read)));
+};
+
 // PRETOTYPE. A conversation's messages, oldest first, the first starting it
 const messagesOf = (thread: Node): Node[] => childrenOf(thread, "sub:Message");
 
@@ -352,7 +375,10 @@ function conversation(thread: Node, lane: Node, me: string): ReviewNote {
     subjects: Array.isArray(thread.subjects) ? thread.subjects.map(uuidOf).filter(Boolean) : [],
     passage: passageOf(thread), replies: rest.map(message => asMessage(message, me)),
     resolvedBy: text(thread.resolvedBy) || undefined, editedAt: first ? text(first.editedAt) || undefined : undefined,
-    visibility, group: text(lane.group) || text(thread.owner) || undefined,
+    visibility, group: text(lane.group) || text(thread.owner) || undefined, threadPath: text(thread["@path"]),
+    unread: isUnread(thread, messages.map(message => ({ author: text(message.author),
+      created: createdAt(message) })), me),
+    seenBy: [ ...readsOf(thread).keys() ].filter(reader => reader !== author).length,
   };
 }
 
@@ -360,7 +386,7 @@ function conversation(thread: Node, lane: Node, me: string): ReviewNote {
 // it was asked while the study stayed in review, the team's answer since the group last followed it up, and each
 // follow-up with the answer it follows
 interface SentPoint { sent: string; asked: boolean; answer?: string; status?: string; followUps: Message[];
-  entries: TimelineEntry[] }
+  entries: TimelineEntry[]; thread: Node }
 
 // A message of a thread with the team as a timeline entry
 const entryOf = (message: Node, me: string, first = false): TimelineEntry => ({
@@ -403,7 +429,7 @@ function sentPoint(thread: Node, me: string, reviewer: boolean): SentPoint {
     answer: answer ? text(answer.text) || undefined : undefined,
     status: answer ? text(answer.status) || undefined : undefined, followUps,
     entries: messages.map((message, index) => ({ ...entryOf(message, me, index === 0),
-      aside: aside.has(message) || undefined })) };
+      aside: aside.has(message) || undefined })), thread };
 }
 
 // PRETOTYPE. A question the study team started, about parts of the submission, as a note both sides read: its first
@@ -418,7 +444,17 @@ function teamQuestion(thread: Node, me: string, reviewer: boolean): ReviewNote {
     subjects: Array.isArray(thread.subjects) ? thread.subjects.map(uuidOf).filter(Boolean) : [],
     question: text(thread.question) || undefined, replies: [], group: text(thread.owner) || undefined,
     resolvedBy: text(thread.resolvedBy) || undefined, sent: asked.sent, timeline: asked.entries,
+    ...conversationState(thread, asked.entries, me),
   };
+}
+
+// PRETOTYPE. Where a conversation with the study team stands for its reader: unread, waiting on the reviewers when the
+// team spoke last, and when the team's author last read it
+function conversationState(thread: Node, entries: TimelineEntry[], me: string, team?: string) {
+  const said = entries.filter(entry => !entry.held && !entry.internal);
+  return { threadPath: text(thread["@path"]), unread: isUnread(thread, entries, me),
+    waitingOnUs: text(thread.state) !== "resolved" && said.at(-1)?.side === "team",
+    seenByTeam: team ? readsOf(thread).get(team) : undefined };
 }
 
 function severityOf(node: Node): string | undefined {
@@ -614,7 +650,7 @@ export function parseReview(submission: Node, schema: string, me: string, topics
       for (const lane of childrenOf(node, "sub:Lane")) {
         for (const thread of childrenOf(lane, "sub:Thread")) {
           if (text(lane.audience) === "team" && text(thread.raisedBy) === "team") {
-            notes.push(teamQuestion(thread, me, !asTeam));
+            notes.push(teamQuestion(thread, asTeam ? text(submission.createdBy) : me, !asTeam));
           } else if (text(lane.audience) === "team") {
             sentPoints.set(text(thread.origin), sentPoint(thread, me, !asTeam));
           } else {
@@ -645,7 +681,8 @@ export function parseReview(submission: Node, schema: string, me: string, topics
       mine: reply.mine === true }));
     const timeline = [ ...sentAs.entries, ...internal ]
       .sort((one, other) => Date.parse(one.created) - Date.parse(other.created));
-    return { ...note, sent: sentAs.sent, asked: sentAs.asked ? sentAs.sent : note.asked,
+    return { ...note, ...conversationState(sentAs.thread, timeline, me, text(submission.createdBy) || undefined),
+      sent: sentAs.sent, asked: sentAs.asked ? sentAs.sent : note.asked,
       teamAnswer: sentAs.answer, teamStatus: sentAs.status, replies: [ ...note.replies, ...sentAs.followUps ],
       timeline };
   };

@@ -78,8 +78,10 @@ export interface Answering {
   onAnswer: (issue: ProgressIssue, fields: { text?: string; status?: string }) => Promise<void>;
   about: (issue: ProgressIssue) => string | undefined;
   onShow: (issue: ProgressIssue) => void;
-  // PRETOTYPE: asking the reviewers about a point, which goes to them at once
+  // PRETOTYPE: asking the reviewers about a point, which goes to them at once; and saying the team read its
+  // conversation
   onAsk?: (issue: ProgressIssue, text: string) => Promise<void>;
+  onRead?: (threadPath: string) => void;
   // PRETOTYPE: the group whose points are answered in its Letter of Review, opened in its own mode, by approval name
   letter?: { approval: string; onOpen: () => void };
 }
@@ -126,7 +128,8 @@ function Point({ issue, number, answering }: { issue: ProgressIssue; number: num
             {`About “${about}”`}
           </Link>
         )}
-        <TeamConversation timeline={issue.timeline}
+        <TeamConversation timeline={issue.timeline} unreadThread={issue.unread ? issue.threadPath : undefined}
+          onRead={answering.onRead}
           onAsk={answering.onAsk && issue.timeline ? text => answering.onAsk?.(issue, text) ?? Promise.resolve()
             : undefined} />
         {answering.editable ? (

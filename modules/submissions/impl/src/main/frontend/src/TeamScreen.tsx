@@ -506,6 +506,8 @@ export default function TeamScreen({ path, submission, reloads, queue, onChanged
       .then(onChanged),
     // PRETOTYPE: a question about a point goes to its reviewers at once
     onAsk: (issue, text) => sendEvent(doFetch, path, "teamAnswer", { issue: issue.id, ask: text }).then(onChanged),
+    // PRETOTYPE: a conversation shown is read, which its reviewers then see
+    onRead: threadPath => void sendEvent(doFetch, path, "teamAnswer", { read: threadPath }).catch(() => undefined),
     about: issue => {
       const place = placeOf(issue.subjects);
       return place && (ai?.questions.get(place)?.text ?? parts.find(one => one.name === place)?.label);
@@ -608,7 +610,9 @@ export default function TeamScreen({ path, submission, reloads, queue, onChanged
   );
   const teamLetter = rebLetter && (
     <TeamLetter letter={rebLetter} editable={letterEditable} onShow={showPoint}
-      points={new Map(round.map(one => [ one.id, { answer: one.answer, status: one.status, timeline: one.timeline } ]))}
+      points={new Map(round.map(one => [ one.id, { answer: one.answer, status: one.status, timeline: one.timeline,
+        unreadThread: one.unread ? one.threadPath : undefined } ]))}
+      onRead={answering.onRead}
       onAnswer={(id, fields) => answering.onAnswer({ id } as ProgressIssue, fields)}
       onAsk={(id, text) => answering.onAsk?.({ id } as ProgressIssue, text) ?? Promise.resolve()} />
   );
@@ -812,7 +816,7 @@ export default function TeamScreen({ path, submission, reloads, queue, onChanged
         : undefined }} />
     <TeamQuestions questions={teamQuestions} labelOf={groupLabel}
       aboutOf={question => (question.question ? ai?.questions.get(question.question)?.text : undefined)}
-      onAsk={canAsk ? askAgain : undefined} />
+      onAsk={canAsk ? askAgain : undefined} onRead={answering.onRead} />
   </>;
   // While the team can change the study, or before it has a status, the AI's notes come first
   const checked = editable && check !== undefined && (check.review !== undefined || check.checking);

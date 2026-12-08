@@ -1087,6 +1087,20 @@ export default function ReviewScreen({ path }: { path: string }) {
     return asked?.text ?? requirements.find(one => one.name === part)?.label ?? "";
   };
 
+  // PRETOTYPE: the submission's conversations, with the study team or among the reviewers, those waiting on the
+  // reviewers first, then in the order of the parts they are about, the form's questions in order, the rest last
+  const formOrder = requirements.flatMap(one => (isFormRequirement(one) ? questions(one.items).map(asked => asked.path)
+    : [ one.name ]));
+  const placeOf = (note: ReviewNote) => {
+    const part = note.subjects.map(subject => data?.partOf.get(subject)).find(Boolean);
+    const index = part ? formOrder.indexOf(part) : -1;
+    return index < 0 ? formOrder.length : index;
+  };
+  const conversations = (data?.notes ?? []).filter(note => note.threadPath)
+    .toSorted((one, other) => Number(Boolean(other.waitingOnUs && !other.done))
+      - Number(Boolean(one.waitingOnUs && !one.done)) || placeOf(one) - placeOf(other)
+      || Date.parse(one.created) - Date.parse(other.created));
+
   // Where a note was written: of the passage it quotes and the answers and documents it is about, one already shown,
   // the one being worked in first, or else the passage, which then takes the place of the part being worked in
   const openIssue = (note: ReviewNote) => {
@@ -1712,7 +1726,7 @@ export default function ReviewScreen({ path }: { path: string }) {
     <GroupLabels.Provider value={groupLabels}>
       <ReviewerTopics.Provider value={topicsWritten}>
         <ReviewPanel
-          risks={risks} unfiled={unfiled} issueCount={myIssues.length} group={myGroupName}
+          risks={risks} unfiled={unfiled} issueCount={myIssues.length} group={myGroupName} conversations={conversations}
           others={othersRaised} about={about} reveal={revealed} storedAs={`iap.review.entry.${path}`}
           listFolded={listFolded} onListFolded={setListFolded}
           doing={{ ...doing, decision: reviewActions, actions: { ...pageActions, together } }}
