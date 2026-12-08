@@ -28,7 +28,7 @@ import { ActionsMenuContext, type InMenu } from "./components/ActionsMenu";
 // - heading: the page's title and what goes with it, after the logo
 // - search: the page's search field, at the start of the bar's end section
 // - tools: the page's actions that stay in the bar, before the bar's own controls
-// - menu: the page's other actions while the bar is compact, at the top of its `⋮` menu
+// - menu: the page's other actions while the bar is compact, at the top of its hamburger menu
 export type AppBarSlotName = "heading" | "search" | "tools" | "menu";
 
 // The `window` property that holds the slots, so that the page and the bar share them, whichever bundles
@@ -170,13 +170,13 @@ export function AppBarSearchPortal({ children }: { children: ReactNode }) {
 }
 
 interface AppBarToolsProps {
-  // Whether the tools stay in the bar while it is compact, as `high`, or go into its `⋮` menu
+  // Whether the tools stay in the bar while it is compact, as `high`, or go into its hamburger menu
   priority?: "high" | "normal";
   children: ReactNode;
 }
 
 // For a page: shows its tools in the app bar, before the bar's own controls. While the bar is compact, tools
-// of normal priority are the first lines of its `⋮` menu, and render as lines through ActionsMenuContext. The
+// of normal priority are the first lines of its hamburger menu, and render as lines through ActionsMenuContext. The
 // tools stay in place where the bar has no slot for them.
 export function AppBarTools({ priority = "normal", children }: AppBarToolsProps) {
   const compact = useIsAppBarCompact();

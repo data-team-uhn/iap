@@ -18,6 +18,7 @@
 
 import { createContext, use, useEffect, useMemo, useState, type KeyboardEvent, type ReactNode } from "react";
 
+import MenuIcon from "@mui/icons-material/Menu";
 import MoreVertIcon from "@mui/icons-material/MoreVert";
 import { Box, IconButton, Menu } from "@mui/material";
 
@@ -42,6 +43,8 @@ interface ActionsMenuProps {
   collapsed?: boolean;
   // The size of the button's icon, small by default
   iconSize?: "small" | "medium";
+  // Draws the button as three horizontal lines, in place of three dots
+  hamburger?: boolean;
   children: ReactNode;
 }
 
@@ -73,6 +76,7 @@ export function ActionsMenu({
   inline,
   collapsed,
   iconSize = "small",
+  hamburger,
   children,
 }: ActionsMenuProps) {
   const phone = usePhone();
@@ -105,7 +109,7 @@ export function ActionsMenu({
           <IconButton size="small" aria-label={label} aria-haspopup="menu" aria-expanded={anchor !== null}
             onClick={event => setAnchor(event.currentTarget)}
             sx={{ ...TOUCH_TARGET, display: empty ? "none" : undefined }}>
-            <MoreVertIcon fontSize={iconSize} />
+            { hamburger ? <MenuIcon fontSize={iconSize} /> : <MoreVertIcon fontSize={iconSize} /> }
           </IconButton>
           { menu && (
             <Menu anchorEl={anchor} open={anchor !== null} onClose={menu.close} keepMounted disableAutoFocusItem

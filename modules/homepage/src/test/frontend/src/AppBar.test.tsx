@@ -122,7 +122,7 @@ describe("AppBar", () => {
     expect(screen.queryByRole("button", { name: "More" })).not.toBeInTheDocument();
   });
 
-  it("moves the end entries without high priority into the ⋮ menu below md", async () => {
+  it("moves the end entries without high priority into the hamburger menu below md", async () => {
     stubPhone(true);
     mockedLoadExtensions.mockResolvedValue([
       entry("Brand", { "ext:appBarSection": "start" }),
@@ -142,7 +142,7 @@ describe("AppBar", () => {
     expect(within(screen.getByRole("menu")).getByRole("menuitem", { name: "Theme" })).toBeVisible();
   });
 
-  it("lists the page's actions first in the ⋮ menu below md", async () => {
+  it("lists the page's actions first in the hamburger menu below md", async () => {
     stubPhone(true);
     mockedLoadExtensions.mockResolvedValue([
       entry("Theme", { "ext:appBarSection": "end" }),

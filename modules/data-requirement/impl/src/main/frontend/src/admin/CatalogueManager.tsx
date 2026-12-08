@@ -20,6 +20,7 @@ import { useMemo, useState } from "react";
 
 import AdminScreen from "@iap/admin-console/AdminScreen";
 import { ActionsMenu } from "@iap/frontend-commons/components/ActionsMenu";
+import { PageActions } from "@iap/frontend-commons/components/PageActions";
 import EntityDataGrid from "@iap/frontend-commons/entityGrid/EntityDataGrid";
 import type { EntityGridColumn } from "@iap/frontend-commons/entityGrid/registry";
 import { titleOf, type SerializedNode } from "@iap/frontend-commons/serializedNode";
@@ -48,12 +49,14 @@ function CatalogueManager() {
       return parent
         ? (
           <ActionsMenu label={`Actions for version ${versionLabelOf(row)}`}>
-            <CatalogueVersionActions place="versionList" version={row} catalogue={catalogue} reload={reload} />
+            <PageActions>
+              <CatalogueVersionActions place="versionList" version={row} catalogue={catalogue} reload={reload} />
+            </PageActions>
           </ActionsMenu>
         )
         : (
           <ActionsMenu label={`Actions for “${titleOf(catalogue)}”`}>
-            <CatalogueActions catalogue={catalogue} reload={reload} />
+            <PageActions><CatalogueActions catalogue={catalogue} reload={reload} /></PageActions>
           </ActionsMenu>
         );
     },

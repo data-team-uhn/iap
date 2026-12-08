@@ -140,17 +140,17 @@ the bar's own controls. Each renders its children in place where the bar has no 
 slot. The children stay in the page's React tree, with its state and its providers, so a
 heading can hold a button that opens one of the page's dialogs. They render into an
 element of their own, which the slot adopts, so they keep their state as they move
-between the page and the bar. Page tools moving into the `⋮` menu or out of it remount,
-and lose their state.
+between the page and the bar. Page tools moving into the hamburger menu or out of it
+remount, and lose their state.
 
 A page puts a search field in the search slot with `<AppBarSearch>`, which sits at the
 right of the bar, ahead of the page's tools. From `md` up it is the field, 300px wide
 and widening to 440px while it has the focus. Below `md` it is a search button, with a
 dot while a query is active, and the button opens the field across the whole bar. The
-entry is `high` priority, so a compact bar keeps the button out of its `⋮` menu. The
-page keeps the query. The field is `components/FindField`: a count, previous and next
-buttons and a clear button once there is a query, with Enter, Shift+Enter, the arrow
-keys and Escape for the same.
+entry is `high` priority, so a compact bar keeps the button out of its hamburger menu.
+The page keeps the query. The field is `components/FindField`: a count, previous and
+next buttons and a clear button once there is a query, with Enter, Shift+Enter, the
+arrow keys and Escape for the same.
 
 `components/AppBarTitle` lays a heading out for the bar: a line of identifier, version,
 status chips and details over an ellipsized `<h1>`. A detail shows its value alone; its
@@ -174,22 +174,29 @@ left out while it shows, and the user menu gains a Home line.
 
 Below the `md` breakpoint the bar is compact, and a page can make it compact at any
 width with `useAppBarCompact()`. An end entry whose `ext:appBarPriority` is `high` stays
-in the bar, and the others become the lines of one `⋮` menu, in their order. The default
-entries give only the page search, the page tools and the notifications bell `high`. An
-entry that opens a menu of its own needs `high`, since a menu does not nest in a menu.
+in the bar, and the others become the lines of one hamburger menu, in their order. The
+default entries give only the page search, the page tools and the notifications bell
+`high`. An entry that opens a menu of its own needs `high`, since a menu does not nest
+in a menu.
 
 Page tools follow the same rule: `<AppBarTools priority="high">` stays in the bar, and
-the default, `normal`, goes to the top of the `⋮` menu while the bar is compact, above
-the bar's own lines. There they are portaled inside a list of their own, which gives
-MUI's `MenuItem` the list it needs above it. The `⋮` menu moves the focus across both
-lists with the arrow keys, Home and End.
+the default, `normal`, goes to the top of the hamburger menu while the bar is compact,
+above the bar's own lines. There they are portaled inside a list of their own, which
+gives MUI's `MenuItem` the list it needs above it. The hamburger menu moves the focus
+across both lists with the arrow keys, Home and End.
+
+A page does not lay its actions out. It gives `AdminScreen` its actions, which the
+screen puts in a `PageActions`: a row on the page or in the bar, and the bare lines of
+the menu inside the hamburger menu. Each action is a `PageAction`, or an `ActionIcon` or
+an `ActionBar`'s extension, and takes the form its place needs, so no two differ in
+spacing. A page has no `Stack` of its own to wrap them in.
 
 An entry or a page tool tells which form to take from `ActionsMenuContext`, which is set
-inside the `⋮` menu. An icon action rendered through `ActionIcon` takes care of this
-itself, as the dark mode toggle does. The Administration entry becomes a line with an
-icon. The user menu drops its avatar and lists the account's lines last: the username,
-the persona choice and Sign out. Every control in the bar is at least 40px square on a
-touch screen (`TOUCH_TARGET`).
+inside the hamburger menu. An icon action rendered through `ActionIcon` takes care of
+this itself, as the dark mode toggle does. The Administration entry becomes a line with
+an icon. The user menu drops its avatar and lists the account's lines last: the
+username, the persona choice and Sign out. Every control in the bar is at least 40px
+square on a touch screen (`TOUCH_TARGET`).
 
 A banner, such as a maintenance notice, is an extension on `frameTop` itself, with a
 `defaultOrder` below the app bar's 20 to sit above it. The `iap-commons.NoticeBanner`
