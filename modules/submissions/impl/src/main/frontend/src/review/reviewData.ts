@@ -304,6 +304,56 @@ function replies(node: Node, me: string): Message[] {
   }));
 }
 
+// PRETOTYPE. A conversation's messages, oldest first, the first starting it
+const messagesOf = (thread: Node): Node[] => childrenOf(thread, "sub:Message");
+
+const asMessage = (message: Node, me: string): Message => ({ path: text(message["@path"]), text: text(message.text),
+  author: text(message.author), created: createdAt(message), replies: [], mine: message.author === me });
+
+// PRETOTYPE. A conversation among reviewers, as the comment the pages show: its first message says it, the others
+// answer; its lane says who reads it, and the people it tells are those it was for
+function conversation(thread: Node, lane: Node, me: string): ReviewNote {
+  const messages = messagesOf(thread);
+  const first = messages.at(0);
+  const rest = messages.slice(1);
+  const mentions = Array.isArray(thread.mentions) ? thread.mentions.map(String) : [];
+  const visibility: Visibility = text(lane.audience) === "reviewers" ? { level: "reviewers", audience: [] }
+    : mentions.length > 0 ? { level: "people", audience: mentions } : { level: "group", audience: [] };
+  const author = text(thread.author);
+  return {
+    id: text(thread["@path"]), kind: "comment", text: first ? text(first.text) : "", author,
+    created: first ? createdAt(first) : createdAt(thread), mine: author === me,
+    subjects: Array.isArray(thread.subjects) ? thread.subjects.map(uuidOf).filter(Boolean) : [],
+    passage: passageOf(thread), replies: rest.map(message => asMessage(message, me)),
+    resolvedBy: text(thread.resolvedBy) || undefined, editedAt: first ? text(first.editedAt) || undefined : undefined,
+    visibility, group: text(lane.group) || text(thread.owner) || undefined,
+  };
+}
+
+// PRETOTYPE. What became of a point sent to the study team, from its conversation with them: when it went, whether
+// it was asked while the study stayed in review, the team's answer since the group last followed it up, and each
+// follow-up with the answer it follows
+interface SentPoint { sent: string; asked: boolean; answer?: string; status?: string; followUps: Message[] }
+
+function sentPoint(thread: Node, me: string): SentPoint {
+  const messages = messagesOf(thread);
+  const first = messages.at(0);
+  const rest = messages.slice(1);
+  let answer: Node | undefined;
+  const followUps: Message[] = [];
+  for (const message of rest) {
+    if (text(message.side) === "team") {
+      answer = message;
+    } else {
+      followUps.push({ ...asMessage(message, me), followUp: true, response: answer ? text(answer.text) : undefined });
+      answer = undefined;
+    }
+  }
+  return { sent: first ? text(first.sentAt) || createdAt(first) : createdAt(thread), asked: thread.asked === true,
+    answer: answer ? text(answer.text) || undefined : undefined,
+    status: answer ? text(answer.status) || undefined : undefined, followUps };
+}
+
 function severityOf(node: Node): string | undefined {
   const tags = Array.isArray(node.tags) ? node.tags.map(String) : [];
   return tags.find(tag => (SEVERITIES as readonly string[]).includes(tag));
@@ -403,6 +453,7 @@ export function parseReview(submission: Node, schema: string, me: string, topics
   let withChair: string | undefined;
   let recommends: ReviewData["recommends"];
   let returned: ReviewData["returned"];
+  const sentPoints = new Map<string, SentPoint>();
   for (const node of Object.values(submission).filter(isNode)) {
     const type = node["sling:resourceType"];
     if (type === "sub/Answer") {
@@ -490,6 +541,17 @@ export function parseReview(submission: Node, schema: string, me: string, topics
       const raisedFor = text(node.group) || undefined;
       notes.push(...comments.map(one => ({ ...comment(one, one.author === me || ours ? "issue" : "otherIssue", me,
         undefined, topics), group: raisedFor })));
+    } else if (type === "sub/Conversations") {
+      // PRETOTYPE: the reviewers' conversations are comments; one with the study team is what became of a point
+      for (const lane of childrenOf(node, "sub:Lane")) {
+        for (const thread of childrenOf(lane, "sub:Thread")) {
+          if (text(lane.audience) === "team") {
+            sentPoints.set(text(thread.origin), sentPoint(thread, me));
+          } else {
+            notes.push(conversation(thread, lane, me));
+          }
+        }
+      }
     } else if (type === "sub/Discussion") {
       // PRETOTYPE: every reviewer's comments, each kept to its readers by whoever shows them
       notes.push(...childrenOf(node, "sub:Comment").map(one => ({ ...comment(one, "comment", me),
@@ -501,6 +563,13 @@ export function parseReview(submission: Node, schema: string, me: string, topics
   const withRaised = (note: ReviewNote): ReviewNote => raised.has(note.id)
     ? { ...note, raisedAs: raised.get(note.id), raisedByMe: raised.get(note.id)?.some(one => one.author === me) }
     : note;
+  // A point sent to the study team says when, and what the team answered since
+  const withSentPoint = (note: ReviewNote): ReviewNote => {
+    const sentAs = (note.kind === "issue" || note.kind === "otherIssue") ? sentPoints.get(note.id) : undefined;
+    return sentAs ? { ...note, sent: sentAs.sent, asked: sentAs.asked ? sentAs.sent : note.asked,
+      teamAnswer: sentAs.answer, teamStatus: sentAs.status, replies: [ ...note.replies, ...sentAs.followUps ] } : note;
+  };
+  notes.splice(0, notes.length, ...notes.map(withSentPoint));
   const isSettled = (note: ReviewNote) => note.kind === "aiIssue" && settled.has(note.id);
   const settledAi = notes.filter(isSettled).map(note => withRaised({ ...note, settled: settled.get(note.id) }));
   const shown = notes.filter(note => !isSettled(note)).map(withRaised);
@@ -656,7 +725,7 @@ export async function raiseAsIssue(write: (fields: Record<string, string | strin
 // they asked, marked so they stay as the study team read them
 export function withSent(data: ReviewData): ReviewData {
   const sentAt = data.letters.filter(letter => letter.outcome === "changes-requested").at(-1)?.at;
-  return { ...data, notes: data.notes.map(note => (note.kind === "issue" && !note.leftOutBy && sentAt
+  return { ...data, notes: data.notes.map(note => (note.sent ? note : note.kind === "issue" && !note.leftOutBy && sentAt
     && Date.parse(note.created) <= Date.parse(sentAt) ? { ...note, sent: sentAt }
     : note.asked && !note.sent ? { ...note, sent: note.asked } : note)) };
 }

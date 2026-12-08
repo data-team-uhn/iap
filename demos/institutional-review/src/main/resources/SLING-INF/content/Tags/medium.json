@@ -9,6 +9,7 @@
   "icon": "WarningAmberOutlined",
   "order": 30,
   "targetResourceTypes": [
-    "sub/Comment"
+    "sub/Comment",
+    "sub/Thread"
   ]
 }

@@ -18,6 +18,7 @@
 package io.uhndata.iap.demo.review;
 
 import java.util.Calendar;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -35,10 +36,12 @@ import io.uhndata.iap.workflows.spi.ServiceTaskHandler;
 import io.uhndata.iap.workflows.spi.WorkflowTaskContext;
 
 /**
- * PRETOTYPE. The study team's answer to one of the points a reviewer group sent the study back with. The payload's
- * {@code issue} names the point, by path; {@code text}, the answer, kept as a reply to the point, one per point,
- * which a later answer replaces and an empty one removes; {@code status}, where the point stands for the team:
- * answered, waiting on the sponsor, or needing the principal investigator, kept on the point.
+ * PRETOTYPE. The study team's answer to one of the points a reviewer group sent them. The payload's {@code issue}
+ * names the point, by path, or its thread with the team; {@code text}, the answer, which a later answer replaces
+ * and an empty one removes; {@code status}, where the point stands for the team: answered, waiting on the sponsor,
+ * or needing the principal investigator. The answer is held in the point's thread until the team sends the study
+ * back into review, except for a question asked while the study stays in review, which is answered at once. With
+ * {@code read} naming a thread instead, it records that the team member read it.
  *
  * @version $Id$
  * @since 0.1.0
@@ -46,11 +49,9 @@ import io.uhndata.iap.workflows.spi.WorkflowTaskContext;
 @Component(service = ServiceTaskHandler.class)
 public class TeamAnswerHandler implements ServiceTaskHandler
 {
-    private static final String ANSWER_NODE = "teamAnswer";
-
     private static final String TEXT_PROPERTY = "text";
 
-    private static final String STATUS_PROPERTY = "teamStatus";
+    private static final String STATUS_PROPERTY = "status";
 
     private static final Set<String> TEAM_STATUSES = Set.of("answered", "sponsor-pending", "needs-pi");
 
@@ -64,59 +65,100 @@ public class TeamAnswerHandler implements ServiceTaskHandler
     public void execute(final WorkflowTaskContext context) throws WorkflowException, PersistenceException
     {
         final Resource submission = ExecutionHost.of(context);
-        final Resource issue = issue(submission, Payloads.text(context.getEvent(), "issue"));
-        final ModifiableValueMap values = Objects.requireNonNull(issue.adaptTo(ModifiableValueMap.class),
-            "The engine can write here");
-        if (context.getEvent().getPayload().containsKey("status")) {
-            final String status = Payloads.text(context.getEvent(), "status");
+        final String read = Payloads.text(context.getEvent(), "read");
+        if (read != null) {
+            Conversations.read(thread(submission, read), context.getActor());
+            return;
+        }
+        final Resource thread = thread(submission, Payloads.text(context.getEvent(), "issue"));
+        final boolean answering = context.getEvent().getPayload().containsKey(TEXT_PROPERTY);
+        final boolean statusing = context.getEvent().getPayload().containsKey(STATUS_PROPERTY);
+        if (!answering && !statusing) {
+            return;
+        }
+        final String status = Payloads.text(context.getEvent(), STATUS_PROPERTY);
+        if (status != null && !TEAM_STATUSES.contains(status)) {
+            throw new InvalidPayloadException("A point is answered, waits on the sponsor or needs the PI");
+        }
+        final Resource held = held(thread);
+        final String text = answering ? Objects.requireNonNullElse(Payloads.text(context.getEvent(), TEXT_PROPERTY), "")
+            : valueOf(held, TEXT_PROPERTY);
+        answer(context, thread, held, text, statusing ? status : blankAsNull(valueOf(held, STATUS_PROPERTY)));
+    }
+
+    // The answer written, replacing the one held, or removed when it says nothing
+    private static void answer(final WorkflowTaskContext context, final Resource thread, final Resource held,
+        final String text, final String status) throws PersistenceException
+    {
+        if (text.isEmpty() && status == null) {
+            if (held != null) {
+                thread.getResourceResolver().delete(held);
+            }
+            return;
+        }
+        if (held != null) {
+            final ModifiableValueMap values = Conversations.writable(held);
+            values.put(TEXT_PROPERTY, text);
+            values.put("editedAt", Calendar.getInstance());
             if (status == null) {
                 values.remove(STATUS_PROPERTY);
-            } else if (TEAM_STATUSES.contains(status)) {
-                values.put(STATUS_PROPERTY, status);
             } else {
-                throw new InvalidPayloadException("A point is answered, waits on the sponsor or needs the PI");
+                values.put(STATUS_PROPERTY, status);
             }
+            return;
         }
-        if (context.getEvent().getPayload().containsKey(TEXT_PROPERTY)) {
-            answer(context, issue, Payloads.text(context.getEvent(), TEXT_PROPERTY));
+        final Map<String, Object> properties = new HashMap<>(Map.of(Conversations.SIDE_PROPERTY,
+            Conversations.TEAM_SIDE));
+        if (status != null) {
+            properties.put(STATUS_PROPERTY, status);
         }
-    }
-
-    private static void answer(final WorkflowTaskContext context, final Resource issue, final String text)
-        throws PersistenceException
-    {
-        final Resource existing = issue.getChild(ANSWER_NODE);
-        if (text == null) {
-            if (existing != null) {
-                issue.getResourceResolver().delete(existing);
-            }
-        } else if (existing != null) {
-            final ModifiableValueMap answer = Objects.requireNonNull(existing.adaptTo(ModifiableValueMap.class),
-                "The engine can write here");
-            answer.put(TEXT_PROPERTY, text);
-            answer.put("answeredAt", Calendar.getInstance());
+        if (thread.getValueMap().get("asked", false)) {
+            properties.put(Conversations.SENT_AT, Calendar.getInstance());
+            properties.put(Conversations.ROUND_PROPERTY, thread.getValueMap().get(Conversations.ROUND_PROPERTY, 0L));
         } else {
-            issue.getResourceResolver().create(issue, ANSWER_NODE, Map.of("jcr:primaryType", "sub:Reply",
-                TEXT_PROPERTY, text, "author", context.getActor(), "answeredAt", Calendar.getInstance()));
+            properties.put(Conversations.HELD_PROPERTY, true);
         }
+        Conversations.message(thread, context.getActor(), text, properties);
     }
 
-    // A reviewer's point on the submission, by path: a comment of one of its reviews, not the letter with a decision
-    private static Resource issue(final Resource submission, final String path) throws InvalidPayloadException
+    private static String blankAsNull(final String value)
     {
-        final Resource found = path == null || !path.startsWith(submission.getPath() + "/") ? null
-            : submission.getResourceResolver().getResource(path);
-        if (!isPoint(found)) {
-            throw new InvalidPayloadException("There is no reviewer's point " + path + " on this submission");
+        return value.isEmpty() ? null : value;
+    }
+
+    private static String valueOf(final Resource message, final String property)
+    {
+        return message == null ? "" : message.getValueMap().get(property, "");
+    }
+
+    // The team's answer not sent yet in a thread, or, for a question asked while the study stays in review, its
+    // latest answer, which a new one replaces
+    private static Resource held(final Resource thread)
+    {
+        Resource found = null;
+        final boolean asked = thread.getValueMap().get("asked", false);
+        for (final Resource message : Conversations.messages(thread)) {
+            final var values = message.getValueMap();
+            if (Conversations.TEAM_SIDE.equals(values.get(Conversations.SIDE_PROPERTY, String.class))
+                && (values.get(Conversations.HELD_PROPERTY, false) || asked)) {
+                found = message;
+            }
         }
         return found;
     }
 
-    // A comment of a review, not the letter that went with a decision
-    private static boolean isPoint(final Resource found)
+    // A thread with the team on this submission, by its path or the path of the point it was sent as
+    private static Resource thread(final Resource submission, final String path) throws InvalidPayloadException
     {
-        final Resource review = found == null ? null : found.getParent();
-        return review != null && "sub/Comment".equals(found.getResourceType())
-            && "sub/Review".equals(review.getResourceType()) && !found.getValueMap().containsKey("decision");
+        final Resource found = path == null || !path.startsWith(submission.getPath() + "/") ? null
+            : submission.getResourceResolver().getResource(path);
+        if (Conversations.isThread(found) && Conversations.TEAM_LANE.equals(Conversations.audienceOf(found))) {
+            return found;
+        }
+        final Resource sent = path == null ? null : Conversations.sentAs(submission, path);
+        if (sent == null) {
+            throw new InvalidPayloadException("No point " + path + " was sent to the study team");
+        }
+        return sent;
     }
 }

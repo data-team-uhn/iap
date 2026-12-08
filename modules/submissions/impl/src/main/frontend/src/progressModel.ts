@@ -229,8 +229,35 @@ const tagsOf = (node: SerializedNode) => (Array.isArray(node.tags) ? node.tags.m
 // The seed back-dates what it writes in `dated`, which the review pages prefer over the creation time
 const createdAt = (node: SerializedNode) => text(node.dated) || text(node["jcr:created"]);
 
+// PRETOTYPE. What became of each point sent to the study team, by the point's path, from its conversation with them:
+// its words as they were sent, when, whether it was asked while the study stayed in review, and the team's answer
+// since the group last followed it up
+interface SentPoint { text: string; at: string; asked: boolean; answer?: string; status?: string }
+
+function sentPoints(submission: SerializedNode): Map<string, SentPoint> {
+  const conversations = isNode(submission.conversations) ? submission.conversations : undefined;
+  const team = conversations && isNode(conversations.team) ? conversations.team : undefined;
+  const found = new Map<string, SentPoint>();
+  for (const thread of team ? childrenOfType(team, "sub/Thread") : []) {
+    const messages = childrenOfType(thread, "sub/Message")
+      .sort((a, b) => Date.parse(createdAt(a)) - Date.parse(createdAt(b)));
+    const first = messages.at(0);
+    const rest = messages.slice(1);
+    let answer: SerializedNode | undefined;
+    for (const message of rest) {
+      answer = text(message.side) === "team" ? message : undefined;
+    }
+    found.set(text(thread.origin), { text: first ? text(first.text) : "",
+      at: first ? text(first.sentAt) || createdAt(first) : "", asked: thread.asked === true,
+      answer: answer ? text(answer.text) || undefined : undefined,
+      status: answer ? text(answer.status) || undefined : undefined });
+  }
+  return found;
+}
+
 // The reviews of a submission's deep serialization, in the shape the progress reads
 export function reviewsOf(submission: SerializedNode): ProgressReview[] {
+  const sent = sentPoints(submission);
   return childrenOfType(submission, "sub/Review").map(review => {
     const comments = childrenOfType(review, "sub/Comment");
     return {
@@ -240,15 +267,17 @@ export function reviewsOf(submission: SerializedNode): ProgressReview[] {
       letters: comments.filter(one => text(one.decision))
         .map(one => ({ outcome: text(one.decision), at: createdAt(one), text: text(one.text) })),
       issues: comments.filter(one => !text(one.decision)).map(one => {
-        const answer = childrenOfType(one, "sub/Reply").find(reply => reply["@name"] === "teamAnswer");
-        const status = TEAM_STATUSES.find(each => each === one.teamStatus);
-        return { id: text(one["@path"]), text: text(one.text), at: createdAt(one),
+        // PRETOTYPE: a point the team was sent reads as it was sent
+        const sentAs = sent.get(text(one["@path"]));
+        const answer = sentAs?.answer === undefined ? undefined : { text: sentAs.answer };
+        const status = TEAM_STATUSES.find(each => each === sentAs?.status);
+        return { id: text(one["@path"]), text: sentAs ? sentAs.text : text(one.text), at: createdAt(one),
           nature: NATURES.find(nature => tagsOf(one).includes(nature)),
           severity: SEVERITIES.find(severity => tagsOf(one).includes(severity)),
           subjects: (Array.isArray(one.subjects) ? one.subjects : []).map(subject => text(isNode(subject)
             ? subject["jcr:uuid"] : subject)).filter(Boolean),
           ...answer ? { answer: text(answer.text) } : {}, ...status ? { status } : {},
-          ...text(one.askedAt) ? { asked: text(one.askedAt) } : {} };
+          ...sentAs?.asked ? { asked: sentAs.at } : text(one.askedAt) ? { asked: text(one.askedAt) } : {} };
       }),
     };
   });

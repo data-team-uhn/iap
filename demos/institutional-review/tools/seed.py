@@ -610,6 +610,12 @@ def send_back(admin, path, answers, documents, issues, url, when=None):
         for name, node in children(admin, review, "sub/Comment").items():
             if node.get("decision"):
                 admin.post(f"{review}/{name}.import", form(dated(when)))
+        # The points as the study team got them, each a conversation with them, sent then
+        for thread_path, thread in threads(admin, path, "team"):
+            first = min(messages(thread), key=lambda kv: kv[1]["jcr:created"], default=None)
+            if first:
+                admin.post(f"{thread_path}/{first[0]}.import", form({**dated(when), "sentAt": iso(when),
+                                                                      "sentAt@TypeHint": "Date"}))
 
 
 def resubmit(admin, researcher, path, content, nct, plan, answers, documents, url, when=None):
@@ -644,6 +650,21 @@ def find_submission(admin, title):
     return next((path for path, node in walk("/Submissions", 0) if node.get("title") == title), None)
 
 
+def threads(admin, path, lane=None):
+    """The conversations about a submission, (path, node) pairs, of one lane or all of them."""
+    conversations = admin.get(f"{path}/conversations.3.json") if admin.get(f"{path}.1.json").get("conversations") else {}
+    for lane_name, lane_node in conversations.items():
+        if isinstance(lane_node, dict) and (lane is None or lane_name == lane):
+            for name, node in lane_node.items():
+                if isinstance(node, dict) and node.get("jcr:primaryType") == "sub:Thread":
+                    yield f"{path}/conversations/{lane_name}/{name}", node
+
+
+def messages(thread):
+    return [(name, node) for name, node in thread.items()
+            if isinstance(node, dict) and node.get("jcr:primaryType") == "sub:Message"]
+
+
 def add_activity(url, path, activity):
     people = {}
 
@@ -659,11 +680,9 @@ def add_activity(url, path, activity):
     for (user, text, replies), visibility in shared:
         person(user).post(f"{path}.reviewComment.json", {"kind": "comment", "visibility": visibility,
                                                          "group": GROUPS[user], "text": text})
-        discussion = admin_view(url).get(f"{path}/discussion.1.json")
-        latest = sorted((node for node in discussion.values() if isinstance(node, dict)
-                         and node.get("jcr:primaryType") == "sub:Comment"), key=lambda node: node["jcr:created"])[-1]
+        latest = max(threads(admin_view(url), path), key=lambda kv: kv[1]["jcr:created"])[0]
         for reply_user, reply in replies:
-            person(reply_user).post(f"{path}.reviewComment.json", {"replyTo": latest["@path"], "text": reply})
+            person(reply_user).post(f"{path}.reviewComment.json", {"replyTo": latest, "text": reply})
 
 
 def add_issues(url, path, issues):

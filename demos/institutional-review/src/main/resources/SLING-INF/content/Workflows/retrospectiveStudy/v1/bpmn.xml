@@ -136,6 +136,11 @@
         <iap:keepCopy requirement="reb" />
       </bpmn:extensionElements>
     </bpmn:serviceTask>
+    <bpmn:serviceTask id="sendPoints" name="Send the points to the study team">
+      <bpmn:extensionElements>
+        <iap:sendPoints requirement="reb" />
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
     <bpmn:serviceTask id="pauseClock" name="Pause the review clock">
       <bpmn:extensionElements>
         <iap:reviewClock action="pause" requirement="reb" />
@@ -148,6 +153,11 @@
     <bpmn:serviceTask id="markResubmitted" name="Back in review">
       <bpmn:extensionElements>
         <iap:addTag tag="in-review" replaceExisting="true" />
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="sendAnswers" name="Send the answers to the group">
+      <bpmn:extensionElements>
+        <iap:sendAnswers requirement="reb" />
       </bpmn:extensionElements>
     </bpmn:serviceTask>
     <bpmn:serviceTask id="resumeClock" name="Resume the review clock">
@@ -212,6 +222,11 @@
         <iap:keepCopy requirement="digitalReview" />
       </bpmn:extensionElements>
     </bpmn:serviceTask>
+    <bpmn:serviceTask id="digitalReviewSendPoints" name="Send the points to the study team">
+      <bpmn:extensionElements>
+        <iap:sendPoints requirement="digitalReview" />
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
     <bpmn:serviceTask id="digitalReviewPauseClock" name="Pause the review clock">
       <bpmn:extensionElements>
         <iap:reviewClock action="pause" requirement="digitalReview" />
@@ -224,6 +239,11 @@
     <bpmn:serviceTask id="digitalReviewMarkResubmitted" name="Back in review">
       <bpmn:extensionElements>
         <iap:addTag tag="in-review" replaceExisting="true" />
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="digitalReviewSendAnswers" name="Send the answers to the group">
+      <bpmn:extensionElements>
+        <iap:sendAnswers requirement="digitalReview" />
       </bpmn:extensionElements>
     </bpmn:serviceTask>
     <bpmn:serviceTask id="digitalReviewResumeClock" name="Resume the review clock">
@@ -270,6 +290,11 @@
         <iap:keepCopy requirement="deptHead" />
       </bpmn:extensionElements>
     </bpmn:serviceTask>
+    <bpmn:serviceTask id="deptHeadSendPoints" name="Send the points to the study team">
+      <bpmn:extensionElements>
+        <iap:sendPoints requirement="deptHead" />
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
     <bpmn:serviceTask id="deptHeadPauseClock" name="Pause the review clock">
       <bpmn:extensionElements>
         <iap:reviewClock action="pause" requirement="deptHead" />
@@ -282,6 +307,11 @@
     <bpmn:serviceTask id="deptHeadMarkResubmitted" name="Back in review">
       <bpmn:extensionElements>
         <iap:addTag tag="in-review" replaceExisting="true" />
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="deptHeadSendAnswers" name="Send the answers to the group">
+      <bpmn:extensionElements>
+        <iap:sendAnswers requirement="deptHead" />
       </bpmn:extensionElements>
     </bpmn:serviceTask>
     <bpmn:serviceTask id="deptHeadResumeClock" name="Resume the review clock">
@@ -328,6 +358,11 @@
         <iap:keepCopy requirement="rqi" />
       </bpmn:extensionElements>
     </bpmn:serviceTask>
+    <bpmn:serviceTask id="rqiSendPoints" name="Send the points to the study team">
+      <bpmn:extensionElements>
+        <iap:sendPoints requirement="rqi" />
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
     <bpmn:serviceTask id="rqiPauseClock" name="Pause the review clock">
       <bpmn:extensionElements>
         <iap:reviewClock action="pause" requirement="rqi" />
@@ -340,6 +375,11 @@
     <bpmn:serviceTask id="rqiMarkResubmitted" name="Back in review">
       <bpmn:extensionElements>
         <iap:addTag tag="in-review" replaceExisting="true" />
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="rqiSendAnswers" name="Send the answers to the group">
+      <bpmn:extensionElements>
+        <iap:sendAnswers requirement="rqi" />
       </bpmn:extensionElements>
     </bpmn:serviceTask>
     <bpmn:serviceTask id="rqiResumeClock" name="Resume the review clock">
@@ -386,6 +426,11 @@
         <iap:keepCopy requirement="cta" />
       </bpmn:extensionElements>
     </bpmn:serviceTask>
+    <bpmn:serviceTask id="ctaSendPoints" name="Send the points to the study team">
+      <bpmn:extensionElements>
+        <iap:sendPoints requirement="cta" />
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
     <bpmn:serviceTask id="ctaPauseClock" name="Pause the review clock">
       <bpmn:extensionElements>
         <iap:reviewClock action="pause" requirement="cta" />
@@ -398,6 +443,11 @@
     <bpmn:serviceTask id="ctaMarkResubmitted" name="Back in review">
       <bpmn:extensionElements>
         <iap:addTag tag="in-review" replaceExisting="true" />
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="ctaSendAnswers" name="Send the answers to the group">
+      <bpmn:extensionElements>
+        <iap:sendAnswers requirement="cta" />
       </bpmn:extensionElements>
     </bpmn:serviceTask>
     <bpmn:serviceTask id="ctaResumeClock" name="Resume the review clock">
@@ -444,6 +494,11 @@
         <iap:keepCopy requirement="lmp" />
       </bpmn:extensionElements>
     </bpmn:serviceTask>
+    <bpmn:serviceTask id="lmpSendPoints" name="Send the points to the study team">
+      <bpmn:extensionElements>
+        <iap:sendPoints requirement="lmp" />
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
     <bpmn:serviceTask id="lmpPauseClock" name="Pause the review clock">
       <bpmn:extensionElements>
         <iap:reviewClock action="pause" requirement="lmp" />
@@ -456,6 +511,11 @@
     <bpmn:serviceTask id="lmpMarkResubmitted" name="Back in review">
       <bpmn:extensionElements>
         <iap:addTag tag="in-review" replaceExisting="true" />
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="lmpSendAnswers" name="Send the answers to the group">
+      <bpmn:extensionElements>
+        <iap:sendAnswers requirement="lmp" />
       </bpmn:extensionElements>
     </bpmn:serviceTask>
     <bpmn:serviceTask id="lmpResumeClock" name="Resume the review clock">
@@ -502,6 +562,11 @@
         <iap:keepCopy requirement="jdmi" />
       </bpmn:extensionElements>
     </bpmn:serviceTask>
+    <bpmn:serviceTask id="jdmiSendPoints" name="Send the points to the study team">
+      <bpmn:extensionElements>
+        <iap:sendPoints requirement="jdmi" />
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
     <bpmn:serviceTask id="jdmiPauseClock" name="Pause the review clock">
       <bpmn:extensionElements>
         <iap:reviewClock action="pause" requirement="jdmi" />
@@ -514,6 +579,11 @@
     <bpmn:serviceTask id="jdmiMarkResubmitted" name="Back in review">
       <bpmn:extensionElements>
         <iap:addTag tag="in-review" replaceExisting="true" />
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="jdmiSendAnswers" name="Send the answers to the group">
+      <bpmn:extensionElements>
+        <iap:sendAnswers requirement="jdmi" />
       </bpmn:extensionElements>
     </bpmn:serviceTask>
     <bpmn:serviceTask id="jdmiResumeClock" name="Resume the review clock">
@@ -560,6 +630,11 @@
         <iap:keepCopy requirement="crdac" />
       </bpmn:extensionElements>
     </bpmn:serviceTask>
+    <bpmn:serviceTask id="crdacSendPoints" name="Send the points to the study team">
+      <bpmn:extensionElements>
+        <iap:sendPoints requirement="crdac" />
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
     <bpmn:serviceTask id="crdacPauseClock" name="Pause the review clock">
       <bpmn:extensionElements>
         <iap:reviewClock action="pause" requirement="crdac" />
@@ -572,6 +647,11 @@
     <bpmn:serviceTask id="crdacMarkResubmitted" name="Back in review">
       <bpmn:extensionElements>
         <iap:addTag tag="in-review" replaceExisting="true" />
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="crdacSendAnswers" name="Send the answers to the group">
+      <bpmn:extensionElements>
+        <iap:sendAnswers requirement="crdac" />
       </bpmn:extensionElements>
     </bpmn:serviceTask>
     <bpmn:serviceTask id="crdacResumeClock" name="Resume the review clock">
@@ -618,6 +698,11 @@
         <iap:keepCopy requirement="healthProfessions" />
       </bpmn:extensionElements>
     </bpmn:serviceTask>
+    <bpmn:serviceTask id="healthProfessionsSendPoints" name="Send the points to the study team">
+      <bpmn:extensionElements>
+        <iap:sendPoints requirement="healthProfessions" />
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
     <bpmn:serviceTask id="healthProfessionsPauseClock" name="Pause the review clock">
       <bpmn:extensionElements>
         <iap:reviewClock action="pause" requirement="healthProfessions" />
@@ -630,6 +715,11 @@
     <bpmn:serviceTask id="healthProfessionsMarkResubmitted" name="Back in review">
       <bpmn:extensionElements>
         <iap:addTag tag="in-review" replaceExisting="true" />
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="healthProfessionsSendAnswers" name="Send the answers to the group">
+      <bpmn:extensionElements>
+        <iap:sendAnswers requirement="healthProfessions" />
       </bpmn:extensionElements>
     </bpmn:serviceTask>
     <bpmn:serviceTask id="healthProfessionsResumeClock" name="Resume the review clock">
@@ -697,10 +787,12 @@
     </bpmn:sequenceFlow>
     <bpmn:sequenceFlow id="toRebMarkChanges" sourceRef="chairSentAnnounced" targetRef="markChanges" />
     <bpmn:sequenceFlow id="toKeepCopy" sourceRef="markChanges" targetRef="keepCopy" />
-    <bpmn:sequenceFlow id="toPauseClock" sourceRef="keepCopy" targetRef="pauseClock" />
+    <bpmn:sequenceFlow id="toSendPoints" sourceRef="keepCopy" targetRef="sendPoints" />
+    <bpmn:sequenceFlow id="toPauseClock" sourceRef="sendPoints" targetRef="pauseClock" />
     <bpmn:sequenceFlow id="toChangesAnnounced" sourceRef="pauseClock" targetRef="changesAnnounced" />
     <bpmn:sequenceFlow id="toRespond" sourceRef="changesAnnounced" targetRef="respond" />
-    <bpmn:sequenceFlow id="toMarkResubmitted" sourceRef="respond" targetRef="markResubmitted" />
+    <bpmn:sequenceFlow id="toSendAnswers" sourceRef="respond" targetRef="sendAnswers" />
+    <bpmn:sequenceFlow id="toMarkResubmitted" sourceRef="sendAnswers" targetRef="markResubmitted" />
     <bpmn:sequenceFlow id="toResumeClock" sourceRef="markResubmitted" targetRef="resumeClock" />
     <bpmn:sequenceFlow id="toAnsweredAnnounced" sourceRef="resumeClock" targetRef="answeredAnnounced" />
     <bpmn:sequenceFlow id="backToReb" sourceRef="answeredAnnounced" targetRef="rebTask" />
@@ -738,10 +830,12 @@
       </bpmn:extensionElements>
     </bpmn:sequenceFlow>
     <bpmn:sequenceFlow id="digitalReviewToKeepCopy" sourceRef="digitalReviewMarkChanges" targetRef="digitalReviewKeepCopy" />
-    <bpmn:sequenceFlow id="digitalReviewToPauseClock" sourceRef="digitalReviewKeepCopy" targetRef="digitalReviewPauseClock" />
+    <bpmn:sequenceFlow id="digitalReviewToSendPoints" sourceRef="digitalReviewKeepCopy" targetRef="digitalReviewSendPoints" />
+    <bpmn:sequenceFlow id="digitalReviewToPauseClock" sourceRef="digitalReviewSendPoints" targetRef="digitalReviewPauseClock" />
     <bpmn:sequenceFlow id="digitalReviewToChangesAnnounced" sourceRef="digitalReviewPauseClock" targetRef="digitalReviewChangesAnnounced" />
     <bpmn:sequenceFlow id="digitalReviewToRespond" sourceRef="digitalReviewChangesAnnounced" targetRef="digitalReviewRespond" />
-    <bpmn:sequenceFlow id="digitalReviewToMarkResubmitted" sourceRef="digitalReviewRespond" targetRef="digitalReviewMarkResubmitted" />
+    <bpmn:sequenceFlow id="digitalReviewToSendAnswers" sourceRef="digitalReviewRespond" targetRef="digitalReviewSendAnswers" />
+    <bpmn:sequenceFlow id="digitalReviewToMarkResubmitted" sourceRef="digitalReviewSendAnswers" targetRef="digitalReviewMarkResubmitted" />
     <bpmn:sequenceFlow id="digitalReviewToResumeClock" sourceRef="digitalReviewMarkResubmitted" targetRef="digitalReviewResumeClock" />
     <bpmn:sequenceFlow id="digitalReviewToAnsweredAnnounced" sourceRef="digitalReviewResumeClock" targetRef="digitalReviewAnsweredAnnounced" />
     <bpmn:sequenceFlow id="digitalReviewBackToTask" sourceRef="digitalReviewAnsweredAnnounced" targetRef="digitalReviewTask" />
@@ -772,10 +866,12 @@
       </bpmn:extensionElements>
     </bpmn:sequenceFlow>
     <bpmn:sequenceFlow id="deptHeadToKeepCopy" sourceRef="deptHeadMarkChanges" targetRef="deptHeadKeepCopy" />
-    <bpmn:sequenceFlow id="deptHeadToPauseClock" sourceRef="deptHeadKeepCopy" targetRef="deptHeadPauseClock" />
+    <bpmn:sequenceFlow id="deptHeadToSendPoints" sourceRef="deptHeadKeepCopy" targetRef="deptHeadSendPoints" />
+    <bpmn:sequenceFlow id="deptHeadToPauseClock" sourceRef="deptHeadSendPoints" targetRef="deptHeadPauseClock" />
     <bpmn:sequenceFlow id="deptHeadToChangesAnnounced" sourceRef="deptHeadPauseClock" targetRef="deptHeadChangesAnnounced" />
     <bpmn:sequenceFlow id="deptHeadToRespond" sourceRef="deptHeadChangesAnnounced" targetRef="deptHeadRespond" />
-    <bpmn:sequenceFlow id="deptHeadToMarkResubmitted" sourceRef="deptHeadRespond" targetRef="deptHeadMarkResubmitted" />
+    <bpmn:sequenceFlow id="deptHeadToSendAnswers" sourceRef="deptHeadRespond" targetRef="deptHeadSendAnswers" />
+    <bpmn:sequenceFlow id="deptHeadToMarkResubmitted" sourceRef="deptHeadSendAnswers" targetRef="deptHeadMarkResubmitted" />
     <bpmn:sequenceFlow id="deptHeadToResumeClock" sourceRef="deptHeadMarkResubmitted" targetRef="deptHeadResumeClock" />
     <bpmn:sequenceFlow id="deptHeadToAnsweredAnnounced" sourceRef="deptHeadResumeClock" targetRef="deptHeadAnsweredAnnounced" />
     <bpmn:sequenceFlow id="deptHeadBackToTask" sourceRef="deptHeadAnsweredAnnounced" targetRef="deptHeadTask" />
@@ -806,10 +902,12 @@
       </bpmn:extensionElements>
     </bpmn:sequenceFlow>
     <bpmn:sequenceFlow id="rqiToKeepCopy" sourceRef="rqiMarkChanges" targetRef="rqiKeepCopy" />
-    <bpmn:sequenceFlow id="rqiToPauseClock" sourceRef="rqiKeepCopy" targetRef="rqiPauseClock" />
+    <bpmn:sequenceFlow id="rqiToSendPoints" sourceRef="rqiKeepCopy" targetRef="rqiSendPoints" />
+    <bpmn:sequenceFlow id="rqiToPauseClock" sourceRef="rqiSendPoints" targetRef="rqiPauseClock" />
     <bpmn:sequenceFlow id="rqiToChangesAnnounced" sourceRef="rqiPauseClock" targetRef="rqiChangesAnnounced" />
     <bpmn:sequenceFlow id="rqiToRespond" sourceRef="rqiChangesAnnounced" targetRef="rqiRespond" />
-    <bpmn:sequenceFlow id="rqiToMarkResubmitted" sourceRef="rqiRespond" targetRef="rqiMarkResubmitted" />
+    <bpmn:sequenceFlow id="rqiToSendAnswers" sourceRef="rqiRespond" targetRef="rqiSendAnswers" />
+    <bpmn:sequenceFlow id="rqiToMarkResubmitted" sourceRef="rqiSendAnswers" targetRef="rqiMarkResubmitted" />
     <bpmn:sequenceFlow id="rqiToResumeClock" sourceRef="rqiMarkResubmitted" targetRef="rqiResumeClock" />
     <bpmn:sequenceFlow id="rqiToAnsweredAnnounced" sourceRef="rqiResumeClock" targetRef="rqiAnsweredAnnounced" />
     <bpmn:sequenceFlow id="rqiBackToTask" sourceRef="rqiAnsweredAnnounced" targetRef="rqiTask" />
@@ -856,10 +954,12 @@
       </bpmn:extensionElements>
     </bpmn:sequenceFlow>
     <bpmn:sequenceFlow id="ctaToKeepCopy" sourceRef="ctaMarkChanges" targetRef="ctaKeepCopy" />
-    <bpmn:sequenceFlow id="ctaToPauseClock" sourceRef="ctaKeepCopy" targetRef="ctaPauseClock" />
+    <bpmn:sequenceFlow id="ctaToSendPoints" sourceRef="ctaKeepCopy" targetRef="ctaSendPoints" />
+    <bpmn:sequenceFlow id="ctaToPauseClock" sourceRef="ctaSendPoints" targetRef="ctaPauseClock" />
     <bpmn:sequenceFlow id="ctaToChangesAnnounced" sourceRef="ctaPauseClock" targetRef="ctaChangesAnnounced" />
     <bpmn:sequenceFlow id="ctaToRespond" sourceRef="ctaChangesAnnounced" targetRef="ctaRespond" />
-    <bpmn:sequenceFlow id="ctaToMarkResubmitted" sourceRef="ctaRespond" targetRef="ctaMarkResubmitted" />
+    <bpmn:sequenceFlow id="ctaToSendAnswers" sourceRef="ctaRespond" targetRef="ctaSendAnswers" />
+    <bpmn:sequenceFlow id="ctaToMarkResubmitted" sourceRef="ctaSendAnswers" targetRef="ctaMarkResubmitted" />
     <bpmn:sequenceFlow id="ctaToResumeClock" sourceRef="ctaMarkResubmitted" targetRef="ctaResumeClock" />
     <bpmn:sequenceFlow id="ctaToAnsweredAnnounced" sourceRef="ctaResumeClock" targetRef="ctaAnsweredAnnounced" />
     <bpmn:sequenceFlow id="ctaBackToTask" sourceRef="ctaAnsweredAnnounced" targetRef="ctaTask" />
@@ -906,10 +1006,12 @@
       </bpmn:extensionElements>
     </bpmn:sequenceFlow>
     <bpmn:sequenceFlow id="lmpToKeepCopy" sourceRef="lmpMarkChanges" targetRef="lmpKeepCopy" />
-    <bpmn:sequenceFlow id="lmpToPauseClock" sourceRef="lmpKeepCopy" targetRef="lmpPauseClock" />
+    <bpmn:sequenceFlow id="lmpToSendPoints" sourceRef="lmpKeepCopy" targetRef="lmpSendPoints" />
+    <bpmn:sequenceFlow id="lmpToPauseClock" sourceRef="lmpSendPoints" targetRef="lmpPauseClock" />
     <bpmn:sequenceFlow id="lmpToChangesAnnounced" sourceRef="lmpPauseClock" targetRef="lmpChangesAnnounced" />
     <bpmn:sequenceFlow id="lmpToRespond" sourceRef="lmpChangesAnnounced" targetRef="lmpRespond" />
-    <bpmn:sequenceFlow id="lmpToMarkResubmitted" sourceRef="lmpRespond" targetRef="lmpMarkResubmitted" />
+    <bpmn:sequenceFlow id="lmpToSendAnswers" sourceRef="lmpRespond" targetRef="lmpSendAnswers" />
+    <bpmn:sequenceFlow id="lmpToMarkResubmitted" sourceRef="lmpSendAnswers" targetRef="lmpMarkResubmitted" />
     <bpmn:sequenceFlow id="lmpToResumeClock" sourceRef="lmpMarkResubmitted" targetRef="lmpResumeClock" />
     <bpmn:sequenceFlow id="lmpToAnsweredAnnounced" sourceRef="lmpResumeClock" targetRef="lmpAnsweredAnnounced" />
     <bpmn:sequenceFlow id="lmpBackToTask" sourceRef="lmpAnsweredAnnounced" targetRef="lmpTask" />
@@ -956,10 +1058,12 @@
       </bpmn:extensionElements>
     </bpmn:sequenceFlow>
     <bpmn:sequenceFlow id="jdmiToKeepCopy" sourceRef="jdmiMarkChanges" targetRef="jdmiKeepCopy" />
-    <bpmn:sequenceFlow id="jdmiToPauseClock" sourceRef="jdmiKeepCopy" targetRef="jdmiPauseClock" />
+    <bpmn:sequenceFlow id="jdmiToSendPoints" sourceRef="jdmiKeepCopy" targetRef="jdmiSendPoints" />
+    <bpmn:sequenceFlow id="jdmiToPauseClock" sourceRef="jdmiSendPoints" targetRef="jdmiPauseClock" />
     <bpmn:sequenceFlow id="jdmiToChangesAnnounced" sourceRef="jdmiPauseClock" targetRef="jdmiChangesAnnounced" />
     <bpmn:sequenceFlow id="jdmiToRespond" sourceRef="jdmiChangesAnnounced" targetRef="jdmiRespond" />
-    <bpmn:sequenceFlow id="jdmiToMarkResubmitted" sourceRef="jdmiRespond" targetRef="jdmiMarkResubmitted" />
+    <bpmn:sequenceFlow id="jdmiToSendAnswers" sourceRef="jdmiRespond" targetRef="jdmiSendAnswers" />
+    <bpmn:sequenceFlow id="jdmiToMarkResubmitted" sourceRef="jdmiSendAnswers" targetRef="jdmiMarkResubmitted" />
     <bpmn:sequenceFlow id="jdmiToResumeClock" sourceRef="jdmiMarkResubmitted" targetRef="jdmiResumeClock" />
     <bpmn:sequenceFlow id="jdmiToAnsweredAnnounced" sourceRef="jdmiResumeClock" targetRef="jdmiAnsweredAnnounced" />
     <bpmn:sequenceFlow id="jdmiBackToTask" sourceRef="jdmiAnsweredAnnounced" targetRef="jdmiTask" />
@@ -1006,10 +1110,12 @@
       </bpmn:extensionElements>
     </bpmn:sequenceFlow>
     <bpmn:sequenceFlow id="crdacToKeepCopy" sourceRef="crdacMarkChanges" targetRef="crdacKeepCopy" />
-    <bpmn:sequenceFlow id="crdacToPauseClock" sourceRef="crdacKeepCopy" targetRef="crdacPauseClock" />
+    <bpmn:sequenceFlow id="crdacToSendPoints" sourceRef="crdacKeepCopy" targetRef="crdacSendPoints" />
+    <bpmn:sequenceFlow id="crdacToPauseClock" sourceRef="crdacSendPoints" targetRef="crdacPauseClock" />
     <bpmn:sequenceFlow id="crdacToChangesAnnounced" sourceRef="crdacPauseClock" targetRef="crdacChangesAnnounced" />
     <bpmn:sequenceFlow id="crdacToRespond" sourceRef="crdacChangesAnnounced" targetRef="crdacRespond" />
-    <bpmn:sequenceFlow id="crdacToMarkResubmitted" sourceRef="crdacRespond" targetRef="crdacMarkResubmitted" />
+    <bpmn:sequenceFlow id="crdacToSendAnswers" sourceRef="crdacRespond" targetRef="crdacSendAnswers" />
+    <bpmn:sequenceFlow id="crdacToMarkResubmitted" sourceRef="crdacSendAnswers" targetRef="crdacMarkResubmitted" />
     <bpmn:sequenceFlow id="crdacToResumeClock" sourceRef="crdacMarkResubmitted" targetRef="crdacResumeClock" />
     <bpmn:sequenceFlow id="crdacToAnsweredAnnounced" sourceRef="crdacResumeClock" targetRef="crdacAnsweredAnnounced" />
     <bpmn:sequenceFlow id="crdacBackToTask" sourceRef="crdacAnsweredAnnounced" targetRef="crdacTask" />
@@ -1056,10 +1162,12 @@
       </bpmn:extensionElements>
     </bpmn:sequenceFlow>
     <bpmn:sequenceFlow id="healthProfessionsToKeepCopy" sourceRef="healthProfessionsMarkChanges" targetRef="healthProfessionsKeepCopy" />
-    <bpmn:sequenceFlow id="healthProfessionsToPauseClock" sourceRef="healthProfessionsKeepCopy" targetRef="healthProfessionsPauseClock" />
+    <bpmn:sequenceFlow id="healthProfessionsToSendPoints" sourceRef="healthProfessionsKeepCopy" targetRef="healthProfessionsSendPoints" />
+    <bpmn:sequenceFlow id="healthProfessionsToPauseClock" sourceRef="healthProfessionsSendPoints" targetRef="healthProfessionsPauseClock" />
     <bpmn:sequenceFlow id="healthProfessionsToChangesAnnounced" sourceRef="healthProfessionsPauseClock" targetRef="healthProfessionsChangesAnnounced" />
     <bpmn:sequenceFlow id="healthProfessionsToRespond" sourceRef="healthProfessionsChangesAnnounced" targetRef="healthProfessionsRespond" />
-    <bpmn:sequenceFlow id="healthProfessionsToMarkResubmitted" sourceRef="healthProfessionsRespond" targetRef="healthProfessionsMarkResubmitted" />
+    <bpmn:sequenceFlow id="healthProfessionsToSendAnswers" sourceRef="healthProfessionsRespond" targetRef="healthProfessionsSendAnswers" />
+    <bpmn:sequenceFlow id="healthProfessionsToMarkResubmitted" sourceRef="healthProfessionsSendAnswers" targetRef="healthProfessionsMarkResubmitted" />
     <bpmn:sequenceFlow id="healthProfessionsToResumeClock" sourceRef="healthProfessionsMarkResubmitted" targetRef="healthProfessionsResumeClock" />
     <bpmn:sequenceFlow id="healthProfessionsToAnsweredAnnounced" sourceRef="healthProfessionsResumeClock" targetRef="healthProfessionsAnsweredAnnounced" />
     <bpmn:sequenceFlow id="healthProfessionsBackToTask" sourceRef="healthProfessionsAnsweredAnnounced" targetRef="healthProfessionsTask" />
@@ -1122,6 +1230,9 @@
       <bpmndi:BPMNShape id="keepCopyShape" bpmnElement="keepCopy">
         <dc:Bounds x="1090" y="-70" width="100" height="60" />
       </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="sendPointsShape" bpmnElement="sendPoints">
+        <dc:Bounds x="1090" y="-150" width="100" height="60" />
+      </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="pauseClockShape" bpmnElement="pauseClock">
         <dc:Bounds x="1160" y="-70" width="60" height="60" />
       </bpmndi:BPMNShape>
@@ -1133,6 +1244,9 @@
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="markResubmittedShape" bpmnElement="markResubmitted">
         <dc:Bounds x="1230" y="-70" width="120" height="60" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="sendAnswersShape" bpmnElement="sendAnswers">
+        <dc:Bounds x="1230" y="-150" width="120" height="60" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="resumeClockShape" bpmnElement="resumeClock">
         <dc:Bounds x="1380" y="-70" width="100" height="60" />
@@ -1188,6 +1302,9 @@
       <bpmndi:BPMNShape id="digitalReviewKeepCopyShape" bpmnElement="digitalReviewKeepCopy">
         <dc:Bounds x="1090" y="50" width="100" height="60" />
       </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="digitalReviewSendPointsShape" bpmnElement="digitalReviewSendPoints">
+        <dc:Bounds x="1090" y="-30" width="100" height="60" />
+      </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="digitalReviewPauseClockShape" bpmnElement="digitalReviewPauseClock">
         <dc:Bounds x="1160" y="50" width="60" height="60" />
       </bpmndi:BPMNShape>
@@ -1199,6 +1316,9 @@
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="digitalReviewMarkResubmittedShape" bpmnElement="digitalReviewMarkResubmitted">
         <dc:Bounds x="1230" y="50" width="120" height="60" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="digitalReviewSendAnswersShape" bpmnElement="digitalReviewSendAnswers">
+        <dc:Bounds x="1230" y="-30" width="120" height="60" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="digitalReviewResumeClockShape" bpmnElement="digitalReviewResumeClock">
         <dc:Bounds x="1380" y="50" width="100" height="60" />
@@ -1236,6 +1356,9 @@
       <bpmndi:BPMNShape id="deptHeadKeepCopyShape" bpmnElement="deptHeadKeepCopy">
         <dc:Bounds x="1090" y="170" width="100" height="60" />
       </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="deptHeadSendPointsShape" bpmnElement="deptHeadSendPoints">
+        <dc:Bounds x="1090" y="90" width="100" height="60" />
+      </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="deptHeadPauseClockShape" bpmnElement="deptHeadPauseClock">
         <dc:Bounds x="1160" y="170" width="60" height="60" />
       </bpmndi:BPMNShape>
@@ -1247,6 +1370,9 @@
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="deptHeadMarkResubmittedShape" bpmnElement="deptHeadMarkResubmitted">
         <dc:Bounds x="1230" y="170" width="120" height="60" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="deptHeadSendAnswersShape" bpmnElement="deptHeadSendAnswers">
+        <dc:Bounds x="1230" y="90" width="120" height="60" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="deptHeadResumeClockShape" bpmnElement="deptHeadResumeClock">
         <dc:Bounds x="1380" y="170" width="100" height="60" />
@@ -1284,6 +1410,9 @@
       <bpmndi:BPMNShape id="rqiKeepCopyShape" bpmnElement="rqiKeepCopy">
         <dc:Bounds x="1090" y="290" width="100" height="60" />
       </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="rqiSendPointsShape" bpmnElement="rqiSendPoints">
+        <dc:Bounds x="1090" y="210" width="100" height="60" />
+      </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="rqiPauseClockShape" bpmnElement="rqiPauseClock">
         <dc:Bounds x="1160" y="290" width="60" height="60" />
       </bpmndi:BPMNShape>
@@ -1295,6 +1424,9 @@
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="rqiMarkResubmittedShape" bpmnElement="rqiMarkResubmitted">
         <dc:Bounds x="1230" y="290" width="120" height="60" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="rqiSendAnswersShape" bpmnElement="rqiSendAnswers">
+        <dc:Bounds x="1230" y="210" width="120" height="60" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="rqiResumeClockShape" bpmnElement="rqiResumeClock">
         <dc:Bounds x="1380" y="290" width="100" height="60" />
@@ -1332,6 +1464,9 @@
       <bpmndi:BPMNShape id="ctaKeepCopyShape" bpmnElement="ctaKeepCopy">
         <dc:Bounds x="1090" y="410" width="100" height="60" />
       </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ctaSendPointsShape" bpmnElement="ctaSendPoints">
+        <dc:Bounds x="1090" y="330" width="100" height="60" />
+      </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="ctaPauseClockShape" bpmnElement="ctaPauseClock">
         <dc:Bounds x="1160" y="410" width="60" height="60" />
       </bpmndi:BPMNShape>
@@ -1343,6 +1478,9 @@
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="ctaMarkResubmittedShape" bpmnElement="ctaMarkResubmitted">
         <dc:Bounds x="1230" y="410" width="120" height="60" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ctaSendAnswersShape" bpmnElement="ctaSendAnswers">
+        <dc:Bounds x="1230" y="330" width="120" height="60" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="ctaResumeClockShape" bpmnElement="ctaResumeClock">
         <dc:Bounds x="1380" y="410" width="100" height="60" />
@@ -1380,6 +1518,9 @@
       <bpmndi:BPMNShape id="lmpKeepCopyShape" bpmnElement="lmpKeepCopy">
         <dc:Bounds x="1090" y="530" width="100" height="60" />
       </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="lmpSendPointsShape" bpmnElement="lmpSendPoints">
+        <dc:Bounds x="1090" y="450" width="100" height="60" />
+      </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="lmpPauseClockShape" bpmnElement="lmpPauseClock">
         <dc:Bounds x="1160" y="530" width="60" height="60" />
       </bpmndi:BPMNShape>
@@ -1391,6 +1532,9 @@
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="lmpMarkResubmittedShape" bpmnElement="lmpMarkResubmitted">
         <dc:Bounds x="1230" y="530" width="120" height="60" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="lmpSendAnswersShape" bpmnElement="lmpSendAnswers">
+        <dc:Bounds x="1230" y="450" width="120" height="60" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="lmpResumeClockShape" bpmnElement="lmpResumeClock">
         <dc:Bounds x="1380" y="530" width="100" height="60" />
@@ -1428,6 +1572,9 @@
       <bpmndi:BPMNShape id="jdmiKeepCopyShape" bpmnElement="jdmiKeepCopy">
         <dc:Bounds x="1090" y="650" width="100" height="60" />
       </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="jdmiSendPointsShape" bpmnElement="jdmiSendPoints">
+        <dc:Bounds x="1090" y="570" width="100" height="60" />
+      </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="jdmiPauseClockShape" bpmnElement="jdmiPauseClock">
         <dc:Bounds x="1160" y="650" width="60" height="60" />
       </bpmndi:BPMNShape>
@@ -1439,6 +1586,9 @@
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="jdmiMarkResubmittedShape" bpmnElement="jdmiMarkResubmitted">
         <dc:Bounds x="1230" y="650" width="120" height="60" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="jdmiSendAnswersShape" bpmnElement="jdmiSendAnswers">
+        <dc:Bounds x="1230" y="570" width="120" height="60" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="jdmiResumeClockShape" bpmnElement="jdmiResumeClock">
         <dc:Bounds x="1380" y="650" width="100" height="60" />
@@ -1476,6 +1626,9 @@
       <bpmndi:BPMNShape id="crdacKeepCopyShape" bpmnElement="crdacKeepCopy">
         <dc:Bounds x="1090" y="770" width="100" height="60" />
       </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="crdacSendPointsShape" bpmnElement="crdacSendPoints">
+        <dc:Bounds x="1090" y="690" width="100" height="60" />
+      </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="crdacPauseClockShape" bpmnElement="crdacPauseClock">
         <dc:Bounds x="1160" y="770" width="60" height="60" />
       </bpmndi:BPMNShape>
@@ -1487,6 +1640,9 @@
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="crdacMarkResubmittedShape" bpmnElement="crdacMarkResubmitted">
         <dc:Bounds x="1230" y="770" width="120" height="60" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="crdacSendAnswersShape" bpmnElement="crdacSendAnswers">
+        <dc:Bounds x="1230" y="690" width="120" height="60" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="crdacResumeClockShape" bpmnElement="crdacResumeClock">
         <dc:Bounds x="1380" y="770" width="100" height="60" />
@@ -1524,6 +1680,9 @@
       <bpmndi:BPMNShape id="healthProfessionsKeepCopyShape" bpmnElement="healthProfessionsKeepCopy">
         <dc:Bounds x="1090" y="890" width="100" height="60" />
       </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="healthProfessionsSendPointsShape" bpmnElement="healthProfessionsSendPoints">
+        <dc:Bounds x="1090" y="810" width="100" height="60" />
+      </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="healthProfessionsPauseClockShape" bpmnElement="healthProfessionsPauseClock">
         <dc:Bounds x="1160" y="890" width="60" height="60" />
       </bpmndi:BPMNShape>
@@ -1535,6 +1694,9 @@
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="healthProfessionsMarkResubmittedShape" bpmnElement="healthProfessionsMarkResubmitted">
         <dc:Bounds x="1230" y="890" width="120" height="60" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="healthProfessionsSendAnswersShape" bpmnElement="healthProfessionsSendAnswers">
+        <dc:Bounds x="1230" y="810" width="120" height="60" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="healthProfessionsResumeClockShape" bpmnElement="healthProfessionsResumeClock">
         <dc:Bounds x="1380" y="890" width="100" height="60" />
@@ -1622,8 +1784,14 @@
         <di:waypoint x="1140" y="120" />
         <di:waypoint x="1140" y="-10" />
       </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="toSendPointsEdge" bpmnElement="toSendPoints">
+        <di:waypoint x="1140" y="-10" />
+        <di:waypoint x="1140" y="30" />
+        <di:waypoint x="1140" y="30" />
+        <di:waypoint x="1140" y="-90" />
+      </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="toPauseClockEdge" bpmnElement="toPauseClock">
-        <di:waypoint x="1190" y="-40" />
+        <di:waypoint x="1190" y="-120" />
         <di:waypoint x="1160" y="-40" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="toChangesAnnouncedEdge" bpmnElement="toChangesAnnounced">
@@ -1636,10 +1804,16 @@
         <di:waypoint x="1086" y="-37" />
         <di:waypoint x="1230" y="50" />
       </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="toMarkResubmittedEdge" bpmnElement="toMarkResubmitted">
+      <bpmndi:BPMNEdge id="toSendAnswersEdge" bpmnElement="toSendAnswers">
         <di:waypoint x="1290" y="80" />
         <di:waypoint x="1290" y="120" />
         <di:waypoint x="1290" y="120" />
+        <di:waypoint x="1290" y="-90" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="toMarkResubmittedEdge" bpmnElement="toMarkResubmitted">
+        <di:waypoint x="1290" y="-90" />
+        <di:waypoint x="1290" y="-50" />
+        <di:waypoint x="1290" y="-50" />
         <di:waypoint x="1290" y="-10" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="toResumeClockEdge" bpmnElement="toResumeClock">
@@ -1740,8 +1914,14 @@
         <di:waypoint x="1140" y="240" />
         <di:waypoint x="1140" y="110" />
       </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="digitalReviewToSendPointsEdge" bpmnElement="digitalReviewToSendPoints">
+        <di:waypoint x="1140" y="110" />
+        <di:waypoint x="1140" y="150" />
+        <di:waypoint x="1140" y="150" />
+        <di:waypoint x="1140" y="30" />
+      </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="digitalReviewToPauseClockEdge" bpmnElement="digitalReviewToPauseClock">
-        <di:waypoint x="1190" y="80" />
+        <di:waypoint x="1190" y="0" />
         <di:waypoint x="1160" y="80" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="digitalReviewToChangesAnnouncedEdge" bpmnElement="digitalReviewToChangesAnnounced">
@@ -1754,10 +1934,16 @@
         <di:waypoint x="1086" y="83" />
         <di:waypoint x="1230" y="170" />
       </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="digitalReviewToMarkResubmittedEdge" bpmnElement="digitalReviewToMarkResubmitted">
+      <bpmndi:BPMNEdge id="digitalReviewToSendAnswersEdge" bpmnElement="digitalReviewToSendAnswers">
         <di:waypoint x="1290" y="200" />
         <di:waypoint x="1290" y="240" />
         <di:waypoint x="1290" y="240" />
+        <di:waypoint x="1290" y="30" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="digitalReviewToMarkResubmittedEdge" bpmnElement="digitalReviewToMarkResubmitted">
+        <di:waypoint x="1290" y="30" />
+        <di:waypoint x="1290" y="70" />
+        <di:waypoint x="1290" y="70" />
         <di:waypoint x="1290" y="110" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="digitalReviewToResumeClockEdge" bpmnElement="digitalReviewToResumeClock">
@@ -1820,8 +2006,14 @@
         <di:waypoint x="1140" y="360" />
         <di:waypoint x="1140" y="230" />
       </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="deptHeadToSendPointsEdge" bpmnElement="deptHeadToSendPoints">
+        <di:waypoint x="1140" y="230" />
+        <di:waypoint x="1140" y="270" />
+        <di:waypoint x="1140" y="270" />
+        <di:waypoint x="1140" y="150" />
+      </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="deptHeadToPauseClockEdge" bpmnElement="deptHeadToPauseClock">
-        <di:waypoint x="1190" y="200" />
+        <di:waypoint x="1190" y="120" />
         <di:waypoint x="1160" y="200" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="deptHeadToChangesAnnouncedEdge" bpmnElement="deptHeadToChangesAnnounced">
@@ -1834,10 +2026,16 @@
         <di:waypoint x="1086" y="203" />
         <di:waypoint x="1230" y="290" />
       </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="deptHeadToMarkResubmittedEdge" bpmnElement="deptHeadToMarkResubmitted">
+      <bpmndi:BPMNEdge id="deptHeadToSendAnswersEdge" bpmnElement="deptHeadToSendAnswers">
         <di:waypoint x="1290" y="320" />
         <di:waypoint x="1290" y="360" />
         <di:waypoint x="1290" y="360" />
+        <di:waypoint x="1290" y="150" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="deptHeadToMarkResubmittedEdge" bpmnElement="deptHeadToMarkResubmitted">
+        <di:waypoint x="1290" y="150" />
+        <di:waypoint x="1290" y="190" />
+        <di:waypoint x="1290" y="190" />
         <di:waypoint x="1290" y="230" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="deptHeadToResumeClockEdge" bpmnElement="deptHeadToResumeClock">
@@ -1900,8 +2098,14 @@
         <di:waypoint x="1140" y="480" />
         <di:waypoint x="1140" y="350" />
       </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="rqiToSendPointsEdge" bpmnElement="rqiToSendPoints">
+        <di:waypoint x="1140" y="350" />
+        <di:waypoint x="1140" y="390" />
+        <di:waypoint x="1140" y="390" />
+        <di:waypoint x="1140" y="270" />
+      </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="rqiToPauseClockEdge" bpmnElement="rqiToPauseClock">
-        <di:waypoint x="1190" y="320" />
+        <di:waypoint x="1190" y="240" />
         <di:waypoint x="1160" y="320" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="rqiToChangesAnnouncedEdge" bpmnElement="rqiToChangesAnnounced">
@@ -1914,10 +2118,16 @@
         <di:waypoint x="1086" y="323" />
         <di:waypoint x="1230" y="410" />
       </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="rqiToMarkResubmittedEdge" bpmnElement="rqiToMarkResubmitted">
+      <bpmndi:BPMNEdge id="rqiToSendAnswersEdge" bpmnElement="rqiToSendAnswers">
         <di:waypoint x="1290" y="440" />
         <di:waypoint x="1290" y="480" />
         <di:waypoint x="1290" y="480" />
+        <di:waypoint x="1290" y="270" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="rqiToMarkResubmittedEdge" bpmnElement="rqiToMarkResubmitted">
+        <di:waypoint x="1290" y="270" />
+        <di:waypoint x="1290" y="310" />
+        <di:waypoint x="1290" y="310" />
         <di:waypoint x="1290" y="350" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="rqiToResumeClockEdge" bpmnElement="rqiToResumeClock">
@@ -1980,8 +2190,14 @@
         <di:waypoint x="1140" y="600" />
         <di:waypoint x="1140" y="470" />
       </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="ctaToSendPointsEdge" bpmnElement="ctaToSendPoints">
+        <di:waypoint x="1140" y="470" />
+        <di:waypoint x="1140" y="510" />
+        <di:waypoint x="1140" y="510" />
+        <di:waypoint x="1140" y="390" />
+      </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="ctaToPauseClockEdge" bpmnElement="ctaToPauseClock">
-        <di:waypoint x="1190" y="440" />
+        <di:waypoint x="1190" y="360" />
         <di:waypoint x="1160" y="440" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="ctaToChangesAnnouncedEdge" bpmnElement="ctaToChangesAnnounced">
@@ -1994,10 +2210,16 @@
         <di:waypoint x="1086" y="443" />
         <di:waypoint x="1230" y="530" />
       </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="ctaToMarkResubmittedEdge" bpmnElement="ctaToMarkResubmitted">
+      <bpmndi:BPMNEdge id="ctaToSendAnswersEdge" bpmnElement="ctaToSendAnswers">
         <di:waypoint x="1290" y="560" />
         <di:waypoint x="1290" y="600" />
         <di:waypoint x="1290" y="600" />
+        <di:waypoint x="1290" y="390" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="ctaToMarkResubmittedEdge" bpmnElement="ctaToMarkResubmitted">
+        <di:waypoint x="1290" y="390" />
+        <di:waypoint x="1290" y="430" />
+        <di:waypoint x="1290" y="430" />
         <di:waypoint x="1290" y="470" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="ctaToResumeClockEdge" bpmnElement="ctaToResumeClock">
@@ -2060,8 +2282,14 @@
         <di:waypoint x="1140" y="720" />
         <di:waypoint x="1140" y="590" />
       </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="lmpToSendPointsEdge" bpmnElement="lmpToSendPoints">
+        <di:waypoint x="1140" y="590" />
+        <di:waypoint x="1140" y="630" />
+        <di:waypoint x="1140" y="630" />
+        <di:waypoint x="1140" y="510" />
+      </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="lmpToPauseClockEdge" bpmnElement="lmpToPauseClock">
-        <di:waypoint x="1190" y="560" />
+        <di:waypoint x="1190" y="480" />
         <di:waypoint x="1160" y="560" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="lmpToChangesAnnouncedEdge" bpmnElement="lmpToChangesAnnounced">
@@ -2074,10 +2302,16 @@
         <di:waypoint x="1086" y="563" />
         <di:waypoint x="1230" y="650" />
       </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="lmpToMarkResubmittedEdge" bpmnElement="lmpToMarkResubmitted">
+      <bpmndi:BPMNEdge id="lmpToSendAnswersEdge" bpmnElement="lmpToSendAnswers">
         <di:waypoint x="1290" y="680" />
         <di:waypoint x="1290" y="720" />
         <di:waypoint x="1290" y="720" />
+        <di:waypoint x="1290" y="510" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="lmpToMarkResubmittedEdge" bpmnElement="lmpToMarkResubmitted">
+        <di:waypoint x="1290" y="510" />
+        <di:waypoint x="1290" y="550" />
+        <di:waypoint x="1290" y="550" />
         <di:waypoint x="1290" y="590" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="lmpToResumeClockEdge" bpmnElement="lmpToResumeClock">
@@ -2140,8 +2374,14 @@
         <di:waypoint x="1140" y="840" />
         <di:waypoint x="1140" y="710" />
       </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="jdmiToSendPointsEdge" bpmnElement="jdmiToSendPoints">
+        <di:waypoint x="1140" y="710" />
+        <di:waypoint x="1140" y="750" />
+        <di:waypoint x="1140" y="750" />
+        <di:waypoint x="1140" y="630" />
+      </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="jdmiToPauseClockEdge" bpmnElement="jdmiToPauseClock">
-        <di:waypoint x="1190" y="680" />
+        <di:waypoint x="1190" y="600" />
         <di:waypoint x="1160" y="680" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="jdmiToChangesAnnouncedEdge" bpmnElement="jdmiToChangesAnnounced">
@@ -2154,10 +2394,16 @@
         <di:waypoint x="1086" y="683" />
         <di:waypoint x="1230" y="770" />
       </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="jdmiToMarkResubmittedEdge" bpmnElement="jdmiToMarkResubmitted">
+      <bpmndi:BPMNEdge id="jdmiToSendAnswersEdge" bpmnElement="jdmiToSendAnswers">
         <di:waypoint x="1290" y="800" />
         <di:waypoint x="1290" y="840" />
         <di:waypoint x="1290" y="840" />
+        <di:waypoint x="1290" y="630" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="jdmiToMarkResubmittedEdge" bpmnElement="jdmiToMarkResubmitted">
+        <di:waypoint x="1290" y="630" />
+        <di:waypoint x="1290" y="670" />
+        <di:waypoint x="1290" y="670" />
         <di:waypoint x="1290" y="710" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="jdmiToResumeClockEdge" bpmnElement="jdmiToResumeClock">
@@ -2220,8 +2466,14 @@
         <di:waypoint x="1140" y="960" />
         <di:waypoint x="1140" y="830" />
       </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="crdacToSendPointsEdge" bpmnElement="crdacToSendPoints">
+        <di:waypoint x="1140" y="830" />
+        <di:waypoint x="1140" y="870" />
+        <di:waypoint x="1140" y="870" />
+        <di:waypoint x="1140" y="750" />
+      </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="crdacToPauseClockEdge" bpmnElement="crdacToPauseClock">
-        <di:waypoint x="1190" y="800" />
+        <di:waypoint x="1190" y="720" />
         <di:waypoint x="1160" y="800" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="crdacToChangesAnnouncedEdge" bpmnElement="crdacToChangesAnnounced">
@@ -2234,10 +2486,16 @@
         <di:waypoint x="1086" y="803" />
         <di:waypoint x="1230" y="890" />
       </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="crdacToMarkResubmittedEdge" bpmnElement="crdacToMarkResubmitted">
+      <bpmndi:BPMNEdge id="crdacToSendAnswersEdge" bpmnElement="crdacToSendAnswers">
         <di:waypoint x="1290" y="920" />
         <di:waypoint x="1290" y="960" />
         <di:waypoint x="1290" y="960" />
+        <di:waypoint x="1290" y="750" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="crdacToMarkResubmittedEdge" bpmnElement="crdacToMarkResubmitted">
+        <di:waypoint x="1290" y="750" />
+        <di:waypoint x="1290" y="790" />
+        <di:waypoint x="1290" y="790" />
         <di:waypoint x="1290" y="830" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="crdacToResumeClockEdge" bpmnElement="crdacToResumeClock">
@@ -2300,8 +2558,14 @@
         <di:waypoint x="1140" y="1080" />
         <di:waypoint x="1140" y="950" />
       </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="healthProfessionsToSendPointsEdge" bpmnElement="healthProfessionsToSendPoints">
+        <di:waypoint x="1140" y="950" />
+        <di:waypoint x="1140" y="990" />
+        <di:waypoint x="1140" y="990" />
+        <di:waypoint x="1140" y="870" />
+      </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="healthProfessionsToPauseClockEdge" bpmnElement="healthProfessionsToPauseClock">
-        <di:waypoint x="1190" y="920" />
+        <di:waypoint x="1190" y="840" />
         <di:waypoint x="1160" y="920" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="healthProfessionsToChangesAnnouncedEdge" bpmnElement="healthProfessionsToChangesAnnounced">
@@ -2314,10 +2578,16 @@
         <di:waypoint x="1086" y="923" />
         <di:waypoint x="1230" y="1010" />
       </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="healthProfessionsToMarkResubmittedEdge" bpmnElement="healthProfessionsToMarkResubmitted">
+      <bpmndi:BPMNEdge id="healthProfessionsToSendAnswersEdge" bpmnElement="healthProfessionsToSendAnswers">
         <di:waypoint x="1290" y="1040" />
         <di:waypoint x="1290" y="1080" />
         <di:waypoint x="1290" y="1080" />
+        <di:waypoint x="1290" y="870" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="healthProfessionsToMarkResubmittedEdge" bpmnElement="healthProfessionsToMarkResubmitted">
+        <di:waypoint x="1290" y="870" />
+        <di:waypoint x="1290" y="910" />
+        <di:waypoint x="1290" y="910" />
         <di:waypoint x="1290" y="950" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="healthProfessionsToResumeClockEdge" bpmnElement="healthProfessionsToResumeClock">

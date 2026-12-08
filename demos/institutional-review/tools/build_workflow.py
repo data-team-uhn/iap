@@ -277,9 +277,13 @@ def build():
         service(ident("keepCopy"), "Keep a copy of what was sent back", "keepCopy", requirement=requirement)
         d.shape(ident("keepCopy"), 1090, y - 110, 100, 60)
         flow(ident("toKeepCopy"), ident("markChanges"), ident("keepCopy"))
+        # PRETOTYPE: the group's points reach the study team, each a conversation with them, as it was sent
+        service(ident("sendPoints"), "Send the points to the study team", "sendPoints", requirement=requirement)
+        d.shape(ident("sendPoints"), 1090, y - 190, 100, 60)
+        flow(ident("toSendPoints"), ident("keepCopy"), ident("sendPoints"))
         service(ident("pauseClock"), "Pause the review clock", "reviewClock", action="pause", requirement=requirement)
         d.shape(ident("pauseClock"), 1160, y - 110, 60, 60)
-        flow(ident("toPauseClock"), ident("keepCopy"), ident("pauseClock"))
+        flow(ident("toPauseClock"), ident("sendPoints"), ident("pauseClock"))
         announce(ident("changesAnnounced"), f"{requirement}-changes-requested",
                  ("The REB sent you a Letter of Review for “${subjectTitle}”" if requirement == "reb"
                   else f"{group} asked for changes to “${{subjectTitle}}”"),
@@ -292,7 +296,11 @@ def build():
         flow(ident("toRespond"), ident("changesAnnounced"), ident("respond"))
         service(ident("markResubmitted"), "Back in review", "addTag", tag="in-review", replaceExisting="true")
         d.shape(ident("markResubmitted"), 1230, y - 110, 120, 60)
-        flow(ident("toMarkResubmitted"), ident("respond"), ident("markResubmitted"))
+        # PRETOTYPE: the team's answers, held as they wrote them, reach the group
+        service(ident("sendAnswers"), "Send the answers to the group", "sendAnswers", requirement=requirement)
+        d.shape(ident("sendAnswers"), 1230, y - 190, 120, 60)
+        flow(ident("toSendAnswers"), ident("respond"), ident("sendAnswers"))
+        flow(ident("toMarkResubmitted"), ident("sendAnswers"), ident("markResubmitted"))
         service(ident("resumeClock"), "Resume the review clock", "reviewClock", action="resume",
                 requirement=requirement)
         d.shape(ident("resumeClock"), 1380, y - 110, 100, 60)

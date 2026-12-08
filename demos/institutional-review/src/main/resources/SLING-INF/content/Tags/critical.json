@@ -9,6 +9,7 @@
   "icon": "ReportOutlined",
   "order": 10,
   "targetResourceTypes": [
-    "sub/Comment"
+    "sub/Comment",
+    "sub/Thread"
   ]
 }

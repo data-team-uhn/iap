@@ -1,0 +1,26 @@
+{
+  "jcr:primaryType": "wf:ActivityType",
+  "label": "Send Answers",
+  "category": [
+    "Service Task",
+    "Institutional review"
+  ],
+  "description": "PRETOTYPE. Sends the study team's answers to a reviewer group as the team sends the study back into review: the answers held in the group's conversations go, in the group's current round.",
+  "priority": 10,
+  "xmlElement": "bpmn:serviceTask",
+  "xmlExtensionElement": "sendAnswers",
+  "jcrNodeType": "wf:Activity",
+  "jcrProperties": "{\"handler\": \"sendAnswers\"}",
+  "requirement": {
+    "jcr:primaryType": "wf:Parameter",
+    "label": "Requirement",
+    "description": "The name of the approval requirement whose group this is, e.g. \"reb\".",
+    "minValues": 1
+  },
+  "subject": {
+    "jcr:primaryType": "wf:Parameter",
+    "label": "Subject",
+    "description": "Which resource the handler works on: \"created\" for what the execution created, if anything, or else the event's target (the default); \"target\" for the event's target even after a creation.",
+    "xmlLocation": "attribute"
+  }
+}

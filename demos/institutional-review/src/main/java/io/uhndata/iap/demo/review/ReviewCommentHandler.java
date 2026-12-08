@@ -103,7 +103,10 @@ public class ReviewCommentHandler implements ServiceTaskHandler
 
     private static final String GROUP_PROPERTY = "group";
 
-    private static final Set<String> ALLOWED_VISIBILITIES = Set.of(PRIVATE_VISIBILITY, GROUP_PROPERTY, "people",
+    private static final String PEOPLE_VISIBILITY = "people";
+
+    private static final Set<String> ALLOWED_VISIBILITIES = Set.of(PRIVATE_VISIBILITY, GROUP_PROPERTY,
+        PEOPLE_VISIBILITY,
         "reviewers");
 
     private static final String SEVERITY_FIELD = "severity";
@@ -122,8 +125,8 @@ public class ReviewCommentHandler implements ServiceTaskHandler
 
     private static final String QUESTION_TAG = "question";
 
-    /** PRETOTYPE: the study team's answer to a point, as a reply of its own. */
-    private static final String TEAM_ANSWER = "teamAnswer";
+    /** PRETOTYPE: who a conversation tells, without changing who reads it. */
+    private static final String MENTIONS_PROPERTY = "mentions";
 
     /** PRETOTYPE: when a question was asked of the study team, without sending the study back. */
     private static final String ASKED_PROPERTY = "askedAt";
@@ -146,6 +149,9 @@ public class ReviewCommentHandler implements ServiceTaskHandler
             || settling(context, submission, actor) || asking(context, submission, actor)) {
             return;
         }
+        if (reading(context, submission, actor)) {
+            return;
+        }
         final String removed = Payloads.text(context.getEvent(), "remove");
         if (removed != null) {
             submission.getResourceResolver().delete(ownComment(submission, removed, actor));
@@ -155,20 +161,41 @@ public class ReviewCommentHandler implements ServiceTaskHandler
         final String edited = Payloads.text(context.getEvent(), "edit");
         final String replyTo = Payloads.text(context.getEvent(), "replyTo");
         if (edited != null) {
-            edit(context, editable(submission, edited, actor), text);
+            editing(context, submission, edited, actor, text);
         } else if (replyTo != null) {
-            final Map<String, Object> reply = new HashMap<>(Map.of(PRIMARY_TYPE, "sub:Reply", TEXT_PROPERTY, text,
-                AUTHOR_PROPERTY, actor));
-            if ("true".equals(Payloads.text(context.getEvent(), "reword"))) {
-                reply.put("reword", true);
-            }
-            final Resource point = within(submission, replyTo);
-            if ("true".equals(Payloads.text(context.getEvent(), "followUp"))) {
-                followingUp(point, reply);
-            }
-            submission.getResourceResolver().create(point, name("reply"), reply);
+            reply(context, submission, within(submission, replyTo), actor, text);
         } else {
             write(context, submission, actor, text);
+        }
+    }
+
+    // PRETOTYPE: a conversation the reviewer read, with read naming it
+    private static boolean reading(final WorkflowTaskContext context, final Resource submission, final String actor)
+        throws WorkflowException, PersistenceException
+    {
+        final String read = Payloads.text(context.getEvent(), "read");
+        if (read == null) {
+            return false;
+        }
+        final Resource thread = within(submission, read);
+        if (!Conversations.isThread(thread)) {
+            throw new InvalidPayloadException("Only a conversation is read, not " + read);
+        }
+        Conversations.read(thread, actor);
+        return true;
+    }
+
+    // What edit names, changed: a conversation's first words or a message, by its author; an issue, by its own rules
+    private static void editing(final WorkflowTaskContext context, final Resource submission, final String edited,
+        final String actor, final String text) throws WorkflowException, PersistenceException
+    {
+        final Resource target = within(submission, edited);
+        if (Conversations.isThread(target)) {
+            editThread(context, submission, ownComment(submission, edited, actor), text);
+        } else if (Conversations.isMessage(target)) {
+            editMessage(ownComment(submission, edited, actor), text);
+        } else {
+            edit(context, editable(submission, edited, actor), text);
         }
     }
 
@@ -241,7 +268,7 @@ public class ReviewCommentHandler implements ServiceTaskHandler
     // once; only a question, which the team can answer without changing the submission. Whose group the question is
     // is not checked here: only the group's screens offer it
     private static boolean asking(final WorkflowTaskContext context, final Resource submission, final String actor)
-        throws WorkflowException
+        throws WorkflowException, PersistenceException
     {
         final Object named = context.getEvent().get("ask");
         if (named == null) {
@@ -256,6 +283,7 @@ public class ReviewCommentHandler implements ServiceTaskHandler
             if (!values.containsKey(ASKED_PROPERTY)) {
                 values.put(ASKED_PROPERTY, Calendar.getInstance());
             }
+            Conversations.ask(submission, within(submission, path));
         }
         return true;
     }
@@ -295,18 +323,72 @@ public class ReviewCommentHandler implements ServiceTaskHandler
         values.put(DISMISSED_PROPERTY, by.toArray(String[]::new));
     }
 
-    // PRETOTYPE: what the group asks next of a point the study team answered: the reply keeps the answer it follows,
-    // which comes off the point with what it waited on, for the team to answer it again in the next letter
-    private static void followingUp(final Resource point, final Map<String, Object> reply)
-        throws PersistenceException
+    // A reply: in a conversation, a message, which in a thread with the study team waits for the group's next send,
+    // unless the thread is a question asked while the study stays in review; on a point the study team was sent, a
+    // follow-up the same way, in its thread; on a point not sent yet, a reply kept on the point among its reviewers
+    private static void reply(final WorkflowTaskContext context, final Resource submission, final Resource target,
+        final String actor, final String text) throws WorkflowException, PersistenceException
     {
-        reply.put("followUp", true);
-        final Resource answer = point.getChild(TEAM_ANSWER);
-        if (answer != null) {
-            reply.put("response", answer.getValueMap().get(TEXT_PROPERTY, ""));
-            point.getResourceResolver().delete(answer);
+        final boolean followUp = "true".equals(Payloads.text(context.getEvent(), "followUp"));
+        final Resource thread = Conversations.isThread(target) ? target
+            : followUp ? Conversations.sentAs(submission, target.getPath()) : null;
+        if (followUp && thread == null) {
+            throw new InvalidPayloadException("Only a point sent to the study team is followed up, not "
+                + target.getPath());
         }
-        writable(point).remove("teamStatus");
+        if (thread != null) {
+            final Map<String, Object> properties = new HashMap<>(Map.of(Conversations.SIDE_PROPERTY,
+                Conversations.REVIEWERS_SIDE));
+            if (Conversations.TEAM_LANE.equals(Conversations.audienceOf(thread))) {
+                if (thread.getValueMap().get("asked", false)) {
+                    properties.put(Conversations.SENT_AT, Calendar.getInstance());
+                    properties.put(Conversations.ROUND_PROPERTY,
+                        thread.getValueMap().get(Conversations.ROUND_PROPERTY, 0L));
+                } else {
+                    properties.put(Conversations.HELD_PROPERTY, true);
+                }
+            }
+            Conversations.message(thread, actor, text, properties);
+            return;
+        }
+        final Map<String, Object> reply = new HashMap<>(Map.of(PRIMARY_TYPE, "sub:Reply", TEXT_PROPERTY, text,
+            AUTHOR_PROPERTY, actor));
+        if ("true".equals(Payloads.text(context.getEvent(), "reword"))) {
+            reply.put("reword", true);
+        }
+        submission.getResourceResolver().create(target, name("reply"), reply);
+    }
+
+    // PRETOTYPE: a conversation's first words changed by its author, and, among the reviewers, who reads it: moved to
+    // the lane of its new audience
+    private static void editThread(final WorkflowTaskContext context, final Resource submission,
+        final Resource thread, final String text) throws WorkflowException, PersistenceException
+    {
+        editMessage(Conversations.messages(thread).get(0), text);
+        final String visibility = Payloads.text(context.getEvent(), VISIBILITY_PROPERTY);
+        if (visibility == null || Conversations.TEAM_LANE.equals(Conversations.audienceOf(thread))) {
+            return;
+        }
+        final Resource lane = lane(context, submission, visibility);
+        final ModifiableValueMap values = writable(thread);
+        final List<String> mentions = values(context, AUDIENCE_PROPERTY);
+        if (PEOPLE_VISIBILITY.equals(visibility)) {
+            values.put(MENTIONS_PROPERTY, mentions.toArray(String[]::new));
+        } else {
+            values.remove(MENTIONS_PROPERTY);
+        }
+        if (!lane.getPath().equals(Objects.requireNonNull(thread.getParent(), "A lane").getPath())) {
+            submission.getResourceResolver().move(thread.getPath(), lane.getPath());
+        }
+    }
+
+    private static void editMessage(final Resource message, final String text)
+    {
+        final ModifiableValueMap values = writable(message);
+        if (!text.equals(values.get(TEXT_PROPERTY, String.class))) {
+            values.put("editedAt", Calendar.getInstance());
+        }
+        values.put(TEXT_PROPERTY, text);
     }
 
     // PRETOTYPE: marks a note resolved, or reopens it: a shared comment, or any issue of the group, anyone's to
@@ -315,11 +397,33 @@ public class ReviewCommentHandler implements ServiceTaskHandler
         throws WorkflowException
     {
         final Resource comment = within(submission, path);
+        if (Conversations.isThread(comment)) {
+            settle(comment, actor, done);
+            return;
+        }
+        final Resource sent = Conversations.sentAs(submission, comment.getPath());
+        if (sent != null) {
+            settle(sent, actor, done);
+        }
         final Resource parent = comment.getParent();
         final boolean shared = parent != null && ("sub/Review".equals(parent.getResourceType())
             || "sub/Discussion".equals(parent.getResourceType())
             && !PRIVATE_VISIBILITY.equals(comment.getValueMap().get(VISIBILITY_PROPERTY, PRIVATE_VISIBILITY)));
         final ModifiableValueMap values = writable(shared ? comment : ownComment(submission, path, actor));
+        if (done) {
+            values.put("resolvedBy", actor);
+            values.put("resolvedAt", Calendar.getInstance());
+        } else {
+            values.remove("resolvedBy");
+            values.remove("resolvedAt");
+        }
+    }
+
+    // A conversation resolved, or reopened
+    private static void settle(final Resource thread, final String actor, final boolean done)
+    {
+        final ModifiableValueMap values = writable(thread);
+        values.put("state", done ? "resolved" : "open");
         if (done) {
             values.put("resolvedBy", actor);
             values.put("resolvedAt", Calendar.getInstance());
@@ -379,6 +483,12 @@ public class ReviewCommentHandler implements ServiceTaskHandler
         final String text) throws WorkflowException, PersistenceException
     {
         final String kind = Payloads.requireText(context.getEvent(), "kind", "Say what kind of comment this is");
+        final String visibility = Objects.requireNonNullElse(Payloads.text(context.getEvent(), VISIBILITY_PROPERTY),
+            PRIVATE_VISIBILITY);
+        if (COMMENT_KIND.equals(kind) && !PRIVATE_VISIBILITY.equals(visibility)) {
+            converse(context, submission, actor, text, visibility);
+            return;
+        }
         final Resource holder = holder(submission, kind, actor);
         if (ISSUE_KIND.equals(kind)) {
             keepGroup(context, holder);
@@ -406,6 +516,46 @@ public class ReviewCommentHandler implements ServiceTaskHandler
             }
         }
         passage(context, comment);
+    }
+
+    // PRETOTYPE: a comment for other reviewers starts a conversation in the lane of its readers: the writer's group, or
+    // every reviewer; one for chosen reviewers goes to the writer's group, telling those chosen
+    private static void converse(final WorkflowTaskContext context, final Resource submission, final String actor,
+        final String text, final String visibility) throws WorkflowException, PersistenceException
+    {
+        if (!ALLOWED_VISIBILITIES.contains(visibility)) {
+            throw new InvalidPayloadException("A comment is private, for a group, for some reviewers or for all of "
+                + "them, not " + visibility);
+        }
+        final Map<String, Object> properties = new HashMap<>();
+        final String group = Payloads.text(context.getEvent(), GROUP_PROPERTY);
+        if (group != null) {
+            properties.put(Conversations.OWNER_PROPERTY, group);
+        }
+        final List<String> subjects = values(context, "subjects");
+        if (!subjects.isEmpty()) {
+            properties.put("subjects", subjects.toArray(String[]::new));
+        }
+        final List<String> mentions = values(context, AUDIENCE_PROPERTY);
+        if (PEOPLE_VISIBILITY.equals(visibility) && mentions.isEmpty()) {
+            throw new InvalidPayloadException("Say which reviewers or groups the comment is for");
+        }
+        if (PEOPLE_VISIBILITY.equals(visibility)) {
+            properties.put(MENTIONS_PROPERTY, mentions.toArray(String[]::new));
+        }
+        passage(context, Conversations.start(lane(context, submission, visibility), actor, text, properties));
+    }
+
+    // The lane of a comment's readers: the writer's group, for the group or chosen reviewers, or every reviewer
+    private static Resource lane(final WorkflowTaskContext context, final Resource submission, final String visibility)
+        throws WorkflowException, PersistenceException
+    {
+        if ("reviewers".equals(visibility)) {
+            return Conversations.lane(submission, Conversations.REVIEWERS_LANE, null);
+        }
+        final String group = Payloads.requireText(context.getEvent(), GROUP_PROPERTY,
+            "Say which group the comment is for");
+        return Conversations.lane(submission, Conversations.GROUP_LANE, group);
     }
 
     // What only an issue keeps: the AI comment it was made from, the risk it is filed under, the policy it rests on and
@@ -441,10 +591,10 @@ public class ReviewCommentHandler implements ServiceTaskHandler
         }
         properties.put(VISIBILITY_PROPERTY, visibility);
         final List<String> audience = values(context, AUDIENCE_PROPERTY);
-        if ("people".equals(visibility) && audience.isEmpty()) {
+        if (PEOPLE_VISIBILITY.equals(visibility) && audience.isEmpty()) {
             throw new InvalidPayloadException("Say which reviewers or groups the comment is for");
         }
-        if ("people".equals(visibility)) {
+        if (PEOPLE_VISIBILITY.equals(visibility)) {
             properties.put(AUDIENCE_PROPERTY, audience.toArray(String[]::new));
         } else {
             properties.remove(AUDIENCE_PROPERTY);

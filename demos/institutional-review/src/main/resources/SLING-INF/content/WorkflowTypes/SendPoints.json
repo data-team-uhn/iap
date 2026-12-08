@@ -1,0 +1,26 @@
+{
+  "jcr:primaryType": "wf:ActivityType",
+  "label": "Send Points",
+  "category": [
+    "Service Task",
+    "Institutional review"
+  ],
+  "description": "PRETOTYPE. Sends a reviewer group's points to the study team as the group sends the study back: each becomes a conversation with the team, as it was sent, in the group's next round, with the group's follow-ups held since its last.",
+  "priority": 10,
+  "xmlElement": "bpmn:serviceTask",
+  "xmlExtensionElement": "sendPoints",
+  "jcrNodeType": "wf:Activity",
+  "jcrProperties": "{\"handler\": \"sendPoints\"}",
+  "requirement": {
+    "jcr:primaryType": "wf:Parameter",
+    "label": "Requirement",
+    "description": "The name of the approval requirement whose group this is, e.g. \"reb\".",
+    "minValues": 1
+  },
+  "subject": {
+    "jcr:primaryType": "wf:Parameter",
+    "label": "Subject",
+    "description": "Which resource the handler works on: \"created\" for what the execution created, if anything, or else the event's target (the default); \"target\" for the event's target even after a creation.",
+    "xmlLocation": "attribute"
+  }
+}

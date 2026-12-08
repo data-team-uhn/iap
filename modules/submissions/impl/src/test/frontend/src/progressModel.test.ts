@@ -177,6 +177,35 @@ describe("describeIssues", () => {
 });
 
 describe("reviewsOf and studyOf", () => {
+  // PRETOTYPE
+  it("read a point the team was sent as it was sent, with their answer held since", () => {
+    const submission = {
+      "jcr:primaryType": "sub:Submission",
+      "review-reb": {
+        "sling:resourceType": "sub/Review", requirement: { "@path": "/S/v1/reb" }, tags: [ "changes-requested" ],
+        issue0: { "sling:resourceType": "sub/Comment", "@path": "/s/review-reb/issue0", text: "Edited since",
+          "jcr:created": "2026-11-18T10:00:00Z" },
+      },
+      conversations: {
+        "sling:resourceType": "sub/Conversations",
+        team: {
+          "sling:resourceType": "sub/Lane", audience: "team",
+          thread: {
+            "sling:resourceType": "sub/Thread", origin: "/s/review-reb/issue0",
+            sent: { "sling:resourceType": "sub/Message", text: "As sent", side: "reviewers",
+              sentAt: "2026-11-19T10:00:00Z", "jcr:created": "2026-11-19T10:00:00Z" },
+            answer: { "sling:resourceType": "sub/Message", text: "Our answer", side: "team", status: "answered",
+              held: true, "jcr:created": "2026-11-20T10:00:00Z" },
+          },
+        },
+      },
+    };
+
+    expect(reviewsOf(submission)[0].issues).toEqual([ { id: "/s/review-reb/issue0", text: "As sent",
+      at: "2026-11-18T10:00:00Z", nature: undefined, severity: undefined, subjects: [], answer: "Our answer",
+      status: "answered" } ]);
+  });
+
   it("read a submission's reviews, letters, issues and approval dates", () => {
     const submission = {
       "jcr:primaryType": "sub:Submission",

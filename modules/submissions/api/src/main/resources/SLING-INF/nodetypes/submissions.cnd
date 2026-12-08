@@ -491,3 +491,105 @@
 
   // Allow any other children for extensibility
   + * (nt:base) = nt:unstructured
+
+//-----------------------------------------------------------------------------
+// PRETOTYPE. The conversations about a submission, kept under it as
+// `conversations`: one sub:Lane for each audience, so that who reads a
+// conversation is where it is kept rather than a setting on each message.
+[sub:Conversations] > data:EntityPart
+  - sling:resourceType (STRING) = "sub/Conversations" mandatory autocreated protected
+
+  + * (sub:Lane) = sub:Lane
+
+//-----------------------------------------------------------------------------
+// PRETOTYPE. The conversations one audience reads: the study team with its
+// reviewers (`team`), one reviewer group (`group`, naming it), or every
+// reviewer (`reviewers`).
+[sub:Lane] > data:EntityPart
+  orderable
+
+  - sling:resourceType (STRING) = "sub/Lane" mandatory autocreated protected
+
+  - audience (STRING) mandatory < 'team', 'group', 'reviewers'
+
+  // The reviewer group of a `group` lane, by principal name
+  - group (STRING)
+
+  + * (sub:Thread) = sub:Thread
+
+//-----------------------------------------------------------------------------
+// PRETOTYPE. One conversation, about the submission or a part of it: its first
+// message starts it, the others answer.
+[sub:Thread] > data:EntityPart, mix:referenceable, mix:lastModified
+  orderable
+
+  - sling:resourceType (STRING) = "sub/Thread" mandatory autocreated protected
+
+  // Who started it
+  - author (STRING) mandatory
+
+  // What it is about, as a comment's subjects
+  - subjects (WEAKREFERENCE) multiple
+
+  // The reviewer group it belongs to, which answers for it, by principal name
+  - owner (STRING)
+
+  // Open until a reviewer resolves it
+  - state (STRING) = 'open' mandatory autocreated < 'open', 'resolved'
+  - resolvedBy (STRING)
+  - resolvedAt (DATE)
+
+  // With the study team: the round of its owner's that brought it to them,
+  // and the path of the reviewer's point it is, as it was sent
+  - round (LONG)
+  - origin (STRING)
+
+  // A question asked of the study team while the study stays in review
+  - asked (BOOLEAN)
+
+  // Who it tells, by user id, without changing who reads it
+  - mentions (STRING) multiple
+
+  // Allow any other properties for extensibility, such as its tags
+  - * (UNDEFINED)
+  - * (UNDEFINED) multiple
+
+  // When each reader last read it: a DATE property named after each
+  + reads (nt:unstructured) = nt:unstructured
+
+  // The passage it is about, when it is about one
+  + context (sub:Context) = sub:Context
+
+  // Its messages, oldest first
+  + * (sub:Message) = sub:Message
+
+//-----------------------------------------------------------------------------
+// PRETOTYPE. One message of a conversation.
+[sub:Message] > data:EntityPart, mix:lastModified
+  - sling:resourceType (STRING) = "sub/Message" mandatory autocreated protected
+
+  - text (STRING) mandatory
+
+  // Who wrote it, by user id
+  - author (STRING) mandatory
+
+  // Which side wrote it: the study team or the reviewers
+  - side (STRING) = 'reviewers' mandatory autocreated < 'team', 'reviewers'
+
+  // Written but not sent yet: the study team's answers until the team sends
+  // them, and a group's follow-up until the group sends it
+  - held (BOOLEAN)
+
+  // When it reached the other side, and in which round of the thread's owner
+  - sentAt (DATE)
+  - round (LONG)
+
+  // The study team's answer: where the point stands for them, `answered`,
+  // `sponsor-pending` or `needs-pi`
+  - status (STRING)
+
+  - editedAt (DATE)
+
+  // Allow any other properties for extensibility
+  - * (UNDEFINED)
+  - * (UNDEFINED) multiple

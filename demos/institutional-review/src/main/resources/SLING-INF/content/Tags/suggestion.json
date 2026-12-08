@@ -9,6 +9,7 @@
   "icon": "LightbulbOutlined",
   "order": 15,
   "targetResourceTypes": [
-    "sub/Comment"
+    "sub/Comment",
+    "sub/Thread"
   ]
 }

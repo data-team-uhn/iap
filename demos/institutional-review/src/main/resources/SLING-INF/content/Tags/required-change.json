@@ -9,6 +9,7 @@
   "icon": "EditNoteOutlined",
   "order": 20,
   "targetResourceTypes": [
-    "sub/Comment"
+    "sub/Comment",
+    "sub/Thread"
   ]
 }
