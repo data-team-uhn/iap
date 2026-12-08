@@ -16,7 +16,7 @@
  * limitations under the License.
  */
 
-import { createContext, useContext, useEffect, useRef, useState } from "react";
+import { createContext, type ReactNode, useContext, useEffect, useRef, useState } from "react";
 
 import EditNoteOutlined from "@mui/icons-material/EditNoteOutlined";
 import LockOutlined from "@mui/icons-material/LockOutlined";
@@ -82,7 +82,13 @@ export const ReviewerTopics = createContext<{ mine: Topic[]; all: Map<string, To
 // risk, and what it says. The risk is chosen for the reviewer when only one of theirs draws on what the note is about.
 export default function Composer({ kinds, initialKind, initialText = "", initialSeverity, initialNature, initialTopic,
   initialCitation = "", initialVisibility, widenOnly = false, about = [], saveLabel = "Add", reword, followUp, onSave,
-  onCancel }: {
+  onCancel, focusOnOpen = true, cancellable = true, actions }: {
+  // PRETOTYPE: whether it offers to cancel, which a reply field kept open under a conversation does not
+  cancellable?: boolean;
+  // PRETOTYPE: other buttons, before its own, such as resolving the conversation it answers
+  actions?: ReactNode;
+  // PRETOTYPE: whether it takes the focus as it opens, which a reply field already open under a conversation does not
+  focusOnOpen?: boolean;
   // The kinds to choose between; none for a reply
   kinds: NoteKind[];
   initialKind?: NoteKind;
@@ -166,8 +172,10 @@ export default function Composer({ kinds, initialKind, initialText = "", initial
   }, []);
   // Into the field as soon as it opens, since opening it is asking to write
   useEffect(() => {
-    field.current?.focus();
-  }, []);
+    if (focusOnOpen) {
+      field.current?.focus();
+    }
+  }, [ focusOnOpen ]);
 
   const save = async () => {
     if (!text.trim() || unpicked) {
@@ -326,7 +334,8 @@ export default function Composer({ kinds, initialKind, initialText = "", initial
         slotProps={{ htmlInput: { "aria-label": "What to write" } }}
       />
       <Stack direction="row" spacing={1} sx={{ justifyContent: "flex-end" }}>
-        <Button size="small" onClick={onCancel}>Cancel</Button>
+        {actions}
+        {cancellable && <Button size="small" onClick={onCancel}>Cancel</Button>}
         <Button size="small" variant="contained" disabled={saving || !text.trim() || unpicked}
           onClick={() => void save()}>
           {rewording ? "Use this wording" : mode === "followUp" && followUp?.only ? "Send to the study team"

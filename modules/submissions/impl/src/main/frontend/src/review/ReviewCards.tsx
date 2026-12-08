@@ -141,7 +141,7 @@ export function ReviewCards({ notes, actions, about, onShow, mismatched, settled
             <Box data-note={note.id}>
               {isSelected ? (
                 <Box sx={{ px: 1.5, py: 1 }}>
-                  <NoteCard note={note} headed {...writes} {...settling}
+                  <NoteCard note={note} headed replyOpen {...writes} {...settling}
                     {...mismatch ? { askedAs: { question: mismatch.question }, formAnswer: mismatch.answer,
                       answerLabel: mismatch.protocol } : {}}
                     editing={editing === note.id} onEditing={on => setEditing(on ? note.id : undefined)}

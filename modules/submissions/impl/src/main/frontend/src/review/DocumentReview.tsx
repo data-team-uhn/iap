@@ -172,6 +172,7 @@ export default function DocumentReview({ document, data, shown, selected, onSele
       <Box data-note={note.id} sx={{ px: 1.5, pb: 1 }}>
         <NoteCard
           note={note} answerLabel={asked?.answer} question={asked?.text} formAnswer={asked?.given} headed
+          replyOpen={selected}
           onShowAnswer={asked ? () => onShowAnswer(note) : undefined}
           askedAs={asked && { question: asked.text, form: asked.form }}
           {...noteWrites(note, actions)}

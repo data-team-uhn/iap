@@ -16,17 +16,24 @@
  * limitations under the License.
  */
 
+import type { ReactElement } from "react";
+
+import { ThemeProvider } from "@mui/material/styles";
 import { render, screen } from "@testing-library/react";
 
+import { appTheme } from "@iap/frontend-commons/appTheme";
 import Timeline from "@iap/submissions/review/Timeline";
 
 vi.mock("@iap/submissions/review/people", () => ({ PersonName: ({ user }: { user: string }) => user }));
 
 const at = "2026-11-02T10:00:00Z";
 
+// The app's theme, which has the palette the reviewers' messages are tinted with
+const themed = (element: ReactElement) => render(<ThemeProvider theme={appTheme} defaultMode="light">{element}</ThemeProvider>);
+
 describe("Timeline", () => {
   it("says who each entry is for, and which wait for the next round", () => {
-    render(<Timeline entries={[
+    themed(<Timeline entries={[
       { path: "/a", text: "The point as sent", author: "reb-reviewer", created: at, internal: false,
         side: "reviewers", mine: true, sentAt: at, round: 1, first: true },
       { path: "/b", text: "Our answer", author: "researcher", created: at, internal: false, side: "team",

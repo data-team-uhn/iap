@@ -83,7 +83,8 @@ export default function WholeNotes({ notes, kinds, actions, opened }: {
                 <Box data-note={note.id}>
                   {selected === note.id ? (
                     <Box sx={{ px: 1.5, py: 1 }}>
-                      <NoteCard note={note} headed {...noteWrites(note, actions)} editing={editing === note.id}
+                      <NoteCard note={note} headed replyOpen {...noteWrites(note, actions)}
+                        editing={editing === note.id}
                         onEditing={on => setEditing(on ? note.id : undefined)} />
                     </Box>
                   ) : (

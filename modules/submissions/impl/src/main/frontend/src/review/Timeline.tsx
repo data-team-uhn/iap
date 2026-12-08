@@ -20,7 +20,7 @@ import { useState } from "react";
 
 import EditOutlined from "@mui/icons-material/EditOutlined";
 import LockOutlined from "@mui/icons-material/LockOutlined";
-import { Box, Chip, IconButton, Stack, Tooltip, Typography, useTheme } from "@mui/material";
+import { Box, Chip, IconButton, Stack, type Theme, Tooltip, Typography, useTheme } from "@mui/material";
 
 import { chipStyle } from "@iap/frontend-commons/chipStyle";
 
@@ -91,6 +91,18 @@ function Heading({ entry }: { entry: TimelineEntry }) {
   </>;
 }
 
+// PRETOTYPE: a message's bubble, tinted in a palette colour: its main shade, or in the dark scheme, where the main
+// shade of the primary colour is too dark to show, its light one
+export function bubbleTint(theme: Theme, colour: "primary" | "issue") {
+  const { palette } = theme.vars ?? theme;
+  return {
+    bgcolor: theme.alpha(palette[colour].main, 0.12),
+    borderColor: theme.alpha(palette[colour].main, 0.3),
+    ...theme.applyStyles("dark", { bgcolor: theme.alpha(palette[colour].light, 0.16),
+      borderColor: theme.alpha(palette[colour].light, 0.35) }),
+  };
+}
+
 export default function Timeline({ entries, current, onEdit, onRemove, reader = "reviewers" }: {
   entries: TimelineEntry[];
   // Who reads it: the reviewers, or the study team, to whom it is told from their side
@@ -102,20 +114,38 @@ export default function Timeline({ entries, current, onEdit, onRemove, reader = 
   onRemove?: (path: string) => Promise<void>;
 }) {
   const [ editing, setEditing ] = useState<string>();
+  const heading = (entry: TimelineEntry) => reader === "team" ? <TeamHeading entry={entry} /> : <Heading entry={entry} />;
   return (
     <Stack spacing={1} sx={{ mt: 1 }}>
       {entries.map(entry => {
+        // PRETOTYPE: the point as sent, its words shown above already, is a line saying when it went, as a chat marks
+        // the start of a round
+        if (entry.first && entry.text === current) {
+          return (
+            <Typography key={entry.path} variant="caption" component="div"
+              sx={{ display: "flex", alignItems: "center", gap: 1, color: "text.secondary", textAlign: "center",
+                "&::before, &::after": { content: "''", flex: 1, borderTop: 1, borderColor: "divider" } }}>
+              <span>{heading(entry)}</span>
+            </Typography>
+          );
+        }
         // Only what stayed with the reviewers, or was not sent yet, is the reader's to change
         const changeable = entry.mine && !entry.first && (entry.internal || entry.held === true);
+        // PRETOTYPE: as a chat, the reader's side on the right, the other's on the left, and what the reviewers said
+        // among themselves across, tinted
+        const ours = reader === "team" ? entry.side === "team" : entry.side !== "team";
         return (
-          <Box key={entry.path} sx={theme => ({ borderRadius: 1, px: 1, py: 0.75,
-            ...entry.internal ? { bgcolor: theme.alpha(theme.palette.warning.main, 0.1) }
-              : { borderInlineStart: 3, borderColor: entry.side === "team" ? "primary.main" : "issue.main",
-                bgcolor: entry.side === "team" ? theme.alpha(theme.palette.primary.main, 0.04) : "transparent" },
+          <Box key={entry.path} sx={theme => ({ borderRadius: 1.5, px: 1.25, py: 0.75, border: 1,
+            ...entry.internal
+              ? { bgcolor: theme.alpha(theme.palette.warning.main, 0.1),
+                borderColor: theme.alpha(theme.palette.warning.main, 0.3) }
+              : { maxWidth: "85%", alignSelf: ours ? "flex-end" : "flex-start",
+                // Each side in its own colour, the study team's and the reviewers' issues', for who said what to show
+                ...bubbleTint(theme, entry.side === "team" ? "primary" : "issue") },
             ...entry.held ? { borderStyle: "dashed" } : {} })}>
             <Stack direction="row" sx={{ alignItems: "center", minHeight: 24 }}>
               <Typography variant="caption" component="div" sx={{ color: "text.secondary", flex: 1 }}>
-                {reader === "team" ? <TeamHeading entry={entry} /> : <Heading entry={entry} />}
+                {heading(entry)}
               </Typography>
               {changeable && onEdit && editing !== entry.path && (
                 <Tooltip title="Change">
@@ -129,7 +159,7 @@ export default function Timeline({ entries, current, onEdit, onRemove, reader = 
                   onRemove={() => onRemove(entry.path)} sx={{ mr: -0.75 }} />
               )}
             </Stack>
-            {entry.first && entry.text === current ? null : editing === entry.path && onEdit ? (
+            {editing === entry.path && onEdit ? (
               <Composer kinds={[]} initialText={entry.text} saveLabel="Save" onCancel={() => setEditing(undefined)}
                 onSave={async (_kind, text) => {
                   await onEdit(entry.path, text);

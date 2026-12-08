@@ -819,7 +819,7 @@ function FormNoteList({ entries, selected, onSelect, width, data, actions, onEvi
         {isSelected ? (
           <Box data-note={note.id} sx={{ px: 1.5, pt: 1, pb: 1 }}>
             <NoteCard
-              note={note} answerLabel={extracted} formAnswer={answerText(question, question.value)} headed
+              note={note} answerLabel={extracted} formAnswer={answerText(question, question.value)} headed replyOpen
               askedAs={{ question: question.text,
                 form: partLabels?.get(question.path.split("/")[0]) ?? formLabel }}
               {...noteWrites(note, actions)}

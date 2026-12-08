@@ -39,7 +39,7 @@ import { IMPORTANCE_NAMES, isAnswered, isPrivate, kindInfo, markOf, NATURE_NAMES
 import { TEAM_STATUS_COLOURS, TEAM_STATUS_NAMES } from "../progressModel";
 import { ResponseBlock } from "../TeamLetter";
 import TeamAnswer from "./TeamAnswer";
-import Timeline from "./Timeline";
+import Timeline, { bubbleTint } from "./Timeline";
 import VisibilityIcon from "./VisibilityIcon";
 
 import type { Message } from "./reviewModel";
@@ -258,8 +258,10 @@ const WHAT: Partial<Record<ReviewNote["kind"], string>> = { issue: "issue", comm
 // or dismissed; whoever shows the card says whether it is being made into an issue, to colour it as one meanwhile.
 export default function NoteCard({ note, answerLabel, onReply, onEdit, onRemove, onMakeIssue, onDismiss, adopting,
   onAdopting, onEditReply, onRemoveReply, headed = false, editing, onEditing, question, formAnswer, onShowAnswer,
-  askedAs, write, onShowNote, together = false }: {
+  askedAs, write, onShowNote, together = false, replyOpen = false }: {
   note: ReviewNote;
+  // PRETOTYPE: shown unfolded, as a conversation, its reply field open under it, waiting to be written in
+  replyOpen?: boolean;
   // For a source or a contradiction shown away from its question, as beside a document, the question it is about
   question?: string;
   // For a contradiction, what the form answers, as its options call it
@@ -296,7 +298,11 @@ export default function NoteCard({ note, answerLabel, onReply, onEdit, onRemove,
   onAdopting?: (adopting: boolean) => void;
 }) {
   const info = { ...kindInfo(note.kind), mark: markOf(note) };
-  const [ replying, setReplying ] = useState(false);
+  const [ replying, setReplying ] = useState(replyOpen);
+  // PRETOTYPE: opened by its button, the reply field takes the focus; open already, it leaves it where it is
+  const [ askedToReply, setAskedToReply ] = useState(false);
+  // PRETOTYPE: what was sent from it, counted to empty it; open already, it stays open for what comes next
+  const [ sent, setSent ] = useState(0);
   const [ ownEditing, setOwnEditing ] = useState(false);
   const isEditing = editing ?? ownEditing;
   const setEditing = onEditing ?? setOwnEditing;
@@ -327,6 +333,11 @@ export default function NoteCard({ note, answerLabel, onReply, onEdit, onRemove,
   const canReword = inLetter && !note.mine;
   const [ rewording, setRewording ] = useState(false);
   const wording = wordingOf(note);
+  const afterSending = () => {
+    setReplying(replyOpen);
+    setRewording(false);
+    setSent(count => count + 1);
+  };
   // PRETOTYPE: a conversation shown open is read
   const unreadThread = note.unread ? note.threadPath : undefined;
   useEffect(() => {
@@ -486,12 +497,16 @@ export default function NoteCard({ note, answerLabel, onReply, onEdit, onRemove,
           )}
         </Stack>
       )}
-      {(Boolean(canAnswer && !replying) || Boolean(canAdopt) || Boolean(canResolve) || Boolean(canDismiss)
+      {(Boolean(canAnswer && !replying) || Boolean(canAdopt) || Boolean(canResolve && !(canAnswer && replying))
+        || Boolean(canDismiss)
         || inLetter) && (
         <Stack direction="row" sx={{ ml: -0.75, mt: 0.25, flexWrap: "wrap" }}>
           {canAnswer && !replying && !rewording && (
             <Button size="small" variant="text" sx={{ minWidth: 0, px: 0.75 }}
-              onClick={() => setReplying(true)}>Reply</Button>
+              onClick={() => {
+                setAskedToReply(true);
+                setReplying(true);
+              }}>Reply</Button>
           )}
           {canAdopt && (
             <Button size="small" variant="text" sx={{ minWidth: 0, px: 0.75 }}
@@ -501,7 +516,7 @@ export default function NoteCard({ note, answerLabel, onReply, onEdit, onRemove,
             <Button size="small" variant="text" sx={{ minWidth: 0, px: 0.75 }}
               onClick={() => void onDismiss()}>Dismiss</Button>
           )}
-          {canResolve && (
+          {canResolve && !(canAnswer && replying) && (
             <Button size="small" variant="text" sx={{ minWidth: 0, px: 0.75 }}
               onClick={() => void write({ resolve: note.id })}>Resolve</Button>
           )}
@@ -519,7 +534,11 @@ export default function NoteCard({ note, answerLabel, onReply, onEdit, onRemove,
       {canAnswer && (replying || rewording) && (
         <Box sx={{ mt: 1 }}>
           <Composer
-            kinds={[]} saveLabel="Reply"
+            key={sent} kinds={[]} saveLabel="Reply" focusOnOpen={askedToReply || rewording}
+            cancellable={!replyOpen || rewording}
+            actions={canResolve && replying && !rewording && (
+              <Button size="small" variant="outlined" onClick={() => void write({ resolve: note.id })}>Resolve</Button>
+            )}
             onCancel={() => {
               setReplying(false);
               setRewording(false);
@@ -527,17 +546,15 @@ export default function NoteCard({ note, answerLabel, onReply, onEdit, onRemove,
             // A question the team started has no reviewers' side to keep a reply for reviewers only
             followUp={canFollowUp && write ? { first: true, only: note.kind === "teamQuestion", onSave: async text => {
               await write({ replyTo: note.id, text, followUp: "true" });
-              setReplying(false);
+              afterSending();
             } } : undefined}
             reword={canReword && write ? { wording: wording.text, first: rewording, onSave: async text => {
               await write({ replyTo: note.id, text, reword: "true" });
-              setRewording(false);
-              setReplying(false);
+              afterSending();
             } } : undefined}
             onSave={async (_kind, text) => {
               await onReply(text);
-              setReplying(false);
-              setRewording(false);
+              afterSending();
             }}
           />
         </Box>
@@ -676,9 +693,12 @@ export function Thread({ replies, onEdit, onRemove, usedWording, original, onAdo
     return null;
   }
   return (
-    <Stack spacing={1} sx={{ mt: 1, pl: 1.5, borderInlineStart: 2, borderColor: "divider" }}>
+    <Stack spacing={1} sx={{ mt: 1 }}>
+      {/* PRETOTYPE: as a chat, the reader's replies on the right, the others' on the left */}
       {replies.map(reply => (
-        <Box key={reply.path}>
+        <Box key={reply.path} sx={theme => ({ maxWidth: "85%", alignSelf: reply.mine ? "flex-end" : "flex-start",
+          borderRadius: 1.5, px: 1.25, py: 0.5, border: 1,
+          ...reply.mine ? bubbleTint(theme, "primary") : { bgcolor: "action.hover", borderColor: "divider" } })}>
           <Stack direction="row" sx={{ alignItems: "center", minHeight: 26 }}>
             <Typography variant="caption" sx={{ color: "text.secondary", flex: 1 }}>
               {/* PRETOTYPE: a rewording headed as what it is, by whom and when, as an issue is */}
