@@ -142,11 +142,10 @@ const DocumentFrame = memo(function DocumentFrame({ setFrame, name, edgeToEdge, 
         overscrollBehavior: "contain",
         // The scrollbar's track shows the frame under it, rather than the browser's own
         scrollbarColor: `${(theme.vars ?? theme).palette.text.disabled} transparent`,
-        bgcolor: "background.default",
+        bgcolor: "background.paper",
         borderRadius: edgeToEdge ? { xs: 0, sm: 1 } : 1,
-        // Each page as a separate sheet, with space between the pages and on either side, in place of PDF.js's
-        // borders
-        "& .pdfViewer .page": { border: "none", my: 1.5, mx: "auto", boxShadow: 2 },
+        // Each page as a separate sheet, set apart from the white around it by its shadow, with space between them
+        "& .pdfViewer .page": { border: "none", my: 1.5, mx: "auto", boxShadow: 4 },
         // The marks in the text layer multiply with the page under them, tinting the paper and leaving the
         // text as dark.
         "& .textLayer": { mixBlendMode: "multiply" },
