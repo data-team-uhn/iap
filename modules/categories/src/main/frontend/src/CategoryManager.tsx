@@ -19,11 +19,12 @@
 import { useState } from "react";
 
 import AddIcon from "@mui/icons-material/Add";
-import { Button, Typography } from "@mui/material";
+import { Typography } from "@mui/material";
 
 import AdminScreen from "@iap/admin-console/AdminScreen";
 import LoadingOverlay from "@iap/frontend-commons/components/LoadingOverlay";
 import { useNotice } from "@iap/frontend-commons/components/NoticeSnackbar";
+import { PageAction } from "@iap/frontend-commons/components/PageActions";
 import { messageOf } from "@iap/frontend-commons/requestFailure";
 
 import CategoryDialog, { SaveStepFailure, type CategorySubmission, type SaveStep } from "./CategoryDialog";
@@ -124,13 +125,12 @@ function CategoryManager() {
     <AdminScreen
       title="Submission categories"
       action={
-        <Button
+        <PageAction
           variant="contained"
-          startIcon={<AddIcon />}
+          icon={<AddIcon />}
+          label="New category"
           onClick={() => setDialog({ mode: "create", parentPath: CATEGORIES_ROOT })}
-        >
-          New category
-        </Button>
+        />
       }
       disablePanel
     >

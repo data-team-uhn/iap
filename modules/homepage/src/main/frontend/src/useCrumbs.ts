@@ -23,7 +23,7 @@ import { matchPath, useLocation } from "react-router";
 import { useAddedCrumbs } from "@iap/frontend-commons/pageCrumbs";
 import { getRoutes } from "@iap/frontend-commons/routes";
 
-// An extension on the `iap/coreUI/view` point, as getRoutes() gives it
+// An extension on the `iap/coreUI/view` point
 type View = Record<string, unknown>;
 
 // The paths of a URL's ancestors, from the top down, without the root and the URL itself:
@@ -47,11 +47,10 @@ export function useCrumbs(): { path: string; label: string }[] {
       .catch((err: unknown) => console.error("Something went wrong loading the views", err));
   }, []);
 
-  // The router matches each ancestor, so a target with a parameter, such as `:id`, names a crumb
-  // too.
+  // A target with a parameter, such as `/admin/schemas/:id`, names a crumb for each ancestor it matches.
   //
-  // A target with a splat names none. /Submissions/* matches every path under /Submissions. A
-  // submission filed in a prefix tree would get a "Submission" crumb for each folder above it.
+  // A target with a wildcard, such as `/Submissions/*`, names none. It matches every path under /Submissions.
+  // A submission filed in nested folders would otherwise get a "Submission" crumb for each folder above it.
   return ancestorPaths(pathname)
     .map(path => {
       const view = views.find(candidate => {
