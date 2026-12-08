@@ -27,7 +27,15 @@ import { diffArrays } from "diff";
 import PdfViewer, { type PdfViewerProps } from "@iap/documents-pdf-viewer/PdfViewer";
 import { appTheme } from "@iap/frontend-commons/appTheme";
 
-import { fakePdf, FakeWorker, getDrawnMarks, MATCH_TOP, stubDocumentFetch, stubLayout } from "./pdfjs.fixture";
+import {
+  fakePdf,
+  FakeWorker,
+  getDrawnMarks,
+  MATCH_TOP,
+  stubDocumentFetch,
+  stubLayout,
+  stubResizes,
+} from "./pdfjs.fixture";
 
 import type * as Diff from "diff";
 
@@ -48,6 +56,9 @@ const STRICT_KEY = "iap.pdfComparison.strict";
 
 // Where the fake layout puts every mark and every point, on any page.
 const AT_MARK = { clientX: 50, clientY: MATCH_TOP + 10 };
+
+// The width of a frame a page fits at a scale of 1, between the margins either side of it
+const FITS_AT_ONE = 616;
 
 // Opens the newer version compared with the older, each given as the text of its pages.
 function show(older: string[], newer: string[], props: Partial<PdfViewerProps> = {}) {
@@ -232,6 +243,7 @@ describe("PdfViewer compared with an older version", () => {
     });
 
     it("shows a page bar over each version, and one search and zoom for both", async () => {
+      fakePdf.frameWidth = FITS_AT_ONE;
       show([ "The fee is due.", "Page two." ], [ "The fee is now due." ]);
       await waitForStatus(/^Change 1 of 2\./);
 
@@ -277,13 +289,14 @@ describe("PdfViewer compared with an older version", () => {
     });
 
     it("fits both versions to their width with one button", async () => {
+      fakePdf.frameWidth = FITS_AT_ONE;
       show([ "The fee is due." ], [ "The fee is now due." ]);
       await waitForStatus(/^Change 1 of 1\./);
-      const fitted = fakePdf.scales.filter(scale => scale === "page-width").length;
+      const before = fakePdf.scales.length;
 
       await userEvent.click(screen.getByRole("button", { name: "Fit to width" }));
 
-      expect(fakePdf.scales.filter(scale => scale === "page-width")).toHaveLength(fitted + 2);
+      expect(fakePdf.scales.slice(before)).toEqual([ 1, 1 ]);
     });
 
     describe("scrolling", () => {
@@ -457,6 +470,32 @@ describe("PdfViewer compared with an older version", () => {
       await chooseView("Side by side");
 
       await waitFor(() => expect(fakePdf.viewers.at(-1)?.currentScaleValue).toBe("2"));
+    });
+
+    it("keeps the zoom the older version took from the newer when the frames change width", async () => {
+      const resizeFrames = stubResizes();
+      window.localStorage.setItem(VIEW_KEY, "\"unified\"");
+      show([ "The fee is due." ], [ "The fee is now due." ]);
+      await waitForStatus(/^Change 1 of 1\./);
+      await userEvent.click(screen.getByRole("button", { name: "Zoom in" }));
+      await chooseView("Side by side");
+      await waitFor(() => expect(fakePdf.viewers.at(-1)?.currentScaleValue).toBe("2"));
+
+      await resizeFrames(getFrames(), 916);
+
+      expect(fakePdf.viewers.at(-1)?.currentScaleValue).toBe("2");
+    });
+
+    it("fits the older version to its own width when the newer fits its", async () => {
+      window.localStorage.setItem(VIEW_KEY, "\"unified\"");
+      show([ "The fee is due." ], [ "The fee is now due." ]);
+      await waitForStatus(/^Change 1 of 1\./);
+      // Wider than the newer version's frame was when its page was fitted
+      fakePdf.frameWidth = 916;
+
+      await chooseView("Side by side");
+
+      await waitFor(() => expect(fakePdf.viewers.at(-1)?.currentScale).toBe(1.5));
     });
 
     it("searches the older version too once it is shown", async () => {

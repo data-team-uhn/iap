@@ -34,6 +34,7 @@ import {
   selectMarks,
   type PageMark,
 } from "./markLayer";
+import { FIT_WIDTH, fitToWidth } from "./pageFit";
 import { createFindController } from "./pdfjsViewer";
 import { getSearchStatus, IDLE_SEARCH, type DocumentSearch, type StepDirection } from "./pdfViewerModel";
 import { isScrollByHand, SCROLL_INPUTS } from "./scrollByHand";
@@ -126,6 +127,8 @@ export function usePdfView(
   // The page shown, with the document it is a page of.
   const [pages, setPages] = useState<{ of?: object; shown?: number }>({});
   const viewerRef = useRef<PDFViewer | undefined>(undefined);
+  // Whether the page is fitted again whenever the frame's width changes, until the reader picks a zoom of their own
+  const fitsWidthRef = useRef(true);
   // Where the reader is, as PDF.js's open parameters, with the document. A new frame opens there.
   const locationRef = useRef<{ of: object; params: string } | undefined>(undefined);
   // A mark to take the reader to once it is found and its page drawn.
@@ -178,10 +181,8 @@ export function usePdfView(
       eventBus,
       linkService,
       findController,
-      // With page borders, a page fitted to the width leaves room on either side of it, where the frame shows
-      // around it; their look is replaced in the frame's styles. A frame spanning a phone's width keeps all of
-      // it for the page.
-      removePageBorders: frame.dataset.edgeToEdge !== undefined,
+      // The frame's styles give each page its look, and fitToWidth the room around it
+      removePageBorders: true,
       abortSignal: stop.signal,
       // The viewer edits nothing. PDF.js's editor would listen for files dropped anywhere on the page.
       annotationEditorMode: components.AnnotationEditorType.DISABLE,
@@ -275,7 +276,8 @@ export function usePdfView(
 
     eventBus.on("pagesinit", () => {
       if (locationRef.current?.of !== doc) {
-        viewer.currentScaleValue = "page-width";
+        fitsWidthRef.current = true;
+        fitToWidth(viewer);
         const first = openAt !== undefined && Number.isInteger(openAt) && openAt >= 1 && openAt <= doc.numPages
           ? openAt
           : 1;
@@ -321,16 +323,16 @@ export function usePdfView(
       setPages({ of: doc, shown: pageNumber });
     });
 
-    // PDF.js fits the page to the frame's width only when told to. When the frame's width changes, the
-    // page is fitted again, unless the reader chose a zoom of their own. The width watched is the frame's
-    // outer width, which does not change when the fit makes a scrollbar appear or disappear.
+    // When the frame's width changes, the page is fitted again, unless the reader chose a zoom of their own.
+    // The width watched is the frame's outer width, which does not change when the fit makes a scrollbar
+    // appear or disappear.
     let width = frame.offsetWidth;
     let fitting = 0;
     const resizes = new ResizeObserver(() => {
       cancelAnimationFrame(fitting);
       fitting = requestAnimationFrame(() => {
-        if (frame.offsetWidth !== width && viewer.currentScaleValue === "page-width") {
-          viewer.currentScaleValue = "page-width";
+        if (frame.offsetWidth !== width && fitsWidthRef.current) {
+          fitToWidth(viewer);
         }
         width = frame.offsetWidth;
       });
@@ -556,20 +558,35 @@ export function usePdfView(
     goToPointRef.current?.();
   }, []);
 
-  const zoomIn = useCallback(() => withViewer(viewer => viewer.increaseScale()), [withViewer]);
+  const zoomIn = useCallback(() => withViewer(viewer => {
+    fitsWidthRef.current = false;
+    viewer.increaseScale();
+  }), [withViewer]);
 
-  const zoomOut = useCallback(() => withViewer(viewer => viewer.decreaseScale()), [withViewer]);
+  const zoomOut = useCallback(() => withViewer(viewer => {
+    fitsWidthRef.current = false;
+    viewer.decreaseScale();
+  }), [withViewer]);
 
   const fitWidth = useCallback(() => withViewer(viewer => {
-    viewer.currentScaleValue = "page-width";
+    fitsWidthRef.current = true;
+    fitToWidth(viewer);
   }), [withViewer]);
 
-  // The zoom, as PDF.js gives and takes it: a scale, or "page-width" while the page fits the frame's width.
-  const getScaleValue = useCallback(() => viewerRef.current?.currentScaleValue, []);
+  // The zoom: a scale, as PDF.js gives and takes it, or FIT_WIDTH.
+  const getScaleValue = useCallback(
+    () => (fitsWidthRef.current ? FIT_WIDTH : viewerRef.current?.currentScaleValue), []);
 
-  const zoomTo = useCallback((scale: string) => withViewer(viewer => {
-    viewer.currentScaleValue = scale;
-  }), [withViewer]);
+  const zoomTo = useCallback((scale: string) => {
+    if (scale === FIT_WIDTH) {
+      fitWidth();
+      return;
+    }
+    withViewer(viewer => {
+      fitsWidthRef.current = false;
+      viewer.currentScaleValue = scale;
+    });
+  }, [withViewer, fitWidth]);
 
   return {
     shown,

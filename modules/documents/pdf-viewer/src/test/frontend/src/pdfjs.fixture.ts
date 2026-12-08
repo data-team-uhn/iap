@@ -16,6 +16,8 @@
  * limitations under the License.
  */
 
+import { act } from "@testing-library/react";
+
 import { stubFetch } from "@iap/frontend-commons/fetch.fixture";
 
 // A stand-in for pdfjs-dist and its viewer, which follows the protocol the real ones follow with each
@@ -36,6 +38,9 @@ export const FONT_NAME = "g_d0_f1";
 
 const PAGE_WIDTH = 600;
 const PAGE_HEIGHT = 800;
+
+// As wide as a page at a scale of 1, so a page fitted edge to edge keeps that scale
+const FRAME_WIDTH = 600;
 
 // The search states PDF.js's viewer exports.
 export const FindState = { FOUND: 0, NOT_FOUND: 1, WRAPPED: 2, PENDING: 3 };
@@ -86,6 +91,8 @@ function createDefaults() {
     viewers: [] as FakePDFViewer[],
     // Every zoom the viewer was set to, in order.
     scales: [] as (string | number)[],
+    // How wide, in pixels, the frame showing a document is laid out inside, which jsdom leaves at 0.
+    frameWidth: FRAME_WIDTH,
     // How many document loading tasks were destroyed.
     destroyedTasks: 0,
   };
@@ -105,6 +112,32 @@ export const fakePdf = {
     delete (Range.prototype as Partial<Range>).getClientRects;
   },
 };
+
+// Stands in for the ResizeObserver, which jsdom never calls. The function returned gives frames a new width,
+// outer and inner alike. It then tells every observer and waits for the next animation frame. Undo it with
+// vi.unstubAllGlobals().
+export function stubResizes(): (frames: HTMLElement[], width: number) => Promise<void> {
+  const observers: ResizeObserverCallback[] = [];
+  vi.stubGlobal("ResizeObserver", class {
+    constructor(callback: ResizeObserverCallback) {
+      observers.push(callback);
+    }
+
+    observe(): void {
+      // The function returned calls every callback instead.
+    }
+
+    disconnect(): void {
+      // Nothing to disconnect.
+    }
+  });
+  return async (frames, width) => {
+    fakePdf.frameWidth = width;
+    frames.forEach(frame => Object.defineProperty(frame, "offsetWidth", { value: width, configurable: true }));
+    act(() => observers.forEach(observer => observer([], {} as ResizeObserver)));
+    await act(() => new Promise(resolve => requestAnimationFrame(resolve)));
+  };
+}
 
 // Lays out what jsdom does not. Every passage is one line MATCH_TOP down its page. A mark sits where its
 // style puts it on its page, so scrolling to a mark scrolls by MATCH_TOP. Anything else is as wide and as
@@ -236,10 +269,12 @@ class FakeEventBus {
   }
 }
 
-// A page as the viewer holds it: its text layer, once drawn.
+// A page as the viewer holds it: its text layer, once drawn, and its scale and width at that scale.
 interface FakePageView {
   div: HTMLDivElement;
   textLayer: { div: HTMLDivElement } | null;
+  readonly scale: number;
+  readonly viewport: { readonly width: number };
 }
 
 // PDF.js's viewer. It puts an element per page in the container, tells the bus as it shows a page or
@@ -268,6 +303,8 @@ class FakePDFViewer {
     annotationEditorMode?: number;
   }) {
     this.container = container;
+    // Laid out as wide as the test says, which jsdom does not do.
+    Object.defineProperty(container, "clientWidth", { configurable: true, get: () => fakePdf.frameWidth });
     this.eventBus = eventBus;
     this.linkService = linkService;
     this.removePageBorders = removePageBorders;
@@ -293,7 +330,17 @@ class FakePDFViewer {
       const div = document.createElement("div");
       div.dataset.pageNumber = String(index + 1);
       holder.append(div);
-      return { div, textLayer: null };
+      const scaleOf = () => this.#numericScale();
+      return {
+        div,
+        textLayer: null,
+        get scale() {
+          return scaleOf();
+        },
+        get viewport() {
+          return { width: PAGE_WIDTH * scaleOf() };
+        },
+      };
     });
     const init = () => {
       this.eventBus.dispatch("pagesinit");
@@ -347,6 +394,14 @@ class FakePDFViewer {
         this.eventBus.dispatch("textlayerrendered", { source: pageView, pageNumber: index + 1 });
       }
     });
+  }
+
+  get currentScale(): number {
+    return this.#numericScale();
+  }
+
+  set currentScale(scale: number) {
+    this.currentScaleValue = scale;
   }
 
   increaseScale(): void {
