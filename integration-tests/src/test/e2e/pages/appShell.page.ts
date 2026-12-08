@@ -69,8 +69,8 @@ export class AppShell {
   }
 
   /**
-   * Opens the administration console from the application bar. The bar offers it as a button where there is room
-   * for it, and as a line in its "More" menu where there is not, such as on a phone.
+   * Opens the administration console from the application bar. It is a button where the bar has room, and a line
+   * in the "More" menu on a phone.
    */
   async openAdministration(): Promise<void> {
     const more = this.page.getByRole('button', { name: 'More', exact: true });
@@ -89,8 +89,8 @@ export class AppShell {
   }
 
   /**
-   * Opens the menu holding the account's lines: the avatar's where the bar has room for it, and otherwise the "More"
-   * menu, which carries them below the page's own actions.
+   * Opens the menu holding the account's lines. That is the avatar's menu where the bar has room, and otherwise the
+   * "More" menu, below the page's own actions.
    */
   private async openAccountMenu(): Promise<void> {
     const more = this.page.getByRole('button', { name: 'More', exact: true });

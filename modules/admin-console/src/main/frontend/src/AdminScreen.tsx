@@ -24,6 +24,7 @@ import { useTheme } from "@mui/material/styles";
 import { AppBarHeading, AppBarTools } from "@iap/frontend-commons/appBarSlot";
 import { chipStyle } from "@iap/frontend-commons/chipStyle";
 import AppBarTitle from "@iap/frontend-commons/components/AppBarTitle";
+import { PageActions } from "@iap/frontend-commons/components/PageActions";
 import Panel from "@iap/frontend-commons/components/Panel";
 
 // The color of the "Admin" chip, MUI's default error red. chipStyle adapts its text to the color
@@ -39,13 +40,13 @@ interface AdminScreenProps {
   titlePrefix?: string;
   // The state of the page's subject, such as its tags, right after the title
   status?: ReactNode;
-  // The page's main action, such as a "New category" button, on the heading's row
+  // The page's actions, such as a `PageAction` named "New category", on the heading's row.
   action?: ReactNode;
   // A line under the heading saying what the tool is for
   description?: ReactNode;
   // Where the heading goes:
   // - page: above the content
-  // - appBar: in the app bar, with the action among its tools, for a page that needs the height
+  // - appBar: in the app bar for a more compact vertical layout
   heading?: "page" | "appBar";
   // Lays the content directly on the page, not on a panel, for content with surfaces of its own such
   // as the landing page's widgets
@@ -83,7 +84,7 @@ function AdminScreen({
         { action && (
           // Empty while the action is in the app bar
           <Stack direction="row" sx={{ justifyContent: "flex-end", mb: 2, "&:empty": { display: "none" } }}>
-            <AppBarTools>{action}</AppBarTools>
+            <AppBarTools><PageActions>{action}</PageActions></AppBarTools>
           </Stack>
         )}
         {content}
@@ -103,7 +104,7 @@ function AdminScreen({
             {status}
             { title && <Chip size="small" label="Admin" sx={chipStyle(theme, ADMIN_RED)} /> }
           </Stack>
-          {action}
+          { action && <PageActions>{action}</PageActions> }
         </Stack>
         { description && <Typography variant="description">{description}</Typography> }
       </Stack>

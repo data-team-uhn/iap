@@ -19,11 +19,12 @@
 import { useState } from "react";
 
 import AddIcon from "@mui/icons-material/Add";
-import { Button, CircularProgress, Stack, Tab, Tabs, Typography } from "@mui/material";
+import { CircularProgress, Stack, Tab, Tabs, Typography } from "@mui/material";
 import { useNavigate } from "react-router";
 
 import AdminScreen from "@iap/admin-console/AdminScreen";
 import LoadError from "@iap/frontend-commons/components/LoadError";
+import { PageAction } from "@iap/frontend-commons/components/PageActions";
 import EntityDataGrid from "@iap/frontend-commons/entityGrid/EntityDataGrid";
 
 import NewWorkflowDialog from "./NewWorkflowDialog";
@@ -64,14 +65,13 @@ function WorkflowsView({ homepage: opened }: WorkflowsViewProps) {
   // Creating needs somewhere to create in: the action waits for the discovery like the grids do,
   // and stays out of reach if it turned up nowhere this user may store a workflow
   const action = (
-    <Button
+    <PageAction
       variant="contained"
-      startIcon={<AddIcon />}
+      icon={<AddIcon />}
+      label="New workflow"
       onClick={() => setCreating(true)}
       disabled={loading || homepages.length === 0}
-    >
-      New workflow
-    </Button>
+    />
   );
 
   // A lone homepage is the page's own subject: a single tab would name what the heading already says
