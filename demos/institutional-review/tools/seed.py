@@ -71,6 +71,42 @@ TEAM_QUESTIONS = {
                      "which only the PI can open?")],
 }
 
+# PRETOTYPE: how the study team and its reviewers talked while the study was back with the team, in order, each step
+# through the real workflow, by who, what, about which point (by index) or "asked" for the team's own question, and
+# how many days after the study was sent back; the last undated, as just now, to stay unread
+# - ask: the team asks about a point, which goes at once
+# - answer: a reviewer answers the team on a point or its question, at once, as answering the team
+# - remark: a reviewer to the other reviewers, on a point
+# - draft: the team's answer to a point, held until it sends its answers
+CONVERSATIONS = {
+    "NCT06821139": [
+        ("researcher", "ask", 0, "When you say coded data, does that still hold if the PI destroys the linking file "
+                                 "once the two datasets are joined, before any analysis?", 1.0),
+        ("reb-reviewer", "answer", 0, "It stays coded until the key is destroyed. If you destroy the linking file "
+                                      "right after the linkage, say when in the protocol, and the analysis dataset is "
+                                      "de-identified from then on.", 1.3),
+        ("reb-reviewer-2", "remark", 0, "If they destroy the key right after linkage, the waiver case gets much simpler. "
+                                        "Worth saying in the letter?", 1.4),
+        ("reb-reviewer", "remark", 0, "Agreed. I told them as much in my answer, and I'll check the protocol says when.",
+         1.5),
+        ("researcher", "ask", 1, "Is Article 5.5A the only basis you need for the waiver, or do you also expect a "
+                                 "privacy impact assessment?", 1.6),
+        ("reb-reviewer", "answer", 1, "Article 5.5A is the basis for the waiver, so argue each of its conditions. A "
+                                      "privacy impact assessment isn't needed for a chart review that stays on "
+                                      "hospital systems.", 2.0),
+        ("reb-reviewer", "answer", "asked", "It does. The PI being the only one who can open it is what makes it kept "
+                                            "by the team. Please say so in the key holder answer.", 2.1),
+        ("researcher", "ask", "asked", "Thank you. Can the study coordinator have access too? She runs the linkage.",
+         2.5),
+        ("reb-reviewer", "answer", "asked", "Yes, if she is on the delegation log. Name her in the form, with what she "
+                                            "does with the file.", 2.7),
+        ("researcher", "draft", 1, "We now request a waiver of consent under TCPS 2 Article 5.5A, and argue each of its "
+                                   "conditions in section 5 of the protocol.", 3.0),
+        ("researcher", "ask", 0, "Would a destruction date in the protocol be enough, or do you also need a log of when "
+                                 "the file was destroyed?", None),
+    ],
+}
+
 RESUBMITTED = {
     "NCT07351084": {
         # What the study team answered each point with, in order, as it sent the study back
@@ -676,6 +712,45 @@ def resubmit(admin, researcher, path, content, nct, plan, answers, documents, ur
                     admin.post(f"{path}/{name}/{version}.import", form(dated(at)))
 
 
+def newest(admin, path):
+    """The latest message or reviewers' reply written about a submission, as (path, node)."""
+    written = [(f"{thread_path}/{name}", node) for thread_path, thread in threads(admin, path)
+               for name, node in messages(thread)]
+    review = f"{path}/review-reb-reviewer"
+    for issue in children(admin, review, "sub/Comment"):
+        written += [(f"{review}/{issue}/{name}", node)
+                    for name, node in children(admin, f"{review}/{issue}", "sub/Reply").items()]
+    return max(written, key=lambda kv: kv[1]["jcr:created"])
+
+
+def converse(url, admin, path, plan, sent_back):
+    """The conversations a study's team and reviewers had while it was back with the team, each step through the real
+    workflow, then dated as the plan says. PRETOTYPE."""
+    people = {}
+    asked = next((thread_path for thread_path, thread in threads(admin, path, "team")
+                  if thread.get("raisedBy") == "team"), None)
+    if asked:
+        first = min(messages(admin.get(f"{asked}.1.json")), key=lambda kv: kv[1]["jcr:created"])
+        when = sent_back + datetime.timedelta(days=0.8)
+        admin.post(f"{asked}/{first[0]}.import", form({**dated(when), "sentAt": iso(when), "sentAt@TypeHint": "Date"}))
+    for user, action, about, text, days in plan:
+        person = people.setdefault(user, Instance(url, user))
+        target = asked if about == "asked" else f"{path}/review-reb-reviewer/issue{about}"
+        if action == "ask":
+            person.post(f"{path}.teamAnswer.json", {"ask": text, "issue": target})
+        elif action == "draft":
+            person.post(f"{path}.teamAnswer.json", {"issue": target, "text": text, "status": "answered"})
+        elif action == "answer":
+            person.post(f"{path}.reviewComment.json", {"replyTo": target, "text": text, "followUp": "true"})
+        else:
+            person.post(f"{path}.reviewComment.json", {"replyTo": target, "text": text})
+        if days is not None:
+            written, node = newest(admin, path)
+            when = sent_back + datetime.timedelta(days=days)
+            sent = {"sentAt": iso(when), "sentAt@TypeHint": "Date"} if node.get("sentAt") else {}
+            admin.post(f"{written}.import", form({**dated(when), **sent}))
+
+
 def find_submission(admin, title):
     def walk(path, depth):
         for name, child in admin.get(f"{path}.1.json").items():
@@ -764,6 +839,8 @@ def main():
     parser.add_argument("--clear", action="store_true", help="delete every submission and notification first, to start over")
     parser.add_argument("--drafts", action="store_true",
                         help="only file the drafts the AI has read, leaving every other study as it is")
+    parser.add_argument("--converse", action="store_true",
+                        help="only add the conversations in CONVERSATIONS to the studies already seeded")
     parser.add_argument("--resubmit", action="store_true",
                         help="only put the studies in RESUBMITTED, already seeded and in review, through their round")
     args = parser.parse_args()
@@ -779,6 +856,13 @@ def main():
     if args.drafts:
         for nct in DRAFTS:
             file_draft(researcher, admin, content, schema, nct)
+        return 0
+    if args.converse:
+        for nct, plan in CONVERSATIONS.items():
+            study = json.loads((content / "content" / f"{nct}.json").read_text())
+            path = find_submission(admin, study["title"])
+            converse(args.url, admin, path, plan, rounds(STAGES[nct], now)["sent_back"])
+            print(nct, path, "conversed")
         return 0
     if args.resubmit:
         for nct, plan in RESUBMITTED.items():
@@ -811,6 +895,8 @@ def main():
         for group, question, text in TEAM_QUESTIONS.get(nct, []):
             researcher.post(f"{path}.teamAnswer.json", {"start": text, "owner": group, "question": question,
                                                         "subjects": answers.get(question, ("", ""))[1]})
+        if nct in CONVERSATIONS:
+            converse(args.url, admin, path, CONVERSATIONS[nct], when["sent_back"])
         if nct in RESUBMITTED:
             resubmit(admin, researcher, path, content, nct, RESUBMITTED[nct], answers, documents, args.url, when)
         add_activity(args.url, path, ACTIVITY.get(nct, {}))
