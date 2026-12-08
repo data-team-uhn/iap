@@ -132,7 +132,7 @@ function ReviewsWidget({ extension }: { extension?: WidgetExtension }) {
   const approvals = useMyApprovalsLabelled(groups);
   const filling = useWidgetFill();
   const [ kept, setChosen ] = useStoredSetting<Tile | null>("iap.dashboard.reviews.standing", null, isTile);
-  const commentColumns = useCommentColumns(me, groups);
+  const commentColumns = useCommentColumns(me);
   // PRETOTYPE: the dashboard's tour, shown once the group's reviews are counted, started again from the app bar, or on
   // a phone from beside the title
   const tour = useTour("reviewer-dashboard");

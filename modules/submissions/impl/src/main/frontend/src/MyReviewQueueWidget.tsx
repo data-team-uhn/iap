@@ -27,7 +27,7 @@ import { fetchEntityPage, type DescendantFilter } from "@iap/frontend-commons/en
 import type { EntityGridColumn } from "@iap/frontend-commons/entityGrid/registry";
 import { useAuthenticatedFetch } from "@iap/frontend-commons/reLogin";
 
-import DiscussionCell from "./review/DiscussionCell";
+import ConversationsCell from "./review/ConversationsCell";
 import NotesCell from "./review/NotesCell";
 import { reviewQueueType } from "./review/reviewQueueGrid";
 import { useCurrentUser, useMyGroups } from "./review/useCurrentUser";
@@ -135,7 +135,7 @@ function MyReviewQueueWidget() {
   const sentBack = approvals && approvals.length > 0 ? withTheStudyTeam(approvals) : undefined;
   const waiting = useCount(sentBack);
   const [ waitingOpen, setWaitingOpen ] = useState(false);
-  const extraColumns = useCommentColumns(me, groups);
+  const extraColumns = useCommentColumns(me);
 
   // PRETOTYPE: listed by the clock of the reader's group, the first whose approval it decides
   const queueType = useMemo(() => approvals?.[0] && reviewQueueType(approvals[0]), [ approvals ]);
@@ -185,7 +185,7 @@ function MyReviewQueueWidget() {
 }
 
 // PRETOTYPE: the reviewer's private comments and those the reviewers share, at a glance, as in their spreadsheets
-export function useCommentColumns(me: string | undefined, groups: string[]): EntityGridColumn[] {
+export function useCommentColumns(me: string | undefined): EntityGridColumn[] {
   return useMemo(() => me ? [
     {
       field: "__notes__",
@@ -197,16 +197,14 @@ export function useCommentColumns(me: string | undefined, groups: string[]): Ent
     },
     {
       field: "__discussion__",
-      headerName: "Shared comments",
+      // PRETOTYPE: where the submission's conversations stand for the reader, with the study team and among reviewers
+      headerName: "Conversations",
       flex: 1.5,
       minWidth: 200,
       cardSlot: "omit",
-      renderCell: params => (
-        <DiscussionCell path={params.row["@path"] as string} me={me} groups={groups}
-          title={typeof params.row.title === "string" ? params.row.title : ""} />
-      ),
+      renderCell: params => <ConversationsCell path={params.row["@path"] as string} me={me} />,
     },
-  ] : [], [ me, groups ]);
+  ] : [], [ me ]);
 }
 
 export default MyReviewQueueWidget;
