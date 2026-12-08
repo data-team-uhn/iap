@@ -18,9 +18,9 @@
 
 import { useEffect, useState } from "react";
 
-import { Button, FormControlLabel, MenuItem, Stack, Switch, TextField } from "@mui/material";
+import { Button, MenuItem, Stack, TextField } from "@mui/material";
 
-import StepProgress, { type StepProgressLayout } from "@iap/frontend-commons/components/StepProgress";
+import StepProgress, { type StepAccent, type StepProgressLayout } from "@iap/frontend-commons/components/StepProgress";
 
 // How long each step stays underway before the next one starts.
 const STEP_MS = 3_000;
@@ -34,14 +34,16 @@ const LAYOUTS: Record<string, { label: string; layout?: StepProgressLayout }> = 
   compact: { label: "Compact", layout: "compact" },
 };
 
+const ACCENTS: Record<StepAccent, string> = { secondary: "Secondary", primary: "Primary", assistant: "AI assistant" };
+
 // A dashboard toy for the stepped progress bar. It walks three steps on a timer, so the ring, the
-// move between steps, and a failure can be seen in every layout, with or without the accent, without
+// move between steps, and a failure can be seen in every layout and every accent colour, without
 // sending a document through the pipeline. Shown on the homepage when the app is started with --test.
 function StepProgressWidget() {
   const [activeStep, setActiveStep] = useState(0);
   const [failed, setFailed] = useState(false);
   const [layout, setLayout] = useState("default");
-  const [accent, setAccent] = useState(true);
+  const [accent, setAccent] = useState<StepAccent>("secondary");
   const done = activeStep >= STEPS.length;
 
   useEffect(() => {
@@ -64,7 +66,7 @@ function StepProgressWidget() {
         activeStep={activeStep}
         error={failed ? "The demo was asked to fail here." : undefined}
         layout={LAYOUTS[layout].layout}
-        disableAccent={!accent}
+        accent={accent}
       />
       <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: "wrap", alignItems: "center" }}>
         <Button variant="outlined" color="error" disabled={done || failed} onClick={() => setFailed(true)}>
@@ -83,10 +85,16 @@ function StepProgressWidget() {
         >
           {Object.entries(LAYOUTS).map(([key, option]) => <MenuItem key={key} value={key}>{option.label}</MenuItem>)}
         </TextField>
-        <FormControlLabel
-          control={<Switch checked={accent} onChange={event => setAccent(event.target.checked)} />}
+        <TextField
+          select
+          size="small"
           label="Accent"
-        />
+          value={accent}
+          onChange={event => setAccent(event.target.value as StepAccent)}
+          sx={{ minWidth: 140 }}
+        >
+          {Object.entries(ACCENTS).map(([key, label]) => <MenuItem key={key} value={key}>{label}</MenuItem>)}
+        </TextField>
       </Stack>
     </Stack>
   );
