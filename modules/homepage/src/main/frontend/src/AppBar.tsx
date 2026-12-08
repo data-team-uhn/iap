@@ -32,7 +32,7 @@ import { loadExtensions } from "@iap/ui-extension/extensionManager";
 // section, entries follow their `defaultOrder`. An entry that needs more room can grow itself.
 //
 // While the bar is compact, the end section keeps only the entries whose `ext:appBarPriority` is `high`. The others
-// are the lines of one `⋮` menu, after the page's own actions. An entry reads `ActionsMenuContext` to render as a
+// are the lines of one hamburger menu, after the page's own actions. An entry reads `ActionsMenuContext` to render as a
 // line there.
 function AppBar() {
   const [ entries, setEntries ] = useState<Extension[]>([]);
@@ -70,12 +70,19 @@ function AppBar() {
       { compact ? (
         <>
           <ExtensionList extensions={section("end").filter(high)} />
-          <ActionsMenu label="More" collapsed iconSize="medium">
+          <ActionsMenu label="More" collapsed hamburger iconSize="medium">
             <AppBarSlot
               name="menu"
               sx={{
                 display: "none",
-                "&:has([role^='menuitem'])": { display: "block", borderBlockEnd: 1, borderColor: "divider", mb: 1 },
+                // The page's lines, then a rule spaced as a Divider in a menu is
+                "&:has([role^='menuitem'])": {
+                  display: "block",
+                  borderBlockEnd: "1px solid",
+                  borderColor: "divider",
+                  pb: 1,
+                  mb: 1,
+                },
               }}
             />
             <ExtensionList extensions={section("end").filter(entry => !high(entry))} />
