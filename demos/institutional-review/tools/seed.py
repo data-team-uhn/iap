@@ -66,6 +66,18 @@ SENT_BACK = {
 # protocol they revised, version 2 kept with the seed. The team left the harm of a breach as it was.
 RESUBMITTED = {
     "NCT07351084": {
+        # What the study team answered each point with, in order, as it sent the study back
+        "responses": [
+            "We corrected the identifiability answers: the data is directly identifying while we confirm eligibility "
+            "in Epic. We now request a waiver of consent, and argue each condition in section 5 of the revised "
+            "protocol.",
+            "We ticked reproductive care, and raised the harm a breach could do to serious, with our reasons in the "
+            "form.",
+            "Any count under 6 will be suppressed in what we report, as section 9 of the revised protocol now says.",
+        ],
+        # What a reviewer said of the team's answers among the reviewers, on the point it is about, by index
+        "remarks": [(0, "reb-reviewer-2", "The waiver argument leans on coordinator time alone. I would want a real "
+                                          "impracticability case before we accept it.")],
         "issues": [
             {"text": "The form says the data arrives anonymized and that consent does not apply, but the team finds "
                      "each patient by MRN in Epic to confirm eligibility and extract the data. That is directly "
@@ -624,12 +636,30 @@ def resubmit(admin, researcher, path, content, nct, plan, answers, documents, ur
     say."""
     send_back(admin, path, answers, documents, plan["issues"], url, when and when["sent_back"])
     researcher.post(f"{path}.save.json", answer_payload(plan["answers"]))
+    # The team's answer to each point, held until it sends the study back
+    for index, response in enumerate(plan.get("responses", [])):
+        researcher.post(f"{path}.teamAnswer.json", {"issue": f"{path}/review-reb-reviewer/issue{index}",
+                                                    "text": response, "status": "answered"})
     with open(content / "protocols" / nct / plan["protocol"], "rb") as protocol:
         researcher.post(f"{path}.attachDocument.json", {"requirement": "protocol"},
                         files={"file": (f"{nct} protocol.pdf", protocol, "application/pdf")})
     researcher.post(open_task(admin, path, "respond") + ".json", {})
+    for index, user, remark in plan.get("remarks", []):
+        Instance(url, user).post(f"{path}.reviewComment.json", {"replyTo": f"{path}/review-reb-reviewer/issue{index}",
+                                                                 "text": remark})
     if when:
         admin.post(f"{path}.import", form({"resubmittedAt": iso(when["answered"]), "resubmittedAt@TypeHint": "Date"}))
+        # The team's answers went with the study, and the reviewers spoke of them after
+        for thread_path, thread in threads(admin, path, "team"):
+            for name, message in messages(thread):
+                if message.get("side") == "team":
+                    admin.post(f"{thread_path}/{name}.import", form({**dated(when["answered"]),
+                                                                     "sentAt": iso(when["answered"]),
+                                                                     "sentAt@TypeHint": "Date"}))
+        for index, _, _ in plan.get("remarks", []):
+            point = f"{path}/review-reb-reviewer/issue{index}"
+            for name in children(admin, point, "sub/Reply"):
+                admin.post(f"{point}/{name}.import", form(dated(when["answered"] + datetime.timedelta(hours=20))))
         # The protocol's versions, the first uploaded before the study was sent, the revised one as its team answered
         for name in children(admin, path, "sub/Document"):
             versions = sorted(children(admin, f"{path}/{name}", "sub/DocumentVersion").items(),

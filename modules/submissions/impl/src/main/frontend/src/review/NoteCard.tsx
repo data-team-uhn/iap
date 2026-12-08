@@ -39,6 +39,7 @@ import { IMPORTANCE_NAMES, isAnswered, isPrivate, kindInfo, markOf, NATURE_NAMES
 import { TEAM_STATUS_COLOURS, TEAM_STATUS_NAMES } from "../progressModel";
 import { ResponseBlock } from "../TeamLetter";
 import TeamAnswer from "./TeamAnswer";
+import Timeline from "./Timeline";
 import VisibilityIcon from "./VisibilityIcon";
 
 import type { Message } from "./reviewModel";
@@ -307,8 +308,10 @@ export default function NoteCard({ note, answerLabel, onReply, onEdit, onRemove,
   // comments and the contradictions are dismissed instead, for the reader alone
   // PRETOTYPE: any of the group's issues, as its letter is the group's; a comment only its writer's
   // An answered point is resolved with its response, as followed up
-  const canResolve = write && !note.done && !isAnswered(note) && (shared
+  const canResolve = write && !note.done && (shared
     || (note.kind === "issue" && (note.mine || together)) || (note.kind === "comment" && note.mine));
+  // PRETOTYPE: a point sent to the study team is a conversation with them, which the group can follow up
+  const canFollowUp = Boolean(note.timeline) && Boolean(write) && !note.done && (note.mine || together);
   const canDismiss = onDismiss && !note.done && (note.kind === "aiIssue" || note.kind === "contradiction");
   const canReopen = write && note.done === "resolved" && (shared || note.mine);
   const canAnswer = onReply && (shared || note.kind === "issue" || note.kind === "otherIssue");
@@ -403,12 +406,10 @@ export default function NoteCard({ note, answerLabel, onReply, onEdit, onRemove,
       {note.kind !== "evidence" && note.kind !== "contradiction" && (
         <Typography variant="body2" sx={{ whiteSpace: "pre-wrap" }}>{note.text}</Typography>
       )}
-      {/* PRETOTYPE: what the study team answered to a point sent to them, right under it, and, for the group, resolving
-          it or following it up */}
-      {note.kind === "issue" && note.sent && !note.done && (note.teamAnswer ?? note.teamStatus) && (
-        <Box sx={{ mt: 1 }}>
-          <AnsweredPoint issue={note} write={write && (note.mine || together) ? write : undefined} />
-        </Box>
+      {/* PRETOTYPE: a point sent to the study team, its conversation with them and among the reviewers, as one
+          timeline under it */}
+      {note.timeline && (
+        <Timeline entries={note.timeline} current={note.text} onEdit={onEditReply} onRemove={onRemoveReply} />
       )}
       {note.suggestion && (
         <Box sx={{ mt: 0.5 }}>
@@ -417,8 +418,10 @@ export default function NoteCard({ note, answerLabel, onReply, onEdit, onRemove,
       )}
       <PolicyLine note={note} />
       <TeamAnswer note={note} />
-      <Thread replies={note.replies} onEdit={onEditReply} onRemove={onRemoveReply} usedWording={wording.reword}
-        onAdopt={note.mine && onEdit && !note.sent ? text => onEdit(text) : undefined} />
+      {!note.timeline && (
+        <Thread replies={note.replies} onEdit={onEditReply} onRemove={onRemoveReply} usedWording={wording.reword}
+          onAdopt={note.mine && onEdit && !note.sent ? text => onEdit(text) : undefined} />
+      )}
       {note.leftOutBy && (
         <Typography variant="caption" sx={{ display: "block", color: "text.secondary", mt: 0.5 }}>
           Taken out of the review by <PersonName user={note.leftOutBy} />
@@ -501,7 +504,7 @@ export default function NoteCard({ note, answerLabel, onReply, onEdit, onRemove,
               setReplying(false);
               setRewording(false);
             }}
-            followUp={isAnswered(note) && write && (note.mine || together) ? { onSave: async text => {
+            followUp={canFollowUp && write ? { first: true, onSave: async text => {
               await write({ replyTo: note.id, text, followUp: "true" });
               setReplying(false);
             } } : undefined}

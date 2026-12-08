@@ -59,13 +59,26 @@ const submission = {
 };
 
 describe("parseReview, PRETOTYPE conversations", () => {
-  it("reads a point sent to the study team with the team's latest answer and each follow-up", () => {
+  it("reads a point sent to the study team as reviewers see it: the team's answers sent, their own follow-ups", () => {
     const point = parseReview(submission, "/S/v1", "reb-reviewer").notes.find(note => note.id === "/s/review/point");
 
+    // The team's second answer is not sent yet, so its reviewers do not see it
     expect(point).toMatchObject({ kind: "issue", text: "The wording as it stands now", sent: "2026-11-02T10:00:00Z",
-      teamAnswer: "The PI keeps it", teamStatus: "needs-pi" });
+      teamAnswer: undefined });
     expect(point?.replies).toEqual([ expect.objectContaining({ text: "Please say who keeps the key", followUp: true,
       response: "Our first answer" }) ]);
+    expect(point?.timeline?.map(entry => [ entry.side, entry.text, entry.held === true, entry.first === true ]))
+      .toEqual([ [ "reviewers", "The wording as sent", false, true ], [ "team", "Our first answer", false, false ],
+        [ "reviewers", "Please say who keeps the key", true, false ] ]);
+  });
+
+  it("reads a point sent to the study team as the team sees it: what reviewers sent, their own answers", () => {
+    const point = parseReview(submission, "/S/v1", "", undefined, "reb-reviewers", true).notes
+      .find(note => note.id === "/s/review/point");
+
+    expect(point).toMatchObject({ teamAnswer: "The PI keeps it", teamStatus: "needs-pi" });
+    expect(point?.timeline?.map(entry => entry.text)).toEqual([ "The wording as sent", "Our first answer",
+      "The PI keeps it" ]);
   });
 
   it("reads a conversation among a group's reviewers as a comment for the group", () => {

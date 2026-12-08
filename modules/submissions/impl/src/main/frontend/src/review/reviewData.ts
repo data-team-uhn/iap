@@ -155,8 +155,29 @@ export interface ReviewNote {
   // what they answered
   teamStatus?: string;
   teamAnswer?: string;
+  // PRETOTYPE: a point sent to the study team, its conversation in one timeline, oldest first: what reviewers said
+  // among themselves and what went between them and the team
+  timeline?: TimelineEntry[];
   // PRETOTYPE: what the AI read for a question the study team has not answered yet, for them to confirm
   suggested?: boolean;
+}
+
+// PRETOTYPE: one entry of a point's timeline: said among the reviewers (`internal`), or between them and the study team,
+// by either side; a message one side holds until it sends its round, which only that side sees; the team's status
+export interface TimelineEntry {
+  path: string;
+  text: string;
+  author: string;
+  created: string;
+  internal: boolean;
+  side: "team" | "reviewers";
+  mine: boolean;
+  held?: boolean;
+  sentAt?: string;
+  round?: number;
+  status?: string;
+  // The point itself, as it was sent, which starts the conversation with the team
+  first?: boolean;
 }
 
 // PRETOTYPE: what can be asked of the study team while the study stays in review: one of the group's open
@@ -333,10 +354,24 @@ function conversation(thread: Node, lane: Node, me: string): ReviewNote {
 // PRETOTYPE. What became of a point sent to the study team, from its conversation with them: when it went, whether
 // it was asked while the study stayed in review, the team's answer since the group last followed it up, and each
 // follow-up with the answer it follows
-interface SentPoint { sent: string; asked: boolean; answer?: string; status?: string; followUps: Message[] }
+interface SentPoint { sent: string; asked: boolean; answer?: string; status?: string; followUps: Message[];
+  entries: TimelineEntry[] }
 
-function sentPoint(thread: Node, me: string): SentPoint {
-  const messages = messagesOf(thread);
+// A message of a thread with the team as a timeline entry
+const entryOf = (message: Node, me: string, first = false): TimelineEntry => ({
+  path: text(message["@path"]), text: text(message.text), author: text(message.author), created: createdAt(message),
+  internal: false, side: text(message.side) === "team" ? "team" : "reviewers", mine: message.author === me,
+  held: message.held === true || undefined, sentAt: text(message.sentAt) || undefined,
+  round: typeof message.round === "number" ? message.round : undefined, status: text(message.status) || undefined,
+  first: first || undefined,
+});
+
+// `reviewer`: whether the reader is one of the reviewers, who see what the team sent and what their side holds; the
+// team sees what the reviewers sent and what it holds
+function sentPoint(thread: Node, me: string, reviewer: boolean): SentPoint {
+  const side = reviewer ? "reviewers" : "team";
+  const messages = messagesOf(thread).filter(message => message.held !== true
+    || (text(message.side) === "team" ? "team" : "reviewers") === side);
   const first = messages.at(0);
   const rest = messages.slice(1);
   let answer: Node | undefined;
@@ -351,7 +386,8 @@ function sentPoint(thread: Node, me: string): SentPoint {
   }
   return { sent: first ? text(first.sentAt) || createdAt(first) : createdAt(thread), asked: thread.asked === true,
     answer: answer ? text(answer.text) || undefined : undefined,
-    status: answer ? text(answer.status) || undefined : undefined, followUps };
+    status: answer ? text(answer.status) || undefined : undefined, followUps,
+    entries: messages.map((message, index) => entryOf(message, me, index === 0)) };
 }
 
 function severityOf(node: Node): string | undefined {
@@ -432,9 +468,10 @@ function changeOf(node: Node): IssueChange | undefined {
 }
 
 // PRETOTYPE: `group`, the reader's reviewer group, whose reviews are read as one: its members' issues are the group's,
-// any of them sends its letter, and what was decided is the group's
+// any of them sends its letter, and what was decided is the group's; `asTeam`, read by the study team, who see what the
+// reviewers sent them and what they hold themselves, rather than what the reviewers hold
 export function parseReview(submission: Node, schema: string, me: string, topics?: Map<string, Topic>,
-  group?: string): ReviewData {
+  group?: string, asTeam = false): ReviewData {
   const answers = new Map<string, ReviewedAnswer>();
   const documents = new Map<string, ReviewedDocument>();
   const partOf = new Map<string, string>();
@@ -546,7 +583,7 @@ export function parseReview(submission: Node, schema: string, me: string, topics
       for (const lane of childrenOf(node, "sub:Lane")) {
         for (const thread of childrenOf(lane, "sub:Thread")) {
           if (text(lane.audience) === "team") {
-            sentPoints.set(text(thread.origin), sentPoint(thread, me));
+            sentPoints.set(text(thread.origin), sentPoint(thread, me, !asTeam));
           } else {
             notes.push(conversation(thread, lane, me));
           }
@@ -566,8 +603,18 @@ export function parseReview(submission: Node, schema: string, me: string, topics
   // A point sent to the study team says when, and what the team answered since
   const withSentPoint = (note: ReviewNote): ReviewNote => {
     const sentAs = (note.kind === "issue" || note.kind === "otherIssue") ? sentPoints.get(note.id) : undefined;
-    return sentAs ? { ...note, sent: sentAs.sent, asked: sentAs.asked ? sentAs.sent : note.asked,
-      teamAnswer: sentAs.answer, teamStatus: sentAs.status, replies: [ ...note.replies, ...sentAs.followUps ] } : note;
+    if (!sentAs) {
+      return note;
+    }
+    // The reviewers' replies among themselves join the conversation with the team, in the order they were written
+    const internal: TimelineEntry[] = note.replies.filter(reply => !reply.reword).map(reply => ({ path: reply.path,
+      text: reply.text, author: reply.author, created: reply.created, internal: true, side: "reviewers",
+      mine: reply.mine === true }));
+    const timeline = [ ...sentAs.entries, ...internal ]
+      .sort((one, other) => Date.parse(one.created) - Date.parse(other.created));
+    return { ...note, sent: sentAs.sent, asked: sentAs.asked ? sentAs.sent : note.asked,
+      teamAnswer: sentAs.answer, teamStatus: sentAs.status, replies: [ ...note.replies, ...sentAs.followUps ],
+      timeline };
   };
   notes.splice(0, notes.length, ...notes.map(withSentPoint));
   const isSettled = (note: ReviewNote) => note.kind === "aiIssue" && settled.has(note.id);

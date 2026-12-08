@@ -19,8 +19,8 @@
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 
 import EditNoteOutlined from "@mui/icons-material/EditNoteOutlined";
+import LockOutlined from "@mui/icons-material/LockOutlined";
 import QuestionAnswerOutlined from "@mui/icons-material/QuestionAnswerOutlined";
-import ReplyOutlined from "@mui/icons-material/ReplyOutlined";
 import { Autocomplete, Button, Chip, Divider, MenuItem, Stack, TextField, Typography, type Theme } from "@mui/material";
 
 import type { PassageKind } from "@iap/documents-pdf-viewer/marksModel";
@@ -44,12 +44,15 @@ export function kindChip(theme: Theme, mark: PassageKind) {
 // PRETOTYPE: who a reply is for, as its composer offers the choice: what each is called, its icon and colour, and who
 // reads it
 type ReplyMode = "reply" | "reword" | "followUp";
-const REPLY_MODES: Record<ReplyMode, { label: string; Icon: typeof ReplyOutlined; mark: PassageKind; said: string }> = {
-  reply: { label: "Reply", Icon: ReplyOutlined, mark: "discussion", said: "Only reviewers see replies." },
+// PRETOTYPE: beside a conversation with the study team, a reply is either for the team or for the reviewers only, the
+// latter tinted as it shows in the timeline
+const REPLY_MODES: Record<ReplyMode, { label: string; Icon: typeof LockOutlined; mark: PassageKind; said: string }> = {
+  reply: { label: "Reviewers only", Icon: LockOutlined, mark: "discussion",
+    said: "Only reviewers see this. The study team never does." },
   reword: { label: "Reword for the study team", Icon: EditNoteOutlined, mark: "issue",
     said: "The study team will get this wording. The issue itself stays as its author wrote it." },
-  followUp: { label: "Follow up with the study team", Icon: QuestionAnswerOutlined, mark: "issue",
-    said: "The study team gets this in the next letter, under their response." },
+  followUp: { label: "Study team", Icon: QuestionAnswerOutlined, mark: "issue",
+    said: "Goes to the study team with your group's next round, under their answer." },
 };
 
 // What an issue's text says, by its type
@@ -125,7 +128,9 @@ export default function Composer({ kinds, initialKind, initialText = "", initial
     }
     setMode(next);
   };
-  const modes = [ "reply" as const, ...reword ? [ "reword" as const ] : [], ...followUp ? [ "followUp" as const ] : [] ];
+  // Beside a conversation with the study team, the team comes first, as the conversation is theirs
+  const modes = followUp ? [ "followUp" as const, "reply" as const ]
+    : [ "reply" as const, ...reword ? [ "reword" as const ] : [] ];
   const [ severity, setSeverity ] = useState(initialSeverity ?? "medium");
   const { mine, all, nature: usual = "required-change" } = useContext(ReviewerTopics);
   const [ nature, setNature ] = useState<Nature>(initialNature ?? usual);
@@ -190,8 +195,13 @@ export default function Composer({ kinds, initialKind, initialText = "", initial
     }
   };
 
+  // PRETOTYPE: writing for the reviewers only beside a conversation with the study team, the composer is tinted as
+  // what it writes will be, so it is not taken for a message to the team
+  const internal = mode === "reply" && followUp !== undefined;
   return (
-    <Stack spacing={1} onClick={event => event.stopPropagation()}>
+    <Stack spacing={1} onClick={event => event.stopPropagation()}
+      sx={theme => (internal ? { bgcolor: theme.alpha(theme.palette.warning.main, 0.1), borderRadius: 1, p: 1, m: -1 }
+        : {})}>
       {/* Chips in the colours of the kinds, as the note filters are, the chosen one filled */}
       {kinds.length > 1 && (
         <Stack direction="row" role="radiogroup" aria-label="What to write" sx={{ gap: 0.75, flexWrap: "wrap" }}>

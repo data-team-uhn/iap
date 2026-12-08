@@ -254,7 +254,7 @@ export default function TeamScreen({ path, submission, reloads, queue, onChanged
   const topics = useMemo(() => parseTopics(approvalNodes, schema), [ approvalNodes, schema ]);
   const rebData = useMemo(() => {
     const group = text(approvalNodes.find(one => text(one.letterTemplate))?.approverGroup);
-    return group ? parseReview(submission, schema, "", topics, group) : undefined;
+    return group ? parseReview(submission, schema, "", topics, group, true) : undefined;
   }, [ submission, schema, topics, approvalNodes ]);
   const rebReview = childrenOfType(submission, "sub/Review").find(one => text(one.group) === rebGroup);
   const signer = usePersonName(text(rebReview?.reviewer));
@@ -288,7 +288,7 @@ export default function TeamScreen({ path, submission, reloads, queue, onChanged
       return undefined;
     }
     const questions = form.requirements.filter(isFormRequirement).flatMap(one => questionsIn(one.items));
-    const read = parseReview(submission, schema, "");
+    const read = parseReview(submission, schema, "", undefined, undefined, true);
     // PRETOTYPE: while the team can change the study, what the AI read for a question they have not answered is a
     // suggestion, for them to confirm, rather than a passage linked to an answer or one the protocol contradicts
     const unanswered = new Set(form.editable
