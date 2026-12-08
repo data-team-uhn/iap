@@ -44,6 +44,7 @@ import {
   QUOTE,
   stubDocumentFetch,
   stubLayout,
+  stubResizes,
 } from "./pdfjs.fixture";
 
 vi.mock("pdfjs-dist", async () => (await import("./pdfjs.fixture")).createPdfjsModule());
@@ -254,10 +255,10 @@ describe("PdfViewer", () => {
       expect(getViewer().findController?.onIsPageVisible).toBeDefined();
     });
 
-    it("fits the page to the frame, with no borders around it", async () => {
+    it("fits the page to the frame's whole width, with no borders around it", async () => {
       show();
       await screen.findByText("Page 2 of 3");
-      expect(getViewer().currentScaleValue).toBe("page-width");
+      expect(getViewer().currentScale).toBe(1);
       expect(getViewer().removePageBorders).toBe(true);
     });
 
@@ -526,7 +527,7 @@ describe("PdfViewer", () => {
       await userEvent.click(screen.getByRole("button", { name: "Zoom out" }));
       expect(getViewer().currentScaleValue).toBe("0.5");
       await userEvent.click(screen.getByRole("button", { name: "Fit to width" }));
-      expect(getViewer().currentScaleValue).toBe("page-width");
+      expect(getViewer().currentScaleValue).toBe("1");
     });
 
     it("leaves the reader where they are when zooming, rather than taking them back to the passage", async () => {
@@ -540,36 +541,13 @@ describe("PdfViewer", () => {
     });
 
     describe("when the frame changes width", () => {
-      // The viewer sees a size change only through a ResizeObserver, and jsdom never resizes anything. This
-      // stand-in keeps each callback for resize() to call.
-      const observers: ResizeObserverCallback[] = [];
+      let resizeFrames: (frames: HTMLElement[], width: number) => Promise<void>;
 
       beforeEach(() => {
-        vi.stubGlobal("ResizeObserver", class {
-          constructor(callback: ResizeObserverCallback) {
-            observers.push(callback);
-          }
-
-          observe(): void {
-            // resize() calls every callback instead.
-          }
-
-          disconnect(): void {
-            // Nothing to disconnect.
-          }
-        });
+        resizeFrames = stubResizes();
       });
 
-      afterEach(() => {
-        observers.splice(0);
-      });
-
-      // Gives the frame a new width, tells the observers, and waits for the next animation frame.
-      async function resize(width: number) {
-        Object.defineProperty(getFrame(), "offsetWidth", { value: width, configurable: true });
-        act(() => observers.forEach(observer => observer([], {} as ResizeObserver)));
-        await act(() => new Promise(resolve => requestAnimationFrame(resolve)));
-      }
+      const resize = (width: number) => resizeFrames([ getFrame() ], width);
 
       it("fits the page to the frame's new width", async () => {
         show();
@@ -578,7 +556,18 @@ describe("PdfViewer", () => {
 
         await resize(900);
 
-        expect(fakePdf.scales).toEqual([ "page-width" ]);
+        expect(fakePdf.scales).toEqual([ 1.5 ]);
+      });
+
+      it("leaves a frame with no width yet alone, and fits the page once it has one", async () => {
+        fakePdf.frameWidth = 0;
+        show();
+        await screen.findByText("Page 2 of 3");
+        expect(fakePdf.scales).toEqual([]);
+
+        await resize(600);
+
+        expect(fakePdf.scales).toEqual([ 1 ]);
       });
 
       it("keeps a zoom the reader chose, and fits again once asked to", async () => {
@@ -592,7 +581,7 @@ describe("PdfViewer", () => {
 
         await userEvent.click(screen.getByRole("button", { name: "Fit to width" }));
         await resize(600);
-        expect(fakePdf.scales).toEqual([ "page-width", "page-width" ]);
+        expect(fakePdf.scales).toEqual([ 1.5, 1 ]);
       });
 
       it("leaves the page alone when only the frame's height changes", async () => {
@@ -802,11 +791,11 @@ describe("PdfViewer", () => {
       expect(screen.queryByRole("button", { name: "Pop back in" })).not.toBeInTheDocument();
     });
 
-    it("fits the page to the frame with room on either side, where the frame shows around it", async () => {
+    it("fits the page to the frame's width less a narrow margin on either side, room for its shadow", async () => {
       show({ container: createPlace() });
       await screen.findByText("Page 2 of 3");
-      expect(getViewer().currentScaleValue).toBe("page-width");
-      expect(getViewer().removePageBorders).toBe(false);
+      expect(getViewer().currentScale).toBeCloseTo(584 / 600);
+      expect(getViewer().removePageBorders).toBe(true);
     });
 
     it("waits for a container that is not there yet, without a dialog in the meantime", async () => {
@@ -821,6 +810,8 @@ describe("PdfViewer", () => {
     });
 
     it("pops out into a dialog where the reader was, without opening the document again", async () => {
+      // A page fits it at a scale of 1, between the margins
+      fakePdf.frameWidth = 616;
       const place = createPlace();
       show({ container: place });
       await waitFor(() => expect(getStatus()).toHaveTextContent(FOUND));
