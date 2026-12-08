@@ -18,7 +18,7 @@
 
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 
-import { Box, Stack, Tooltip } from "@mui/material";
+import { Box, Link, Stack, Tooltip } from "@mui/material";
 
 import { useAuthenticatedFetch } from "@iap/frontend-commons/reLogin";
 
@@ -33,11 +33,18 @@ type Node = Record<string, unknown>;
 
 interface Asking {
   label: string;
+  // The reviewer group, by principal name
+  group: string;
   // The risks the answer is read for
   risks: string[];
 }
 
 const AskedByContext = createContext<Map<string, Asking[]>>(new Map());
+
+// PRETOTYPE: asking the groups that ask a question about it, while the study team may, by the question's path, with
+// the groups to ask
+export const TeamAskContext = createContext<((question: string, groups: { label: string; group: string }[]) => void)
+  | undefined>(undefined);
 
 const text = (value: unknown): string => typeof value === "string" ? value : "";
 const isNode = (value: unknown): value is Node => typeof value === "object" && value !== null && !Array.isArray(value);
@@ -55,7 +62,8 @@ function parse(approvals: Node[]): Map<string, Asking[]> {
         if (mine) {
           mine.risks.push(text(topic.text));
         } else {
-          asked.set(part, [ ...known, { label: text(approval.label), risks: [ text(topic.text) ] } ]);
+          asked.set(part, [ ...known, { label: text(approval.label), group: text(approval.approverGroup),
+            risks: [ text(topic.text) ] } ]);
         }
       }
     }
@@ -87,6 +95,7 @@ export function AskedByProvider({ approvals, children }: { approvals: string[]; 
 // The chips of the groups asking a question, by name, with what each reads the answer for on hover
 function AskedBy({ question }: { question: string }) {
   const asking = useContext(AskedByContext).get(question);
+  const ask = useContext(TeamAskContext);
   if (!asking) {
     return null;
   }
@@ -99,6 +108,12 @@ function AskedBy({ question }: { question: string }) {
           </Box>
         </Tooltip>
       ))}
+      {ask && (
+        <Link component="button" variant="caption" onClick={() => ask(question, asking.map(one => ({
+          label: groupShortName(one.label), group: one.group })))}>
+          Ask about this
+        </Link>
+      )}
     </Stack>
   );
 }

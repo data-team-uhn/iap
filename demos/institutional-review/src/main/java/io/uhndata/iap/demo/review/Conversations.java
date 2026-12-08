@@ -17,6 +17,7 @@
  */
 package io.uhndata.iap.demo.review;
 
+import java.security.Principal;
 import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.HashMap;
@@ -25,6 +26,16 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 
+import javax.jcr.RepositoryException;
+import javax.jcr.Session;
+import javax.jcr.security.AccessControlManager;
+import javax.jcr.security.AccessControlPolicy;
+import javax.jcr.security.AccessControlPolicyIterator;
+import javax.jcr.security.Privilege;
+
+import org.apache.jackrabbit.api.JackrabbitSession;
+import org.apache.jackrabbit.api.security.JackrabbitAccessControlList;
+import org.apache.jackrabbit.api.security.user.Authorizable;
 import org.apache.sling.api.resource.ModifiableValueMap;
 import org.apache.sling.api.resource.PersistenceException;
 import org.apache.sling.api.resource.Resource;
@@ -74,6 +85,12 @@ final class Conversations
 
     static final String REVIEWERS_SIDE = "reviewers";
 
+    /** Who started a thread with the study team, when the team did. */
+    static final String RAISED_BY = "raisedBy";
+
+    /** A message of the study team asking the reviewers something, which goes at once. */
+    static final String QUESTION_PROPERTY = "question";
+
     private static final String CONVERSATIONS_NODE = "conversations";
 
     private static final String PRIMARY_TYPE = "jcr:primaryType";
@@ -114,7 +131,75 @@ final class Conversations
         if (GROUP_LANE.equals(audience)) {
             properties.put(GROUP_LANE, group);
         }
-        return resolver.create(conversations, name, properties);
+        final Resource lane = resolver.create(conversations, name, properties);
+        if (!TEAM_LANE.equals(audience)) {
+            close(submission, lane, GROUP_LANE.equals(audience) ? List.of(group) : reviewerGroups(submission));
+        }
+        return lane;
+    }
+
+    // A lane among reviewers is theirs alone: closed to everyone, the study team's author named too, as what they were
+    // let read is granted to them by name, which outweighs any group's denial; then open to its reviewer groups
+    private static void close(final Resource submission, final Resource lane, final List<String> readers)
+        throws PersistenceException
+    {
+        final Session session = submission.getResourceResolver().adaptTo(Session.class);
+        if (!(session instanceof final JackrabbitSession jackrabbit)) {
+            throw new PersistenceException("The repository cannot be asked who its users are");
+        }
+        try {
+            final AccessControlManager manager = session.getAccessControlManager();
+            final JackrabbitAccessControlList acl = listFor(manager, lane.getPath());
+            final Privilege[] read = new Privilege[] { manager.privilegeFromName(Privilege.JCR_READ) };
+            acl.addEntry(jackrabbit.getPrincipalManager().getEveryone(), read, false);
+            final String author = submission.getValueMap().get("createdBy", String.class);
+            final Principal team = author == null ? null : principalOf(jackrabbit, author);
+            if (team != null) {
+                acl.addEntry(team, read, false);
+            }
+            for (final String reader : readers) {
+                final Principal principal = principalOf(jackrabbit, reader);
+                if (principal != null) {
+                    acl.addEntry(principal, read, true);
+                }
+            }
+            manager.setPolicy(lane.getPath(), acl);
+        } catch (final RepositoryException e) {
+            throw new PersistenceException("Could not close the lane " + lane.getPath(), e);
+        }
+    }
+
+    // A node's access list, the one it has or the first it can take
+    private static JackrabbitAccessControlList listFor(final AccessControlManager manager, final String path)
+        throws RepositoryException
+    {
+        for (final AccessControlPolicy policy : manager.getPolicies(path)) {
+            if (policy instanceof final JackrabbitAccessControlList acl) {
+                return acl;
+            }
+        }
+        final AccessControlPolicyIterator applicable = manager.getApplicablePolicies(path);
+        while (applicable.hasNext()) {
+            if (applicable.nextAccessControlPolicy() instanceof final JackrabbitAccessControlList acl) {
+                return acl;
+            }
+        }
+        throw new RepositoryException("The node at " + path + " cannot hold an access list");
+    }
+
+    private static Principal principalOf(final JackrabbitSession session, final String name)
+        throws RepositoryException
+    {
+        final Authorizable authorizable = session.getUserManager().getAuthorizable(name);
+        return authorizable == null ? session.getPrincipalManager().getPrincipal(name) : authorizable.getPrincipal();
+    }
+
+    // Every reviewer group the submission's schema version asks an approval of
+    private static List<String> reviewerGroups(final Resource submission)
+    {
+        final Submission model = Objects.requireNonNull(submission.adaptTo(Submission.class), "A submission");
+        return model.getSchemaVersion().getApprovalRequirements().stream()
+            .map(ApprovalRequirement::getApproverGroup).filter(Objects::nonNull).distinct().toList();
     }
 
     /**
@@ -130,12 +215,40 @@ final class Conversations
     static Resource start(final Resource lane, final String author, final String text,
         final Map<String, Object> properties) throws PersistenceException
     {
+        return start(lane, author, text, properties, Map.of(SIDE_PROPERTY, REVIEWERS_SIDE));
+    }
+
+    /**
+     * Starts a thread in a lane, its first message as given.
+     *
+     * @param lane where the thread is kept
+     * @param author who starts it, by user id
+     * @param text its first message
+     * @param properties what else the thread keeps
+     * @param first what else its first message keeps, such as its side
+     * @return the thread
+     * @throws PersistenceException when it cannot be written
+     */
+    static Resource start(final Resource lane, final String author, final String text,
+        final Map<String, Object> properties, final Map<String, Object> first) throws PersistenceException
+    {
         final Map<String, Object> fields = new HashMap<>(properties);
         fields.put(PRIMARY_TYPE, "sub:Thread");
         fields.put(AUTHOR_PROPERTY, author);
         final Resource thread = lane.getResourceResolver().create(lane, name("thread"), fields);
-        message(thread, author, text, Map.of(SIDE_PROPERTY, REVIEWERS_SIDE));
+        message(thread, author, text, first);
         return thread;
+    }
+
+    /**
+     * The reviewer groups a submission's schema version asks approvals of.
+     *
+     * @param submission the submission
+     * @return the groups, by principal name
+     */
+    static List<String> groupsOf(final Resource submission)
+    {
+        return reviewerGroups(submission);
     }
 
     /**
@@ -272,6 +385,26 @@ final class Conversations
                 }
             }
         }
+    }
+
+    /**
+     * Whether what is written in a thread with the study team goes at once rather than with its side's next round:
+     * in a question asked while the study stays in review, in one the team started, or in answer to a question the
+     * team just asked.
+     *
+     * @param thread a thread with the study team
+     * @return {@code true} when it goes at once
+     */
+    static boolean isImmediate(final Resource thread)
+    {
+        final var values = thread.getValueMap();
+        if (values.get(ASKED_PROPERTY, false) || TEAM_SIDE.equals(values.get(RAISED_BY, String.class))) {
+            return true;
+        }
+        final List<Resource> all = messages(thread);
+        final var last = all.isEmpty() ? null : all.get(all.size() - 1).getValueMap();
+        return last != null && TEAM_SIDE.equals(last.get(SIDE_PROPERTY, String.class))
+            && last.get(QUESTION_PROPERTY, false);
     }
 
     /**

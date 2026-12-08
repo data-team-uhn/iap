@@ -59,6 +59,23 @@ const submission = {
 };
 
 describe("parseReview, PRETOTYPE conversations", () => {
+  it("keeps a question the team asked, and the reviewers' answer, out of the point's answer and follow-ups", () => {
+    const thread = submission.conversations.team.thread;
+    const team = submission.conversations.team;
+    const asked = { ...submission, conversations: { ...submission.conversations, team: { ...team,
+      thread: { ...thread,
+        question: { "jcr:primaryType": "sub:Message", "@path": "/s/q", text: "Is a separate form needed?",
+          author: "researcher", side: "team", question: true, sentAt: "2026-11-06T10:00:00Z",
+          "jcr:created": "2026-11-06T10:00:00Z" },
+        reply: { "jcr:primaryType": "sub:Message", "@path": "/s/qr", text: "No", author: "reb-reviewer",
+          side: "reviewers", sentAt: "2026-11-06T11:00:00Z", "jcr:created": "2026-11-06T11:00:00Z" } } } } };
+    const point = parseReview(asked, "/S/v1", "reb-reviewer").notes.find(note => note.id === "/s/review/point");
+
+    expect(point?.replies.map(reply => reply.text)).toEqual([ "Please say who keeps the key" ]);
+    expect(point?.timeline?.filter(entry => entry.aside).map(entry => entry.text)).toEqual([
+      "Is a separate form needed?", "No" ]);
+  });
+
   it("reads a point sent to the study team as reviewers see it: the team's answers sent, their own follow-ups", () => {
     const point = parseReview(submission, "/S/v1", "reb-reviewer").notes.find(note => note.id === "/s/review/point");
 

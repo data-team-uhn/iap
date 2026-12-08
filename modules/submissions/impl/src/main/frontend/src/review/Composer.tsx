@@ -106,7 +106,7 @@ export default function Composer({ kinds, initialKind, initialText = "", initial
   reword?: { wording: string; first?: boolean; onSave: (text: string) => Promise<void> };
   // PRETOTYPE: a reply to a point the study team answered can instead follow it up, for them, in the next letter;
   // first, when asked
-  followUp?: { first?: boolean; onSave: (text: string) => Promise<void> };
+  followUp?: { first?: boolean; onSave: (text: string) => Promise<void>; only?: boolean };
   // The topic is empty for none, and undefined unless the note is an issue, as its type and policy are; the severity is
   // undefined unless it is a required change
   onSave: (kind: NoteKind, text: string, severity?: string, topic?: string, nature?: Nature, citation?: string,
@@ -129,7 +129,7 @@ export default function Composer({ kinds, initialKind, initialText = "", initial
     setMode(next);
   };
   // Beside a conversation with the study team, the team comes first, as the conversation is theirs
-  const modes = followUp ? [ "followUp" as const, "reply" as const ]
+  const modes = followUp?.only ? [ "followUp" as const ] : followUp ? [ "followUp" as const, "reply" as const ]
     : [ "reply" as const, ...reword ? [ "reword" as const ] : [] ];
   const [ severity, setSeverity ] = useState(initialSeverity ?? "medium");
   const { mine, all, nature: usual = "required-change" } = useContext(ReviewerTopics);
@@ -311,8 +311,9 @@ export default function Composer({ kinds, initialKind, initialText = "", initial
       <TextField
         inputRef={field} multiline minRows={2} maxRows={8} fullWidth size="small" value={text}
         placeholder={rewording ? "How the study team should read it"
-          : mode === "followUp" ? "What you ask the study team next" : kinds.length === 0 ? "Your reply" : kind === "issue" ? ISSUE_PROMPTS[nature]
-            : COMMENT_PROMPTS[level]}
+          : mode === "followUp" && followUp?.only ? "Your answer to the study team"
+            : mode === "followUp" ? "What you ask the study team next" : kinds.length === 0 ? "Your reply" : kind === "issue" ? ISSUE_PROMPTS[nature]
+              : COMMENT_PROMPTS[level]}
         onChange={event => setText(event.target.value)}
         onKeyDown={event => {
           event.stopPropagation();
@@ -328,8 +329,9 @@ export default function Composer({ kinds, initialKind, initialText = "", initial
         <Button size="small" onClick={onCancel}>Cancel</Button>
         <Button size="small" variant="contained" disabled={saving || !text.trim() || unpicked}
           onClick={() => void save()}>
-          {rewording ? "Use this wording" : mode === "followUp" ? "Add follow-up" : kind === "comment" && kinds.length > 0 && !initialVisibility ? shareLabel
-            : saveLabel}
+          {rewording ? "Use this wording" : mode === "followUp" && followUp?.only ? "Send to the study team"
+            : mode === "followUp" ? "Add follow-up" : kind === "comment" && kinds.length > 0 && !initialVisibility ? shareLabel
+              : saveLabel}
         </Button>
       </Stack>
     </Stack>

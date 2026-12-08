@@ -22,6 +22,7 @@ import EditOutlined from "@mui/icons-material/EditOutlined";
 import FactCheckOutlined from "@mui/icons-material/FactCheckOutlined";
 import FlagOutlined from "@mui/icons-material/FlagOutlined";
 import ModeCommentOutlined from "@mui/icons-material/ModeCommentOutlined";
+import QuestionAnswerOutlined from "@mui/icons-material/QuestionAnswerOutlined";
 import WarningAmberOutlined from "@mui/icons-material/WarningAmberOutlined";
 import { Box, type SvgIconProps } from "@mui/material";
 
@@ -31,7 +32,7 @@ import { kindInfo, type NoteKind } from "./reviewData";
 
 // PRETOTYPE. Each kind of note's icon, as its heading and the editor's choices show it: a linked answer the page it is
 // on, a mismatch a warning, the AI pre-review a checklist, an issue a flag, raised for the study team, the
-// reviewers' comments a speech bubble, and a note being written a pencil
+// reviewers' comments a speech bubble, a question from the study team two bubbles, and a note being written a pencil
 const ICONS = {
   evidence: ArticleOutlined,
   contradiction: WarningAmberOutlined,
@@ -39,6 +40,7 @@ const ICONS = {
   issue: FlagOutlined,
   otherIssue: FlagOutlined,
   comment: ModeCommentOutlined,
+  teamQuestion: QuestionAnswerOutlined,
   draft: EditOutlined,
 } as const;
 

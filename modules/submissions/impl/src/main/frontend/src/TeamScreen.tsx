@@ -51,6 +51,7 @@ import { AnswerMarksContext, type AnswerMarks } from "./AnswerMarks";
 import { FormItems } from "./FormItems";
 import PartNavigation from "./PartNavigation";
 import { answersDue, isAnswered, progressOf, reviewsOf, studyOf, type ProgressIssue } from "./progressModel";
+import { AskedByProvider, TeamAskContext } from "./review/AskedBy";
 import { ContentsList, ContentsSelect, PACKAGE, PartTitle, SUBMISSION_FORM, useFormPart, withSubmissionForm }
   from "./review/contents";
 import { GroupChips, QuestionNotes } from "./review/FormReview";
@@ -81,6 +82,7 @@ import SubmissionProgress, { type Answering } from "./SubmissionProgress";
 import { COMPLETE_EVENT } from "./taskModel";
 import TeamLetter from "./TeamLetter";
 import { changedCounts, firstPart, isIncomplete, partsOf, questionsIn } from "./teamModel";
+import TeamQuestions, { TeamAskDialog } from "./TeamQuestions";
 
 // The served form, read as a form. A missing list of requirements reads as empty, so that a malformed answer does
 // not take the page down.
@@ -326,6 +328,8 @@ export default function TeamScreen({ path, submission, reloads, queue, onChanged
   // On a phone, the submission, the AI's notes or the review status; beside the page, the notes or the status
   const [ tab, setTab ] = useState<"submission" | "notes" | "progress" | "check">("submission");
   const [ sideTab, setSideTab ] = useState<"notes" | "progress" | "check">();
+  // PRETOTYPE: a question of the form the team is asking the reviewers about, with the groups that ask it
+  const [ askAbout, setAskAbout ] = useState<{ question: string; groups: { label: string; group: string }[] }>();
   // PRETOTYPE: a guided tour of the screen, one while the team fills the submission in, another once it is sent
   const draftTour = useTour("team-draft");
   const sentTour = useTour("team-sent");
@@ -500,6 +504,8 @@ export default function TeamScreen({ path, submission, reloads, queue, onChanged
     onSend: approval => queue(() => sendEvent(doFetch, groupTasks[approval], COMPLETE_EVENT)).then(onChanged),
     onAnswer: (issue, fields) => sendEvent(doFetch, path, "teamAnswer", { issue: issue.id, ...fields })
       .then(onChanged),
+    // PRETOTYPE: a question about a point goes to its reviewers at once
+    onAsk: (issue, text) => sendEvent(doFetch, path, "teamAnswer", { issue: issue.id, ask: text }).then(onChanged),
     about: issue => {
       const place = placeOf(issue.subjects);
       return place && (ai?.questions.get(place)?.text ?? parts.find(one => one.name === place)?.label);
@@ -602,8 +608,9 @@ export default function TeamScreen({ path, submission, reloads, queue, onChanged
   );
   const teamLetter = rebLetter && (
     <TeamLetter letter={rebLetter} editable={letterEditable} onShow={showPoint}
-      points={new Map(round.map(one => [ one.id, { answer: one.answer, status: one.status } ]))}
-      onAnswer={(id, fields) => answering.onAnswer({ id } as ProgressIssue, fields)} />
+      points={new Map(round.map(one => [ one.id, { answer: one.answer, status: one.status, timeline: one.timeline } ]))}
+      onAnswer={(id, fields) => answering.onAnswer({ id } as ProgressIssue, fields)}
+      onAsk={(id, text) => answering.onAsk?.({ id } as ProgressIssue, text) ?? Promise.resolve()} />
   );
   const details = (note: ReviewNote) => (
     <AiNoteDetails note={note} question={questionOf(note)} onShowQuestion={() => showQuestion(note)} />
@@ -792,11 +799,21 @@ export default function TeamScreen({ path, submission, reloads, queue, onChanged
     </Box>
   ) : undefined;
 
-  const progress = sent && (
+  // PRETOTYPE: the team asks the reviewers while they review the study or have sent it back
+  const lifecycle = (Array.isArray(submission.tags) ? submission.tags : []).map(String);
+  const canAsk = lifecycle.some(tag => tag.endsWith("in-review") || tag.endsWith("changes-requested"));
+  const groupLabel = (group: string) => text(approvalNodes.find(one => one.approverGroup === group)?.label) || group;
+  const teamQuestions = (ai?.data.notes ?? []).filter(note => note.kind === "teamQuestion");
+  const askAgain = (question: ReviewNote, text: string) => sendEvent(doFetch, path, "teamAnswer",
+    { issue: question.id, ask: text }).then(onChanged);
+  const progress = sent && <>
     <SubmissionProgress submission={submission} approvals={approvals} compact={!narrow}
       answering={{ ...answering, letter: rebLetter && rebName ? { approval: rebName, onOpen: () => setInLetter(true) }
         : undefined }} />
-  );
+    <TeamQuestions questions={teamQuestions} labelOf={groupLabel}
+      aboutOf={question => (question.question ? ai?.questions.get(question.question)?.text : undefined)}
+      onAsk={canAsk ? askAgain : undefined} />
+  </>;
   // While the team can change the study, or before it has a status, the AI's notes come first
   const checked = editable && check !== undefined && (check.review !== undefined || check.checking);
   const side = sideTab === "check" && checked ? "check" : progress ? sideTab === "check" ? "notes"
@@ -944,83 +961,94 @@ export default function TeamScreen({ path, submission, reloads, queue, onChanged
   ];
 
   return (
-    <AnswerMarksContext value={answerMarks}>
-      <GuidedTour key={editable ? "draft" : "sent"} steps={tourSteps} open={tour.open(!lettering && !readingNow)}
-        onClose={tour.finish} />
-      {/* On a wide screen, the workspace fills the window under the app bar, the panels side by side, each as tall
+    <TeamAskContext value={canAsk ? (question, groups) => setAskAbout({ question, groups }) : undefined}>
+      <AskedByProvider approvals={approvalPaths.split("\n").filter(Boolean)}>
+        <AnswerMarksContext value={answerMarks}>
+          <GuidedTour key={editable ? "draft" : "sent"} steps={tourSteps} open={tour.open(!lettering && !readingNow)}
+            onClose={tour.finish} />
+          {/* On a wide screen, the workspace fills the window under the app bar, the panels side by side, each as tall
           as the others, scrolling on its own; on a phone, the submission, the AI's notes or the review status, chosen
           above them */}
-      <Stack sx={{ gap: 1.5, height: { md: PANEL_HEIGHT } }}>
-        {/* PRETOTYPE: the REB's letter in its own mode, under its header: beside the page or, on a phone, instead */}
-        {lettering && letterHeader}
-        {narrow && lettering && (
-          <Paper sx={{ display: "flex", flexDirection: "column", mt: -1.5, borderTop: 0, borderTopLeftRadius: 0,
-            borderTopRightRadius: 0 }}>
-            {teamLetter}
-          </Paper>
-        )}
-        {narrow && !lettering && (
-          <Stack direction="row" sx={{ alignItems: "flex-end", gap: 1 }}>
-            <Box data-tour="side-tabs" sx={{ flex: 1, minWidth: 0 }}>{sideTabs}</Box>
-            <TourButton onClick={tour.start} />
-          </Stack>
-        )}
-        {narrow && !lettering && tab === "progress" && progress && <Paper sx={{ p: 2 }}>{progress}</Paper>}
-        {narrow && !lettering && tab === "notes" && <Paper sx={{ p: 1.5 }}>{readingPanel}{cards}</Paper>}
-        {narrow && !lettering && tab === "check" && checked && (
-          <Paper><AiCheckPanel check={check} toConfirm={confirmLeft} /></Paper>
-        )}
-        <Stack direction={{ xs: "column", md: "row" }}
-          sx={{ gap: 1.5, alignItems: { xs: "stretch", md: "stretch" }, flex: { md: 1 }, minHeight: { md: 0 },
-            ...narrow && (tab !== "submission" || lettering) ? { display: "none" } : {},
-            ...lettering && !narrow ? { mt: -1.5 } : {} }}>
-          {railOpen || narrow
-            ? <ContentsRail title="Submission contents" narrow={narrow} onFold={() => setRailOpen(false)}
-              tour="contents">{list}</ContentsRail>
-            : <FoldedContents label="Submission contents" onOpen={() => setRailOpen(true)} tour="contents" />}
-          <WorkspacePage narrow={narrow} joined={railOpen} tour="page">
-            {narrow ? page ?? navigation : (
-              <Box ref={setWorkArea} sx={{ display: "flex", height: "100%", minHeight: 0 }}>
-                {page ?? (
-                  <Box sx={{ flex: 1, display: "flex", flexDirection: "column", justifyContent: "flex-end" }}>
-                    {navigation}
-                  </Box>
-                )}
-                {lettering && (
-                  <SidePanel width={letterWidth} shown onWidth={setLetterWidth} container={() => workArea}
-                    least={LETTER_LEAST} pageLeast={PAGE_LEAST} onReset={() => setLetterWidth(LETTER_WIDTH)}
-                    resizeLabel="Resize the letter" plain>
-                    {teamLetter}
-                  </SidePanel>
-                )}
-                <SidePanel width={sideWidth} shown={progressOpen && !lettering} onWidth={setSideWidth}
-                  container={() => workArea}
-                  least={SIDE_LEAST} pageLeast={PAGE_LEAST} onReset={() => setSideWidth(SIDE_WIDTH)}
-                  resizeLabel="Resize the panel beside the page" header={sideTabs} tour="side"
-                  onFold={() => setProgressOpen(false)} foldLabel="Hide the AI notes and review status">
-                  {/* Both kept, the inactive one hidden, so the document's list of passages stays in step */}
-                  <Box sx={{ flex: 1, minHeight: 0, flexDirection: "column", display: side === "notes" ? "flex" : "none" }}>
-                    {readingPanel}
-                    {notesPanel}
-                  </Box>
-                  {progress && side === "progress" && <PanelBody><Box sx={{ p: 2 }}>{progress}</Box></PanelBody>}
-                  {checked && side === "check" && (
-                    <PanelBody><AiCheckPanel check={check} toConfirm={confirmLeft} /></PanelBody>
-                  )}
-                </SidePanel>
-              </Box>
+          <Stack sx={{ gap: 1.5, height: { md: PANEL_HEIGHT } }}>
+            {/* PRETOTYPE: the REB's letter in its own mode, under its header: beside the page or, on a phone, instead */}
+            {lettering && letterHeader}
+            {narrow && lettering && (
+              <Paper sx={{ display: "flex", flexDirection: "column", mt: -1.5, borderTop: 0, borderTopLeftRadius: 0,
+                borderTopRightRadius: 0 }}>
+                {teamLetter}
+              </Paper>
             )}
-          </WorkspacePage>
-          {!narrow && !progressOpen && !lettering && (
-            <FoldedSide label="Show the AI notes and review status" current={side}
-              tabs={[ [ "notes", "AI notes" ], ...progress ? [ [ "progress", "Review status" ] as const ] : [] ]}
-              onOpen={tab => {
-                setSideTab(tab);
-                setProgressOpen(true);
-              }} />
-          )}
-        </Stack>
-      </Stack>
-    </AnswerMarksContext>
+            {narrow && !lettering && (
+              <Stack direction="row" sx={{ alignItems: "flex-end", gap: 1 }}>
+                <Box data-tour="side-tabs" sx={{ flex: 1, minWidth: 0 }}>{sideTabs}</Box>
+                <TourButton onClick={tour.start} />
+              </Stack>
+            )}
+            {narrow && !lettering && tab === "progress" && progress && <Paper sx={{ p: 2 }}>{progress}</Paper>}
+            {narrow && !lettering && tab === "notes" && <Paper sx={{ p: 1.5 }}>{readingPanel}{cards}</Paper>}
+            {narrow && !lettering && tab === "check" && checked && (
+              <Paper><AiCheckPanel check={check} toConfirm={confirmLeft} /></Paper>
+            )}
+            <Stack direction={{ xs: "column", md: "row" }}
+              sx={{ gap: 1.5, alignItems: { xs: "stretch", md: "stretch" }, flex: { md: 1 }, minHeight: { md: 0 },
+                ...narrow && (tab !== "submission" || lettering) ? { display: "none" } : {},
+                ...lettering && !narrow ? { mt: -1.5 } : {} }}>
+              {railOpen || narrow
+                ? <ContentsRail title="Submission contents" narrow={narrow} onFold={() => setRailOpen(false)}
+                  tour="contents">{list}</ContentsRail>
+                : <FoldedContents label="Submission contents" onOpen={() => setRailOpen(true)} tour="contents" />}
+              <WorkspacePage narrow={narrow} joined={railOpen} tour="page">
+                {narrow ? page ?? navigation : (
+                  <Box ref={setWorkArea} sx={{ display: "flex", height: "100%", minHeight: 0 }}>
+                    {page ?? (
+                      <Box sx={{ flex: 1, display: "flex", flexDirection: "column", justifyContent: "flex-end" }}>
+                        {navigation}
+                      </Box>
+                    )}
+                    {lettering && (
+                      <SidePanel width={letterWidth} shown onWidth={setLetterWidth} container={() => workArea}
+                        least={LETTER_LEAST} pageLeast={PAGE_LEAST} onReset={() => setLetterWidth(LETTER_WIDTH)}
+                        resizeLabel="Resize the letter" plain>
+                        {teamLetter}
+                      </SidePanel>
+                    )}
+                    <SidePanel width={sideWidth} shown={progressOpen && !lettering} onWidth={setSideWidth}
+                      container={() => workArea}
+                      least={SIDE_LEAST} pageLeast={PAGE_LEAST} onReset={() => setSideWidth(SIDE_WIDTH)}
+                      resizeLabel="Resize the panel beside the page" header={sideTabs} tour="side"
+                      onFold={() => setProgressOpen(false)} foldLabel="Hide the AI notes and review status">
+                      {/* Both kept, the inactive one hidden, so the document's list of passages stays in step */}
+                      <Box sx={{ flex: 1, minHeight: 0, flexDirection: "column", display: side === "notes" ? "flex" : "none" }}>
+                        {readingPanel}
+                        {notesPanel}
+                      </Box>
+                      {progress && side === "progress" && <PanelBody><Box sx={{ p: 2 }}>{progress}</Box></PanelBody>}
+                      {checked && side === "check" && (
+                        <PanelBody><AiCheckPanel check={check} toConfirm={confirmLeft} /></PanelBody>
+                      )}
+                    </SidePanel>
+                  </Box>
+                )}
+              </WorkspacePage>
+              {!narrow && !progressOpen && !lettering && (
+                <FoldedSide label="Show the AI notes and review status" current={side}
+                  tabs={[ [ "notes", "AI notes" ], ...progress ? [ [ "progress", "Review status" ] as const ] : [] ]}
+                  onOpen={tab => {
+                    setSideTab(tab);
+                    setProgressOpen(true);
+                  }} />
+              )}
+            </Stack>
+          </Stack>
+        </AnswerMarksContext>
+      </AskedByProvider>
+      {askAbout && (
+        <TeamAskDialog about={ai?.questions.get(askAbout.question)?.text ?? askAbout.question} groups={askAbout.groups}
+          onClose={() => setAskAbout(undefined)}
+          onSend={(group, text) => sendEvent(doFetch, path, "teamAnswer", { start: text, owner: group,
+            question: askAbout.question, subjects: ai?.data.answers.get(askAbout.question)?.uuid ?? "" })
+            .then(onChanged)} />
+      )}
+    </TeamAskContext>
   );
 }

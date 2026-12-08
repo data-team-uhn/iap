@@ -31,7 +31,7 @@ type Node = Record<string, unknown>;
 
 // An issue is the reviewer's own, what their letter holds; another reviewer's, of their group or another, is apart
 // PRETOTYPE: a comment is the reviewers' among themselves, read by whom its visibility says
-export type NoteKind = "evidence" | "contradiction" | "aiIssue" | "issue" | "otherIssue" | "comment";
+export type NoteKind = "evidence" | "contradiction" | "aiIssue" | "issue" | "otherIssue" | "comment" | "teamQuestion";
 
 export interface NoteKindInfo {
   kind: NoteKind;
@@ -56,6 +56,9 @@ export const NOTE_KINDS: NoteKindInfo[] = [
   { kind: "issue", label: "Your issues", single: "Issue", choice: "Issue", mark: "issue" },
   { kind: "comment", label: "Comments", single: "Comment", choice: "Comment", mark: "discussion" },
   { kind: "otherIssue", label: "Others' issues", single: "Issue", choice: "Issue", mark: "otherIssue" },
+  // PRETOTYPE: a question the study team asked a reviewer group, about a part of the submission
+  { kind: "teamQuestion", label: "From the study team", single: "From the study team", choice: "Question",
+    mark: "issue" },
 ];
 
 export function kindInfo(kind: NoteKind): NoteKindInfo {
@@ -178,6 +181,8 @@ export interface TimelineEntry {
   status?: string;
   // The point itself, as it was sent, which starts the conversation with the team
   first?: boolean;
+  // PRETOTYPE: a question the team asked, or the reviewers' answer to it, which went at once, outside the rounds
+  aside?: boolean;
 }
 
 // PRETOTYPE: what can be asked of the study team while the study stays in review: one of the group's open
@@ -376,8 +381,18 @@ function sentPoint(thread: Node, me: string, reviewer: boolean): SentPoint {
   const rest = messages.slice(1);
   let answer: Node | undefined;
   const followUps: Message[] = [];
+  // A question the team asked, and the reviewers' answer to it, go between the rounds: neither the team's answer to
+  // the point nor the group's follow-up
+  const aside = new Set<Node>();
+  let questioned = false;
   for (const message of rest) {
-    if (text(message.side) === "team") {
+    if (text(message.side) === "team" && message.question === true) {
+      aside.add(message);
+      questioned = true;
+    } else if (text(message.side) !== "team" && questioned) {
+      aside.add(message);
+      questioned = false;
+    } else if (text(message.side) === "team") {
       answer = message;
     } else {
       followUps.push({ ...asMessage(message, me), followUp: true, response: answer ? text(answer.text) : undefined });
@@ -387,7 +402,23 @@ function sentPoint(thread: Node, me: string, reviewer: boolean): SentPoint {
   return { sent: first ? text(first.sentAt) || createdAt(first) : createdAt(thread), asked: thread.asked === true,
     answer: answer ? text(answer.text) || undefined : undefined,
     status: answer ? text(answer.status) || undefined : undefined, followUps,
-    entries: messages.map((message, index) => entryOf(message, me, index === 0)) };
+    entries: messages.map((message, index) => ({ ...entryOf(message, me, index === 0),
+      aside: aside.has(message) || undefined })) };
+}
+
+// PRETOTYPE. A question the study team started, about parts of the submission, as a note both sides read: its first
+// message says it, the timeline holds the rest; the group it was for is its owner
+function teamQuestion(thread: Node, me: string, reviewer: boolean): ReviewNote {
+  const asked = sentPoint(thread, me, reviewer);
+  const first = messagesOf(thread).at(0);
+  const author = text(thread.author);
+  return {
+    id: text(thread["@path"]), kind: "teamQuestion", text: first ? text(first.text) : "", author,
+    created: first ? createdAt(first) : createdAt(thread), mine: author === me,
+    subjects: Array.isArray(thread.subjects) ? thread.subjects.map(uuidOf).filter(Boolean) : [],
+    question: text(thread.question) || undefined, replies: [], group: text(thread.owner) || undefined,
+    resolvedBy: text(thread.resolvedBy) || undefined, sent: asked.sent, timeline: asked.entries,
+  };
 }
 
 function severityOf(node: Node): string | undefined {
@@ -582,7 +613,9 @@ export function parseReview(submission: Node, schema: string, me: string, topics
       // PRETOTYPE: the reviewers' conversations are comments; one with the study team is what became of a point
       for (const lane of childrenOf(node, "sub:Lane")) {
         for (const thread of childrenOf(lane, "sub:Thread")) {
-          if (text(lane.audience) === "team") {
+          if (text(lane.audience) === "team" && text(thread.raisedBy) === "team") {
+            notes.push(teamQuestion(thread, me, !asTeam));
+          } else if (text(lane.audience) === "team") {
             sentPoints.set(text(thread.origin), sentPoint(thread, me, !asTeam));
           } else {
             notes.push(conversation(thread, lane, me));

@@ -20,7 +20,7 @@
 
 import { type SerializedNode, childrenOfType, isNode } from "@iap/frontend-commons/serializedNode";
 
-import { NATURES, resubmittedAt, SEVERITIES, type Nature } from "./review/reviewData";
+import { NATURES, resubmittedAt, SEVERITIES, type Nature, type TimelineEntry } from "./review/reviewData";
 
 export type Stage = "not-started" | "in-review" | "back" | "answered" | "approved" | "reviewed" | "rejected";
 
@@ -77,6 +77,8 @@ export interface ProgressIssue {
   status?: TeamStatus;
   // PRETOTYPE: asked of the team while the study stays in review, when; answered there, never in a round
   asked?: string;
+  // PRETOTYPE: what went between the team and the reviewers about it, as the team reads it, oldest first
+  timeline?: TimelineEntry[];
 }
 
 // One reviewer's review of an approval
@@ -232,25 +234,43 @@ const createdAt = (node: SerializedNode) => text(node.dated) || text(node["jcr:c
 // PRETOTYPE. What became of each point sent to the study team, by the point's path, from its conversation with them:
 // its words as they were sent, when, whether it was asked while the study stayed in review, and the team's answer
 // since the group last followed it up
-interface SentPoint { text: string; at: string; asked: boolean; answer?: string; status?: string }
+interface SentPoint { text: string; at: string; asked: boolean; answer?: string; status?: string;
+  timeline: TimelineEntry[] }
 
 function sentPoints(submission: SerializedNode): Map<string, SentPoint> {
   const conversations = isNode(submission.conversations) ? submission.conversations : undefined;
   const team = conversations && isNode(conversations.team) ? conversations.team : undefined;
   const found = new Map<string, SentPoint>();
   for (const thread of team ? childrenOfType(team, "sub/Thread") : []) {
+    // The reviewers' follow-ups not sent yet are theirs alone
     const messages = childrenOfType(thread, "sub/Message")
+      .filter(message => message.held !== true || text(message.side) === "team")
       .sort((a, b) => Date.parse(createdAt(a)) - Date.parse(createdAt(b)));
     const first = messages.at(0);
     const rest = messages.slice(1);
+    // The team's answer since the group last followed the point up; a question the team asked, and the reviewers'
+    // answer to it, go between the rounds
     let answer: SerializedNode | undefined;
+    let questioned = false;
     for (const message of rest) {
-      answer = text(message.side) === "team" ? message : undefined;
+      if (text(message.side) === "team" && message.question === true) {
+        questioned = true;
+      } else if (text(message.side) !== "team" && questioned) {
+        questioned = false;
+      } else {
+        answer = text(message.side) === "team" ? message : undefined;
+      }
     }
     found.set(text(thread.origin), { text: first ? text(first.text) : "",
       at: first ? text(first.sentAt) || createdAt(first) : "", asked: thread.asked === true,
       answer: answer ? text(answer.text) || undefined : undefined,
-      status: answer ? text(answer.status) || undefined : undefined });
+      status: answer ? text(answer.status) || undefined : undefined,
+      timeline: messages.map((message, index) => ({ path: text(message["@path"]), text: text(message.text),
+        author: text(message.author), created: createdAt(message), internal: false,
+        side: text(message.side) === "team" ? "team" as const : "reviewers" as const, mine: false,
+        held: message.held === true || undefined, sentAt: text(message.sentAt) || undefined,
+        round: typeof message.round === "number" ? message.round : undefined,
+        status: text(message.status) || undefined, first: index === 0 || undefined })) });
   }
   return found;
 }
@@ -277,7 +297,8 @@ export function reviewsOf(submission: SerializedNode): ProgressReview[] {
           subjects: (Array.isArray(one.subjects) ? one.subjects : []).map(subject => text(isNode(subject)
             ? subject["jcr:uuid"] : subject)).filter(Boolean),
           ...answer ? { answer: text(answer.text) } : {}, ...status ? { status } : {},
-          ...sentAs?.asked ? { asked: sentAs.at } : text(one.askedAt) ? { asked: text(one.askedAt) } : {} };
+          ...sentAs?.asked ? { asked: sentAs.at } : text(one.askedAt) ? { asked: text(one.askedAt) } : {},
+          ...sentAs ? { timeline: sentAs.timeline } : {} };
       }),
     };
   });

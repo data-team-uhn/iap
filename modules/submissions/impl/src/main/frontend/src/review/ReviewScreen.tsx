@@ -192,7 +192,8 @@ function useStoredFlag(key: string): [ boolean | undefined, (open: boolean) => v
 // and those that do not are said under the answer anyway; and other reviewers' issues, which are theirs to pursue
 const DEFAULT_KINDS: NoteKind[] = NOTE_KINDS.map(info => info.kind).filter(kind => kind !== "otherIssue");
 // The kinds always shown, which the reviewer cannot turn off: none, every kind toggled as the reviewer chooses
-const ALWAYS: NoteKind[] = [];
+// PRETOTYPE: what the study team asks the reviewers, which they cannot choose not to see
+const ALWAYS: NoteKind[] = [ "teamQuestion" ];
 // PRETOTYPE: what the page marks while the review is open: what the review lists, the AI's concerns, the answers the
 // protocol contradicts, and the reviewer's own issues
 const REVIEW_MARKS = new Set<NoteKind>([ "aiIssue", "contradiction", "issue" ]);
@@ -202,17 +203,18 @@ const LETTER_MARKS = new Set<NoteKind>([ "issue", "aiIssue", "contradiction", "c
 const LETTER_WRITTEN: NoteKind[] = [ "issue" ];
 // PRETOTYPE: what the notes hold, the rest: what helps read the submission and what reviewers say about it, the AI's
 // linked answers, other groups' issues and the reviewers' comments; the reviewer's own assessment is the review's
-const NOTES_TAB = new Set<NoteKind>([ "evidence", "otherIssue", "comment" ]);
+// PRETOTYPE: and what the study team asks the reviewers
+const NOTES_TAB = new Set<NoteKind>([ "evidence", "otherIssue", "comment", "teamQuestion" ]);
 
 // What the filters' counts take in, not only the part being read, as their numbers alone may suggest
 const COUNTED_ACROSS = "Counted across all the parts listed in the contents";
 // The filters, in one row, by how often they are wanted, other groups' issues last as they start hidden; each named so it
 // stands alone, the AI's saying so in words as everything of its making must, the tooltip giving each kind's full name
 // What can be on the whole submission rather than on a part, in the order it is listed
-const WHOLE_KINDS: NoteKind[] = [ "comment", "otherIssue" ];
-const FILTERS: NoteKind[] = [ "evidence", "comment", "otherIssue" ];
-const SHORT_LABELS: Partial<Record<NoteKind, string>> = { evidence: "AI linked answers", comment: "Comments",
-  otherIssue: "Others' issues" };
+const WHOLE_KINDS: NoteKind[] = [ "teamQuestion", "comment", "otherIssue" ];
+const FILTERS: NoteKind[] = [ "evidence", "teamQuestion", "comment", "otherIssue" ];
+const SHORT_LABELS: Partial<Record<NoteKind, string>> = { evidence: "AI linked answers",
+  teamQuestion: "From the study team", comment: "Comments", otherIssue: "Others' issues" };
 
 // Which of two parts shown one above the other
 type Pane = "top" | "bottom";

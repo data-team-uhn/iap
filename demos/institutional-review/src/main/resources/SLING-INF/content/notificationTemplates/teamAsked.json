@@ -1,0 +1,10 @@
+{
+  // PRETOTYPE: written by hand, not by tools/build_workflow.py: the study team asked a reviewer group a question,
+  // which the team answer handler tells the group of. The uiMessage the bell shows; the uiHeadline, uiTone and uiBy
+  // the dashboard feed shows beside the title of the study.
+  "jcr:primaryType": "sling:Folder",
+  "uiMessage": "The study team asked your group about “${subjectTitle}”",
+  "uiHeadline": "asked your group a question",
+  "uiTone": "attention",
+  "uiBy": "Study team"
+}

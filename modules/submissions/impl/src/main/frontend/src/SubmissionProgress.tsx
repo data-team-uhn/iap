@@ -47,6 +47,7 @@ import {
 import Countdown from "./review/Countdown";
 import { NATURE_NAMES } from "./review/reviewData";
 import { type ApprovalRequirement } from "./submissionForm";
+import TeamConversation from "./TeamConversation";
 
 // Each stage as the tags look, in the colours and with the icons of the lifecycle and approval tags it stands for:
 // not started as a draft, in review, sent back as changes requested, approved, rejected
@@ -77,6 +78,8 @@ export interface Answering {
   onAnswer: (issue: ProgressIssue, fields: { text?: string; status?: string }) => Promise<void>;
   about: (issue: ProgressIssue) => string | undefined;
   onShow: (issue: ProgressIssue) => void;
+  // PRETOTYPE: asking the reviewers about a point, which goes to them at once
+  onAsk?: (issue: ProgressIssue, text: string) => Promise<void>;
   // PRETOTYPE: the group whose points are answered in its Letter of Review, opened in its own mode, by approval name
   letter?: { approval: string; onOpen: () => void };
 }
@@ -123,6 +126,9 @@ function Point({ issue, number, answering }: { issue: ProgressIssue; number: num
             {`About “${about}”`}
           </Link>
         )}
+        <TeamConversation timeline={issue.timeline}
+          onAsk={answering.onAsk && issue.timeline ? text => answering.onAsk?.(issue, text) ?? Promise.resolve()
+            : undefined} />
         {answering.editable ? (
           <>
             <TextField multiline minRows={2} fullWidth size="small" label="Your answer" value={draft}

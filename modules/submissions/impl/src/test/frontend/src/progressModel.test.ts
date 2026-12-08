@@ -201,9 +201,12 @@ describe("reviewsOf and studyOf", () => {
       },
     };
 
-    expect(reviewsOf(submission)[0].issues).toEqual([ { id: "/s/review-reb/issue0", text: "As sent",
-      at: "2026-11-18T10:00:00Z", nature: undefined, severity: undefined, subjects: [], answer: "Our answer",
-      status: "answered" } ]);
+    const [ issue ] = reviewsOf(submission)[0].issues;
+    expect(issue).toMatchObject({ id: "/s/review-reb/issue0", text: "As sent", at: "2026-11-18T10:00:00Z",
+      subjects: [], answer: "Our answer", status: "answered" });
+    // The team reads the point as sent, then its own answer, not sent yet
+    expect(issue.timeline?.map(entry => [ entry.side, entry.text, entry.held === true ]))
+      .toEqual([ [ "reviewers", "As sent", false ], [ "team", "Our answer", true ] ]);
   });
 
   it("read a submission's reviews, letters, issues and approval dates", () => {

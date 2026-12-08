@@ -191,7 +191,11 @@ function Chips({ note }: { note: ReviewNote }) {
   }
   return (
     <Box sx={{ display: "flex", flexWrap: "wrap", columnGap: 2, rowGap: 0.5 }}>
-      {group && <Field label="Raised by" chip><GroupChip label={group} mine={note.kind === "issue"} /></Field>}
+      {group && (
+        <Field label={note.kind === "teamQuestion" ? "Asked of" : "Raised by"} chip>
+          <GroupChip label={group} mine={note.kind === "issue"} />
+        </Field>
+      )}
       {/* What it is, then, for a required change, how serious */}
       {!headed && note.nature && (
         <Field label="Type" chip><TagChip tags={[ note.nature ]} category="issue-kind" /></Field>
@@ -311,10 +315,12 @@ export default function NoteCard({ note, answerLabel, onReply, onEdit, onRemove,
   const canResolve = write && !note.done && (shared
     || (note.kind === "issue" && (note.mine || together)) || (note.kind === "comment" && note.mine));
   // PRETOTYPE: a point sent to the study team is a conversation with them, which the group can follow up
-  const canFollowUp = Boolean(note.timeline) && Boolean(write) && !note.done && (note.mine || together);
+  const canFollowUp = Boolean(note.timeline) && Boolean(write) && !note.done
+    && (note.mine || together || note.kind === "teamQuestion");
   const canDismiss = onDismiss && !note.done && (note.kind === "aiIssue" || note.kind === "contradiction");
   const canReopen = write && note.done === "resolved" && (shared || note.mine);
-  const canAnswer = onReply && (shared || note.kind === "issue" || note.kind === "otherIssue");
+  const canAnswer = onReply && (shared || note.kind === "issue" || note.kind === "otherIssue"
+    || note.kind === "teamQuestion");
   // PRETOTYPE: of the group's issues going into its letter, a colleague's is reworded by a reply the letter then uses,
   // never changed; any can be left out of the letter, or put back
   const inLetter = Boolean(write) && together && note.kind === "issue" && !note.sent && !note.done && !note.asked;
@@ -504,7 +510,8 @@ export default function NoteCard({ note, answerLabel, onReply, onEdit, onRemove,
               setReplying(false);
               setRewording(false);
             }}
-            followUp={canFollowUp && write ? { first: true, onSave: async text => {
+            // A question the team started has no reviewers' side to keep a reply for reviewers only
+            followUp={canFollowUp && write ? { first: true, only: note.kind === "teamQuestion", onSave: async text => {
               await write({ replyTo: note.id, text, followUp: "true" });
               setReplying(false);
             } } : undefined}

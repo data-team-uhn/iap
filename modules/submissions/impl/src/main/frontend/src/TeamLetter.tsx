@@ -31,11 +31,15 @@ import { getCutShortStyle } from "@iap/frontend-commons/cutShortStyle";
 import { TEAM_STATUS_COLOURS, TEAM_STATUS_NAMES, type TeamStatus } from "./progressModel";
 import LetterPage from "./review/LetterPage";
 import { type DraftedLetter } from "./review/rebLetter";
+import { type TimelineEntry } from "./review/reviewData";
+import TeamConversation from "./TeamConversation";
 
 // Where the team's answer to a point stands
 export interface TeamPoint {
   answer?: string;
   status?: TeamStatus;
+  // PRETOTYPE: what went between the team and the reviewers about it since it was sent
+  timeline?: TimelineEntry[];
 }
 
 type Save = (fields: { text?: string; status?: string }) => Promise<void>;
@@ -154,12 +158,14 @@ export function ResponseBlock({ answer, status, actions, lines }: {
   );
 }
 
-export default function TeamLetter({ letter, points, editable, onAnswer, onShow }: {
+export default function TeamLetter({ letter, points, editable, onAnswer, onAsk, onShow }: {
   letter: DraftedLetter;
   points: Map<string, TeamPoint>;
   // Whether the answers can still be written, as until they are sent
   editable: boolean;
   onAnswer: (id: string, fields: { text?: string; status?: string }) => Promise<void>;
+  // PRETOTYPE: asking the reviewers about a point, which goes to them at once
+  onAsk?: (id: string, text: string) => Promise<void>;
   // Going to what a point is about, in the submission beside the letter
   onShow: (id: string) => void;
 }) {
@@ -170,7 +176,13 @@ export default function TeamLetter({ letter, points, editable, onAnswer, onShow 
       <LetterPage
         letter={letter} selected={selected}
         pointAfter={id => (
-          <Answer point={points.get(id)} editable={editable} onSave={fields => onAnswer(id, fields)} />
+          <>
+            <Box sx={{ ml: "28px" }}>
+              <TeamConversation timeline={points.get(id)?.timeline}
+                onAsk={onAsk && points.get(id)?.timeline ? text => onAsk(id, text) : undefined} />
+            </Box>
+            <Answer point={points.get(id)} editable={editable} onSave={fields => onAnswer(id, fields)} />
+          </>
         )}
         onSelect={id => {
           setSelected(id);

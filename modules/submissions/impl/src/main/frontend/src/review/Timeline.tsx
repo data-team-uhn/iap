@@ -47,6 +47,23 @@ function StatusChip({ status }: { status: keyof typeof TEAM_STATUS_NAMES }) {
   );
 }
 
+// What heads an entry, as the study team reads it: from the reviewers, or their own
+function TeamHeading({ entry }: { entry: TimelineEntry }) {
+  if (entry.side === "team") {
+    return <>
+      <Box component="span" sx={{ fontWeight: "fontWeightBold" }}>You</Box>
+      {" · "}{entry.held ? "not sent yet, goes when you send your answers" : shortDate(entry.sentAt ?? entry.created)}
+      {isTeamStatus(entry.status) && <StatusChip status={entry.status} />}
+    </>;
+  }
+  return <>
+    <Box component="span" sx={{ fontWeight: "fontWeightBold", color: "issue.main" }}>
+      {entry.first ? "From the reviewers" : "Reviewers"}
+    </Box>
+    {" · "}{entry.round && entry.first ? `round ${String(entry.round)}, ` : ""}{shortDate(entry.sentAt ?? entry.created)}
+  </>;
+}
+
 // What heads an entry: who it is from and to, and when
 function Heading({ entry }: { entry: TimelineEntry }) {
   if (entry.internal) {
@@ -74,8 +91,10 @@ function Heading({ entry }: { entry: TimelineEntry }) {
   </>;
 }
 
-export default function Timeline({ entries, current, onEdit, onRemove }: {
+export default function Timeline({ entries, current, onEdit, onRemove, reader = "reviewers" }: {
   entries: TimelineEntry[];
+  // Who reads it: the reviewers, or the study team, to whom it is told from their side
+  reader?: "reviewers" | "team";
   // The point's words as they stand, shown above: the point as sent says only that it went, unless it read otherwise
   current?: string;
   // Changing or taking back one of the reader's own entries not sent to the team, by its path
@@ -96,7 +115,7 @@ export default function Timeline({ entries, current, onEdit, onRemove }: {
             ...entry.held ? { borderStyle: "dashed" } : {} })}>
             <Stack direction="row" sx={{ alignItems: "center", minHeight: 24 }}>
               <Typography variant="caption" component="div" sx={{ color: "text.secondary", flex: 1 }}>
-                <Heading entry={entry} />
+                {reader === "team" ? <TeamHeading entry={entry} /> : <Heading entry={entry} />}
               </Typography>
               {changeable && onEdit && editing !== entry.path && (
                 <Tooltip title="Change">

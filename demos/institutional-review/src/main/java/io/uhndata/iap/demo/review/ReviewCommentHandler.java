@@ -330,25 +330,9 @@ public class ReviewCommentHandler implements ServiceTaskHandler
         final String actor, final String text) throws WorkflowException, PersistenceException
     {
         final boolean followUp = "true".equals(Payloads.text(context.getEvent(), "followUp"));
-        final Resource thread = Conversations.isThread(target) ? target
-            : followUp ? Conversations.sentAs(submission, target.getPath()) : null;
-        if (followUp && thread == null) {
-            throw new InvalidPayloadException("Only a point sent to the study team is followed up, not "
-                + target.getPath());
-        }
+        final Resource thread = threadOf(submission, target, followUp);
         if (thread != null) {
-            final Map<String, Object> properties = new HashMap<>(Map.of(Conversations.SIDE_PROPERTY,
-                Conversations.REVIEWERS_SIDE));
-            if (Conversations.TEAM_LANE.equals(Conversations.audienceOf(thread))) {
-                if (thread.getValueMap().get("asked", false)) {
-                    properties.put(Conversations.SENT_AT, Calendar.getInstance());
-                    properties.put(Conversations.ROUND_PROPERTY,
-                        thread.getValueMap().get(Conversations.ROUND_PROPERTY, 0L));
-                } else {
-                    properties.put(Conversations.HELD_PROPERTY, true);
-                }
-            }
-            Conversations.message(thread, actor, text, properties);
+            Conversations.message(thread, actor, text, messageProperties(thread));
             return;
         }
         final Map<String, Object> reply = new HashMap<>(Map.of(PRIMARY_TYPE, "sub:Reply", TEXT_PROPERTY, text,
@@ -357,6 +341,40 @@ public class ReviewCommentHandler implements ServiceTaskHandler
             reply.put("reword", true);
         }
         submission.getResourceResolver().create(target, name("reply"), reply);
+    }
+
+    // The conversation a reply goes in: the one replied to, or, for a follow-up, the one its point was sent as;
+    // none for a reply kept on a point among its reviewers. What goes in one with the study team has to say so
+    private static Resource threadOf(final Resource submission, final Resource target, final boolean followUp)
+        throws InvalidPayloadException
+    {
+        final Resource thread = Conversations.isThread(target) ? target
+            : followUp ? Conversations.sentAs(submission, target.getPath()) : null;
+        if (followUp && thread == null) {
+            throw new InvalidPayloadException("Only a point sent to the study team is followed up, not "
+                + target.getPath());
+        }
+        if (thread != null && !followUp && Conversations.TEAM_LANE.equals(Conversations.audienceOf(thread))) {
+            throw new InvalidPayloadException("A reply in a conversation with the study team goes to the team");
+        }
+        return thread;
+    }
+
+    // A reviewer's message: with the study team, held for the group's next send unless it goes at once
+    private static Map<String, Object> messageProperties(final Resource thread)
+    {
+        final Map<String, Object> properties = new HashMap<>(Map.of(Conversations.SIDE_PROPERTY,
+            Conversations.REVIEWERS_SIDE));
+        if (Conversations.TEAM_LANE.equals(Conversations.audienceOf(thread))) {
+            if (Conversations.isImmediate(thread)) {
+                properties.put(Conversations.SENT_AT, Calendar.getInstance());
+                properties.put(Conversations.ROUND_PROPERTY,
+                    thread.getValueMap().get(Conversations.ROUND_PROPERTY, 0L));
+            } else {
+                properties.put(Conversations.HELD_PROPERTY, true);
+            }
+        }
+        return properties;
     }
 
     // PRETOTYPE: a conversation's first words changed by its author, and, among the reviewers, who reads it: moved to

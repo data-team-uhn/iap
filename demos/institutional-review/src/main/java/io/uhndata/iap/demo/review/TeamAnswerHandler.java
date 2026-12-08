@@ -19,6 +19,7 @@ package io.uhndata.iap.demo.review;
 
 import java.util.Calendar;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -27,8 +28,15 @@ import org.apache.sling.api.resource.ModifiableValueMap;
 import org.apache.sling.api.resource.PersistenceException;
 import org.apache.sling.api.resource.Resource;
 import org.osgi.service.component.annotations.Component;
+import org.osgi.service.component.annotations.Reference;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
+import io.uhndata.iap.notifications.api.NotificationContext;
+import io.uhndata.iap.notifications.api.NotificationService;
+import io.uhndata.iap.tags.models.Taggable;
 import io.uhndata.iap.workflows.api.InvalidPayloadException;
+import io.uhndata.iap.workflows.api.InvalidStateException;
 import io.uhndata.iap.workflows.api.WorkflowException;
 import io.uhndata.iap.workflows.spi.ExecutionHost;
 import io.uhndata.iap.workflows.spi.Payloads;
@@ -41,7 +49,10 @@ import io.uhndata.iap.workflows.spi.WorkflowTaskContext;
  * and an empty one removes; {@code status}, where the point stands for the team: answered, waiting on the sponsor,
  * or needing the principal investigator. The answer is held in the point's thread until the team sends the study
  * back into review, except for a question asked while the study stays in review, which is answered at once. With
- * {@code read} naming a thread instead, it records that the team member read it.
+ * {@code read} naming a thread instead, it records that the team member read it. With {@code ask}, a question about
+ * the point named by {@code issue}, sent at once; with {@code start}, a question about the parts the {@code subjects}
+ * name, to the reviewer group {@code owner}, sent at once, while the study is in review or back with the team. Each
+ * question tells the group it is for.
  *
  * @version $Id$
  * @since 0.1.0
@@ -54,6 +65,13 @@ public class TeamAnswerHandler implements ServiceTaskHandler
     private static final String STATUS_PROPERTY = "status";
 
     private static final Set<String> TEAM_STATUSES = Set.of("answered", "sponsor-pending", "needs-pi");
+
+    private static final String TEAM_ASKED_TEMPLATE = "/libs/iap/notificationTemplates/teamAsked";
+
+    private static final Logger LOGGER = LoggerFactory.getLogger(TeamAnswerHandler.class);
+
+    @Reference
+    private NotificationService notifications;
 
     @Override
     public String getName()
@@ -70,6 +88,9 @@ public class TeamAnswerHandler implements ServiceTaskHandler
             Conversations.read(thread(submission, read), context.getActor());
             return;
         }
+        if (asking(context, submission)) {
+            return;
+        }
         final Resource thread = thread(submission, Payloads.text(context.getEvent(), "issue"));
         final boolean answering = context.getEvent().getPayload().containsKey(TEXT_PROPERTY);
         final boolean statusing = context.getEvent().getPayload().containsKey(STATUS_PROPERTY);
@@ -84,6 +105,75 @@ public class TeamAnswerHandler implements ServiceTaskHandler
         final String text = answering ? Objects.requireNonNullElse(Payloads.text(context.getEvent(), TEXT_PROPERTY), "")
             : valueOf(held, TEXT_PROPERTY);
         answer(context, thread, held, text, statusing ? status : blankAsNull(valueOf(held, STATUS_PROPERTY)));
+    }
+
+    // PRETOTYPE: a question of the team's, about a point it was sent or about parts of the submission, which goes at
+    // once and tells the group it is for
+    private boolean asking(final WorkflowTaskContext context, final Resource submission)
+        throws WorkflowException, PersistenceException
+    {
+        final String ask = Payloads.text(context.getEvent(), "ask");
+        final String start = Payloads.text(context.getEvent(), "start");
+        if (ask == null && start == null) {
+            return false;
+        }
+        final Map<String, Object> sent = new HashMap<>(Map.of(Conversations.SIDE_PROPERTY, Conversations.TEAM_SIDE,
+            Conversations.SENT_AT, Calendar.getInstance(), Conversations.QUESTION_PROPERTY, true));
+        final Resource thread;
+        if (ask != null) {
+            thread = thread(submission, Payloads.text(context.getEvent(), "issue"));
+            sent.put(Conversations.ROUND_PROPERTY, thread.getValueMap().get(Conversations.ROUND_PROPERTY, 0L));
+            Conversations.message(thread, context.getActor(), ask, sent);
+        } else {
+            thread = started(context, submission, start, sent);
+        }
+        final String owner = thread.getValueMap().get(Conversations.OWNER_PROPERTY, String.class);
+        if (owner != null) {
+            tell(context, submission, owner);
+        }
+        return true;
+    }
+
+    // A question the team starts, about parts of the submission, while the reviewers have it or have sent it back
+    private static Resource started(final WorkflowTaskContext context, final Resource submission, final String text,
+        final Map<String, Object> first) throws WorkflowException, PersistenceException
+    {
+        final Taggable tags = submission.adaptTo(Taggable.class);
+        if (tags == null || !tags.hasTag("in-review") && !tags.hasTag("changes-requested")) {
+            throw new InvalidStateException("The reviewers can be asked only while they review the study");
+        }
+        final String owner = Payloads.requireText(context.getEvent(), "owner", "Say which reviewer group to ask");
+        if (!Conversations.groupsOf(submission).contains(owner)) {
+            throw new InvalidPayloadException(owner + " does not review this study");
+        }
+        final Map<String, Object> properties = new HashMap<>(Map.of(Conversations.OWNER_PROPERTY, owner,
+            Conversations.RAISED_BY, Conversations.TEAM_SIDE));
+        final String question = Payloads.text(context.getEvent(), "question");
+        if (question != null) {
+            properties.put("question", question);
+        }
+        final Object subjects = context.getEvent().get("subjects");
+        if (subjects instanceof final String[] many) {
+            properties.put("subjects", many);
+        } else if (subjects instanceof final String one && !one.isBlank()) {
+            properties.put("subjects", new String[] { one });
+        }
+        return Conversations.start(Conversations.lane(submission, Conversations.TEAM_LANE, null), context.getActor(),
+            text, properties, first);
+    }
+
+    // The group a question is for hears of it once it is kept
+    private void tell(final WorkflowTaskContext context, final Resource submission, final String owner)
+    {
+        final NotificationContext notification = NotificationContext.about(submission).becauseOf("team-asked")
+            .by(context.getActor()).using(TEAM_ASKED_TEMPLATE).build();
+        context.afterCommit(() -> {
+            try {
+                this.notifications.notify(notification, List.of(owner));
+            } catch (final RuntimeException e) {
+                LOGGER.warn("The reviewers could not be told of the study team's question: {}", e.getMessage());
+            }
+        });
     }
 
     // The answer written, replacing the one held, or removed when it says nothing
@@ -112,7 +202,7 @@ public class TeamAnswerHandler implements ServiceTaskHandler
         if (status != null) {
             properties.put(STATUS_PROPERTY, status);
         }
-        if (thread.getValueMap().get("asked", false)) {
+        if (Conversations.isImmediate(thread)) {
             properties.put(Conversations.SENT_AT, Calendar.getInstance());
             properties.put(Conversations.ROUND_PROPERTY, thread.getValueMap().get(Conversations.ROUND_PROPERTY, 0L));
         } else {
