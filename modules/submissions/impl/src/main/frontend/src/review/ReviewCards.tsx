@@ -50,8 +50,12 @@ export function matches(query: string, ...said: (string | undefined)[]): boolean
 // How a finding was settled on this visit, kept where it was: made into an issue, or dismissed
 type SettledNow = "issue" | "dismissed";
 
-export function ReviewCards({ notes, actions, about, onShow, mismatched, settledNow, onSettled, onShowIssue, onUndo }: {
+export function ReviewCards({ notes, actions, about, onShow, mismatched, settledNow, onSettled, onShowIssue, onUndo,
+  ...chosen }: {
   notes: ReviewNote[];
+  // PRETOTYPE: the card open, and what opening or folding one does, for whoever shows it to choose
+  selected?: string;
+  onSelected?: (id: string | undefined) => void;
   actions: ReviewActions;
   about: (note: ReviewNote) => string;
   onShow: (note: ReviewNote) => void;
@@ -64,7 +68,9 @@ export function ReviewCards({ notes, actions, about, onShow, mismatched, settled
   onShowIssue?: (note: ReviewNote) => (() => void) | undefined;
   onUndo?: (note: ReviewNote) => void;
 }) {
-  const [ selected, setSelected ] = useState<string>();
+  const [ ownSelected, setOwnSelected ] = useState<string>();
+  const selected = chosen.selected ?? ownSelected;
+  const setSelected = chosen.onSelected ?? setOwnSelected;
   const [ editing, setEditing ] = useState<string>();
   const [ adopting, setAdopting ] = useState<string>();
   return (

@@ -38,12 +38,12 @@ import { APPROVAL_TAGS, approvedType } from "./ApprovedStudiesWidget";
 import {
   OPEN_TASK, respondTask, reviewingGroups, useCommentColumns, useMyApprovalsLabelled,
 } from "./MyReviewQueueWidget";
-import { StandingTile } from "./MySubmissionsWidget";
 import { CHAIR_GROUP } from "./review/chairReview";
 import { groupShortName } from "./review/reviewData";
 import { clockOf, getCountdown } from "./review/reviewModel";
 import { reviewQueueType } from "./review/reviewQueueGrid";
 import { useCurrentUser, useMyGroups } from "./review/useCurrentUser";
+import StandingTile from "./StandingTile";
 
 // PRETOTYPE. The reviewer's dashboard widget: where their group's reviews stand, as tiles over one list. With no tile
 // chosen, the list holds everything the group still has to decide, saying who each one waits on: the group, the

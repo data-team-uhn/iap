@@ -51,12 +51,13 @@ import { useStoredSetting } from "@iap/frontend-commons/useStoredSetting";
 
 import AiGrid from "./AiGrid";
 import Composer from "./Composer";
-import IssuesGrid, { EmptyBox } from "./IssuesGrid";
+import { ConversationInbox, Conversations, ConversationsName } from "./Conversations";
+import IssuesGrid from "./IssuesGrid";
 import LibraryGrid, { LibraryKind, libraryRows } from "./LibraryGrid";
 import { KindCount } from "./noteIcons";
 import PolicyCitation from "./PolicyCitation";
 import { pulseWhenThere } from "./pulse";
-import { AiCards, IssueCards, LibraryCards, matches, ReviewCards } from "./ReviewCards";
+import { AiCards, IssueCards, LibraryCards, matches } from "./ReviewCards";
 import { IMPORTANCE_NAMES, NATURE_NAMES, severityShown, SEVERITIES, type Nature, type NoteKind, type ReviewNote,
   type Topic } from "./reviewData";
 import ReviewSummary from "./ReviewSummary";
@@ -492,6 +493,11 @@ function WideReview(props: ReviewProps & {
       <SpaceDashboardOutlined sx={{ fontSize: "1rem", color: "primary.main" }} />
       <Typography variant="body2" sx={{ color: "primary.main", fontWeight: "fontWeightMedium" }}>Summary</Typography>
     </>
+  ) : chosen === CONVERSATIONS ? (
+    <>
+      <QuestionAnswerOutlined sx={{ fontSize: "1rem", color: "primary.main" }} />
+      <Typography variant="body2" sx={{ color: "primary.main", fontWeight: "fontWeightMedium" }}>Conversations</Typography>
+    </>
   ) : chosen === AI_TAB ? (
     <>
       <AutoAwesomeOutlined sx={{ fontSize: "1rem", color: "assistant.main" }} />
@@ -563,6 +569,14 @@ function WideReview(props: ReviewProps & {
                 Summary
               </Typography>
             </ButtonBase>
+            {/* PRETOTYPE: the conversations with the study team, however the rest is listed */}
+            {(props.conversations?.length ?? 0) > 0 && (
+              <ButtonBase ref={chosenRef(CONVERSATIONS)} onClick={() => setChosen(CONVERSATIONS)}
+                sx={entrySx(CONVERSATIONS)}>
+                <QuestionAnswerOutlined sx={{ fontSize: "1rem", color: "primary.main" }} />
+                <ConversationsName conversations={props.conversations ?? []} />
+              </ButtonBase>
+            )}
             {bySource ? <>
               <ButtonBase ref={chosenRef(AI_TAB)} onClick={() => setChosen(AI_TAB)} sx={entrySx(AI_TAB)}>
                 <AutoAwesomeOutlined sx={{ fontSize: "1rem", color: "assistant.main" }} />
@@ -636,6 +650,10 @@ function WideReview(props: ReviewProps & {
               onShowIssue={find => issueShower(risks, props.unfiled, props.onOpenNote, find)} />
           </Stack>
         )}
+        {chosen === CONVERSATIONS && (
+          <ConversationInbox conversations={props.conversations ?? []} actions={doing.actions} about={props.about}
+            onShow={onShow} />
+        )}
         {chosen === AI_TAB && (
           <AiPreReview {...props} onShow={onShow} heading={<>
             <AutoAwesomeOutlined sx={{ color: "assistant.main" }} />
@@ -672,51 +690,6 @@ function WideReview(props: ReviewProps & {
 
 const UNFILED = "unfiled";
 
-// PRETOTYPE: the conversations' entry, saying how many wait on the reviewers and how many they have not read
-function ConversationsName({ conversations }: { conversations: ReviewNote[] }) {
-  const waiting = conversations.filter(one => one.waitingOnUs && !one.done).length;
-  const unread = conversations.filter(one => one.unread).length;
-  return (
-    <Typography variant="body2" sx={{ color: "primary.main", fontWeight: "fontWeightMedium" }}>
-      {`Conversations (${String(conversations.length)})`}
-      {(waiting > 0 || unread > 0) && (
-        <Box component="span" sx={{ color: "text.secondary", fontWeight: "fontWeightRegular" }}>
-          {[ waiting > 0 && ` · ${String(waiting)} waiting on you`, unread > 0 && ` · ${String(unread)} unread` ]
-            .filter(Boolean).join("")}
-        </Box>
-      )}
-    </Typography>
-  );
-}
-
-// PRETOTYPE: the submission's conversations, those waiting on the reviewers, the ones still open, or those resolved,
-// each a card as everywhere else, opening in place
-const CONVERSATION_FILTERS = [ [ "waiting", "Waiting on you" ], [ "open", "Open" ], [ "resolved", "Resolved" ] ] as const;
-type ConversationFilter = typeof CONVERSATION_FILTERS[number][0];
-
-function Conversations({ conversations, actions, about, onShow }: {
-  conversations: ReviewNote[];
-  actions: ReviewActions;
-  about: (note: ReviewNote) => string;
-  onShow: (note: ReviewNote) => void;
-}) {
-  const [ filter, setFilter ] = useState<ConversationFilter>(
-    conversations.some(one => one.waitingOnUs && !one.done) ? "waiting" : "open");
-  const shown = conversations.filter(one => (filter === "resolved" ? Boolean(one.done)
-    : !one.done && (filter === "open" || one.waitingOnUs)));
-  return (
-    <Stack spacing={1}>
-      <ToggleButtonGroup exclusive size="small" value={filter} aria-label="Which conversations"
-        onChange={(_event, next: ConversationFilter | null) => next && setFilter(next)}>
-        {CONVERSATION_FILTERS.map(([ value, label ]) => (
-          <ToggleButton key={value} value={value} sx={{ textTransform: "none", py: 0.25 }}>{label}</ToggleButton>
-        ))}
-      </ToggleButtonGroup>
-      {shown.length > 0 ? <ReviewCards notes={shown} actions={actions} about={about} onShow={onShow} />
-        : <EmptyBox>{filter === "waiting" ? "Nothing waits on you" : "None"}</EmptyBox>}
-    </Stack>
-  );
-}
 const SUMMARY = "summary";
 // PRETOTYPE: the colour along the top of a page, its source's, as its name in the list is
 const bandOf = (page: string) => (page === AI_TAB ? "assistant.main" : page === ALL_ISSUES ? "issue.main"
