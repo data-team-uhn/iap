@@ -29,7 +29,10 @@ import { fadeEdges, useScrollEdges } from "@iap/frontend-commons/useScrollEdges"
 import { getMarkText, type Mark, type MarkPlace } from "./marksModel";
 import { NoteText } from "./PassageCard";
 import {
-  getPassageCardStyle,
+  getHeadedHoverStyle,
+  getHeadingBarStyle,
+  HEADING_BAR,
+  PASSAGE_CARD,
   getPassageDetailsStyle,
   getPassageHover,
   getPassageLayerStyle,
@@ -174,7 +177,7 @@ function MarkList(props: {
                 };
               }}
               sx={theme => ({
-                ...getPassageCardStyle(theme, mark.kind, selected ? 0.5 : 0.25),
+                ...PASSAGE_CARD,
                 position: "relative",
                 // Each card keeps its full height, and the list scrolls instead.
                 flexShrink: 0,
@@ -281,9 +284,15 @@ function MarkEntry({ mark, body, bodySaid, naming, place, status, selected, line
   // PRETOTYPE: under a heading of its own, an entry leaves out where its passage is, unless it could not be found
   const headed = heading !== undefined && heading !== null;
   const shownNote = headed && note !== undefined && !("failed" in note && note.failed) ? undefined : note;
+  // PRETOTYPE: whether its heading bar is all it shows
+  const alone = placeOnly && (body === undefined || body === null) && shownNote === undefined;
   const content = (
     <>
-      {headed && <Box sx={{ mb: placeOnly ? 0 : 0.5 }}>{heading}</Box>}
+      {headed && (
+        <Box className={HEADING_BAR} sx={theme => getHeadingBarStyle(theme, mark.kind, { actionsRoom, alone })}>
+          {heading}
+        </Box>
+      )}
       {body === undefined || body === null
         ? null
         : <Box component="span" sx={selected ? { display: "block" } : getCutShortStyle(lines)}>{body}</Box>}
@@ -334,9 +343,13 @@ function MarkEntry({ mark, body, bodySaid, naming, place, status, selected, line
         pr: actionsRoom ? 10 : 1.5,
         py: 1,
         textAlign: "start",
-        ...getPassageLayerStyle(theme, mark.kind),
-        "@media (hover: hover)": { "&:hover": { bgcolor: getPassageHover(theme, mark.kind) } },
-        "&.Mui-focusVisible": { bgcolor: getPassageHover(theme, mark.kind) },
+        ...headed
+          ? getHeadedHoverStyle(theme, mark.kind)
+          : {
+            ...getPassageLayerStyle(theme, mark.kind),
+            "@media (hover: hover)": { "&:hover": { bgcolor: getPassageHover(theme, mark.kind) } },
+            "&.Mui-focusVisible": { bgcolor: getPassageHover(theme, mark.kind) },
+          },
       })}
     >
       {content}

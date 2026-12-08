@@ -21,7 +21,7 @@ import ChevronRightOutlined from "@mui/icons-material/ChevronRightOutlined";
 import ExpandMoreOutlined from "@mui/icons-material/ExpandMoreOutlined";
 import { Box, Button, ButtonBase, Stack, Typography } from "@mui/material";
 
-import { getPassageCardStyle } from "@iap/documents-pdf-viewer/passageStyles";
+import { PASSAGE_CARD } from "@iap/documents-pdf-viewer/passageStyles";
 
 import { visibilityFields } from "./commentVisibility";
 import Composer from "./Composer";
@@ -96,7 +96,7 @@ export default function WholeNotes({ notes, kinds, actions, opened }: {
             ))}
           </Stack>
           {!actions.readOnly && writable.length > 0 && (writing ? (
-            <Box sx={theme => ({ ...getPassageCardStyle(theme, "draft"), px: 1.25, py: 1, outline: "2px solid",
+            <Box sx={theme => ({ ...PASSAGE_CARD, px: 1.25, py: 1, outline: "2px solid",
               outlineColor: theme.palette.draft.main, outlineOffset: "-2px" })}>
               <Composer
                 kinds={writable}

@@ -23,10 +23,11 @@ import ArticleOutlined from "@mui/icons-material/ArticleOutlined";
 import { Box, ButtonBase, Link, Typography } from "@mui/material";
 
 import {
-  getPassageCardStyle,
-  getPassageHover,
-  getPassageLayerStyle,
+  getHeadedHoverStyle,
+  getHeadingBarStyle,
   getSelectedOutline,
+  HEADING_BAR,
+  PASSAGE_CARD,
 } from "@iap/documents-pdf-viewer/passageStyles";
 
 import { answerText } from "./review/FormReview";
@@ -69,16 +70,16 @@ export function AiNoteCard({ note, question, selected = false, onSelect, onShowQ
 }) {
   const mark = kindInfo(note.kind).mark;
   return (
-    <Box data-note={note.id} sx={theme => ({ ...getPassageCardStyle(theme, mark, selected ? 0.5 : 0.25),
+    <Box data-note={note.id} sx={theme => ({ ...PASSAGE_CARD,
       overflow: "hidden", outline: selected ? "2px solid" : "none", outlineColor: getSelectedOutline(theme, mark),
       outlineOffset: "-2px" })}>
       <ButtonBase onClick={onSelect} aria-current={selected ? "true" : undefined}
         aria-label={question ? `Select the note about: ${question.text}` : undefined}
         sx={theme => ({ display: "block", width: "100%", px: 1.5, py: 1, textAlign: "start",
-          ...getPassageLayerStyle(theme, mark),
-          "@media (hover: hover)": { "&:hover": { bgcolor: getPassageHover(theme, mark) } },
-          "&.Mui-focusVisible": { bgcolor: getPassageHover(theme, mark) } })}>
-        <NoteHeading note={note} />
+          ...getHeadedHoverStyle(theme, mark) })}>
+        <Box className={HEADING_BAR} sx={theme => getHeadingBarStyle(theme, mark, { alone: !note.passage })}>
+          <NoteHeading note={note} />
+        </Box>
         {note.passage && (
           <Typography variant="body2" component="span" sx={{ display: "block", mt: 0.5 }}>
             “{note.passage.quote}”

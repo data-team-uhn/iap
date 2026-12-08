@@ -28,12 +28,13 @@ import { createPortal } from "react-dom";
 
 import type { PassageKind } from "@iap/documents-pdf-viewer/marksModel";
 import {
-  getSelectedOutline,
-  getPassageCardStyle,
+  getHeadedHoverStyle,
+  getHeadingBarStyle,
   getPassageDetailsStyle,
-  getPassageHover,
-  getPassageLayerStyle,
   getPassageTint,
+  getSelectedOutline,
+  HEADING_BAR,
+  PASSAGE_CARD,
 } from "@iap/documents-pdf-viewer/passageStyles";
 import StepControls from "@iap/documents-pdf-viewer/StepControls";
 import SplitHandle from "@iap/frontend-commons/components/SplitHandle";
@@ -332,7 +333,7 @@ function QuestionReview({ question, data, groups, myGroups, shown, onEvidence, a
           ))}
           {writing && answer && (
             // On a draft's card, as a document shows a note being started
-            <Box sx={theme => ({ ...getPassageCardStyle(theme, "draft"), px: 1.5, py: 1.25, outline: "2px solid",
+            <Box sx={theme => ({ ...PASSAGE_CARD, px: 1.5, py: 1.25, outline: "2px solid",
               outlineColor: getSelectedOutline(theme, "draft"), outlineOffset: "-2px" })}>
               <Composer
                 kinds={actions.kinds ?? WRITTEN} initialKind="issue" about={[ question.path ]}
@@ -390,7 +391,7 @@ export function SelectableCard({ note, mark, selected, onSelect, label, actions,
   return (
     <Box
       component="li" ref={cardRef}
-      sx={theme => ({ ...getPassageCardStyle(theme, mark, selected ? 0.5 : 0.25), position: "relative", flexShrink: 0,
+      sx={theme => ({ ...PASSAGE_CARD, position: "relative", flexShrink: 0,
         overflow: "hidden", outline: selected ? "2px solid" : "none",
         outlineColor: getSelectedOutline(theme, mark), outlineOffset: "-2px" })}
     >
@@ -398,11 +399,12 @@ export function SelectableCard({ note, mark, selected, onSelect, label, actions,
       <ButtonBase
         onClick={onSelect} aria-current={selected ? "true" : undefined} aria-label={label}
         sx={theme => ({ display: "block", width: "100%", px: 1.5, pr: note.mine ? 10 : 1.5, py: 1,
-          textAlign: "start", ...getPassageLayerStyle(theme, mark),
-          "@media (hover: hover)": { "&:hover": { bgcolor: getPassageHover(theme, mark) } },
-          "&.Mui-focusVisible": { bgcolor: getPassageHover(theme, mark) } })}
+          textAlign: "start", ...getHeadedHoverStyle(theme, mark) })}
       >
-        <NoteHeading note={note} />
+        <Box className={HEADING_BAR}
+          sx={theme => getHeadingBarStyle(theme, mark, { actionsRoom: note.mine, alone: !headingMore })}>
+          <NoteHeading note={note} />
+        </Box>
         {headingMore}
       </ButtonBase>
       {children}
@@ -424,7 +426,7 @@ function SideCard({ note, kind, onOpen, actions, children }: {
   const hasActions = actions !== undefined && actions !== null && actions !== false;
   const strip = { display: "block", width: "100%", px: 1.5, pr: hasActions ? 10 : 1.5, py: 1, textAlign: "start" };
   return (
-    <Box data-note={note.id} sx={theme => ({ ...getPassageCardStyle(theme, mark), overflow: "hidden", position: "relative" })}>
+    <Box data-note={note.id} sx={{ ...PASSAGE_CARD, overflow: "hidden", position: "relative" }}>
       {hasActions && <Box sx={{ position: "absolute", top: 4, right: 12, zIndex: 1 }}>{actions}</Box>}
       {/* Headed by what it is, when and by whom, as beside a document; on a passage, the passage follows, leading
           to it, since the form does not show it */}
@@ -432,11 +434,11 @@ function SideCard({ note, kind, onOpen, actions, children }: {
         <ButtonBase
           onClick={onOpen}
           aria-label={`Show it in the document${note.passage.page ? `, page ${note.passage.page}` : ""}`}
-          sx={theme => ({ ...strip, ...getPassageLayerStyle(theme, mark),
-            "@media (hover: hover)": { "&:hover": { bgcolor: getPassageHover(theme, mark) } },
-            "&.Mui-focusVisible": { bgcolor: getPassageHover(theme, mark) } })}
+          sx={theme => ({ ...strip, ...getHeadedHoverStyle(theme, mark) })}
         >
-          <Box sx={{ mb: 0.5 }}><NoteHeading note={note} /></Box>
+          <Box className={HEADING_BAR} sx={theme => getHeadingBarStyle(theme, mark, { actionsRoom: hasActions })}>
+            <NoteHeading note={note} />
+          </Box>
           <Typography variant="body2" component="span" sx={getCutShortStyle(3)}>“{note.passage.quote}”</Typography>
           <Typography variant="caption" component="span" sx={{ display: "flex", alignItems: "center", gap: 0.5,
             color: "text.secondary" }}>
@@ -445,7 +447,11 @@ function SideCard({ note, kind, onOpen, actions, children }: {
           </Typography>
         </ButtonBase>
       ) : (
-        <Box sx={theme => ({ ...strip, ...getPassageLayerStyle(theme, mark) })}><NoteHeading note={note} /></Box>
+        <Box sx={strip}>
+          <Box sx={theme => getHeadingBarStyle(theme, mark, { actionsRoom: hasActions, alone: true })}>
+            <NoteHeading note={note} />
+          </Box>
+        </Box>
       )}
       <Box sx={{ px: 1.5, py: 1 }}>{children}</Box>
     </Box>
@@ -759,7 +765,7 @@ function FormNoteList({ entries, selected, onSelect, width, data, actions, onEvi
       const answer = data.answers.get(question.path);
       return (
         <Box component="li" key={DRAFT} ref={place(DRAFT)} data-note={DRAFT}
-          sx={theme => ({ ...getPassageCardStyle(theme, "draft", 0.5), flexShrink: 0, px: 1.5, py: 1.25, outline: "2px solid",
+          sx={theme => ({ ...PASSAGE_CARD, flexShrink: 0, px: 1.5, py: 1.25, outline: "2px solid",
             outlineColor: getSelectedOutline(theme, "draft"), outlineOffset: "-2px" })}>
           <Box sx={{ mb: 1 }}><DraftHeading /></Box>
           <Composer

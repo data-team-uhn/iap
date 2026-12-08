@@ -22,7 +22,7 @@ import AddOutlined from "@mui/icons-material/AddOutlined";
 import LibraryBooksOutlined from "@mui/icons-material/LibraryBooksOutlined";
 import { Box, Button, Link, Stack, Typography } from "@mui/material";
 
-import { getPassageCardStyle } from "@iap/documents-pdf-viewer/passageStyles";
+import { getHeadingBarStyle, PASSAGE_CARD } from "@iap/documents-pdf-viewer/passageStyles";
 import { getCutShortStyle } from "@iap/frontend-commons/cutShortStyle";
 
 import Composer from "./Composer";
@@ -78,8 +78,8 @@ export function ReviewCards({ notes, actions, about, onShow, mismatched, settled
           const showIssue = how === "issue" ? onShowIssue?.(note) : undefined;
           return (
             <Box component="li" key={note.id} data-note={note.id}
-              sx={theme => ({ ...getPassageCardStyle(theme, markOf(note), 0.15), px: 1.5, py: 1, opacity: 0.75 })}>
-              <NoteHeading note={note} />
+              sx={{ ...PASSAGE_CARD, px: 1.5, py: 1, opacity: 0.75 }}>
+              <Box sx={theme => getHeadingBarStyle(theme, markOf(note))}><NoteHeading note={note} /></Box>
               <Typography variant="body2" sx={{ color: "text.secondary", mt: 0.25, ...getCutShortStyle(2) }}>
                 {note.text}
               </Typography>
@@ -229,7 +229,7 @@ export function IssueCards({ issues, actions, about, onShow, defaultRisk, onAdd,
   return (
     <Stack spacing={1}>
       {!actions.readOnly && (adding ? (
-        <Box sx={theme => ({ ...getPassageCardStyle(theme, "draft"), px: 1.25, py: 1, outline: "2px solid",
+        <Box sx={theme => ({ ...PASSAGE_CARD, px: 1.25, py: 1, outline: "2px solid",
           outlineColor: theme.palette.draft.main, outlineOffset: "-2px" })}>
           <Composer
             kinds={[ "issue" ]} initialTopic={defaultRisk} saveLabel="Add issue" onCancel={() => setAdding(false)}

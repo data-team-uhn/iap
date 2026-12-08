@@ -30,7 +30,7 @@ import { usePhone } from "@iap/frontend-commons/usePhone";
 import { useScrollEdges } from "@iap/frontend-commons/useScrollEdges";
 import { capitalize } from "@iap/frontend-commons/words";
 
-import { getFailedColour, getPassageCardStyle, getPassageDetailsStyle, getPassageLayerStyle } from "./passageStyles";
+import { getFailedColour, getPassageDetailsStyle, getPassageLayerStyle, PASSAGE_CARD } from "./passageStyles";
 import { describePages, type MarkName, type PassageNote } from "./pdfViewerModel";
 
 import type { MarkKind } from "./marksModel";
@@ -223,14 +223,14 @@ export default function PassageCard(props: {
       ref={ref}
       role="group"
       aria-label={capitalize(name.one)}
-      sx={theme => ({
-        ...getPassageCardStyle(theme, markedBy),
+      sx={{
+        ...PASSAGE_CARD,
         flexShrink: 0,
         maxHeight: MAX_CARD_HEIGHT,
         overflowX: "hidden",
         overflowY: "auto",
         overscrollBehavior: "contain",
-      })}
+      }}
     >
       {stepper}
       <Box

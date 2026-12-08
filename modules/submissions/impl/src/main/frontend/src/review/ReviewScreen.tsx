@@ -56,7 +56,7 @@ import {
 } from "@mui/material";
 
 import type { MarkKind } from "@iap/documents-pdf-viewer/marksModel";
-import { getPassageCardStyle } from "@iap/documents-pdf-viewer/passageStyles";
+import { getPassageTintStyle } from "@iap/documents-pdf-viewer/passageStyles";
 import type { DocumentSearch } from "@iap/documents-pdf-viewer/pdfViewerModel";
 import ConfirmActionDialog from "@iap/frontend-commons/components/ConfirmActionDialog";
 import {
@@ -1566,10 +1566,10 @@ export default function ReviewScreen({ path }: { path: string }) {
   // what is done with is shown too, the same way, on a neutral tint, having no kind's.
   const toggleSx = (on: boolean, mark?: MarkKind) => (theme: Theme) => ({ display: "inline-flex", alignItems: "center",
     gap: 0.5, px: 0.75, py: 0.25, borderRadius: 1, typography: "caption", lineHeight: 1.6,
-    ...!on ? { color: "text.secondary" } : mark ? { ...getPassageCardStyle(theme, mark, 0.5),
+    ...!on ? { color: "text.secondary" } : mark ? { ...getPassageTintStyle(theme, mark, 0.5),
       color: `${mark}.main`, fontWeight: "fontWeightMedium" }
       : { bgcolor: "action.selected", color: "text.primary", fontWeight: "fontWeightMedium" },
-    "&:hover": on && mark ? { backgroundImage: getPassageCardStyle(theme, mark, 0.8).backgroundImage }
+    "&:hover": on && mark ? { backgroundImage: getPassageTintStyle(theme, mark, 0.8).backgroundImage }
       : { bgcolor: on ? "action.focus" : "action.hover" },
     "&.Mui-focusVisible": { outline: 2, outlineColor: "primary.main" } });
   const noteFilters = (

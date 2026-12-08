@@ -56,11 +56,18 @@ export function getPassageHover(theme: Theme, kind: MarkKind): string {
   return getPassageTint(theme, kind, quiet(kind, 0.5));
 }
 
-// The card a mark is shown on: a tint of the mark's colour over the paper. It has no coloured edge, which
-// would read as the card being selected, as the outline of the one selected says. The paper under the tint
-// makes the card look the same on any background. A change's card is also outlined, since it has no tint to
-// set it apart.
-export function getPassageCardStyle(theme: Theme, kind: MarkKind, strength = 0.25) {
+// PRETOTYPE: the card a mark is shown on, white, outlined in the divider's grey: testers found tinted cards too
+// loud with several on screen, so only its heading bar takes its mark's colour, as getHeadingBarStyle gives it
+export const PASSAGE_CARD = {
+  borderRadius: 1,
+  border: "1px solid",
+  borderColor: "divider",
+  bgcolor: "background.paper",
+} as const;
+
+// A tint of a mark's colour over the paper, as a kind's count or filter shows it. The paper under the tint makes it
+// look the same on any background.
+export function getPassageTintStyle(theme: Theme, kind: MarkKind, strength = 0.25) {
   const tint = getPassageTint(theme, kind, quiet(kind, strength));
   return {
     borderRadius: 1,
@@ -69,6 +76,30 @@ export function getPassageCardStyle(theme: Theme, kind: MarkKind, strength = 0.2
     bgcolor: "background.paper",
     backgroundImage: `linear-gradient(${tint}, ${tint})`,
   };
+}
+
+// PRETOTYPE: the class of a card's heading bar, which hovering over the button holding it darkens
+export const HEADING_BAR = "iap-heading-bar";
+
+// PRETOTYPE: a card's heading bar, in its mark's colour, reaching the card's edges out of the padding of the
+// entry holding it: the padding at its end, wider where buttons sit there, and, `alone` in it, the padding under it
+export function getHeadingBarStyle(theme: Theme, kind: MarkKind, { actionsRoom = false, alone = false } = {}) {
+  return {
+    ml: -1.5,
+    mr: actionsRoom ? -10 : -1.5,
+    mt: -1,
+    mb: alone ? -1 : 0.75,
+    pl: 1.5,
+    pr: actionsRoom ? 10 : 1.5,
+    py: 0.5,
+    bgcolor: getPassageTint(theme, kind, quiet(kind, 0.5)),
+  };
+}
+
+// PRETOTYPE: the hover and focus of a button holding a heading bar: the white under the bar greys, and the bar darkens
+export function getHeadedHoverStyle(theme: Theme, kind: MarkKind) {
+  const on = { bgcolor: "action.hover", [`& .${HEADING_BAR}`]: { bgcolor: getPassageTint(theme, kind, quiet(kind, 0.8)) } };
+  return { "@media (hover: hover)": { "&:hover": on }, "&.Mui-focusVisible": on };
 }
 
 // The background of the part of a card that shows the passage: a second tint over the card's, which sets

@@ -26,7 +26,7 @@ import QuestionAnswerOutlined from "@mui/icons-material/QuestionAnswerOutlined";
 import WarningAmberOutlined from "@mui/icons-material/WarningAmberOutlined";
 import { Box, type SvgIconProps } from "@mui/material";
 
-import { getPassageCardStyle } from "@iap/documents-pdf-viewer/passageStyles";
+import { getPassageTintStyle } from "@iap/documents-pdf-viewer/passageStyles";
 
 import { kindInfo, type NoteKind } from "./reviewData";
 
@@ -72,7 +72,7 @@ export default function NoteKindIcon({ kind, sx, fontSize, ...props }: { kind: N
 export function KindCount({ kind, count, extra }: { kind: NoteKind; count: number; extra?: string }) {
   const mark = kindInfo(kind).mark;
   return (
-    <Box component="span" sx={theme => ({ ...getPassageCardStyle(theme, mark, 0.5), display: "inline-flex",
+    <Box component="span" sx={theme => ({ ...getPassageTintStyle(theme, mark, 0.5), display: "inline-flex",
       alignItems: "center", gap: 0.25, px: 0.5, lineHeight: 1.6, typography: "caption", color: `${mark}.main` })}>
       <NoteKindIcon kind={kind} sx={{ fontSize: "0.9rem" }} />{count}{extra && ` · ${extra}`}
     </Box>
