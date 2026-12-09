@@ -98,6 +98,21 @@ through `sch/Requirement`). A servlet or a workflow bound to `sch/SchemaPart` th
 serves every part of a schema, a new requirement type included. Answer options are not
 schema parts.
 
+### What a submission holds, by requirement
+
+What a submission holds for a requirement is read through its **fulfiller**, one per
+kind of requirement: a `FulfillerData` (an SPI in `submissions-api`) that any bundle may
+register, as the data requirement module does. A fulfiller names the variable its data
+goes under, and each requirement it handles adds its data under the requirement's name,
+read as people read it. It also names what may be read there, whatever a submission
+holds, so that a reader naming anything else can be refused before it is used.
+
+| Variable | Requirement | Under `$<variable>.<requirement name>` |
+|---|---|---|
+| `answers` | form | each answered question by name, with the labels of the options it picks |
+| `documents` | document | a list, one entry per document fulfilling it: `title`, `version` |
+| `dataSelection` | data | `fields`, the chosen keys, and `catalogueVersion`, the version they come from |
+
 ## Lifecycle
 
 A schema version carries one tag in the `lifecycle` category: `draft`, `active` or
