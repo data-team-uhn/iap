@@ -22,6 +22,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
 import org.apache.sling.api.resource.Resource;
@@ -35,6 +37,7 @@ import org.jetbrains.annotations.Nullable;
 import io.uhndata.iap.conditions.api.ConditionEvaluator;
 import io.uhndata.iap.conditions.models.Conditionable;
 import io.uhndata.iap.entities.models.Entity;
+import io.uhndata.iap.schemas.models.AnswerOption;
 import io.uhndata.iap.schemas.models.Question;
 import io.uhndata.iap.schemas.models.Requirement;
 import io.uhndata.iap.schemas.models.Schema;
@@ -302,6 +305,46 @@ public class Submission extends Entity
     public boolean isApplicable(@NotNull final Conditionable item)
     {
         return this.conditionEvaluator == null || this.conditionEvaluator.applies(item, this);
+    }
+
+    /**
+     * The options a question offers this submission: those whose condition holds, and, for a question limited to
+     * another one's answer, none of that question's options which its answer did not pick. An option this
+     * submission's answer already picked stays offered, since the answer keeps counting until it is changed.
+     *
+     * @param question a question of this submission's schema version
+     * @return the options offered, in stored order; empty if the question offers none
+     */
+    @NotNull
+    public List<AnswerOption> getOfferedOptions(@NotNull final Question question)
+    {
+        final Predicate<String> withinLimit = this.withinLimitOf(question.getLimitedTo());
+        final List<String> picked = this.getAnswersByQuestion().getOrDefault(question.getPath(), List.of());
+        return question.getOptions().stream()
+            .filter(option -> picked.contains(option.getValue())
+                || this.isApplicable(option) && withinLimit.test(option.getValue()))
+            .collect(Collectors.toList());
+    }
+
+    /**
+     * Which option values the answer to a limiting question lets through: the values it picked, and any value that
+     * question does not offer.
+     *
+     * @param limitingPath the limiting question's path relative to the schema version; {@code null} for none
+     * @return a test letting through every value when nothing limits them, or the limiting question does not resolve
+     */
+    private Predicate<String> withinLimitOf(@Nullable final String limitingPath)
+    {
+        final SchemaVersion version = limitingPath == null ? null : this.findSchemaVersion();
+        final Question limiting =
+            version == null ? null : version.getChild(limitingPath, Question.RESOURCE_TYPE, Question.class);
+        if (limiting == null) {
+            return value -> true;
+        }
+        final Set<String> limited =
+            limiting.getOptions().stream().map(AnswerOption::getValue).collect(Collectors.toSet());
+        final List<String> picked = this.getAnswersTo(limitingPath);
+        return value -> !limited.contains(value) || picked.contains(value);
     }
 
     /**

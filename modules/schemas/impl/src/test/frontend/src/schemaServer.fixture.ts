@@ -187,7 +187,9 @@ export const CONTENT: Record<string, Record<string, unknown>> = {
           "cond:condition": single("is not empty", operand("answer", "basics/design/arms")),
         }),
         "site": question({ "text": "Site", "optionsFrom": "/Sites", "minValue": 1 }),
-        "lead": question({ "text": "Lead", "maxValue": 5, "chief": option("chief", "Chief") }),
+        "lead": question({
+          "text": "Lead", "maxValue": 5, "limitedTo": "basics/site", "chief": option("chief", "Chief"),
+        }),
         "note": question({ "text": "Anything else?" }),
       },
     }),

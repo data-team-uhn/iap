@@ -92,6 +92,13 @@
               <iap:values>double</iap:values>
             </iap:appliesWhen>
           </iap:fields>
+          <iap:fields name="limitedTo" label="Limited to the answer of" help="The path of another question in this version, such as study/institutions. Of the options both questions offer, only those its answer picked are offered.">
+            <iap:appliesWhen property="dataType">
+              <iap:values>text</iap:values>
+              <iap:values>long</iap:values>
+              <iap:values>double</iap:values>
+            </iap:appliesWhen>
+          </iap:fields>
           <iap:fields name="purpose" label="Purpose" multiline="true" />
           <iap:fields name="extractionPrompt" label="Extraction prompt" multiline="true" />
           <iap:fields name="required" label="Required" />

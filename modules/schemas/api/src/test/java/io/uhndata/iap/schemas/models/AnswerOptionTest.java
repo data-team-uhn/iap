@@ -18,6 +18,7 @@
 package io.uhndata.iap.schemas.models;
 
 import java.util.Map;
+import java.util.Objects;
 
 import org.apache.sling.api.resource.Resource;
 import org.apache.sling.testing.mock.sling.junit5.SlingContext;
@@ -26,6 +27,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 
+import io.uhndata.iap.conditions.models.Condition;
+import io.uhndata.iap.conditions.models.SingleCondition;
 import io.uhndata.iap.content.models.Content;
 import io.uhndata.iap.entities.models.EntityPart;
 
@@ -48,7 +51,7 @@ class AnswerOptionTest
     @BeforeEach
     void setUp()
     {
-        this.context.addModelsForClasses(Content.class, EntityPart.class, AnswerOption.class);
+        this.context.addModelsForClasses(Content.class, EntityPart.class, AnswerOption.class, SingleCondition.class);
     }
 
     @Test
@@ -106,6 +109,26 @@ class AnswerOptionTest
 
         assertThrows(NullPointerException.class, option::getValue);
         assertThrows(NullPointerException.class, option::getLabel);
+    }
+
+    @Test
+    void isOfferedUnconditionallyWithoutACondition()
+    {
+        assertNull(this.option(Map.of("sling:resourceType", AnswerOption.RESOURCE_TYPE, "value", "sick"))
+            .getCondition());
+    }
+
+    @Test
+    void exposesTheConditionLimitingWhenItIsOffered()
+    {
+        final Resource resource = this.context.create().resource("/Schemas/schema/1.0/q/option", Map.of(
+            "sling:resourceType", AnswerOption.RESOURCE_TYPE, "value", "sick"));
+        this.context.create().resource("/Schemas/schema/1.0/q/option/cond:condition", Map.of(
+            "sling:resourceType", SingleCondition.RESOURCE_TYPE, "comparator", "equals"));
+
+        final Condition condition = Objects.requireNonNull(resource.adaptTo(AnswerOption.class)).getCondition();
+
+        assertEquals("equals", ((SingleCondition) condition).getComparator());
     }
 
     private AnswerOption option(final Map<String, Object> properties)

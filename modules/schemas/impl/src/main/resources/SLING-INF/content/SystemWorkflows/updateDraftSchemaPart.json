@@ -113,6 +113,16 @@
             "values": ["text", "long", "double"]
           }
         },
+        "limitedTo": {
+          "jcr:primaryType": "nt:unstructured",
+          "label": "Limited to the answer of",
+          "help": "The path of another question in this version, such as study/institutions. Of the options both questions offer, only those its answer picked are offered.",
+          "appliesWhen": {
+            "jcr:primaryType": "nt:unstructured",
+            "property": "dataType",
+            "values": ["text", "long", "double"]
+          }
+        },
         "purpose": { "jcr:primaryType": "nt:unstructured", "label": "Purpose", "multiline": true },
         "extractionPrompt": { "jcr:primaryType": "nt:unstructured", "label": "Extraction prompt", "multiline": true },
         "required": { "jcr:primaryType": "nt:unstructured", "label": "Required" },

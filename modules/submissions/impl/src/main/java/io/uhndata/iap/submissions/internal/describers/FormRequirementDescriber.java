@@ -35,6 +35,7 @@ import org.slf4j.LoggerFactory;
 import io.uhndata.iap.conditions.api.ConditionEvaluator;
 import io.uhndata.iap.errortracking.api.ErrorContext;
 import io.uhndata.iap.errortracking.api.ErrorLogger;
+import io.uhndata.iap.schemas.models.AnswerOption;
 import io.uhndata.iap.schemas.models.FormItem;
 import io.uhndata.iap.schemas.models.FormRequirement;
 import io.uhndata.iap.schemas.models.Question;
@@ -199,7 +200,7 @@ public class FormRequirementDescriber implements RequirementDescriber
                 // The answer-count pair as read from the question; the editor derives required and multiple from it
                 .add(MIN_ANSWERS_KEY, question.getMinAnswers())
                 .add(MAX_ANSWERS_KEY, question.getMaxAnswers())
-                .add(OPTIONS_KEY, options(question))
+                .add(OPTIONS_KEY, options(this.submission.getOfferedOptions(question)))
                 .add(VALUE_KEY, value);
             addStatedConstraints(json, question);
             return json;
@@ -207,16 +208,16 @@ public class FormRequirementDescriber implements RequirementDescriber
     }
 
     /**
-     * The answers a question offers, as the editor shows them. They are stated even when empty, for a question
-     * answered freely.
+     * The answers a question offers this submission, as the editor shows them. They are stated even when empty, for a
+     * question answered freely.
      *
-     * @param question the question
-     * @return its options, in stored order; empty if it offers none
+     * @param offered the options offered, in stored order
+     * @return them, as the editor reads them
      */
-    private static JsonArrayBuilder options(final Question question)
+    private static JsonArrayBuilder options(final List<AnswerOption> offered)
     {
         final JsonArrayBuilder options = Json.createArrayBuilder();
-        question.getOptions().forEach(option -> options.add(Json.createObjectBuilder()
+        offered.forEach(option -> options.add(Json.createObjectBuilder()
             .add(VALUE_KEY, option.getValue())
             .add(FormKeys.LABEL_KEY, option.getLabel())));
         return options;

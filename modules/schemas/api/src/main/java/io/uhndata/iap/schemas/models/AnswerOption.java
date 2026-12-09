@@ -26,17 +26,20 @@ import org.apache.sling.models.annotations.injectorspecific.ValueMapValue;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import io.uhndata.iap.conditions.models.Condition;
+import io.uhndata.iap.conditions.models.Conditionable;
 import io.uhndata.iap.entities.models.EntityPart;
 
 /**
- * A Sling Model wrapping a {@code sch:AnswerOption} node: one of the answers a {@link Question} offers.
+ * A Sling Model wrapping a {@code sch:AnswerOption} node: one of the answers a {@link Question} offers. A condition
+ * on it limits when it is offered.
  *
  * @version $Id$
  * @since 0.1.0
  */
 @Model(adaptables = Resource.class, resourceType = AnswerOption.RESOURCE_TYPE,
     defaultInjectionStrategy = DefaultInjectionStrategy.OPTIONAL)
-public class AnswerOption extends EntityPart
+public class AnswerOption extends EntityPart implements Conditionable
 {
     /** The {@code sling:resourceType} of a {@code sch:AnswerOption} node. */
     public static final String RESOURCE_TYPE = "sch/AnswerOption";
@@ -96,5 +99,12 @@ public class AnswerOption extends EntityPart
     public long getDefaultOrder()
     {
         return this.defaultOrder;
+    }
+
+    @Override
+    @Nullable
+    public Condition getCondition()
+    {
+        return this.getChild("cond:condition", Condition.class);
     }
 }
