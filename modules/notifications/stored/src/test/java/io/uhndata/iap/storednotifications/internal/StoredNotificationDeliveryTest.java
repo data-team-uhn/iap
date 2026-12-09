@@ -21,6 +21,7 @@ import java.security.Principal;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Objects;
 
 import javax.jcr.RepositoryException;
 import javax.jcr.Session;
@@ -32,6 +33,7 @@ import javax.jcr.security.Privilege;
 
 import org.apache.jackrabbit.api.JackrabbitSession;
 import org.apache.sling.api.resource.LoginException;
+import org.apache.sling.api.resource.ModifiableValueMap;
 import org.apache.sling.api.resource.Resource;
 import org.apache.sling.api.resource.ResourceResolver;
 import org.apache.sling.api.resource.ResourceResolverFactory;
@@ -49,6 +51,8 @@ import org.osgi.framework.Constants;
 import io.uhndata.iap.notifications.api.NotificationContext;
 import io.uhndata.iap.notifications.api.Recipient;
 import io.uhndata.iap.storednotifications.api.StoredNotifications;
+import io.uhndata.iap.templates.api.TextTemplates;
+import io.uhndata.iap.templates.testing.TestTextTemplates;
 import io.uhndata.iap.utils.PrefixTree;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -100,6 +104,7 @@ class StoredNotificationDeliveryTest
         // Outranks the factory the test context registers
         this.context.registerService(ResourceResolverFactory.class, this.resolverFactory,
             Constants.SERVICE_RANKING, Integer.MAX_VALUE);
+        this.context.registerService(TextTemplates.class, new TestTextTemplates());
         this.delivery = this.context.registerInjectActivateService(new StoredNotificationDelivery());
     }
 
@@ -207,13 +212,27 @@ class StoredNotificationDeliveryTest
     }
 
     @Test
-    void leavesAnUnknownPlaceholderAsWritten()
+    void namesTheSubjectAndTheEventWhereTheTemplateCannotBeFilledIn()
     {
+        // Strict: a value the notification lacks is refused, unless the template writes $!nonsense
         this.context.create().resource(TEMPLATE, "uiMessage", "${nonsense} was ${event}");
 
         assertTrue(this.delivery.deliver(this.notification(TEMPLATE), this.requester));
+        assertTrue(this.delivery.deliver(this.notification(TEMPLATE), this.requester));
 
-        assertEquals("${nonsense} was approved",
+        assertEquals("A long weekend: approved",
+            this.storedNotification().getValueMap().get(StoredNotifications.MESSAGE_PROPERTY, String.class));
+    }
+
+    @Test
+    void keepsATypedDollarInAValueAsTyped()
+    {
+        this.context.create().resource(TEMPLATE, "uiMessage", "${subjectTitle} was ${event}");
+        Objects.requireNonNull(this.submission.adaptTo(ModifiableValueMap.class)).put("title", "Costs ${budget}");
+
+        assertTrue(this.delivery.deliver(this.notification(TEMPLATE), this.requester));
+
+        assertEquals("Costs ${budget} was approved",
             this.storedNotification().getValueMap().get(StoredNotifications.MESSAGE_PROPERTY, String.class));
     }
 
