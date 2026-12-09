@@ -104,6 +104,13 @@ notifications show, and its `email` child is the email described below. A folder
 `email` child sends no email, and that is not an error. Without a `uiMessage`, a stored
 notification says the subject's title and the event, such as `A long weekend: approved`.
 
+`uiMessage` is a [template](templates.md), filled in with the notification's values:
+`$subjectTitle`, `$subjectPath`, `$event`, and the variables the workflow gave it, such
+as `$days`. A value goes in as it is, so a `$` somebody typed into a title stays as
+typed. A template that cannot be filled in, such as one reading a value the notification
+lacks without `$!`, is recorded once, and the message falls back to the subject's title
+and the event.
+
 ## Email
 
 Emails are built from `mail:Template` nodes in the repository, so a deployment can
