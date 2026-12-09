@@ -82,6 +82,11 @@ public class StoredNotificationDelivery implements NotificationDelivery
 
     private static final Logger LOGGER = LoggerFactory.getLogger(StoredNotificationDelivery.class);
 
+    private static final String TITLE_PROPERTY = "title";
+
+    /** The reference through which a subject names the schema version it was made from, as a submission does. */
+    private static final String SCHEMA_VERSION_PROPERTY = "schemaVersion";
+
     @Reference
     private ResourceResolverFactory resolverFactory;
 
@@ -148,8 +153,8 @@ public class StoredNotificationDelivery implements NotificationDelivery
         if (headline != null && !headline.isBlank()) {
             properties.put("headline", headline);
         }
-        final String title = notification.getSubject().getValueMap().get("title", String.class);
-        if (title != null && !title.isBlank()) {
+        final String title = nameOf(notification.getSubject());
+        if (!title.isBlank()) {
             properties.put("subjectTitle", title);
         }
         for (final String[] kept : new String[][] { { StoredNotifications.UI_TONE_PROPERTY, "tone" },
@@ -262,8 +267,43 @@ public class StoredNotificationDelivery implements NotificationDelivery
         if (rendered != null) {
             return rendered;
         }
-        final String title = notification.getSubject().getValueMap().get("title", "");
+        final String title = nameOf(notification.getSubject());
         return title.isBlank() ? null : title + ": " + notification.getEvent();
+    }
+
+    /**
+     * What to call a notification's subject: its title, or, while it has none, what kind of thing it is, such as the
+     * title of the schema a submission answers.
+     *
+     * @param subject what the notification is about
+     * @return a name; empty if the subject is neither titled nor of a titled kind
+     */
+    private static String nameOf(final Resource subject)
+    {
+        final String title = subject.getValueMap().get(TITLE_PROPERTY, "");
+        return title.isBlank() ? kindOf(subject) : title;
+    }
+
+    /**
+     * The title of what a subject was made from: the schema whose version its {@code schemaVersion} names.
+     *
+     * @param subject what the notification is about
+     * @return the title; empty if the subject names no schema version, or its schema has no title
+     */
+    private static String kindOf(final Resource subject)
+    {
+        final Node node = subject.adaptTo(Node.class);
+        try {
+            if (node != null && node.hasProperty(SCHEMA_VERSION_PROPERTY)) {
+                final Node schema = node.getSession()
+                    .getNodeByIdentifier(node.getProperty(SCHEMA_VERSION_PROPERTY).getString()).getParent();
+                return schema.hasProperty(TITLE_PROPERTY) ? schema.getProperty(TITLE_PROPERTY).getString() : "";
+            }
+        } catch (final RepositoryException e) {
+            // A schema version that cannot be read names nothing, and the subject goes untitled
+            LOGGER.debug("Could not read what {} was made from: {}", subject.getPath(), e.getMessage());
+        }
+        return "";
     }
 
     /**
@@ -325,7 +365,7 @@ public class StoredNotificationDelivery implements NotificationDelivery
         final Map<String, String> variables = new HashMap<>();
         notification.getVariables().forEach((name, value) -> variables.put(name, Objects.toString(value, "")));
         variables.put("subjectPath", notification.getSubject().getPath());
-        variables.put("subjectTitle", notification.getSubject().getValueMap().get("title", ""));
+        variables.put("subjectTitle", nameOf(notification.getSubject()));
         variables.put("event", notification.getEvent());
         return variables;
     }

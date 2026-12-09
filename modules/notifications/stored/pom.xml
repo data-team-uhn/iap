@@ -148,6 +148,14 @@
     <profile>
       <id>tests</id>
       <dependencies>
+        <!-- Referenceables, which makes mock repository nodes referenceable -->
+        <dependency>
+          <groupId>${project.groupId}</groupId>
+          <artifactId>iap-java-utils</artifactId>
+          <version>${project.version}</version>
+          <type>test-jar</type>
+          <scope>test</scope>
+        </dependency>
         <!-- TestTextTemplates, the templates the platform runs -->
         <dependency>
           <groupId>${project.groupId}</groupId>

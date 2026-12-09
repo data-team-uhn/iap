@@ -108,7 +108,9 @@ recipient), drawn as its icon, and `uiBy`, who it is from in a word or two (`REB
 shown apart as a chip, the headline then saying only what they did (`approved your
 study`). A folder with no `email` child sends no email, and that is not an error.
 Without a `uiMessage`, a stored notification says the subject's title and the event,
-such as `A long weekend: approved`.
+such as `A long weekend: approved`. A subject nothing has titled yet is named after what
+it was made from, the title of the schema a submission answers, such as `Time off
+request: approved`; that name is `$subjectTitle` too, and what the record keeps.
 
 `uiMessage` and `uiHeadline` are [templates](templates.md), filled in with the
 notification's values: `$subjectTitle`, `$subjectPath`, `$event`, and the variables the

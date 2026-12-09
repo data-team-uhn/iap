@@ -21,6 +21,7 @@ import java.security.Principal;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 
 import javax.jcr.RepositoryException;
@@ -37,6 +38,7 @@ import org.apache.sling.api.resource.ModifiableValueMap;
 import org.apache.sling.api.resource.Resource;
 import org.apache.sling.api.resource.ResourceResolver;
 import org.apache.sling.api.resource.ResourceResolverFactory;
+import org.apache.sling.api.resource.SyntheticResource;
 import org.apache.sling.api.wrappers.ResourceResolverWrapper;
 import org.apache.sling.testing.mock.sling.ResourceResolverType;
 import org.apache.sling.testing.mock.sling.junit5.SlingContext;
@@ -54,6 +56,7 @@ import io.uhndata.iap.storednotifications.api.StoredNotifications;
 import io.uhndata.iap.templates.api.TextTemplates;
 import io.uhndata.iap.templates.testing.TestTextTemplates;
 import io.uhndata.iap.utils.PrefixTree;
+import io.uhndata.iap.utils.testing.Referenceables;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -252,6 +255,60 @@ class StoredNotificationDeliveryTest
         assertFalse(this.delivery.deliver(NotificationContext.about(untitled).becauseOf("approved").build(),
             this.requester));
         assertNull(this.storedNotification());
+    }
+
+    @Test
+    void namesAnUntitledSubjectAfterTheSchemaItAnswers()
+    {
+        final Resource untitled = this.untitledAnswering("Time off request");
+
+        assertTrue(this.delivery.deliver(NotificationContext.about(untitled).becauseOf("approved").build(),
+            this.requester));
+
+        final Resource stored = this.storedNotification();
+        assertEquals("Time off request: approved",
+            stored.getValueMap().get(StoredNotifications.MESSAGE_PROPERTY, String.class));
+        assertEquals("Time off request", stored.getValueMap().get("subjectTitle", String.class));
+    }
+
+    @Test
+    void declinesAnUntitledSubjectWhoseSchemaIsUntitledToo()
+    {
+        final Resource untitled = this.untitledAnswering(null);
+
+        assertFalse(this.delivery.deliver(NotificationContext.about(untitled).becauseOf("approved").build(),
+            this.requester));
+    }
+
+    @Test
+    void declinesAnUntitledSubjectWhoseSchemaVersionCannotBeRead()
+    {
+        final Resource untitled = this.context.create().resource("/Submissions/broken", "schemaVersion", "nowhere");
+
+        assertFalse(this.delivery.deliver(NotificationContext.about(untitled).becauseOf("approved").build(),
+            this.requester));
+    }
+
+    @Test
+    void declinesAnUntitledSubjectOutsideTheRepository()
+    {
+        final Resource synthetic = new SyntheticResource(this.context.resourceResolver(), "/Elsewhere/thing", "t");
+
+        assertFalse(this.delivery.deliver(NotificationContext.about(synthetic).becauseOf("approved").build(),
+            this.requester));
+    }
+
+    // An untitled submission answering a version of a schema with the given title, or with none
+    private Resource untitledAnswering(final String schemaTitle)
+    {
+        this.context.create().resource("/Schemas/timeOff",
+            schemaTitle == null ? Map.of() : Map.of("title", schemaTitle));
+        this.context.create().resource("/Schemas/timeOff/v1");
+        final Resource untitled = this.context.create().resource("/Submissions/untitled");
+        final Referenceables references = new Referenceables(this.context.resourceResolver());
+        references.identify("/Schemas/timeOff/v1");
+        references.setReference(untitled.getPath(), "schemaVersion", "/Schemas/timeOff/v1");
+        return untitled;
     }
 
     @Test
