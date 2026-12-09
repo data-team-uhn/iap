@@ -35,7 +35,7 @@
     <!-- No question names a request, so its number does: the title is what lists, headings and searches show -->
     <bpmn:serviceTask id="numberRequest" name="Number the request">
       <bpmn:extensionElements>
-        <iap:assignSerialNumber series="timeOffRequests" prefix="TO-" digits="5" property="title" />
+        <iap:assignSerialNumber series="timeOffRequests" prefix="TO-" digits="5" />
       </bpmn:extensionElements>
       <bpmn:incoming>toNumber</bpmn:incoming>
       <bpmn:outgoing>toBudget</bpmn:outgoing>

@@ -3,6 +3,10 @@
   "title": "Time off request",
   "v1": {
     "jcr:primaryType": "sch:SchemaVersion",
+    "propertyTemplates": {
+      "jcr:primaryType": "sch:PropertyTemplates",
+      "title": "#if($submission.serialNumber)$submission.serialNumber#{else}New time off request#end"
+    },
     "version": "1.0",
     "tags": ["active"],
     "jcr:reference:workflow": "/Workflows/timeOffRequest/v1",

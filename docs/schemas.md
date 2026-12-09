@@ -144,9 +144,16 @@ it, so a property never lags behind the answers. A template reads:
 
 **What the submission does not hold yet is absent**, so a template that may run before a
 question is answered writes `$!answers.request.kind` or `#if($answers.request.kind)`. A
-property that comes out empty is removed, and the screens then call the submission "New"
-and what is being submitted, such as "New equipment loan". A template that cannot be
-filled in leaves its property as it was, and the problem is recorded once.
+property that comes out empty is removed. The screens show no title of their own, so a
+title template says what to call a submission nothing names yet, as the shipped schemas
+do:
+
+```
+#if($submission.serialNumber)$submission.serialNumber#{else}New time off request#end
+```
+
+A template that cannot be filled in leaves its property as it was, and the problem is
+recorded once.
 
 Only `title` can be derived; the submission's other properties are the platform's own.
 Publishing a version checks its templates. A template that does not parse stops the

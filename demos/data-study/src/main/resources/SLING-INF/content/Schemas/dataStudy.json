@@ -3,6 +3,10 @@
   "title": "Retrospective data study",
   "v1": {
     "jcr:primaryType": "sch:SchemaVersion",
+    "propertyTemplates": {
+      "jcr:primaryType": "sch:PropertyTemplates",
+      "title": "#if($answers.about.question)$answers.about.question#{else}New data study#end"
+    },
     "version": "1.0",
     "tags": ["active"],
     "jcr:reference:workflow": "/Workflows/dataStudy/v1",
