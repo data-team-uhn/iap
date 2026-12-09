@@ -44,8 +44,8 @@ updates:
     directory: "/tools/deploy/mailcatcher"
     schedule:
       interval: "weekly"
-  # The base image of the Docling document parser. Dependabot cannot see the LibreOffice version
-  # it downloads, an ARG; update-build-tools.yml proposes those updates.
+  # The base image of the Docling document parser. Its LibreOffice version is updated by
+  # update-build-tools.yml.
   - package-ecosystem: "docker"
     directory: "/modules/documents/processing"
     schedule:

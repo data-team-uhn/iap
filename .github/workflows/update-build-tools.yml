@@ -1,9 +1,9 @@
 name: Update the Node.js, pnpm and LibreOffice versions
 
 # Dependabot cannot see the Node.js and pnpm versions the frontend-maven-plugin installs: they are
-# plain text in the root pom, not Maven artifacts. This proposes the newest release of each pinned
-# major version the way Dependabot would; moving to a new major remains a manual decision.
-# Nor can it see the LibreOffice version the document images download, an ARG in their Dockerfiles.
+# plain text in the root pom, not Maven artifacts. Nor can it see the LibreOffice version a
+# Dockerfile downloads, an ARG. This proposes new releases of each the way Dependabot would. Node.js
+# and pnpm stay within their pinned major version; moving to a new major remains a manual decision.
 on:
   schedule:
     - cron: "17 6 * * 1"
@@ -30,9 +30,12 @@ jobs:
       # GitHub holds the checks of a pull request the default token opens until someone approves
       # them; a token from this secret, if set, opens it as its owner instead.
       GH_TOKEN: ${{ secrets.DEPS_UPDATE_TOKEN || github.token }}
-      # A release must be this many days old before it is proposed, so one withdrawn soon after
-      # publishing never reaches a pull request.
+      # A Node.js or pnpm release must be this many days old before it is proposed, so one
+      # withdrawn soon after publishing never reaches a pull request.
       COOLDOWN_DAYS: 3
+      LIBREOFFICE_ARCHIVE: https://downloadarchive.documentfoundation.org/libreoffice/old
+      # The LibreOffice Build Team's code-signing key, which signs every release tarball.
+      LIBREOFFICE_SIGNING_KEY: C2839ECAD9408FBE9531C3E9F434A1EFAFEEAEA3
     steps:
       - name: Code Checkout
         uses: actions/checkout@v7
@@ -70,21 +73,24 @@ jobs:
         if: matrix.tool == 'libreoffice'
         # Any newer release line is proposed, not only fixes to the pinned one: each line gets fixes
         # for about nine months. No cooldown: a release reaches stable/ only after its release
-        # candidates. The pin is the build number the download archive files the release under.
+        # candidates. The pin has four parts, such as 26.8.3.1: the archive names each release
+        # folder by its final build. The oldest pin of all the Dockerfiles counts, so none is left
+        # behind.
         run: |
-          CURRENT=$(sed -n 's/^ARG LIBREOFFICE_VERSION=//p' modules/documents/processing/Dockerfile)
-          RELEASE=$(curl -fsSL https://download.documentfoundation.org/libreoffice/stable/ \
-            | grep -o 'href="[0-9][0-9.]*/"' | tr -dc '0-9.\n' | sort -V | tail -n 1)
-          LATEST=$(curl -fsSL https://downloadarchive.documentfoundation.org/libreoffice/old/ \
-            | grep -o 'href="[0-9][0-9.]*/"' | tr -dc '0-9.\n' \
-            | awk -v release="$RELEASE." 'index($0, release) == 1' | sort -V | tail -n 1)
+          list_versions() {
+            curl -fsSL "$1/" | grep -o 'href="[0-9][0-9.]*/"' | tr -dc '0-9.\n' | sort -V
+          }
+          CURRENT=$(git grep -h '^ARG LIBREOFFICE_VERSION=' -- '*Dockerfile' | cut -d = -f 2 | sort -V | head -n 1)
+          STABLE_RELEASE=$(list_versions https://download.documentfoundation.org/libreoffice/stable | tail -n 1)
+          LATEST_BUILD=$(list_versions "$LIBREOFFICE_ARCHIVE" \
+            | awk -v release="$STABLE_RELEASE." 'index($0, release) == 1' | tail -n 1)
           echo "current=$CURRENT" >> "$GITHUB_ENV"
-          echo "latest=$LATEST" >> "$GITHUB_ENV"
-          echo "release_notes=https://www.libreoffice.org/download/release-notes/" >> "$GITHUB_ENV"
-          echo "summary=is the newest LibreOffice release." >> "$GITHUB_ENV"
+          echo "latest=$LATEST_BUILD" >> "$GITHUB_ENV"
+          echo "release_notes=https://wiki.documentfoundation.org/Releases/$STABLE_RELEASE/RC${LATEST_BUILD##*.}" >> "$GITHUB_ENV"
+          echo "summary=is the newest LibreOffice release. LibreOffice bundles its own libraries, so their security fixes arrive only through an update like this one." >> "$GITHUB_ENV"
       - name: Compare With The Pinned Version
-        # Only a strictly newer release is proposed: a pin moved by hand past what the cooldown
-        # admits must not be proposed back down, and a lookup that found nothing proposes nothing.
+        # Only a strictly newer release is proposed: a pin moved by hand past the newest eligible
+        # release must not be proposed back down, and a lookup that found nothing proposes nothing.
         run: |
           echo "Pinned: $current, newest eligible: ${latest:-none}"
           NEWEST=$(printf '%s\n' "$current" "$latest" | sort -V | tail -n 1)
@@ -104,18 +110,30 @@ jobs:
             aggregated-frontend/src/main/frontend/package.json integration-tests/src/test/e2e/package.json
       - name: Update LibreOffice
         if: matrix.tool == 'libreoffice' && env.newer == 'true'
-        # Every image that installs LibreOffice pins it the same way, so they all move together. A
-        # missing checksum stops the step rather than writing an empty pin.
+        # Every Dockerfile with ARG LIBREOFFICE_VERSION moves to the new release. Each checksum is
+        # computed here from a tarball whose signature checks out, not taken from the server, so a
+        # tampered download cannot pin itself.
         run: |
-          ARCHIVE="https://downloadarchive.documentfoundation.org/libreoffice/old/$latest/deb"
-          AMD64=$(curl -fsSL "$ARCHIVE/x86_64/LibreOffice_${latest}_Linux_x86-64_deb.tar.gz.sha256" | cut -d ' ' -f 1)
-          ARM64=$(curl -fsSL "$ARCHIVE/aarch64/LibreOffice_${latest}_Linux_aarch64_deb.tar.gz.sha256" | cut -d ' ' -f 1)
-          grep -qxE '[0-9a-f]{64}' <<< "$AMD64"
-          grep -qxE '[0-9a-f]{64}' <<< "$ARM64"
+          curl -fsSL --retry 5 "https://keyserver.ubuntu.com/pks/lookup?op=get&search=0x$LIBREOFFICE_SIGNING_KEY" \
+            | gpg --batch --import
+          get_sha256() {
+            local tarball="LibreOffice_${latest}_Linux_$2_deb.tar.gz"
+            local url="$LIBREOFFICE_ARCHIVE/$latest/deb/$1/$tarball"
+            if ! curl -fsSL --retry 5 --retry-all-errors -o "$RUNNER_TEMP/$tarball" "$url" \
+                || ! curl -fsSL --retry 5 --retry-all-errors -o "$RUNNER_TEMP/$tarball.asc" "$url.asc" \
+                || ! gpg --batch --status-fd 1 --verify "$RUNNER_TEMP/$tarball.asc" "$RUNNER_TEMP/$tarball" 2> /dev/null \
+                  | grep -q "^\[GNUPG:\] VALIDSIG .* $LIBREOFFICE_SIGNING_KEY$"; then
+              echo "::error::Cannot download $url, or its signature does not check out" >&2
+              return 1
+            fi
+            sha256sum "$RUNNER_TEMP/$tarball" | cut -d ' ' -f 1
+          }
+          SHA256_AMD64=$(get_sha256 x86_64 x86-64)
+          SHA256_ARM64=$(get_sha256 aarch64 aarch64)
           git grep -l '^ARG LIBREOFFICE_VERSION=' -- '*Dockerfile' | xargs sed -i \
             -e "s|^ARG LIBREOFFICE_VERSION=.*|ARG LIBREOFFICE_VERSION=$latest|" \
-            -e "s|^ARG LIBREOFFICE_SHA256_AMD64=.*|ARG LIBREOFFICE_SHA256_AMD64=$AMD64|" \
-            -e "s|^ARG LIBREOFFICE_SHA256_ARM64=.*|ARG LIBREOFFICE_SHA256_ARM64=$ARM64|"
+            -e "s|^ARG LIBREOFFICE_SHA256_AMD64=.*|ARG LIBREOFFICE_SHA256_AMD64=$SHA256_AMD64|" \
+            -e "s|^ARG LIBREOFFICE_SHA256_ARM64=.*|ARG LIBREOFFICE_SHA256_ARM64=$SHA256_ARM64|"
       - name: Propose The Update
         if: env.newer == 'true'
         # A release already proposed is not proposed again, whether its pull request is still open or

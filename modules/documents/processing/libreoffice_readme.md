@@ -23,28 +23,26 @@ LibreOffice runs inside the **Python parsing service** (daemon or CLI).
    sudo apt install libreoffice
    ```
 
-   A distribution package is usually a release or two behind.
-
    The Docling image does not use Debian's package. It installs the Writer packages of
    The Document Foundation's own `.deb` build, at the version `LIBREOFFICE_VERSION` pins in the
-   [Dockerfile](Dockerfile), and no JRE: headless conversion does not need one. Dependabot
-   cannot see that version, so
-   [update-build-tools.yml](../../../.github/workflows/update-build-tools.yml) opens a pull
-   request for each new LibreOffice release.
+   [Dockerfile](Dockerfile).
+   [update-build-tools.yml](../../../.github/workflows/update-build-tools.yml) proposes the
+   newest release each week.
 
 2. Ensure `soffice` is on the system PATH (or set `IAP_LIBREOFFICE_SOFFICE`). Common locations:
    - Windows: `C:/Program Files/LibreOffice/program/soffice.exe`
    - Windows: `C:/Program Files (x86)/LibreOffice/program/soffice.exe`
    - Linux: `/usr/bin/soffice`
    - Linux: `/usr/lib/libreoffice/program/soffice`
-   - Linux, The Document Foundation build: `/opt/libreoffice<version>/program/soffice`
+   - Linux, The Document Foundation build: `/opt/libreoffice<major.minor>/program/soffice`,
+     such as `/opt/libreoffice26.8/program/soffice`
    - macOS: `/Applications/LibreOffice.app/Contents/MacOS/soffice`
 
    `soffice` must be on the PATH inside the Docling container (the Dockerfile links it into
    `/usr/local/bin`) or on the host when using the CLI. Override the executable with:
 
    ```
-   IAP_LIBREOFFICE_SOFFICE=/usr/bin/soffice
+   IAP_LIBREOFFICE_SOFFICE=/usr/local/bin/soffice
    ```
 
    On Windows (CLI / local daemon):
