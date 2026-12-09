@@ -23,9 +23,12 @@ import java.util.Map;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import io.uhndata.iap.templates.api.TextTemplates;
+
 /**
  * An email ready to be sent to one recipient. To make one, read an {@link EmailTemplate}, fill in its variables with
- * {@link EmailTemplate#getEmailBuilder(Map)}, and set a recipient. {@link EmailUtils#sendEmail} sends it.
+ * {@link EmailTemplate#getEmailBuilder(TextTemplates, Map)}, and set a recipient. {@link EmailUtils#sendEmail} sends
+ * it.
  *
  * @see EmailTemplate
  * @version $Id$
@@ -124,7 +127,7 @@ public class Email extends EmailTemplate
     }
 
     /**
-     * Builds an {@link Email}. Obtained from {@link EmailTemplate#getEmailBuilder(Map)} or
+     * Builds an {@link Email}. Obtained from {@link EmailTemplate#getEmailBuilder(TextTemplates, Map)} or
      * {@link EmailTemplate#getEmailBuilder()}.
      *
      * @version $Id$
@@ -145,8 +148,8 @@ public class Email extends EmailTemplate
         }
 
         /**
-         * Sets the bodies of this email. {@link EmailTemplate#getEmailBuilder(Map)} has already set them. The email
-         * cannot be built without at least one.
+         * Sets the bodies of this email. {@link EmailTemplate#getEmailBuilder(TextTemplates, Map)} has already set
+         * them. The email cannot be built without at least one.
          *
          * @param htmlBody the HTML body, or {@code null} for none
          * @param textBody the plain text body, or {@code null} for none
@@ -161,7 +164,8 @@ public class Email extends EmailTemplate
         }
 
         /**
-         * Sets the subject line of this email. {@link EmailTemplate#getEmailBuilder(Map)} has already set it.
+         * Sets the subject line of this email. {@link EmailTemplate#getEmailBuilder(TextTemplates, Map)} has already
+         * set it.
          *
          * @param subject the subject as sent, or {@code null} to send the template's own subject as written
          * @return this builder

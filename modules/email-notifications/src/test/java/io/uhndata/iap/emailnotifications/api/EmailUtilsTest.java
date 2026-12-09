@@ -18,7 +18,6 @@
 package io.uhndata.iap.emailnotifications.api;
 
 import java.lang.reflect.Constructor;
-import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 
 import jakarta.mail.MessagingException;
@@ -34,9 +33,7 @@ import io.uhndata.iap.errortracking.api.ErrorContext;
 import io.uhndata.iap.errortracking.api.ErrorLogger;
 import io.uhndata.iap.errortracking.api.ErrorLoggerService;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -85,33 +82,6 @@ class EmailUtilsTest
         }
 
         verify(recorder).logError(eq(refused), any(ErrorContext.class));
-    }
-
-    @Test
-    void fillsInThePlaceholdersOfATemplate()
-    {
-        assertEquals("Dear Alice, hello",
-            EmailUtils.render("Dear ${name}, hello", Map.of("name", "Alice")));
-    }
-
-    @Test
-    void fillsInAnHtmlTemplateAndEscapesWhatGoesIn()
-    {
-        assertEquals("<p>Dear A &amp; B</p>",
-            EmailUtils.renderHtml("<p>Dear ${name}</p>", Map.of("name", "A & B")));
-        assertEquals("Dear A & B", EmailUtils.render("Dear ${name}", Map.of("name", "A & B")));
-    }
-
-    @Test
-    void anAbsentHtmlTemplateFillsInToNothing()
-    {
-        assertNull(EmailUtils.renderHtml(null, Map.of()));
-    }
-
-    @Test
-    void anAbsentTemplateFillsInToNothing()
-    {
-        assertNull(EmailUtils.render(null, Map.of()));
     }
 
     @Test

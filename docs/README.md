@@ -90,6 +90,7 @@ Finding out what a running instance is doing, and being told when it needs atten
 | [metrics.md](metrics.md) | Named usage counters kept in the repository, so counts survive restarts and are shared across a cluster |
 | [error-tracking.md](error-tracking.md) | Errors a running instance could not deal with, recorded under `/LoggedErrors` so they outlive the log file that would have rotated away |
 | [notifications.md](notifications.md) | Telling people about the instance: something gathers what is worth saying, a channel delivers it |
+| [templates.md](templates.md) | Text templates a deployment can edit, such as an email's subject and bodies, filled in by Velocity in a sandbox |
 
 ## Packaging
 

@@ -113,15 +113,11 @@
       <groupId>org.apache.commons</groupId>
       <artifactId>commons-lang3</artifactId>
     </dependency>
-    <!-- The template engine of the subjects and bodies -->
+    <!-- Fills in the subjects and bodies -->
     <dependency>
-      <groupId>org.apache.velocity</groupId>
-      <artifactId>velocity-engine-core</artifactId>
-    </dependency>
-    <!-- Escapes the values put in an HTML body -->
-    <dependency>
-      <groupId>org.apache.commons</groupId>
-      <artifactId>commons-text</artifactId>
+      <groupId>${project.groupId}</groupId>
+      <artifactId>iap-templates</artifactId>
+      <version>${project.version}</version>
     </dependency>
     <dependency>
       <groupId>commons-io</groupId>
@@ -159,4 +155,21 @@
       <scope>test</scope>
     </dependency>
   </dependencies>
+
+  <profiles>
+    <!-- The test jar is built only when the tests run -->
+    <profile>
+      <id>tests</id>
+      <dependencies>
+        <!-- TestTextTemplates, the templates the platform runs -->
+        <dependency>
+          <groupId>${project.groupId}</groupId>
+          <artifactId>iap-templates</artifactId>
+          <version>${project.version}</version>
+          <type>test-jar</type>
+          <scope>test</scope>
+        </dependency>
+      </dependencies>
+    </profile>
+  </profiles>
 </project>

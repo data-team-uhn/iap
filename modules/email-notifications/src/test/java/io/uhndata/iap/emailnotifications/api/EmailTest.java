@@ -22,6 +22,8 @@ import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 
+import io.uhndata.iap.templates.testing.TestTextTemplates;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -89,7 +91,7 @@ class EmailTest
     {
         final Email fromTemplate = template().getEmailBuilder()
             .withBody(null, "text").withRecipient("alice@example.invalid", null).build();
-        final Email substituted = template().getEmailBuilder(Map.of("who", "Alice"))
+        final Email substituted = template().getEmailBuilder(new TestTextTemplates(), Map.of("who", "Alice"))
             .withBody(null, "text").withRecipient("alice@example.invalid", null).build();
 
         assertEquals("Hello ${who}", fromTemplate.getSubject());
