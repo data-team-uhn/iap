@@ -63,7 +63,8 @@ test.describe('a story: the time off process, over HTTP', () => {
       schemaVersion?: { '@path'?: string };
     };
     expect(submission['jcr:primaryType']).toBe('sub:Submission');
-    expect(submission.title).toBe('A very sunny Friday');
+    // The schema derives the title from the request's number, whatever the request was raised with
+    expect(submission.title).toMatch(/^TO-\d{5}$/);
     // The lifecycle is a tag, so nothing autocreates it: the handler that raises the submission places `draft`.
     // `incomplete` sits on the parts nobody has answered yet and reaches the request by aggregation.
     expect(submission.tags).toEqual([ 'draft' ]);

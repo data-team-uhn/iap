@@ -27,7 +27,7 @@ import type { EntityGridColumn } from "@iap/frontend-commons/entityGrid/registry
 
 import NewSubmissionButton from "./NewSubmissionButton";
 import SubmissionActions from "./SubmissionActions";
-import { SUBMISSION_TYPE, submissionTitle } from "./submissionGrid";
+import { SUBMISSION_TYPE } from "./submissionGrid";
 
 // The submissions the current user raised. The server resolves `@me`. `createdBy` is the person the
 // engine acted for, while `jcr:createdBy` names the engine's service user.
@@ -65,7 +65,7 @@ function MySubmissionsWidget({ extension }: MySubmissionsWidgetProps) {
     renderCell: params => (
       <SubmissionActions
         path={params.row["@path"] as string | undefined}
-        title={submissionTitle(params.row)}
+        title={params.row.title as string | undefined}
         onDeleted={() => setRefreshToken(current => current + 1)}
       />
     ),

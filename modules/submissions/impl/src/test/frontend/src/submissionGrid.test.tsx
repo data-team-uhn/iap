@@ -119,13 +119,10 @@ describe("the registered submission grid configuration", () => {
     expect(slotOf("jcr:created")).toBe("omit");
   });
 
-  it("titles the card with the submission title, or, untitled, after what is being submitted", () => {
+  it("titles the card with the submission title, falling back to the node name", () => {
     const title = config?.columns.find(column => column.field === "title")?.cardValue;
     expect(title?.({ "title": "Test my drug", "@name": "s1" })).toBe("Test my drug");
-    expect(title?.({ "@name": "bare", "schema": { title: "Time off request" } })).toBe("New time off request");
-    // An acronym keeps its capitals
-    expect(title?.({ "@name": "bare", "schema": { title: "REB application" } })).toBe("New REB application");
-    expect(title?.({ "@name": "bare" })).toBe("New submission");
+    expect(title?.({ "@name": "bare" })).toBe("bare");
   });
 
   it("compacts the modification timestamp to a day on the card", () => {
