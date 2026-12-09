@@ -101,8 +101,8 @@ the submitter.
 | Clinical trial | `["proposal", "consent"]` | both, joined, each under its own heading |
 | Category | none | nothing: the classification fills its question |
 
-Only the questions with an `extractionPrompt` are asked, and only while the form
-applies, so a form whose condition reads the confirmed category is read only for that
+Every question of the form is asked, with an `extractionPrompt` or without, and only
+while the form applies, so a form whose condition reads the confirmed category is read only for that
 category. See [extraction.md](extraction.md).
 
 ### Questions

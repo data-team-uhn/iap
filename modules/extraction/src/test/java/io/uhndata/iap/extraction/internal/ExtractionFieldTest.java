@@ -51,11 +51,13 @@ class ExtractionFieldTest
     }
 
     @Test
-    void asksOnlyAQuestionWithInstructions()
+    void asksAQuestionWithoutInstructionsByItsTextAlone()
     {
-        assertTrue(ExtractionField.isExtractable(mockQuestion("Find the title on the cover page.")));
-        assertFalse(ExtractionField.isExtractable(mockQuestion("  ")));
-        assertFalse(ExtractionField.isExtractable(mockQuestion(null)));
+        assertEquals("Find the title on the cover page.",
+            ExtractionField.of("common.title", mockQuestion("  Find the title on the cover page. ")).instructions());
+        final ExtractionField bare = ExtractionField.of("common.title", mockQuestion(null));
+        assertEquals("", bare.instructions());
+        assertEquals("What is the title of the study?", bare.text());
     }
 
     @Test

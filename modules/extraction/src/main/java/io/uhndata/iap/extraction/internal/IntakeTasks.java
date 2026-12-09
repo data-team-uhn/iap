@@ -29,6 +29,9 @@ import io.uhndata.iap.workflows.models.TaskInstance;
  * validation's name and the reading jobs' user performs it, so a person's task of the same name, in another workflow
  * of the submission, is never taken for it.
  *
+ * <p>The task is raised either by a message catching event, which offers nobody a step to complete, or by a user
+ * task. Either way the engine says which event closes it ({@link DocumentValidator}).</p>
+ *
  * @version $Id$
  * @since 0.1.0
  */

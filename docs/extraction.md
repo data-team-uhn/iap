@@ -378,15 +378,19 @@ such as "research proposal".
 The step saves the verdict only while the claim still holds this job's id. After a Stop
 or a Read again it refuses, and the job drops the verdict and stops.
 
-After each verdict, the job completes the task the intake workflow waits at. By
-contract, that task's id in the workflow (its task definition id) is the validation's
+After each verdict, the job carries the intake workflow on from where it waits. By
+contract, that place's id in the workflow (its task definition id) is the validation's
 name, such as `is_proposal`, and `iap-extraction` is among its performers
-(`IntakeTasks`). The job completes only that task, never another open one, not even a
-person's task of the same name in another workflow. The intake's gateway reads the
-verdict through the `validation` operand and goes on, or ends. The intake waits at a
-task because the engine cannot yet wake a workflow with a named event (see "Waiting for
-the engine"). If no such task is open, or completing it fails, the error is recorded for
-an administrator, and a reading still `running` is given up: nothing else would end it.
+(`IntakeTasks`). An intake should wait at a message catching event, whose message the
+job sends: it raises a task only the job can close, and offers nobody a step to complete,
+so no page ever shows a button for it. An older intake that waits at a user task is
+completed with `complete` instead. The job asks the engine which of the two closes the
+task (`WorkflowEngine.getAvailableEvents`), so the rule stays in the engine. The job carries on
+only that task, never another open one, not even a person's task of the same name in
+another workflow. The intake's gateway reads the verdict through the `validation`
+operand and goes on, or ends. If no such task is open, or carrying it on fails, the
+error is recorded for an administrator, and a reading still `running` is given up:
+nothing else would end it.
 The intake does not wait for the categorisation: it acts on the category only once the
 submitter confirms it.
 
@@ -460,11 +464,23 @@ removes the claim, and queues the job once the walk has committed, like Read aga
 
 **Which forms and questions.** A form requirement is read when it applies and names its
 documents (`documents`, see [schemas.md](schemas.md)). The forms are read in schema
-order, one model call group each. A form asks its questions with an `extractionPrompt`
-that are still open: nobody answered them, and the model was never asked them. A
+order, one model call group each. A form asks every question it holds, with an
+`extractionPrompt` or without, that is still open: nobody answered them, and the model was never asked them. A
 question read once is not asked again, found or not. A category question is left to the
 categorisation. Until re-uploads are decided, a question not yet read from a newer
 version of a document the form reads is open too.
+
+Only the form's own condition decides whether it is read; the conditions of its sections
+and questions are not looked at (`ExtractionFields.getExtractable`). Most of them hang on
+an earlier answer, which stays empty until the submitter takes its suggestion, so asking
+only what applies would read a chain of questions one link per Read again. Read all at
+once, a question keeps its suggestion until its condition holds, and the form shows it,
+prefilled, from then on. The calls still ask at most ten questions each.
+
+A question's `extractionPrompt` is optional (`ExtractionFields.getExtractable`). It says
+where the answer is found and how to tell it; a question without one is asked by its
+text, its description and its options alone, and the prompt leaves out its
+`How to find it` line.
 
 **Which documents.** A form sends the documents it names, in the order named, through
 `RequirementReader`. One document goes as parsed, so its calls start like the validation
@@ -519,7 +535,8 @@ than one big one.
     the start that the calls share.
   - `<questions>`: one entry per question, under its key (`### study.title`), with
     `Question`, `Details` (the description), `Asked because` (the purpose),
-    `How to find it` (the `extractionPrompt`, or the classification's `prompt`) and
+    `How to find it` (the `extractionPrompt`, or the classification's `prompt`; left out
+    when the question has none) and
     `Answer with`: the answer's form in words, such as "a whole number from 1 to 5000",
     "a date, as YYYY-MM-DD", "text, in this form: ..." (the pattern message), or the
     options as `` `value`: label (description) ``.
@@ -676,7 +693,7 @@ not seen took 47.4 s, against 3.8 s for a repeat.
 
 | Rule | Where | What happens |
 | --- | --- | --- |
-| The main extraction never sends a question without an `extractionPrompt` | `ExtractionField.isExtractable` | Questions meant only for people are not sent. A categorisation asks with the classification's own `prompt`. |
+| The main extraction sends every question of a form it reads, with an `extractionPrompt` or without | `ExtractionFields.getExtractable` | The prompt only helps the model find the answer. A category question is left to the categorisation, which asks with the classification's own `prompt`. |
 | A null or blank `value` is "not found" | `ExtractionReply` | The main extraction and the categorisation write a run with no `extractedValues`. |
 | Several values for a question taking one are "not found" | `ExtractionReply` | Picking one of them would be a guess. A list of one value is that value. |
 | A value names an option by its value, or by its label in any case | `ExtractionReply.matchOption` | A value matching two options that read the same, or none, is kept in the model's words, for a person to correct. |
@@ -1133,7 +1150,7 @@ confirm what the model picked.
 | `ParseResultIngester` | component | the two above | `ParseService.isStagedPath` |
 | `QueueDecisionsHandler` | handler `queueDecisions` | `documentParsed` | `ReadingQueue` |
 | `DecisionJobConsumer` | Sling job consumer | the `iap-extraction` queue | `ReadingJobs.run`, `DecisionChain`, `DocumentValidator.validate`, `DocumentCategoriser.categorise`, `ReadingJobs.sendOutcome` (`decided`) |
-| `DocumentValidator` | component | the decision job | `DecisionChain.hasVerdict`, `IntakeTasks.findWaitingTask`, `RequirementReader.ask`, `ReadingJobs.sendOutcome` (`validated`), `ReadingJobs.findStillRunning`, `ReadingJobs.giveUpOwnReading`, engine (`complete` on the intake's task) |
+| `DocumentValidator` | component | the decision job | `DecisionChain.hasVerdict`, `IntakeTasks.findWaitingTask`, `RequirementReader.ask`, `ReadingJobs.sendOutcome` (`validated`), `ReadingJobs.findStillRunning`, `ReadingJobs.giveUpOwnReading`, engine (`getAvailableEvents` on the intake's task, then that event: the message its catching event waits for, or `complete` on its user task) |
 | `DocumentCategoriser` | component | the decision job | `RequirementReader.ask`, `ReadingJobs.sendOutcome` (`categorised`), `ReadingJobs.giveUpOwnReading` |
 | `RequirementReader` | component | `DocumentValidator`, `DocumentCategoriser`, the main extraction job | `ReadingRuns.setFiles`, `ParsedDocuments`, `DocumentScan.join`, `AnswerIntakeService` |
 | `ReadingSizeDescriber` | `RequirementDescriber` | the form servlet, for each document requirement | `FormsToRead`, `RequirementReader.isTooLong`, `LLMConfigurationService` |
@@ -1237,7 +1254,7 @@ what it waits for exists.
 | Workaround | Where | Replaced by |
 | --- | --- | --- |
 | A parse outcome can arrive before the walk that queued the parse commits, so the file is looked at again a few times (step 4) | `ParseCompletionHandler.findFile` | Starting the parse with `afterCommit`. `ParseService.queue` makes the job record and starts the parse in one call, and the walk needs the record's id, so it first has to become two calls. |
-| The intake workflow cannot wait for `validated`, so it waits at a task the decision job completes (see "Checking the uploads") | the intake workflow (not on this branch), `DocumentValidator.handOver` | A message catching event, which the engine now delivers to (see "A catching event waits for a message" in [workflows.md](workflows.md#content-workflows-the-part-that-persists)) |
+| An intake written before the engine delivered messages waits at a user task, which the decision job completes (see "Checking the uploads"); an administrator, who passes every performer check, is offered it as a step | the intake workflow (not on this branch) | A message catching event in that intake, which the job already sends to (see "A catching event waits for a message" in [workflows.md](workflows.md#content-workflows-the-part-that-persists)) |
 
 ## Files
 
@@ -1303,7 +1320,7 @@ content in `src/main/resources/SLING-INF/content/`, prompts in
 | `DecisionJobConsumer` | The background job that checks each uploaded document in schema order |
 | `DecisionChain` | The decisions about the uploads in the order the job makes them, and which are made already |
 | `IntakeTasks` | The open task an intake workflow waits at for a validation's verdict: named after it, performed by `iap-extraction` |
-| `DocumentValidator` | One validation: asks it, saves the verdict through `validated`, and completes the task the intake waits at |
+| `DocumentValidator` | One validation: asks it, saves the verdict through `validated`, and carries the intake on from where it waits |
 | `DocumentCategoriser` | One categorisation: asks the category question, saves the pick through `categorised`; an unsure pick as not found |
 | `RequirementReader` | Asks the model a decision's or a form's questions about its documents, with its template as reference; several documents are joined under their labels |
 | `RecordValidationHandler` | Service task `recordValidation`: saves the verdict as a run under the submission's validation |

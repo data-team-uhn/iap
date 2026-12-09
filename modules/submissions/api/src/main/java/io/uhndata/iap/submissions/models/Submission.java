@@ -357,8 +357,10 @@ public class Submission extends Entity
     }
 
     /**
-     * Returns the questions one form requirement asks now, chosen by name, in schema order. A requirement, section
-     * or question whose condition does not apply is left out.
+     * Returns every question one form requirement holds, at any depth, chosen by name, in schema order, while the
+     * form applies. Only the form's own condition counts: those of its sections and questions decide what the
+     * submitter is shown, and most hang on an earlier answer that is still empty, so a reading asks them all at once
+     * and each shows its suggestion once its condition holds.
      *
      * @param name the requirement's node name, or its full path
      * @return its questions, empty when it does not apply, is not a form, or does not exist
@@ -374,20 +376,17 @@ public class Submission extends Entity
             .filter(FormRequirement.class::isInstance)
             .filter(this::isApplicable)
             .flatMap(form -> ((FormRequirement) form).getChildren().stream())
-            .flatMap(this::getApplicableQuestions)
+            .flatMap(Submission::streamQuestions)
             .collect(Collectors.toList());
     }
 
-    private Stream<Question> getApplicableQuestions(final FormItem item)
+    private static Stream<Question> streamQuestions(final FormItem item)
     {
-        if (!this.isApplicable(item)) {
-            return Stream.empty();
-        }
         if (item instanceof final Question question) {
             return Stream.of(question);
         }
         // Section is the only other item type; a new one fails here rather than being skipped unseen
-        return ((Section) item).getChildren().stream().flatMap(this::getApplicableQuestions);
+        return ((Section) item).getChildren().stream().flatMap(Submission::streamQuestions);
     }
 
     /**

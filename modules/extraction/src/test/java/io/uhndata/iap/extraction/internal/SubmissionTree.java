@@ -65,6 +65,12 @@ final class SubmissionTree
     /** A confidence below the default threshold of 0.7, so the model's verdict or pick does not count. */
     static final double UNSURE = 0.5;
 
+    /**
+     * Marks the message a test task waits for, standing for the catching event the engine would read it from. The
+     * stand-in engine closes a task so marked with that message, and offers nothing for one marked blank.
+     */
+    static final String WAITS_FOR_PROPERTY = "waitsFor";
+
     private static final String TYPE = "sling:resourceType";
 
     private static final String SUPER_TYPE = "sling:resourceSuperType";
@@ -132,7 +138,14 @@ final class SubmissionTree
             SUPER_TYPE, "sch/Requirement", "label", label, "documents", documents));
     }
 
-    /** Creates a question in the given form, taking one answer. */
+    /** Creates a section in the given form or section. */
+    Resource createSection(final Resource parent, final String name)
+    {
+        return this.context.create().resource(parent.getPath() + "/" + name,
+            Map.of(TYPE, "sch/Section", SUPER_TYPE, "sch/FormItem", "title", name));
+    }
+
+    /** Creates a question in the given form or section, taking one answer. */
     Resource createQuestion(final Resource form, final String name, final String prompt)
     {
         return createQuestion(form, name, prompt, 1);
@@ -444,6 +457,20 @@ final class SubmissionTree
         return this.context.create().resource(instances + "/intake/" + name + ++this.taskCount,
             Map.of(TYPE, "wf/TaskInstance",
                 "status", status, "performers", new String[] { performer }, "taskDefinitionId", name));
+    }
+
+    /**
+     * Creates an open task of the intake workflow raised by a message catching event, which closes with the message.
+     *
+     * @param name the task's node name, and its task definition id: the name of the validation it waits for
+     * @param message the message it waits for, or blank for a task the reading job may not close
+     * @return the task
+     */
+    Resource createIntakeWait(final String name, final String message)
+    {
+        final Resource task = createIntakeTask(name, "created", IntakeTasks.READER_USER);
+        task.adaptTo(ModifiableValueMap.class).put(WAITS_FOR_PROPERTY, message);
+        return task;
     }
 
     /**

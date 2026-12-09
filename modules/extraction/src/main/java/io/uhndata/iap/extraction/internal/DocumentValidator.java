@@ -40,12 +40,12 @@ import io.uhndata.iap.workflows.models.TaskInstance;
  * hands the verdict to the intake. One step of {@link DecisionJobConsumer}.
  *
  * <p>It fires {@code validated} with the model's answer, and that system workflow saves it on the submission
- * ({@link RecordValidationHandler}). Then it completes the task the submission's intake workflow waits at
- * ({@link IntakeTasks}), so the intake's gateway reads the verdict through the
- * {@code validation} operand and goes on, or ends. The intake waits at a task, not a message catch, because it was
- * written before the engine delivered messages to a waiting workflow. A verdict whose task is still open counts as not made ({@link DecisionChain}), so a hand-over
- * lost to a failure or a restart is done by the next job, a {@code no} too: the request counts as rejected only once
- * the intake took it.</p>
+ * ({@link RecordValidationHandler}). Then it carries on the submission's intake workflow from where it waits
+ * ({@link IntakeTasks}), so the intake's gateway reads the verdict through the {@code validation} operand and goes on,
+ * or ends. An intake waits best at a message catching event, which offers nobody a step to complete, and the job
+ * sends the message; one written before the engine delivered messages waits at a user task, which the job completes.
+ * A verdict whose task is still open counts as not made ({@link DecisionChain}), so a hand-over lost to a failure or a
+ * restart is done by the next job, a {@code no} too: the request counts as rejected only once the intake took it.</p>
  *
  * @version $Id$
  * @since 0.1.0
@@ -55,9 +55,6 @@ public class DocumentValidator
 {
     /** The event that saves the verdict. */
     static final String VALIDATED_EVENT = "validated";
-
-    /** The event that completes the task the intake waits at. */
-    static final String COMPLETE_EVENT = "complete";
 
     /** The key the model's verdict comes back under. */
     static final String VERDICT_KEY = "verdict";
@@ -121,8 +118,8 @@ public class DocumentValidator
     }
 
     /**
-     * Completes the task the intake waits at, so the intake goes on. When that cannot happen, the reading is given
-     * up if it is still running, since nothing else would end it.
+     * Carries the intake on from the task it waits at, with the event that closes it. When that cannot happen, the
+     * reading is given up if it is still running, since nothing else would end it.
      *
      * @throws ReadingEndedException when the intake could not take the verdict, so the reading was given up
      */
@@ -140,11 +137,11 @@ public class DocumentValidator
             throw new ReadingEndedException();
         }
         try {
-            this.engine.receiveEvent(task, new WorkflowEvent(COMPLETE_EVENT, Map.of()));
+            this.engine.receiveEvent(task, new WorkflowEvent(findClosingEvent(task), Map.of()));
         } catch (final WorkflowException | RuntimeException e) {
             LOGGER.error("Could not carry the intake of {} on: {}", submission.getPath(), e.getMessage(), e);
             // The verdict is saved, but the intake is stuck at its task, and nothing else will say why
-            ErrorLogger.logError(e, ErrorContext.of(DocumentValidator.class, "completeTask").about(task));
+            ErrorLogger.logError(e, ErrorContext.of(DocumentValidator.class, "handOver").about(task));
             giveUpIfRunning(submission, jobId, ReadingJobs.COULD_NOT_READ_MESSAGE);
             throw new ReadingEndedException();
         }
@@ -156,6 +153,19 @@ public class DocumentValidator
         final TaskInstance task =
             this.intakeTasks.findWaitingTask(SubmissionFiles.getSubmission(submission), requirement);
         return task == null ? null : submission.getResourceResolver().getResource(task.getPath());
+    }
+
+    /**
+     * The event that closes the task, as the engine reads it through its own session: the message a catching event
+     * waits for, or {@code complete} for a user task. Asking the engine keeps that rule in one place.
+     *
+     * @throws IllegalStateException when the task takes no event from the reading job, such as when its definition no
+     *     longer names the job among its performers
+     */
+    private String findClosingEvent(final Resource task) throws WorkflowException
+    {
+        return this.engine.getAvailableEvents(task).stream().findFirst().orElseThrow(
+            () -> new IllegalStateException("The task " + task.getPath() + " takes no event from the reading job"));
     }
 
     /** Gives the reading up unless it ended meanwhile, such as by a Stop. */

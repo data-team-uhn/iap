@@ -20,6 +20,7 @@ package io.uhndata.iap.extraction.internal;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import org.apache.sling.api.resource.ModifiableValueMap;
 import org.apache.sling.api.resource.Resource;
@@ -50,6 +51,9 @@ final class ReadingHarness
 
     /** The id of a job that took the reading over, such as after a Read again. */
     static final String OTHER_JOB_ID = "job-2";
+
+    /** The event that closes an intake that waits at a user task. */
+    static final String COMPLETE_EVENT = "complete";
 
     private final SlingContext context;
 
@@ -86,6 +90,12 @@ final class ReadingHarness
         try {
             Mockito.when(this.engine.receiveEvent(Mockito.any(), Mockito.any())).thenAnswer(
                 call -> this.steps.get(call.<WorkflowEvent>getArgument(1).getName()).answer(call));
+            // A task closes with complete, as a user task does, or with the message it is marked as waiting for
+            Mockito.when(this.engine.getAvailableEvents(Mockito.any())).thenAnswer(call -> {
+                final String event = call.<Resource>getArgument(0).getValueMap()
+                    .get(SubmissionTree.WAITS_FOR_PROPERTY, COMPLETE_EVENT);
+                return event.isEmpty() ? Set.of() : Set.of(event);
+            });
         } catch (final Exception e) {
             throw new IllegalStateException(e);
         }

@@ -544,21 +544,21 @@ class SubmissionTest
     }
 
     @Test
-    void asksOnlyTheQuestionsWhoseConditionHolds()
+    void asksEvenTheQuestionsWhoseConditionDoesNotHoldYet()
         throws RepositoryException
     {
-        // A question that is not shown is not asked, so nothing should judge its answer
+        // A question hangs on an earlier answer that is still empty; asked at once, it shows its suggestion later
         this.registerConditionEvaluator();
         this.createSchemaVersionWithRequirements();
         this.context.create().resource("/Schemas/schema/1.0/form/q2/cond:condition", Map.of(
             SLING_RESOURCE_TYPE, SingleCondition.RESOURCE_TYPE, "comparator", "equals"));
         final Submission submission = this.createBareSubmission();
 
-        assertEquals(List.of("Q1"), submission.getQuestions("form").stream().map(Question::getText).toList());
+        assertEquals(List.of("Q1", "Q2"), submission.getQuestions("form").stream().map(Question::getText).toList());
     }
 
     @Test
-    void asksNothingInsideASectionThatIsNotShown()
+    void asksInsideASectionThatIsNotShownYet()
         throws RepositoryException
     {
         this.registerConditionEvaluator();
@@ -567,7 +567,7 @@ class SubmissionTest
             SLING_RESOURCE_TYPE, SingleCondition.RESOURCE_TYPE, "comparator", "equals"));
         final Submission submission = this.createBareSubmission();
 
-        assertEquals(List.of("Q2"), submission.getQuestions("form").stream().map(Question::getText).toList());
+        assertEquals(List.of("Q1", "Q2"), submission.getQuestions("form").stream().map(Question::getText).toList());
     }
 
     @Test

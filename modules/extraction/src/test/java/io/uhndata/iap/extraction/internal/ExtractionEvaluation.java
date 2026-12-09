@@ -32,6 +32,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.logging.Logger;
 import java.util.stream.Stream;
@@ -221,7 +222,7 @@ class ExtractionEvaluation
         streamChildren(version).forEach(requirement -> {
             final List<ExtractionField> fields = streamQuestions(requirement)
                 .map(resource -> resource.adaptTo(Question.class))
-                .filter(question -> question != null && ExtractionField.isExtractable(question))
+                .filter(Objects::nonNull)
                 .map(question -> ExtractionField.of(ExtractionField.getKey(version.getPath(), question), question))
                 .toList();
             if (!fields.isEmpty()) {

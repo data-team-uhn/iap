@@ -28,9 +28,10 @@ import io.uhndata.iap.submissions.models.Validation;
  * One schema question, ready to ask the model. The model's answer is saved as an {@code Extraction}, not here.
  *
  * <p>The form of the answer comes from the question itself: its data type, how many answers it takes, its bounds,
- * its pattern and its options. The question's {@code extractionPrompt} only has to say where the answer is found and
- * how to tell it. Only questions with an extraction prompt are asked ({@link #isExtractable}); the others are for the
- * submitter. A classification is the one exception: its instructions are on the requirement, not the question.</p>
+ * its pattern and its options. Every question of a form that is read is asked. Its optional {@code extractionPrompt}
+ * says where the answer is found and how to tell it; without one, the model goes by the question, its description and
+ * its options alone. A classification asks with its own instructions, which are on the requirement, not the
+ * question.</p>
  *
  * @param key the name the answer comes back under, unique within one call, see {@link #getKey}
  * @param text the question as the submitter reads it
@@ -92,22 +93,10 @@ record ExtractionField(String key, String text, String description, String purpo
     }
 
     /**
-     * Whether the model may be asked this question. Only a question with an extraction prompt is; the rest are
-     * meant for people.
-     *
-     * @param question a schema question
-     * @return {@code true} when the question has a non-blank {@code extractionPrompt}
-     */
-    static boolean isExtractable(final Question question)
-    {
-        return !isBlank(question.getExtractionPrompt());
-    }
-
-    /**
-     * The field for a question, asked with the question's own extraction prompt.
+     * The field for a question, asked with the question's own extraction prompt, if it has one.
      *
      * @param key the name the answer comes back under, see {@link #getKey}
-     * @param question an {@link #isExtractable extractable} question
+     * @param question a schema question
      * @return the field
      */
     static ExtractionField of(final String key, final Question question)

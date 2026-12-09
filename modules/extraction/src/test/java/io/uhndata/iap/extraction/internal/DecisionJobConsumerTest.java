@@ -52,6 +52,7 @@ import io.uhndata.iap.workflows.api.WorkflowEvent;
 import io.uhndata.iap.workflows.api.WorkflowFailedException;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -124,7 +125,7 @@ class DecisionJobConsumerTest
         TestComponents.inject(this.consumer, "categoriser", categoriser);
         TestComponents.inject(this.consumer, "chain", chain);
         this.harness.putStep(DocumentValidator.VALIDATED_EVENT, new RecordValidationHandler());
-        this.harness.putStep(DocumentValidator.COMPLETE_EVENT, this.harness::closeTask);
+        this.harness.putStep(ReadingHarness.COMPLETE_EVENT, this.harness::closeTask);
         this.harness.putStep(DocumentCategoriser.CATEGORISED_EVENT, new RecordCategoryHandler());
         this.harness.putStep(DecisionJobConsumer.DECIDED_EVENT, new EndReadingHandler());
         Mockito.when(this.intake.askQuestions(Mockito.any(), Mockito.any(), Mockito.anyList(), Mockito.any()))
@@ -168,7 +169,7 @@ class DecisionJobConsumerTest
     /** Makes the intake refuse to take the verdict, as a broken workflow would. */
     private void failTheHandOver()
     {
-        this.harness.putStep(DocumentValidator.COMPLETE_EVENT, call -> {
+        this.harness.putStep(ReadingHarness.COMPLETE_EVENT, call -> {
             throw new WorkflowFailedException("The intake broke");
         });
     }
@@ -182,7 +183,7 @@ class DecisionJobConsumerTest
         failTheHandOver();
         this.consumer.process(this.job);
         assertEquals(ExtractionStatus.STATUS_FAILED, getProperties().get(ExtractionStatus.STATUS_PROPERTY));
-        this.harness.putStep(DocumentValidator.COMPLETE_EVENT, this.harness::closeTask);
+        this.harness.putStep(ReadingHarness.COMPLETE_EVENT, this.harness::closeTask);
         this.harness.restartReading();
     }
 
@@ -397,7 +398,7 @@ class DecisionJobConsumerTest
     {
         createUploadedConsent();
         createWaitingTask();
-        this.harness.putStep(DocumentValidator.COMPLETE_EVENT, call -> {
+        this.harness.putStep(ReadingHarness.COMPLETE_EVENT, call -> {
             this.harness.closeTask(call);
             getSubmissionResource().adaptTo(ModifiableValueMap.class).put(ExtractionStatus.STATUS_PROPERTY,
                 ExtractionStatus.STATUS_FAILED);
@@ -416,7 +417,7 @@ class DecisionJobConsumerTest
     {
         createUploadedConsent();
         createWaitingTask();
-        this.harness.putStep(DocumentValidator.COMPLETE_EVENT, call -> {
+        this.harness.putStep(ReadingHarness.COMPLETE_EVENT, call -> {
             this.context.resourceResolver().delete(getSubmissionResource());
             this.context.resourceResolver().commit();
             return null;
@@ -619,11 +620,44 @@ class DecisionJobConsumerTest
         assertEquals(ReadingJobs.COULD_NOT_READ_MESSAGE, getProperties().get(ExtractionStatus.MESSAGE_PROPERTY));
     }
 
+    // An intake that waits at a message catching event offers nobody a step, and takes the verdict as the message
+    @Test
+    void sendsTheMessageAnIntakeWaitingAtACatchingEventWaitsFor() throws Exception
+    {
+        final Resource wait = this.tree.createIntakeWait("is_proposal", "is_proposal");
+        this.harness.putStep("is_proposal", this.harness::closeTask);
+
+        assertEquals(JobResult.OK, this.consumer.process(this.job));
+
+        assertEquals(List.of(STARTED, "validated", "is_proposal", "decided"), getFiredEventNames());
+        assertEquals("completed", wait.getValueMap().get("status", String.class));
+        assertEquals(ExtractionStatus.STATUS_DONE, getProperties().get(ExtractionStatus.STATUS_PROPERTY));
+
+        // The closed wait counts as the hand-over, so the next reading does not ask the model again
+        this.harness.restartReading();
+        assertEquals(JobResult.OK, this.consumer.process(this.job));
+        Mockito.verify(this.intake, Mockito.never()).askQuestions(Mockito.any(), Mockito.any(), Mockito.anyList(),
+            Mockito.any());
+        assertFalse(getFiredEventNames().contains("is_proposal"));
+    }
+
+    @Test
+    void givesUpWhenTheTaskTakesNoEventFromTheJob() throws Exception
+    {
+        this.tree.createIntakeWait("is_proposal", "");
+
+        assertEquals(JobResult.OK, this.consumer.process(this.job));
+
+        assertFalse(getFiredEventNames().contains("complete"));
+        assertEquals(ExtractionStatus.STATUS_FAILED, getProperties().get(ExtractionStatus.STATUS_PROPERTY));
+        assertEquals(ReadingJobs.COULD_NOT_READ_MESSAGE, getProperties().get(ExtractionStatus.MESSAGE_PROPERTY));
+    }
+
     @Test
     void givesUpNothingWhenTheSubmissionWentAwayMeanwhile() throws Exception
     {
         createWaitingTask();
-        this.harness.putStep(DocumentValidator.COMPLETE_EVENT, call -> {
+        this.harness.putStep(ReadingHarness.COMPLETE_EVENT, call -> {
             this.context.resourceResolver().delete(this.context.resourceResolver().getResource(
                 this.submission.getPath()));
             this.context.resourceResolver().commit();
@@ -1045,7 +1079,7 @@ class DecisionJobConsumerTest
     {
         final Resource category = createStudyKind();
         createWaitingTask();
-        this.harness.putStep(DocumentValidator.COMPLETE_EVENT, call -> {
+        this.harness.putStep(ReadingHarness.COMPLETE_EVENT, call -> {
             this.harness.closeTask(call);
             takeTheReadingOver();
             return null;
@@ -1061,7 +1095,7 @@ class DecisionJobConsumerTest
     void leavesTheEndToTheReadingThatTookOver() throws Exception
     {
         createWaitingTask();
-        this.harness.putStep(DocumentValidator.COMPLETE_EVENT, call -> {
+        this.harness.putStep(ReadingHarness.COMPLETE_EVENT, call -> {
             this.harness.closeTask(call);
             takeTheReadingOver();
             return null;

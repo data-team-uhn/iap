@@ -253,6 +253,26 @@ class MainExtractionJobConsumerTest
     }
 
     @Test
+    void asksTheQuestionsWhoseConditionsDoNotHoldYet()
+    {
+        // A chain of questions, each shown only once the one before is answered: nothing is answered yet
+        final Resource design = this.tree.createSection(
+            this.context.resourceResolver().getResource(SubmissionTree.FORM_PATH), "design");
+        this.tree.createQuestion(design, "arms", "How many arms the trial has.");
+        this.tree.createQuestion("blinding", "Who is blinded.");
+        final ConditionEvaluator conditions = Mockito.mock(ConditionEvaluator.class);
+        Mockito.when(conditions.applies(Mockito.any(), Mockito.any())).thenReturn(true);
+        Mockito.when(conditions.applies(Mockito.argThat(item -> !(item instanceof FormRequirement)), Mockito.any()))
+            .thenReturn(false);
+        this.context.registerService(ConditionEvaluator.class, conditions);
+
+        this.consumer.process(this.job);
+
+        assertEquals(List.of("study.title", "study.sample", "study.design.arms", "study.blinding",
+            "withdrawal.can_withdraw"), getAskedKeys());
+    }
+
+    @Test
     void asksOnlyTheQuestionsNobodyAnswered()
     {
         answerQuestion(SubmissionTree.FORM_PATH + "/title", "Sleep in shift workers");

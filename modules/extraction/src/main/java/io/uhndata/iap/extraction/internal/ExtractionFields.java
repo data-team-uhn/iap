@@ -59,23 +59,26 @@ final class ExtractionFields
     }
 
     /**
-     * The questions of one requirement the model can be asked (those with an extraction prompt), keyed by
-     * {@link ExtractionField#getKey}, in schema order.
+     * The questions of one form requirement the model is asked: all of them, with an extraction prompt or without,
+     * keyed by {@link ExtractionField#getKey}, in schema order.
+     *
+     * <p>Only the form's own condition is looked at, not those of its sections and questions
+     * ({@link Submission#getQuestions}). Most of these hang on an earlier answer, which stays empty until the
+     * submitter takes its suggestion, so asking only what applies would read a chain of questions one link per
+     * reading. Read all at once, a question keeps its suggestion until its condition holds, and the form shows it
+     * from then on.</p>
      *
      * @param submission the submission whose schema is read
-     * @param requirement the requirement to ask about, by name
-     * @return the extractable questions, empty when the requirement has none or does not apply
+     * @param requirement the requirement to ask about, by node name or full path
+     * @return the questions, empty when the requirement has none, is not a form, or does not apply
      */
     static Map<String, Question> getExtractable(final Submission submission, final String requirement)
     {
         final String versionPath = submission.getSchemaVersion().getPath();
         // Keep schema order: the model is shown the questions in this order
         final Map<String, Question> questions = new LinkedHashMap<>();
-        for (final Question question : submission.getQuestions(requirement)) {
-            if (ExtractionField.isExtractable(question)) {
-                questions.put(ExtractionField.getKey(versionPath, question), question);
-            }
-        }
+        submission.getQuestions(requirement)
+            .forEach(question -> questions.put(ExtractionField.getKey(versionPath, question), question));
         return questions;
     }
 

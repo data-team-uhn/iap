@@ -179,8 +179,8 @@ public class FormsToRead
     }
 
     /**
-     * The form's questions with an extraction prompt that nobody answered and the model was never asked, and those
-     * not yet read from a newer version of a document the form reads.
+     * The form's questions, with an extraction prompt or without, that nobody answered and the model was never asked,
+     * and those not yet read from a newer version of a document the form reads.
      */
     private Map<String, Question> getOpenQuestions(final Submission submission, final FormRequirement form,
         final List<File> files, final Answers answers)
