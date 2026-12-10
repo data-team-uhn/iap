@@ -39,6 +39,7 @@ import io.uhndata.iap.schemas.models.Question;
 import io.uhndata.iap.schemas.models.Requirement;
 import io.uhndata.iap.schemas.models.Schema;
 import io.uhndata.iap.schemas.models.SchemaVersion;
+import io.uhndata.iap.schemas.models.ValidationRequirement;
 import io.uhndata.iap.tags.models.Taggable;
 import io.uhndata.iap.workflows.models.WorkflowInstance;
 import io.uhndata.iap.workflows.models.WorkflowInstances;
@@ -65,6 +66,12 @@ public class Submission extends Entity
 
     /** The {@code lifecycle} tag a submission carries once the reviewers have accepted it. */
     public static final String APPROVED_TAG = "approved";
+
+    /** How far reading answers out of the documents has got: {@link #READING_STATUS}, done or failed. */
+    public static final String EXTRACTION_STATUS_PROPERTY = "extractionStatus";
+
+    /** The {@link #EXTRACTION_STATUS_PROPERTY} while a reading of the documents is going on. */
+    public static final String READING_STATUS = "running";
 
     @OSGiService
     private ConditionEvaluator conditionEvaluator;
@@ -134,6 +141,32 @@ public class Submission extends Entity
     public List<Answer> getAnswers()
     {
         return this.getChildren(Answer.RESOURCE_TYPE, Answer.class);
+    }
+
+    /**
+     * Returns what a model decided about an upload for one requirement.
+     *
+     * @param requirement the validation requirement to look up
+     * @return the validation, or {@code null} while the model has not been asked
+     */
+    @Nullable
+    public Validation findValidation(@NotNull final ValidationRequirement requirement)
+    {
+        return this.getChildren(Validation.RESOURCE_TYPE, Validation.class).stream()
+            .filter(validation -> validation.isAbout(requirement))
+            .findFirst()
+            .orElse(null);
+    }
+
+    /**
+     * Whether a reading of this submission's documents is going on. The reading writes what it finds onto the
+     * answers and reads the latest uploads, so neither may change under it.
+     *
+     * @return {@code true} while the reading status is {@link #READING_STATUS}
+     */
+    public boolean isBeingRead()
+    {
+        return READING_STATUS.equals(this.get(EXTRACTION_STATUS_PROPERTY, String.class));
     }
 
     /**
