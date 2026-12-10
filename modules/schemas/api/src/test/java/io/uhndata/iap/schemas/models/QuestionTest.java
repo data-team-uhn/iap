@@ -30,6 +30,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 
 import io.uhndata.iap.content.models.Content;
 import io.uhndata.iap.entities.models.EntityPart;
+import io.uhndata.iap.tags.testing.PropertyTagging;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -46,6 +47,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @ExtendWith(SlingContextExtension.class)
 class QuestionTest
 {
+    private static final String RETIRED = "retired";
+
     private final SlingContext context = new SlingContext();
 
     @BeforeEach
@@ -272,11 +275,20 @@ class QuestionTest
     @Test
     void knowsAnItemOfItsCatalogueThatIsNoLongerOffered()
     {
-        this.context.create().resource("/Choices/old", Map.of("label", "Retired"));
+        PropertyTagging.builder().inheritable(RETIRED).installIn(this.context);
+        this.context.create().resource("/Choices/old", Map.of("label", "Retired", "tags", new String[] { RETIRED }));
+        this.context.create().resource("/Choices/closed", Map.of("label", "Closed group", "tags",
+            new String[] { RETIRED }));
+        this.context.create().resource("/Choices/closed/leaf", Map.of("label", "Under a retired group"));
+        this.context.create().resource("/Choices/group", Map.of("label", "A group, never an option"));
+        this.context.create().resource("/Choices/group/live", Map.of("label", "Offered"));
         final Question question = this.context.create().resource("/Schemas/schema/1.0/category", Map.of(
             "sling:resourceType", Question.RESOURCE_TYPE, "optionsFrom", "/Choices")).adaptTo(Question.class);
 
         assertTrue(question.isWithdrawnOption("/Choices/old"));
+        assertTrue(question.isWithdrawnOption("/Choices/closed/leaf"));
+        assertFalse(question.isWithdrawnOption("/Choices/group"));
+        assertFalse(question.isWithdrawnOption("/Choices/group/live"));
         assertFalse(question.isWithdrawnOption("/Choices/gone"));
         assertFalse(question.isWithdrawnOption("/Elsewhere/old"));
         assertFalse(this.question("plain", Map.of()).isWithdrawnOption("/Choices/old"));

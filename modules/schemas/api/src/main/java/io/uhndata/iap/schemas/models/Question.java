@@ -29,6 +29,7 @@ import org.apache.sling.models.annotations.injectorspecific.ValueMapValue;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import io.uhndata.iap.tags.models.Taggable;
 import io.uhndata.iap.utils.Referenceable;
 
 /**
@@ -43,6 +44,9 @@ public class Question extends FormItem implements Referenceable
 {
     /** The {@code sling:resourceType} of a {@code sch:Question} node. */
     public static final String RESOURCE_TYPE = "sch/Question";
+
+    /** The lifecycle tag of a catalogue item no longer offered. */
+    private static final String RETIRED_TAG = "retired";
 
     @ValueMapValue
     private String text;
@@ -219,11 +223,13 @@ public class Question extends FormItem implements Referenceable
     }
 
     /**
-     * Whether a value is an item of the question's catalogue that is no longer offered, such as a retired category.
-     * Requests that already hold it keep it as a valid answer.
+     * Whether a value is an item of the question's catalogue that is retired, such as a retired category. Requests
+     * that already hold it keep it as a valid answer. An item of the catalogue that is not retired, such as a group of
+     * categories, which was never an option, is not withdrawn, and neither is a value naming nothing.
      *
      * @param value an answer's value
-     * @return {@code true} when the value names an item still under {@link #getOptionsFrom()}
+     * @return {@code true} when the value names an item under {@link #getOptionsFrom()} that carries the
+     *         {@code retired} tag, itself or through an ancestor
      */
     public boolean isWithdrawnOption(@NotNull final String value)
     {
@@ -231,7 +237,9 @@ public class Question extends FormItem implements Referenceable
             return false;
         }
         final String root = this.optionsFrom.replaceAll("/+$", "") + "/";
-        return value.startsWith(root) && this.resource.getResourceResolver().getResource(value) != null;
+        final Resource item = value.startsWith(root) ? this.resource.getResourceResolver().getResource(value) : null;
+        final Taggable tags = item == null ? null : item.adaptTo(Taggable.class);
+        return tags != null && tags.hasTag(RETIRED_TAG);
     }
 
     /**
