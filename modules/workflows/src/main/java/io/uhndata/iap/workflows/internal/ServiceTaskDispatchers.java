@@ -48,20 +48,24 @@ public class ServiceTaskDispatchers
 
     private final NotificationService notifications;
 
+    private final EntityRefreshers refreshers;
+
     /**
      * Constructor.
      *
      * @param routing moves a system workflow's run from node to node
      * @param runners hands out the runner for any instance a delivery starts
      * @param notifications tells people what message events announced
+     * @param refreshers keep what each changed entity derives from its content up to date
      */
     @Activate
     public ServiceTaskDispatchers(@Reference final FlowRouting routing, @Reference final InstanceRunners runners,
-        @Reference final NotificationService notifications)
+        @Reference final NotificationService notifications, @Reference final EntityRefreshers refreshers)
     {
         this.routing = routing;
         this.runners = runners;
         this.notifications = notifications;
+        this.refreshers = refreshers;
     }
 
     /**
@@ -74,6 +78,6 @@ public class ServiceTaskDispatchers
     {
         // Read once: the registry replaces the list, and a REPLACE field is null until the first handler arrives
         return new ServiceTaskDispatcher(Objects.requireNonNullElse(this.handlers, List.of()), chain, this.routing,
-            this.runners, new DeliveryConsequences(new PendingNotifications(this.notifications)));
+            this.runners, new DeliveryConsequences(new PendingNotifications(this.notifications), this.refreshers));
     }
 }

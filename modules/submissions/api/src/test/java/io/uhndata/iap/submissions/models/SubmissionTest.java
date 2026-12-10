@@ -180,11 +180,13 @@ class SubmissionTest
         final Resource resource = this.context.create().resource(SUBMISSION_PATH, Map.of(
             SLING_RESOURCE_TYPE, Submission.RESOURCE_TYPE,
             "title", "Effects of caffeine on code quality",
+            "serialNumber", "IA-00042",
             "schemaVersion", "2b7de6a1-3c4d-4e5f-8a9b-fedcba098765",
             "tags", new String[] { "in-review" }));
         final Submission submission = resource.adaptTo(Submission.class);
 
         assertEquals("Effects of caffeine on code quality", submission.getTitle());
+        assertEquals("IA-00042", submission.getSerialNumber());
         assertEquals("1.0", submission.getSchemaVersion().getVersion());
     }
 
@@ -227,13 +229,13 @@ class SubmissionTest
     @Test
     void toleratesMissingOptionalProperties()
     {
-        // The CND makes the title mandatory, and the model still reads a node without one
         final Resource resource = this.context.create().resource("/Submissions/bare",
             SLING_RESOURCE_TYPE, Submission.RESOURCE_TYPE);
         final Submission submission = resource.adaptTo(Submission.class);
 
         assertNotNull(submission);
         assertNull(submission.getTitle());
+        assertNull(submission.getSerialNumber());
         // The schema version is part of the model's contract, so a missing one fails
         assertThrows(NullPointerException.class, submission::getSchemaVersion);
     }

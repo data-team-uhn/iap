@@ -3,7 +3,7 @@
 **Module:** `modules/workflows` · **Bundle:** `iap-workflows` · **API:**
 `io.uhndata.iap.workflows.api` (`WorkflowEngine`, `WorkflowEvent`, `WorkflowResult`) ·
 **SPI:** `io.uhndata.iap.workflows.spi` (`ServiceTaskHandler`, `WorkflowTaskContext`,
-`ExecutionHost`, `Payloads`, `AbstractPropertiesHandler`) · **Models:**
+`ExecutionHost`, `Payloads`, `AbstractPropertiesHandler`, `EntityRefresher`) · **Models:**
 `io.uhndata.iap.workflows.models`
 
 A workflow is the process a piece of content is put through: who has to look at a
@@ -1153,6 +1153,41 @@ saying which properties the activity allows, what each may hold, and what the re
 asks for. The base checks the whole request before writing anything, removes a property
 sent empty unless it is mandatory, and stores a reference as a `REFERENCE`.
 `saveProperties` works this way.
+
+### Keeping what an entity derives up to date
+
+Some values an entity holds are made from its own content, such as a submission's title
+made from its answers. An `EntityRefresher` keeps one true: it names a resource type,
+and the engine calls it on every entity of that type a delivery changed, after the
+delivery's steps and before its commit, through the engine's session.
+
+```java
+@Component(service = EntityRefresher.class)
+public class SubmissionFields implements EntityRefresher
+{
+    @Override
+    public String getEntityType()
+    {
+        return "sub/Submission";
+    }
+
+    @Override
+    public void refresh(final Resource entity) throws PersistenceException
+    {
+        // Read what the entity holds, and write what it derives from it
+    }
+}
+```
+
+| | |
+|---|---|
+| Which entities | The nearest entity at or above each resource the delivery changed, each once |
+| What it writes | Commits with the delivery |
+| A refresher that throws | Fails the delivery; one that can fail for a reason the delivery is not about records the problem and carries on |
+
+Every content change goes through the engine, so a value kept this way is never stale,
+whoever made the change. A refresher derives values and decides nothing: a rule about
+what a process may do belongs in its workflow.
 
 ### Message events tell people what happened
 

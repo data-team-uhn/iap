@@ -87,6 +87,18 @@
       <artifactId>iap-serialization-json</artifactId>
       <version>${project.version}</version>
     </dependency>
+    <!-- Fills in the fields a submission derives from its content -->
+    <dependency>
+      <groupId>${project.groupId}</groupId>
+      <artifactId>iap-templates</artifactId>
+      <version>${project.version}</version>
+    </dependency>
+    <!-- Checks the fields a schema version declares before it is published -->
+    <dependency>
+      <groupId>${project.groupId}</groupId>
+      <artifactId>iap-validation</artifactId>
+      <version>${project.version}</version>
+    </dependency>
     <dependency>
       <groupId>org.osgi</groupId>
       <artifactId>org.osgi.service.component.annotations</artifactId>
@@ -157,6 +169,14 @@
     <profile>
       <id>tests</id>
       <dependencies>
+        <!-- TestTextTemplates, the templates the platform runs -->
+        <dependency>
+          <groupId>${project.groupId}</groupId>
+          <artifactId>iap-templates</artifactId>
+          <version>${project.version}</version>
+          <type>test-jar</type>
+          <scope>test</scope>
+        </dependency>
         <!-- PropertyTagging, which keeps tags in a mock repository -->
         <dependency>
           <groupId>${project.groupId}</groupId>

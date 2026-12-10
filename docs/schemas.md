@@ -90,6 +90,40 @@ No node means it was never looked for.
 A section whose text was selected by hand follows no heading, so it may be a deviation
 from the expected protocol.
 
+### What a submission derives from its content
+
+A version can say how its submissions are named, in a `submissionFields` child
+(`sch:SubmissionFields`). Each property names a field of the submission and holds the
+[template](templates.md) that makes it:
+
+```json
+"submissionFields": {
+  "jcr:primaryType": "sch:SubmissionFields",
+  "title": "$answers.absenceType from $date.format($answers.startDate, 'd MMMM')"
+}
+```
+
+The submission fills its fields in whenever its content changes, whatever changed it, so
+a field never lags behind the answers. A template reads:
+
+| Variable | Holds |
+|---|---|
+| `$answers.<question name>` | The answer as people read it: the label of each option it picks, or the value as stored, joined by commas |
+| `$submission.serialNumber` | The number a workflow step gave the submission |
+| `$date.format(value, pattern)` | A date written with a pattern, such as `d MMMM yyyy` for `3 March 2026` |
+
+**An unanswered question is absent**, so a template that may run before it is answered
+writes `$!answers.kind` or `#if($answers.kind)`. A field that comes out empty is removed,
+and the screens then call the submission "New" and what is being submitted, such as "New
+equipment loan".
+A template that cannot be filled in leaves its field as it was, and the problem is
+recorded once.
+
+Only `title` can be derived; the submission's other properties are the platform's own.
+Publishing a version checks its fields: a template that does not parse, reads a question
+the version lacks or a name two questions share, or reads a submission value not offered,
+stops the version from going active.
+
 ### Resource types
 
 Every requirement and form item resolves to the abstract `sch/SchemaPart`
