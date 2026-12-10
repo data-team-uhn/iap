@@ -36,6 +36,9 @@ import static org.junit.jupiter.api.Assertions.assertSame;
  */
 class DefaultLLMClientTest
 {
+    /** What the recording client answers. */
+    private static final LLMReply REPLY = new LLMReply("reply", "a-model", "a-model-2026-11", "fp_1");
+
     private RecordingClient client;
 
     /**
@@ -50,13 +53,13 @@ class DefaultLLMClientTest
         private LLMRequestOptions options;
 
         @Override
-        protected String doChat(final String system, final List<LLMMessage> conversation,
+        protected LLMReply doChat(final String system, final List<LLMMessage> conversation,
             final LLMRequestOptions requestOptions)
         {
             this.systemPrompt = system;
             this.messages = conversation;
             this.options = requestOptions;
-            return "reply";
+            return REPLY;
         }
 
         LLMConfigurationService configurationService()
@@ -77,7 +80,7 @@ class DefaultLLMClientTest
         final List<LLMMessage> conversation =
             List.of(new LLMMessage("user", "Hello"), new LLMMessage("assistant", "Hi"));
 
-        assertEquals("reply", this.client.chat("Be brief", conversation, null));
+        assertEquals("reply", this.client.chat("Be brief", conversation, null).text());
 
         assertEquals("Be brief", this.client.systemPrompt);
         assertSame(conversation, this.client.messages);
@@ -90,10 +93,16 @@ class DefaultLLMClientTest
         final List<LLMMessage> conversation = List.of(new LLMMessage("user", "Hello"));
         final LLMRequestOptions options = LLMRequestOptions.builder().maxOutputTokens(42).build();
 
-        assertEquals("reply", this.client.chat("Be brief", conversation, options));
+        assertEquals("reply", this.client.chat("Be brief", conversation, options).text());
 
         assertSame(options, this.client.options);
         assertSame(conversation, this.client.messages);
+    }
+
+    @Test
+    void returnsTheSubclassReplyUnchanged() throws IOException
+    {
+        assertSame(REPLY, this.client.chat("Be brief", List.of(new LLMMessage("user", "Hello")), null));
     }
 
     @Test
