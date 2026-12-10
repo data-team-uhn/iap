@@ -287,13 +287,14 @@ the update workflow that would run, so no editor keeps a list of its own. A vers
 A draft is **published** only when nothing in it would break once it is frozen: answer
 counts and value bounds that are not reversed, patterns that compile, option values that
 are present and unique, no question that both lists options and takes them from
-elsewhere, and conditions that use known comparators and aggregators on questions of
-this same version. Every problem is reported at once. Each rule is a `ValidityCheck`
-service (`io.uhndata.iap.validation.spi`) that applies to schema versions, and publishing
-runs every one that applies, so a module that adds parts to a schema can add the checks
-they need. Activating a version retires the one that was active, in the same run, so one
-version at a time takes new submissions. Those already filed against the retired one
-carry on.
+elsewhere, conditions that use known comparators and aggregators on questions of this
+same version, and validations, classifications and forms that read only documents this
+version asks for and parses. Every problem is reported at once. Each rule is a
+`ValidityCheck` service (`io.uhndata.iap.validation.spi`) that applies to schema
+versions, and publishing runs every one that applies, so a module that adds parts to a
+schema can add the checks they need. Activating a version retires the one that was
+active, in the same run, so one version at a time takes new submissions. Those already
+filed against the retired one carry on.
 
 **Discarding** goes through the deletion service, into the archive: anything something
 else refers to, such as a version that submissions or a category point at, is refused,
