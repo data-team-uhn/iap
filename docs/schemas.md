@@ -206,8 +206,12 @@ condition node types may be written. The editor builds it with the conditions mo
 `ConditionDialog` (see [conditions.md](conditions.md)). A condition compares something
 with values of its type: the answer to a question of the version, the submission's tags,
 or one of the submission's properties. It names a question by its `jcr:uuid`. A question
-taking its options from elsewhere (`optionsFrom`) offers the items there, by their
-titles or labels, loaded once for the version.
+taking its options from elsewhere (`optionsFrom`) offers the options
+`Question.getOfferedOptions` gives, read once for the version from
+`<question>.offeredOptions.json` (`OfferedOptionsServlet`). The submitter's form and the
+save check that a value is one the question offers use the same list, so a condition
+compares with values an answer can really hold. For a catalogue such as `/Categories`,
+that is its live leaves; for a plain folder, its labeled leaves.
 
 A question either lists its options or takes them from elsewhere, as `optionsFrom`, but
 not both. `createSchemaPart` adds no option to a question with an `optionsFrom`: its

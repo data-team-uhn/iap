@@ -30,6 +30,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 
 import io.uhndata.iap.content.models.Content;
 import io.uhndata.iap.entities.models.EntityPart;
+import io.uhndata.iap.tags.testing.PropertyTagging;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -46,6 +47,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @ExtendWith(SlingContextExtension.class)
 class QuestionTest
 {
+    private static final String RETIRED = "retired";
+
     private final SlingContext context = new SlingContext();
 
     @BeforeEach
@@ -200,11 +203,113 @@ class QuestionTest
         return this.context.create().resource("/Schemas/schema/1.0/" + name, all).adaptTo(Question.class);
     }
 
+    // The model is shown each option's description, so a description declared on a child must come through
+    @Test
+    void offersDeclaredOptionsWithTheirDescriptions()
+    {
+        final Resource resource = this.context.create().resource("/Schemas/schema/1.0/kind",
+            "sling:resourceType", Question.RESOURCE_TYPE);
+        this.option(resource, "prom", "prom", "PROM", "The patient's own health.");
+
+        final OfferedOption offered = resource.adaptTo(Question.class).getOfferedOptions().get(0);
+
+        assertEquals("prom", offered.value());
+        assertEquals("PROM", offered.label());
+        assertEquals("The patient's own health.", offered.description());
+    }
+
+    // Declared options come by defaultOrder, lower first; options without one count as 0 and keep their stored order
+    @Test
+    void offersDeclaredOptionsInTheirPlaces()
+    {
+        final Resource resource = this.context.create().resource("/Schemas/schema/1.0/size",
+            "sling:resourceType", Question.RESOURCE_TYPE);
+        this.context.create().resource(resource.getPath() + "/large", "sling:resourceType", AnswerOption.RESOURCE_TYPE,
+            "value", "large", "defaultOrder", 2L);
+        this.context.create().resource(resource.getPath() + "/small", "sling:resourceType", AnswerOption.RESOURCE_TYPE,
+            "value", "small", "defaultOrder", 1L);
+        this.option(resource, "first", "first", "First");
+        this.option(resource, "second", "second", "Second");
+
+        final List<OfferedOption> offered = resource.adaptTo(Question.class).getOfferedOptions();
+
+        assertEquals(List.of("first", "second", "small", "large"),
+            offered.stream().map(OfferedOption::value).toList());
+    }
+
+    // When optionsFrom is set, the options come from that path and any declared child is ignored
+    @Test
+    void offersTheOptionsAtThePathItNames()
+    {
+        this.context.create().resource("/Choices/data", Map.of("label", "Chart review",
+            "description", "Reads records already held."));
+        this.context.create().resource("/Choices/trial", Map.of("label", "Clinical trial"));
+        final Resource resource = this.context.create().resource("/Schemas/schema/1.0/category", Map.of(
+            "sling:resourceType", Question.RESOURCE_TYPE,
+            "optionsFrom", "/Choices"));
+        this.option(resource, "leftover", "ignored", "Ignored");
+
+        final List<OfferedOption> offered = resource.adaptTo(Question.class).getOfferedOptions();
+
+        assertEquals(List.of("/Choices/data", "/Choices/trial"),
+            offered.stream().map(OfferedOption::value).toList());
+        assertEquals("Reads records already held.", offered.get(0).description());
+        assertEquals("", offered.get(1).description());
+    }
+
+    // The schema editor may leave a cleared optionsFrom blank, which names no path
+    @Test
+    void offersItsDeclaredOptionsWhenOptionsFromIsBlank()
+    {
+        final Resource resource = this.context.create().resource("/Schemas/schema/1.0/category", Map.of(
+            "sling:resourceType", Question.RESOURCE_TYPE,
+            "optionsFrom", " "));
+        this.option(resource, "declared", "declared", "Declared");
+
+        final List<OfferedOption> offered = resource.adaptTo(Question.class).getOfferedOptions();
+
+        assertEquals(List.of("declared"), offered.stream().map(OfferedOption::value).toList());
+    }
+
+    // A retired item stays in the catalogue's tree, so a request that picked it can still be saved
+    @Test
+    void knowsAnItemOfItsCatalogueThatIsNoLongerOffered()
+    {
+        PropertyTagging.builder().inheritable(RETIRED).installIn(this.context);
+        this.context.create().resource("/Choices/old", Map.of("label", "Retired", "tags", new String[] { RETIRED }));
+        this.context.create().resource("/Choices/closed", Map.of("label", "Closed group", "tags",
+            new String[] { RETIRED }));
+        this.context.create().resource("/Choices/closed/leaf", Map.of("label", "Under a retired group"));
+        this.context.create().resource("/Choices/group", Map.of("label", "A group, never an option"));
+        this.context.create().resource("/Choices/group/live", Map.of("label", "Offered"));
+        final Question question = this.context.create().resource("/Schemas/schema/1.0/category", Map.of(
+            "sling:resourceType", Question.RESOURCE_TYPE, "optionsFrom", "/Choices")).adaptTo(Question.class);
+
+        assertTrue(question.isWithdrawnOption("/Choices/old"));
+        assertTrue(question.isWithdrawnOption("/Choices/closed/leaf"));
+        assertFalse(question.isWithdrawnOption("/Choices/group"));
+        assertFalse(question.isWithdrawnOption("/Choices/group/live"));
+        assertFalse(question.isWithdrawnOption("/Choices/gone"));
+        assertFalse(question.isWithdrawnOption("/Elsewhere/old"));
+        assertFalse(this.question("plain", Map.of()).isWithdrawnOption("/Choices/old"));
+        assertFalse(this.question("blank", Map.of("optionsFrom", " ")).isWithdrawnOption("/Choices/old"));
+    }
+
     private void option(final Resource question, final String name, final String value, final String label)
     {
-        this.context.create().resource(question.getPath() + "/" + name, Map.of(
-            "sling:resourceType", AnswerOption.RESOURCE_TYPE,
-            "value", value,
-            "label", label));
+        this.option(question, name, value, label, null);
+    }
+
+    private void option(final Resource question, final String name, final String value, final String label,
+        final String description)
+    {
+        final Map<String, Object> properties = new HashMap<>();
+        properties.put("sling:resourceType", AnswerOption.RESOURCE_TYPE);
+        properties.put("value", value);
+        properties.put("label", label);
+        if (description != null) {
+            properties.put("description", description);
+        }
+        this.context.create().resource(question.getPath() + "/" + name, properties);
     }
 }

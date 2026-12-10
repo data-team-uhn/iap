@@ -17,7 +17,9 @@
  */
 package io.uhndata.iap.schemas.models;
 
+import java.util.Comparator;
 import java.util.List;
+import java.util.Objects;
 
 import org.apache.sling.api.resource.Resource;
 import org.apache.sling.models.annotations.Default;
@@ -27,6 +29,7 @@ import org.apache.sling.models.annotations.injectorspecific.ValueMapValue;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import io.uhndata.iap.tags.models.Taggable;
 import io.uhndata.iap.utils.Referenceable;
 
 /**
@@ -41,6 +44,9 @@ public class Question extends FormItem implements Referenceable
 {
     /** The {@code sling:resourceType} of a {@code sch:Question} node. */
     public static final String RESOURCE_TYPE = "sch/Question";
+
+    /** The lifecycle tag of a catalogue item no longer offered. */
+    private static final String RETIRED_TAG = "retired";
 
     @ValueMapValue
     private String text;
@@ -217,6 +223,26 @@ public class Question extends FormItem implements Referenceable
     }
 
     /**
+     * Whether a value is an item of the question's catalogue that is retired, such as a retired category. Requests
+     * that already hold it keep it as a valid answer. An item of the catalogue that is not retired, such as a group of
+     * categories, which was never an option, is not withdrawn, and neither is a value naming nothing.
+     *
+     * @param value an answer's value
+     * @return {@code true} when the value names an item under {@link #getOptionsFrom()} that carries the
+     *         {@code retired} tag, itself or through an ancestor
+     */
+    public boolean isWithdrawnOption(@NotNull final String value)
+    {
+        if (this.optionsFrom == null || this.optionsFrom.isBlank()) {
+            return false;
+        }
+        final String root = this.optionsFrom.replaceAll("/+$", "") + "/";
+        final Resource item = value.startsWith(root) ? this.resource.getResourceResolver().getResource(value) : null;
+        final Taggable tags = item == null ? null : item.adaptTo(Taggable.class);
+        return tags != null && tags.hasTag(RETIRED_TAG);
+    }
+
+    /**
      * The options this question holds as children. A question with options is answered only with their values.
      *
      * @return the options, in stored order; empty if there are none
@@ -276,5 +302,27 @@ public class Question extends FormItem implements Referenceable
     public String getIdentifier()
     {
         return this.identifier;
+    }
+
+    /**
+     * The answers this question offers, which are all an answer to it may hold.
+     *
+     * <p>Read from {@link #getOptionsFrom()} when that path is set, otherwise from the declared
+     * {@link #getOptions() children}, sorted by {@code defaultOrder}.</p>
+     *
+     * @return the offered options, an empty list if the question has none
+     */
+    @NotNull
+    public List<OfferedOption> getOfferedOptions()
+    {
+        if (this.optionsFrom != null && !this.optionsFrom.isBlank()) {
+            return OptionCatalog.read(this.resource.getResourceResolver(), this.optionsFrom);
+        }
+        // A stable sort, so options never numbered keep the order they are stored in
+        return getOptions().stream()
+            .sorted(Comparator.comparingLong(AnswerOption::getDefaultOrder))
+            .map(option -> new OfferedOption(option.getValue(), option.getLabel(),
+                Objects.requireNonNullElse(option.getDescription(), "")))
+            .toList();
     }
 }
