@@ -17,15 +17,16 @@
  */
 package io.uhndata.iap.schemas.models;
 
-import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
 import java.util.stream.Stream;
 import java.util.stream.StreamSupport;
 
+import javax.jcr.Node;
+import javax.jcr.RepositoryException;
+
 import org.apache.sling.api.resource.Resource;
 import org.apache.sling.api.resource.ResourceResolver;
-import org.apache.sling.models.annotations.Model;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -47,8 +48,6 @@ import io.uhndata.iap.content.models.Content;
  */
 final class OptionCatalog
 {
-    private static final String RESOURCE_TYPE_PROPERTY = "sling:resourceType";
-
     private OptionCatalog()
     {
         // Utility
@@ -85,22 +84,20 @@ final class OptionCatalog
     }
 
     /**
-     * The catalogue model of a resource, or {@code null} when it is a plain folder. When no resource type matches,
-     * Sling Models falls back to the first model for the adapter, so the model's own resource type is checked too.
-     * A node with no {@code sling:resourceType} of its own is never a catalogue, and is not adapted at all: that
-     * would build a model for every folder above a path.
+     * The catalogue model of a resource, or {@code null} when it is a plain folder.
      */
     private static AutoDocumentable getCatalog(final Resource root)
     {
-        if (!root.getValueMap().containsKey(RESOURCE_TYPE_PROPERTY)) {
+        final Node node = root.adaptTo(Node.class);
+        try {
+            // A catalogue documents itself with the doc:Documented mixin, as the autodoc servlet expects.
+            // Only such a node is adapted: Sling Models gives any other resource the first model registered.
+            return node != null && node.isNodeType(AutoDocumentable.DOCUMENTED_TYPE)
+                ? root.adaptTo(AutoDocumentable.class) : null;
+        } catch (final RepositoryException e) {
+            // A node whose type cannot be read is walked as a folder
             return null;
         }
-        final AutoDocumentable catalog = root.adaptTo(AutoDocumentable.class);
-        final Model model = catalog == null ? null : catalog.getClass().getAnnotation(Model.class);
-        if (model == null || Arrays.stream(model.resourceType()).noneMatch(root::isResourceType)) {
-            return null;
-        }
-        return catalog;
     }
 
     /** Every documented item of the catalogue, as an option. */

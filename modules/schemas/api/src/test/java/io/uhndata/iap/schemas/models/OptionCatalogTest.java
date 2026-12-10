@@ -21,12 +21,16 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
+import javax.jcr.Node;
+import javax.jcr.RepositoryException;
+
 import org.apache.sling.api.resource.Resource;
 import org.apache.sling.api.resource.ResourceResolver;
 import org.apache.sling.api.wrappers.ValueMapDecorator;
 import org.apache.sling.models.annotations.DefaultInjectionStrategy;
 import org.apache.sling.models.annotations.Model;
 import org.apache.sling.models.annotations.injectorspecific.SlingObject;
+import org.apache.sling.testing.mock.sling.ResourceResolverType;
 import org.apache.sling.testing.mock.sling.junit5.SlingContext;
 import org.apache.sling.testing.mock.sling.junit5.SlingContextExtension;
 import org.junit.jupiter.api.Test;
@@ -50,7 +54,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @ExtendWith(SlingContextExtension.class)
 class OptionCatalogTest
 {
-    private final SlingContext context = new SlingContext();
+    // JCR-backed, so a catalogue's node can say it documents itself
+    private final SlingContext context = new SlingContext(ResourceResolverType.JCR_MOCK);
 
     @Test
     void isEmptyWhenThePathIsMissing()
@@ -84,7 +89,7 @@ class OptionCatalogTest
     void readsACatalogueThroughItsDocumentedItems()
     {
         this.context.addModelsForClasses(Content.class, Catalog.class, Entry.class);
-        this.context.create().resource("/Catalog", Map.of("sling:resourceType", Catalog.RESOURCE_TYPE));
+        this.catalog();
         this.context.create().resource("/Catalog/stray", Map.of("label", "Not an item", "hidden", true));
 
         assertEquals(List.of(new OfferedOption("other", "other", "")),
@@ -95,7 +100,7 @@ class OptionCatalogTest
     void readsTheItemsOfACatalogue()
     {
         this.context.addModelsForClasses(Content.class, Catalog.class, Entry.class);
-        this.context.create().resource("/Catalog", Map.of("sling:resourceType", Catalog.RESOURCE_TYPE));
+        this.catalog();
         this.context.create().resource("/Catalog/trial", Map.of("sling:resourceType", Entry.RESOURCE_TYPE,
             "label", "Clinical trial", "description", "Tests an intervention."));
 
@@ -112,7 +117,7 @@ class OptionCatalogTest
     void readsTheLiveItemsOfACatalogueUnderAPathInsideIt()
     {
         this.context.addModelsForClasses(Content.class, Catalog.class, Entry.class);
-        this.context.create().resource("/Catalog", Map.of("sling:resourceType", Catalog.RESOURCE_TYPE));
+        this.catalog();
         this.context.create().resource("/Catalog/group", Map.of("sling:resourceType", Entry.RESOURCE_TYPE,
             "label", "Group"));
         this.context.create().resource("/Catalog/group/live", Map.of("sling:resourceType", Entry.RESOURCE_TYPE,
@@ -129,24 +134,24 @@ class OptionCatalogTest
         assertEquals(List.of("/Catalog/group/live"), options.stream().map(OfferedOption::value).toList());
     }
 
-    // Sling Models falls back to the first AutoDocumentable model, so a model not made for the node's type is no
-    // catalogue: the node is walked instead
+    // Sling Models gives any resource the first AutoDocumentable model, so only a node that documents itself is read
+    // as a catalogue; any other is walked, as is one with no node or one whose type cannot be read
     @Test
-    void walksAPathThatAdaptsToNoCatalogueModel()
+    void walksAPathThatDoesNotDocumentItself() throws RepositoryException
     {
         final ResourceResolver resolver = Mockito.mock(ResourceResolver.class);
-        createTypedResource(resolver, "/Bare");
-        final Resource unannotated = createTypedResource(resolver, "/Unannotated");
-        final AutoDocumentable model = Mockito.mock(AutoDocumentable.class);
-        final DocumentedItem item = Mockito.mock(DocumentedItem.class);
-        Mockito.when(item.getName()).thenReturn("documented");
-        Mockito.doReturn(List.of(item)).when(model).getDocumentedItems();
-        Mockito.when(unannotated.adaptTo(AutoDocumentable.class)).thenReturn(model);
+        createResource(resolver, "/Bare", null);
+        final Node undocumented = Mockito.mock(Node.class);
+        withCatalogueModel(createResource(resolver, "/Undocumented", undocumented));
+        final Node unreadable = Mockito.mock(Node.class);
+        Mockito.when(unreadable.isNodeType(AutoDocumentable.DOCUMENTED_TYPE))
+            .thenThrow(new RepositoryException("Type unknown"));
+        withCatalogueModel(createResource(resolver, "/Unreadable", unreadable));
 
-        assertEquals(List.of("/Bare/child"),
-            OptionCatalog.read(resolver, "/Bare").stream().map(OfferedOption::value).toList());
-        assertEquals(List.of("/Unannotated/child"),
-            OptionCatalog.read(resolver, "/Unannotated").stream().map(OfferedOption::value).toList());
+        for (final String path : List.of("/Bare", "/Undocumented", "/Unreadable")) {
+            assertEquals(List.of(path + "/child"),
+                OptionCatalog.read(resolver, path).stream().map(OfferedOption::value).toList());
+        }
     }
 
     @Test
@@ -158,14 +163,30 @@ class OptionCatalogTest
         assertTrue(OptionCatalog.read(this.context.resourceResolver(), "/Empty").isEmpty());
     }
 
-    /** A typed resource with one labeled child, so walking it gives one option. */
-    private static Resource createTypedResource(final ResourceResolver resolver, final String path)
+    /** The catalogue's node, documenting itself through its type. */
+    private void catalog()
+    {
+        this.context.create().resource("/Catalog", Map.of("jcr:primaryType", AutoDocumentable.DOCUMENTED_TYPE,
+            "sling:resourceType", Catalog.RESOURCE_TYPE));
+    }
+
+    /** Lets a resource adapt to a catalogue model with one item, as Sling Models would by falling back. */
+    private static void withCatalogueModel(final Resource resource)
+    {
+        final AutoDocumentable model = Mockito.mock(AutoDocumentable.class);
+        final DocumentedItem item = Mockito.mock(DocumentedItem.class);
+        Mockito.when(item.getName()).thenReturn("documented");
+        Mockito.doReturn(List.of(item)).when(model).getDocumentedItems();
+        Mockito.when(resource.adaptTo(AutoDocumentable.class)).thenReturn(model);
+    }
+
+    /** A resource reading as the given node, or as none, with one labeled child, so walking it gives one option. */
+    private static Resource createResource(final ResourceResolver resolver, final String path, final Node node)
     {
         final Resource resource = Mockito.mock(Resource.class);
         final Resource child = Mockito.mock(Resource.class);
         Mockito.when(resolver.getResource(path)).thenReturn(resource);
-        Mockito.when(resource.getValueMap())
-            .thenReturn(new ValueMapDecorator(Map.of("sling:resourceType", "some/Type")));
+        Mockito.when(resource.adaptTo(Node.class)).thenReturn(node);
         Mockito.when(resource.getChildren()).thenReturn(List.of(child));
         Mockito.when(child.getPath()).thenReturn(path + "/child");
         Mockito.when(child.getValueMap()).thenReturn(new ValueMapDecorator(Map.of("label", "Walked")));
