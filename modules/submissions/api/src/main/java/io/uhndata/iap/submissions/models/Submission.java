@@ -43,6 +43,7 @@ import io.uhndata.iap.schemas.models.Question;
 import io.uhndata.iap.schemas.models.Requirement;
 import io.uhndata.iap.schemas.models.Schema;
 import io.uhndata.iap.schemas.models.SchemaVersion;
+import io.uhndata.iap.schemas.models.Validation;
 import io.uhndata.iap.tags.models.Taggable;
 import io.uhndata.iap.workflows.models.WorkflowInstance;
 import io.uhndata.iap.workflows.models.WorkflowInstances;
@@ -195,6 +196,21 @@ public class Submission extends Entity
     public List<Answer> getAnswers()
     {
         return this.getChildren(Answer.RESOURCE_TYPE, Answer.class);
+    }
+
+    /**
+     * Returns what a model decided for one validation of the schema.
+     *
+     * @param validation the validation to look up
+     * @return its result, or {@code null} while the model has not been asked
+     */
+    @Nullable
+    public ValidationResult findValidationResult(@NotNull final Validation validation)
+    {
+        return this.getChildren(ValidationResult.RESOURCE_TYPE, ValidationResult.class).stream()
+            .filter(result -> result.isAbout(validation))
+            .findFirst()
+            .orElse(null);
     }
 
     /**
