@@ -53,7 +53,7 @@ assesses every topic on its own.
 | `minValue`, `maxValue` | Bounds for numeric answers. |
 | `pattern`, `patternMessage` | A regular expression every text value must match in full, and what the submitter is told when one does not. |
 | `optionsFrom` | A content path whose items are the options, instead of child options. |
-| `purpose`, `extractionPrompt`, `responseShape` | What answer extraction needs. |
+| `purpose`, `extractionPrompt` | What answer extraction needs. |
 
 A question with `sch:AnswerOption` children is answered only with their values. The
 **value** is what an answer stores and what a condition compares against, so changing it
@@ -165,8 +165,8 @@ accepted. The updates of a published version list only its wording.
 While a version is a **draft**, its parts and answer options can change: a question's
 `dataType`, answer counts, bounds, pattern and `optionsFrom`, what a document
 requirement accepts and whether it is required, who approves an approval, an option's
-`value`, and all of their wording. No workflow edits a question's `displayMode` or
-`responseShape`, or a section requirement's `headings` or `locationPrompt`. Which fields
+`value`, and all of their wording. No workflow edits a question's `displayMode`, or a
+section requirement's `headings` or `locationPrompt`. Which fields
 a question offers follows its `dataType`: bounds only for numbers, a pattern only for
 text, and a field that stops applying when the `dataType` changes is removed.
 
