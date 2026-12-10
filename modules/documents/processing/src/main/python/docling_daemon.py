@@ -31,8 +31,9 @@ Endpoints:
                      {"job_id", "ok": false, "error"}) to ``IAP_DOCLING_CALLBACK_URL``,
                      authenticated with the ``IAP_DOCLING_CALLBACK_JWT`` bearer token.
     POST /cancel   -> ?job_id=... -> {"job_id", "status"}: "cancelled" (had not started),
-                     "running" (already started; it stops early where it can and sends no
-                     callback) or "unknown" (not a background parse this daemon holds)
+                     "running" (already started; it stops early where it can, and sends no
+                     callback unless its outcome was already going out) or "unknown" (not a
+                     background parse this daemon holds)
     POST /shutdown -> graceful stop; served only with ``--enable-shutdown``
 
 The daemon and the main app share ``/shared-docs`` (env ``IAP_SHARED_DOCS``).
@@ -208,7 +209,7 @@ class DaemonState:
         input_path: Path,
         **options: Any,
     ) -> None:
-        """Queue a background parse, and remember it until its callback is delivered.
+        """Queue a background parse, and remember it until it has run.
 
         @param job_id: the caller's identifier for this parse
         @param callback_url: where the outcome is POSTed

@@ -19,12 +19,19 @@ package io.uhndata.iap.documents.internal;
 
 import java.io.IOException;
 import java.net.URI;
+import java.net.URISyntaxException;
+import java.net.URLEncoder;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.net.http.HttpTimeoutException;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
-import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.function.Function;
 
 import org.slf4j.Logger;
@@ -54,6 +61,8 @@ final class DaemonConnection
     /** How long to wait for the daemon to accept a connection. */
     private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(10);
 
+    private static final Set<String> WEB_SCHEMES = Set.of("http", "https");
+
     private static final Logger LOGGER = LoggerFactory.getLogger(DaemonConnection.class);
 
     private final String url;
@@ -72,56 +81,91 @@ final class DaemonConnection
     }
 
     /**
-     * Reads the daemon settings from a component's configuration.
+     * Reads the daemon settings from the shared configuration.
      *
-     * @param configuration the component configuration, see {@link DaemonConnectionConfiguration}
+     * @param configuration the shared configuration
      * @param environment returns an environment variable by name, or {@code null} when it is not set
-     * @return the settings; a missing or unusable URL or timeout gets its default, and with no token set no
-     *         {@code Authorization} header is sent
+     * @return the settings; a blank or unusable URL, or a timeout of zero or less, gets its default, and with no
+     *         token set no {@code Authorization} header is sent
      */
-    static DaemonConnection read(final Map<String, Object> configuration, final Function<String, String> environment)
+    static DaemonConnection read(final DaemonConnectionConfiguration configuration,
+        final Function<String, String> environment)
     {
-        final String configured = String.valueOf(configuration.getOrDefault("daemonUrl", DEFAULT_URL));
-        final String url = (configured.isBlank() ? DEFAULT_URL : configured).replaceAll("/+$", "");
-        final String token = TokenSetting.resolve(configuration, ParseJob.DAEMON_TOKEN_PROPERTY,
+        final String token = TokenSetting.resolve(configuration.daemonToken(),
             environment.apply(ParseJob.DAEMON_TOKEN_VARIABLE));
-        return new DaemonConnection(url, readResponseTimeout(configuration.get("responseTimeout")),
+        return new DaemonConnection(readUrl(configuration.daemonUrl()),
+            Duration.ofSeconds(PositiveSetting.read(configuration.responseTimeout(),
+                DEFAULT_RESPONSE_TIMEOUT_SECONDS, "responseTimeout", DaemonConnection.class)),
             token.isEmpty() ? null : "Bearer " + token);
     }
 
     /**
-     * Reads the response timeout.
+     * Reads the daemon's URL. A URL the requests could not be built from would fail every call, so it is reported
+     * and replaced by the default.
      *
-     * @param configured the configured number of seconds, may be {@code null}
-     * @return the timeout; the default when it is missing, not a number, or not positive
+     * @param configured the configured URL, may be {@code null} or blank when unset
+     * @return an http or https URL with a host, without a trailing slash
      */
-    private static Duration readResponseTimeout(final Object configured)
+    private static String readUrl(final String configured)
     {
-        if (configured == null) {
-            return Duration.ofSeconds(DEFAULT_RESPONSE_TIMEOUT_SECONDS);
+        if (configured == null || configured.isBlank()) {
+            return DEFAULT_URL;
         }
+        final String url = configured.trim().replaceAll("/+$", "");
+        if (isUsable(url)) {
+            return url;
+        }
+        // The value itself is not logged: a URL can carry credentials
+        LOGGER.warn("Ignoring a daemonUrl that is not an http or https URL with a host; using {}", DEFAULT_URL);
+        ErrorLogger.logProblem("The document daemon URL is not an http or https URL with a host",
+            ErrorContext.of(DaemonConnection.class, "read"));
+        return DEFAULT_URL;
+    }
+
+    private static boolean isUsable(final String url)
+    {
         try {
-            final long seconds = Long.parseLong(String.valueOf(configured));
-            return Duration.ofSeconds(seconds > 0 ? seconds : DEFAULT_RESPONSE_TIMEOUT_SECONDS);
-        } catch (final NumberFormatException e) {
-            LOGGER.warn("Ignoring non-numeric responseTimeout: {}", configured);
-            ErrorLogger.logProblem("Ignoring a non-numeric responseTimeout for the document daemon",
-                ErrorContext.of(DaemonConnection.class, "read").with("responseTimeout", configured));
-            return Duration.ofSeconds(DEFAULT_RESPONSE_TIMEOUT_SECONDS);
+            final URI uri = new URI(url);
+            return WEB_SCHEMES.contains(uri.getScheme()) && uri.getHost() != null;
+        } catch (final URISyntaxException e) {
+            return false;
         }
     }
 
     /**
-     * Sends a request to the daemon and waits for its answer.
+     * Sends a request to the daemon and waits for its whole answer. The request's own timeout stops once the
+     * headers arrive, so the wait is bounded here as well, and a daemon that stalls mid-body cannot hold the caller.
      *
      * @param request the request, from {@link #buildPostRequest}
      * @return the daemon's response
+     * @throws HttpTimeoutException if the answer does not arrive within the response timeout
      * @throws IOException if the daemon cannot be reached
      * @throws InterruptedException if the wait is interrupted
      */
     HttpResponse<String> send(final HttpRequest request) throws IOException, InterruptedException
     {
-        return this.client.send(request, HttpResponse.BodyHandlers.ofString());
+        final CompletableFuture<HttpResponse<String>> exchange = sendAsync(request);
+        try {
+            return exchange.get(this.responseTimeout.toMillis(), TimeUnit.MILLISECONDS);
+        } catch (final TimeoutException e) {
+            throw new HttpTimeoutException("The daemon did not answer within " + this.responseTimeout.toSeconds()
+                + " seconds");
+        } catch (final ExecutionException e) {
+            throw asIOException(e.getCause());
+        } finally {
+            exchange.cancel(true);
+        }
+    }
+
+    /**
+     * Returns why an exchange failed, as the I/O failure the callers handle.
+     *
+     * @param failure what the exchange completed with
+     * @return the failure itself when it is one, or one wrapping it
+     */
+    static IOException asIOException(final Throwable failure)
+    {
+        return failure instanceof final IOException io ? io : new IOException(failure);
     }
 
     /**
@@ -133,6 +177,32 @@ final class DaemonConnection
     CompletableFuture<HttpResponse<String>> sendAsync(final HttpRequest request)
     {
         return this.client.sendAsync(request, HttpResponse.BodyHandlers.ofString());
+    }
+
+    /**
+     * Builds the request handing the daemon a document to parse. It names no callback: the daemon POSTs outcomes to
+     * the URL in its own configuration. A destination sent here would let anyone able to reach the daemon's
+     * unauthenticated port name one, and be handed the shared token with it.
+     *
+     * @param jobId the job the daemon's callback names
+     * @param path the document to parse, as the daemon sees it
+     * @return the request
+     */
+    HttpRequest buildParseRequest(final String jobId, final String path)
+    {
+        return buildPostRequest("/parse?path=" + URLEncoder.encode(path, StandardCharsets.UTF_8) + "&job_id="
+            + URLEncoder.encode(jobId, StandardCharsets.UTF_8));
+    }
+
+    /**
+     * Builds the request asking the daemon to drop a parse.
+     *
+     * @param jobId the job to drop
+     * @return the request
+     */
+    HttpRequest buildCancelRequest(final String jobId)
+    {
+        return buildPostRequest("/cancel?job_id=" + URLEncoder.encode(jobId, StandardCharsets.UTF_8));
     }
 
     /**

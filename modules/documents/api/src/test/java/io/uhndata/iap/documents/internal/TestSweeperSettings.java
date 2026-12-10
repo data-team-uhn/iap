@@ -15,26 +15,22 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package io.uhndata.iap.documents.api;
+package io.uhndata.iap.documents.internal;
 
-import org.junit.jupiter.api.Test;
-
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import java.lang.annotation.Annotation;
 
 /**
- * Unit tests for {@link ParseOutcome}: telling a stopped parse from one that failed on its own.
+ * The sweeper's configuration as Configuration Admin would hand it over.
  *
+ * @param maxAgeMinutes how long a job may go unanswered
  * @version $Id$
  * @since 0.1.0
  */
-class ParseOutcomeTest
+record TestSweeperSettings(long maxAgeMinutes) implements StaleParseJobSweeperConfiguration
 {
-    @Test
-    void tellsAStoppedParseFromOneThatFailed()
+    @Override
+    public Class<? extends Annotation> annotationType()
     {
-        assertTrue(new ParseOutcome("j", "/t", false, ParseOutcome.STOPPED_ERROR, null, null, false).isStopped());
-        assertFalse(new ParseOutcome("j", "/t", false, "No pages", null, null, false).isStopped());
-        assertFalse(new ParseOutcome("j", "/t", true, ParseOutcome.STOPPED_ERROR, "/x.md", null, false).isStopped());
+        return StaleParseJobSweeperConfiguration.class;
     }
 }

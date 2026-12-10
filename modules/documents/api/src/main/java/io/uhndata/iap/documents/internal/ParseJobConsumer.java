@@ -18,21 +18,11 @@
 package io.uhndata.iap.documents.internal;
 
 import java.io.IOException;
-import java.io.StringReader;
-import java.net.URLEncoder;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
-import java.nio.charset.StandardCharsets;
-import java.util.Calendar;
-import java.util.Map;
-
-import jakarta.json.Json;
-import jakarta.json.JsonException;
-import jakarta.json.JsonObject;
-import jakarta.json.JsonReader;
+import java.net.http.HttpTimeoutException;
 
 import org.apache.sling.api.resource.LoginException;
-import org.apache.sling.api.resource.ModifiableValueMap;
 import org.apache.sling.api.resource.PersistenceException;
 import org.apache.sling.api.resource.Resource;
 import org.apache.sling.api.resource.ResourceResolver;
@@ -61,14 +51,21 @@ import org.slf4j.LoggerFactory;
  *
  * <p>
  * A refused or unreachable dispatch marks the job failed and is never retried automatically
- * ({@link JobResult#CANCEL}): re-submitting through the endpoint is the retry. A dispatch the daemon accepted but
- * never calls back about (a daemon crash mid-parse) leaves the job {@code active}, and
- * {@link StaleParseJobSweeper} declares it failed once it has gone unanswered long enough - a stuck job is worse
- * than a failed one, because a failure can be retried and a spinner cannot.
+ * ({@link JobResult#CANCEL}): re-submitting through the endpoint is the retry. A dispatch that timed out may still
+ * have reached the daemon, so it leaves the job {@code active}, and so does a dispatch the daemon accepted but never
+ * calls back about (a daemon crash mid-parse). {@link StaleParseJobSweeper} declares such a job failed once it has
+ * gone unanswered long enough. A stuck job is worse than a failed one, because a failure can be retried and a
+ * spinner cannot.
  * </p>
  *
  * <p>
- * Dispatch is refused when no authorization token is configured ({@link ParseJob#TOKEN_PROPERTY} or
+ * A stop can land while the dispatch is on its way, and its request to the daemon can arrive before the parse does.
+ * So once the daemon has accepted a parse, the record is read again, and a job stopped meanwhile is cancelled
+ * again.
+ * </p>
+ *
+ * <p>
+ * Dispatch is refused when no authorization token is configured (the shared {@code callbackToken}, or
  * {@link ParseJob#TOKEN_VARIABLE}): without it {@link ParseCallbackServlet} cannot accept the daemon's delivery, so
  * starting the parse would only leave the job hung as {@code active}. The daemon answer must itself be an async
  * accept ({@code {"job_id", "status": "queued"}}); a synchronous success body (as from an older daemon that ignores
@@ -83,7 +80,7 @@ import org.slf4j.LoggerFactory;
  * </p>
  *
  * <p>
- * The daemon URL, the response timeout and the daemon token come from the shared
+ * The daemon URL, the response timeout, the daemon token and the callback token come from the shared
  * {@link DaemonConnectionConfiguration}. The timeout only covers accepting the dispatch, which is quick; the slow
  * conversion reports back through the callback.
  * </p>
@@ -92,14 +89,10 @@ import org.slf4j.LoggerFactory;
  * @since 0.1.0
  */
 @Component(service = JobConsumer.class, property = { JobConsumer.PROPERTY_TOPICS + "=" + ParseJob.JOB_TOPIC },
-    // Its own configuration holds the callback token; how to reach the daemon comes from the shared one
-    configurationPid = { "io.uhndata.iap.documents.internal.ParseJobConsumer", DaemonConnection.DAEMON_PID })
+    configurationPid = DaemonConnection.DAEMON_PID)
 public class ParseJobConsumer implements JobConsumer
 {
     private static final Logger LOGGER = LoggerFactory.getLogger(ParseJobConsumer.class);
-
-    /** How much of a non-JSON daemon answer is kept as the error message. */
-    private static final int ERROR_EXCERPT_LENGTH = 200;
 
     @Reference
     private ResourceResolverFactory resolverFactory;
@@ -107,28 +100,31 @@ public class ParseJobConsumer implements JobConsumer
     @Reference
     private ParseOutcomeDispatcher outcomes;
 
-    private DaemonConnection daemon;
+    @Reference
+    private DaemonCancellation cancellation;
+
+    /** Volatile, as is {@link #callbackConfigured}: job threads read it while a reconfiguration writes it. */
+    private volatile DaemonConnection daemon;
 
     /** Whether an authorization token is configured so the daemon's delivery can be accepted. */
-    private boolean callbackConfigured;
+    private volatile boolean callbackConfigured;
 
     /**
      * Read the configuration, applying the defaults.
      *
-     * @param configuration the component configuration
+     * @param configuration the shared daemon configuration
      */
     @Activate
     @Modified
-    protected void activate(final Map<String, Object> configuration)
+    protected void activate(final DaemonConnectionConfiguration configuration)
     {
         this.daemon = DaemonConnection.read(configuration, this::getEnvironmentVariable);
-        final String token = TokenSetting.resolve(configuration, ParseJob.TOKEN_PROPERTY,
+        final String token = TokenSetting.resolve(configuration.callbackToken(),
             getEnvironmentVariable(ParseJob.TOKEN_VARIABLE));
         this.callbackConfigured = !token.isEmpty();
         if (!this.callbackConfigured) {
-            LOGGER.warn("No authorization token is configured ({} or the {} environment variable);"
-                + " parse jobs will be refused until one is set",
-                ParseJob.TOKEN_PROPERTY, ParseJob.TOKEN_VARIABLE);
+            LOGGER.warn("No authorization token is configured (callbackToken or the {} environment variable);"
+                + " parse jobs will be refused until one is set", ParseJob.TOKEN_VARIABLE);
         }
     }
 
@@ -158,18 +154,16 @@ public class ParseJobConsumer implements JobConsumer
                 LOGGER.warn("Dropping parse job {}: its job node is gone", jobId);
                 return JobResult.CANCEL;
             }
-            final String status = jobNode.getValueMap().get(ParseJob.PN_STATUS, ParseJob.STATUS_QUEUED);
-            if (!ParseJob.STATUS_QUEUED.equals(status)) {
+            final JobRecord job = new JobRecord(jobNode);
+            if (!job.isQueued()) {
                 // Sling re-queues jobs it did not see finish, for instance across a restart. Dispatching again
                 // would re-run a conversion that may well have completed, and its callback would overwrite the
                 // outputs already recorded here, so a job past "queued" is left exactly as it is.
-                LOGGER.warn("Dropping parse job {}: it is already {}", jobId, status);
+                LOGGER.warn("Dropping parse job {}: it is already {}", jobId, job.getStatus());
                 return JobResult.CANCEL;
             }
-            path = jobNode.getValueMap().get(ParseJob.PN_PATH, String.class);
-            final ModifiableValueMap editable = editable(jobNode);
-            editable.put(ParseJob.PN_STATUS, ParseJob.STATUS_ACTIVE);
-            editable.put(ParseJob.PN_STARTED, Calendar.getInstance());
+            path = job.getStagedPath();
+            job.markActive();
             resolver.commit();
         } catch (final LoginException | PersistenceException e) {
             LOGGER.error("Cannot mark parse job {} as active: {}", jobId, e.getMessage(), e);
@@ -210,20 +204,28 @@ public class ParseJobConsumer implements JobConsumer
     {
         final long startedAt = System.nanoTime();
         try {
-            final HttpResponse<String> response = send(buildRequest(jobId, path));
+            final HttpResponse<String> response = send(this.daemon.buildParseRequest(jobId, path));
             final int status = response.statusCode();
-            if ((status == 200 || status == 202) && isAsyncAccept(jobId, response.body())) {
+            if ((status == 200 || status == 202) && DaemonAnswer.isAsyncAccept(jobId, response.body())) {
                 // The conversion itself is the daemon's; this only measures how long it took to take the work on,
                 // which is what separates a busy daemon from a slow document
                 LOGGER.info("Parse dispatched: job={} acceptedInMs={}", jobId,
                     (System.nanoTime() - startedAt) / 1_000_000L);
+                this.cancellation.cancelIfStopped(jobId);
                 return JobResult.OK;
             }
             if (status == 200 || status == 202) {
-                fail(jobId, "The daemon did not accept the asynchronous parse: " + errorMessage(response.body()));
+                fail(jobId,
+                    "The daemon did not accept the asynchronous parse: " + DaemonAnswer.errorMessage(response.body()));
             } else {
-                fail(jobId, "The daemon answered HTTP " + status + ": " + errorMessage(response.body()));
+                fail(jobId, "The daemon answered HTTP " + status + ": " + DaemonAnswer.errorMessage(response.body()));
             }
+        } catch (final HttpTimeoutException e) {
+            // Not a failure: the daemon may have taken the parse on anyway, so the job stays active and the callback
+            // or the sweep ends it
+            LOGGER.warn("The daemon did not answer the dispatch of parse job {} in time; it stays active: {}", jobId,
+                e.getMessage());
+            return JobResult.OK;
         } catch (final IOException | IllegalArgumentException e) {
             fail(jobId, "Calling the daemon at " + this.daemon.getUrl() + " failed: " + describe(e));
         } catch (final InterruptedException e) {
@@ -231,22 +233,6 @@ public class ParseJobConsumer implements JobConsumer
             fail(jobId, "Interrupted while waiting for the daemon");
         }
         return JobResult.CANCEL;
-    }
-
-    /**
-     * Turn a parse request into the daemon dispatch performing it.
-     *
-     * @param jobId the identifier of the job, echoed back by the daemon's callback
-     * @param path the path of the document to parse, as seen by the daemon
-     * @return the request to send
-     */
-    private HttpRequest buildRequest(final String jobId, final String path)
-    {
-        // No callback parameter: the daemon POSTs outcomes to the URL in its own configuration. Sending one would
-        // mean anyone able to reach the daemon's unauthenticated port could name the destination and be handed the
-        // shared token with it.
-        return this.daemon.buildPostRequest("/parse?path=" + URLEncoder.encode(path, StandardCharsets.UTF_8)
-            + "&job_id=" + URLEncoder.encode(jobId, StandardCharsets.UTF_8));
     }
 
     /**
@@ -272,51 +258,6 @@ public class ParseJobConsumer implements JobConsumer
     protected String getEnvironmentVariable(final String name)
     {
         return System.getenv(name);
-    }
-
-    /**
-     * Whether a daemon answer is the asynchronous accept this consumer expects, rather than a synchronous parse
-     * result or some other 2xx body.
-     *
-     * @param jobId the job that was dispatched
-     * @param body the response body
-     * @return {@code true} only for {@code {"job_id": <same>, "status": "queued"}}
-     */
-    private static boolean isAsyncAccept(final String jobId, final String body)
-    {
-        if (body == null || body.isBlank()) {
-            return false;
-        }
-        try (JsonReader reader = Json.createReader(new StringReader(body))) {
-            final JsonObject json = reader.readObject();
-            return ParseJob.STATUS_QUEUED.equals(json.getString(ParseJob.PN_STATUS, null))
-                && jobId.equals(json.getString(ParseJob.JSON_JOB_ID, null));
-        } catch (final JsonException | ClassCastException e) {
-            return false;
-        }
-    }
-
-    /**
-     * Extract the daemon's own error message from a refusal, falling back to an excerpt of the raw body when it is
-     * not the usual {@code {"error": "..."}}.
-     *
-     * @param body the response body
-     * @return a message safe to record on the job node
-     */
-    private static String errorMessage(final String body)
-    {
-        if (body == null || body.isBlank()) {
-            return "(empty response)";
-        }
-        try (JsonReader reader = Json.createReader(new StringReader(body))) {
-            final String error = reader.readObject().getString(ParseJob.PN_ERROR, null);
-            if (error != null) {
-                return error;
-            }
-        } catch (final JsonException | ClassCastException e) {
-            // Not JSON, fall through to the raw excerpt
-        }
-        return body.length() > ERROR_EXCERPT_LENGTH ? body.substring(0, ERROR_EXCERPT_LENGTH) + "…" : body;
     }
 
     /**
@@ -359,21 +300,5 @@ public class ParseJobConsumer implements JobConsumer
         } catch (final LoginException | PersistenceException e) {
             LOGGER.error("Cannot record the outcome of parse job {}: {}", jobId, e.getMessage(), e);
         }
-    }
-
-    /**
-     * A job node opened for changes.
-     *
-     * @param jobNode the node to change
-     * @return its properties, to be written and then committed by the caller
-     * @throws PersistenceException if the node cannot be changed
-     */
-    private static ModifiableValueMap editable(final Resource jobNode) throws PersistenceException
-    {
-        final ModifiableValueMap editable = jobNode.adaptTo(ModifiableValueMap.class);
-        if (editable == null) {
-            throw new PersistenceException("The job node cannot be modified");
-        }
-        return editable;
     }
 }

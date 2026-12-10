@@ -23,9 +23,13 @@ import java.util.Map;
 
 import org.apache.sling.api.resource.Resource;
 import org.apache.sling.testing.mock.sling.junit5.SlingContext;
+import org.mockito.Mockito;
+
+import io.uhndata.iap.documents.api.ParseService;
 
 /**
- * What the documents tests share: a job record as the dispatch leaves it, and wiring an {@code @Reference} by hand.
+ * What the documents tests share: a job record as the dispatch leaves it, a dispatcher, and wiring an
+ * {@code @Reference} by hand.
  *
  * @version $Id$
  * @since 0.1.0
@@ -58,6 +62,33 @@ final class TestJobs
             properties.put(ParseJob.PN_TARGET, target);
         }
         return context.create().resource(ParseJob.nodePath(jobId), properties);
+    }
+
+    /**
+     * Creates an outcome dispatcher whose staging folders always go.
+     *
+     * @return the dispatcher, with no handler yet
+     * @throws ReflectiveOperationException never, the field exists
+     */
+    static ParseOutcomeDispatcher createDispatcher() throws ReflectiveOperationException
+    {
+        final ParseService staging = Mockito.mock(ParseService.class);
+        Mockito.when(staging.discardStaging(Mockito.any())).thenReturn(true);
+        return createDispatcher(staging);
+    }
+
+    /**
+     * Creates an outcome dispatcher that discards staging folders through the given service.
+     *
+     * @param staging what deletes a taken job's staging folder
+     * @return the dispatcher, with no handler yet
+     * @throws ReflectiveOperationException never, the field exists
+     */
+    static ParseOutcomeDispatcher createDispatcher(final ParseService staging) throws ReflectiveOperationException
+    {
+        final ParseOutcomeDispatcher dispatcher = new ParseOutcomeDispatcher();
+        inject(dispatcher, "parseService", staging);
+        return dispatcher;
     }
 
     /**

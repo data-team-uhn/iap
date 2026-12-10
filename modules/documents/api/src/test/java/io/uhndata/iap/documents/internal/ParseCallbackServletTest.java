@@ -22,7 +22,6 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
 
@@ -82,15 +81,16 @@ class ParseCallbackServletTest
 
     private final SlingContext context = new SlingContext();
 
-    private final ParseOutcomeDispatcher dispatcher = new ParseOutcomeDispatcher();
+    private ParseOutcomeDispatcher dispatcher;
 
     private ParseCallbackServlet servlet;
 
     @BeforeEach
     void setUp() throws Exception
     {
+        this.dispatcher = TestJobs.createDispatcher();
         this.servlet = servletWithEnvironment(null);
-        this.servlet.activate(Map.of(ParseJob.TOKEN_PROPERTY, TOKEN));
+        this.servlet.activate(TestDaemonSettings.DEFAULTS.withCallbackToken(TOKEN));
     }
 
     @Test
@@ -127,22 +127,33 @@ class ParseCallbackServletTest
         assertNull(properties.get(ParseJob.PN_OUTPUTS, String[].class));
     }
 
+    // A dispatch that timed out leaves the job active, so a failure on record came from the daemon or the sweep
     @Test
-    void aSuccessClearsAnEarlierError() throws Exception
+    void keepsAFailureAgainstALateSuccess() throws Exception
     {
-        // A dispatch that timed out while the daemon went on parsing leaves an error behind
         this.context.create().resource(ParseJob.nodePath(JOB_ID),
             ParseJob.PN_JOB_ID, JOB_ID,
             ParseJob.PN_STATUS, ParseJob.STATUS_FAILED,
             ParseJob.PN_PATH, DOCUMENT,
-            ParseJob.PN_ERROR, "Calling the daemon failed: null");
+            ParseJob.PN_ERROR, "No outcome arrived within 30 minutes; the parse was given up on");
 
         final MockSlingJakartaHttpServletResponse response = post(GOOD_AUTHORIZATION, SUCCESS_BODY);
 
-        assertEquals(200, response.getStatus());
-        final ValueMap properties = jobProperties();
-        assertEquals(ParseJob.STATUS_COMPLETED, properties.get(ParseJob.PN_STATUS, String.class));
-        assertNull(properties.get(ParseJob.PN_ERROR, String.class));
+        assertEquals(200, response.getStatus(), "answered, so the daemon stops retrying");
+        assertEquals(ParseJob.STATUS_FAILED, parse(response).getString("status"));
+        assertNull(jobProperties().get(ParseJob.PN_OUTPUTS, String[].class));
+    }
+
+    @Test
+    void recordsNoTokenCountTheDaemonDidNotGive() throws Exception
+    {
+        jobNode();
+
+        post(GOOD_AUTHORIZATION,
+            "{\"job_id\": \"" + JOB_ID + "\", \"ok\": true, \"markdown_path\": \"/shared-docs/proposal.md\"}");
+
+        assertEquals(ParseJob.STATUS_COMPLETED, jobProperties().get(ParseJob.PN_STATUS, String.class));
+        assertNull(jobProperties().get(ParseJob.PN_TOKENS, Long.class));
     }
 
     @Test
@@ -169,15 +180,14 @@ class ParseCallbackServletTest
     {
         this.context.create().resource(ParseJob.nodePath(JOB_ID),
             ParseJob.PN_JOB_ID, JOB_ID,
-            ParseJob.PN_STATUS, ParseJob.STATUS_FAILED,
-            ParseJob.PN_ERROR, ParseOutcome.STOPPED_ERROR,
+            ParseJob.PN_STATUS, ParseJob.STATUS_STOPPED,
             ParseJob.PN_PATH, DOCUMENT);
 
         final MockSlingJakartaHttpServletResponse response = post(GOOD_AUTHORIZATION,
             "{\"job_id\": \"" + JOB_ID + "\", \"ok\": true, \"markdown_path\": \"/shared-docs/proposal.md\"}");
 
         assertEquals(200, response.getStatus(), "answered, so the daemon stops retrying");
-        assertEquals(ParseOutcome.STOPPED_ERROR, jobProperties().get(ParseJob.PN_ERROR, String.class));
+        assertEquals(ParseJob.STATUS_STOPPED, parse(response).getString("status"));
         assertNull(jobProperties().get(ParseJob.PN_OUTPUTS, String[].class));
     }
 
@@ -226,7 +236,7 @@ class ParseCallbackServletTest
     void unconfiguredTokenRefusesEveryDelivery() throws Exception
     {
         final ParseCallbackServlet unconfigured = servletWithEnvironment(null);
-        unconfigured.activate(Map.of());
+        unconfigured.activate(TestDaemonSettings.DEFAULTS);
         jobNode();
 
         final MockSlingJakartaHttpServletResponse response = call(unconfigured, GOOD_AUTHORIZATION, SUCCESS_BODY);
@@ -239,7 +249,7 @@ class ParseCallbackServletTest
     void theTokenCanComeFromTheEnvironment() throws Exception
     {
         final ParseCallbackServlet fromEnvironment = servletWithEnvironment("  " + TOKEN + "  ");
-        fromEnvironment.activate(Map.of());
+        fromEnvironment.activate(TestDaemonSettings.DEFAULTS);
         jobNode();
 
         assertEquals(200, call(fromEnvironment, GOOD_AUTHORIZATION, SUCCESS_BODY).getStatus());
@@ -249,7 +259,7 @@ class ParseCallbackServletTest
     void theConfiguredTokenOverridesTheEnvironment() throws Exception
     {
         final ParseCallbackServlet configured = servletWithEnvironment("environment-token");
-        configured.activate(Map.of(ParseJob.TOKEN_PROPERTY, TOKEN));
+        configured.activate(TestDaemonSettings.DEFAULTS.withCallbackToken(TOKEN));
         jobNode();
 
         assertEquals(401, call(configured, "Bearer environment-token", SUCCESS_BODY).getStatus());
@@ -429,7 +439,7 @@ class ParseCallbackServletTest
         // deterministic whether or not the variable is set on the machine running the tests
         final ParseCallbackServlet real = new ParseCallbackServlet();
         inject(real, TestResolverFactory.serving(this.context.resourceResolver()));
-        real.activate(Map.of(ParseJob.TOKEN_PROPERTY, TOKEN));
+        real.activate(TestDaemonSettings.DEFAULTS.withCallbackToken(TOKEN));
         jobNode();
 
         assertEquals(200, call(real, GOOD_AUTHORIZATION, SUCCESS_BODY).getStatus());

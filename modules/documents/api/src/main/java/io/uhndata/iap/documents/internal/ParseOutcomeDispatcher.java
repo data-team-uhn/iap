@@ -18,13 +18,11 @@
 package io.uhndata.iap.documents.internal;
 
 import java.util.List;
-import java.util.Objects;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 import org.apache.sling.api.resource.PersistenceException;
 import org.apache.sling.api.resource.Resource;
 import org.apache.sling.api.resource.ResourceResolver;
-import org.apache.sling.api.resource.ValueMap;
 import org.osgi.service.component.annotations.Component;
 import org.osgi.service.component.annotations.Reference;
 import org.osgi.service.component.annotations.ReferenceCardinality;
@@ -33,11 +31,13 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import io.uhndata.iap.documents.api.ParseOutcome;
+import io.uhndata.iap.documents.api.ParseService;
 import io.uhndata.iap.documents.spi.ParseOutcomeHandler;
 
 /**
- * Hands a settled job's outcome to the registered {@link ParseOutcomeHandler}s, and drops the job record once one
- * of them has taken it. A job queued without a target is nobody's to take, so its record stays for polling.
+ * Hands a settled job's outcome to the registered {@link ParseOutcomeHandler}s. Once one of them has taken it, the
+ * job's staging folder and its record go. A job queued without a target is nobody's to take, so its record stays
+ * for polling.
  *
  * @version $Id$
  * @since 0.1.0
@@ -48,6 +48,9 @@ public class ParseOutcomeDispatcher
     private static final Logger LOGGER = LoggerFactory.getLogger(ParseOutcomeDispatcher.class);
 
     private final List<ParseOutcomeHandler> handlers = new CopyOnWriteArrayList<>();
+
+    @Reference
+    private ParseService parseService;
 
     /**
      * A handler came up.
@@ -71,9 +74,9 @@ public class ParseOutcomeDispatcher
     }
 
     /**
-     * Tell the handlers how a job ended, and delete its record when one of them took the outcome. A record that
-     * cannot be deleted stays, and the sweep offers it again; the handler then sees the outcome is already
-     * recorded.
+     * Tell the handlers how a job ended, and delete its staging folder and its record when one of them took the
+     * outcome. A folder or a record that cannot be deleted keeps the record, and the sweep offers it again; the
+     * handler then sees the outcome is already recorded.
      *
      * @param resolver the session the job node was read through, which is also what deletes it
      * @param jobNode the settled job, its outcome already recorded and committed
@@ -96,24 +99,22 @@ public class ParseOutcomeDispatcher
 
     private void settle(final ResourceResolver resolver, final Resource jobNode, final boolean offeredAgain)
     {
-        final ValueMap properties = jobNode.getValueMap();
-        final String target = properties.get(ParseJob.PN_TARGET, String.class);
+        final JobRecord job = new JobRecord(jobNode);
+        final String target = job.getTarget();
         if (target == null) {
             return;
         }
-        final ParseOutcome outcome = describe(properties, target, offeredAgain);
+        final ParseOutcome outcome = describe(job, target, offeredAgain);
         LOGGER.info("Parse outcome handed over: job={} target={} succeeded={} handlers={}", outcome.jobId(),
             target, outcome.succeeded(), this.handlers.size());
-        boolean taken = false;
-        for (final ParseOutcomeHandler handler : this.handlers) {
-            try {
-                taken |= handler.handle(outcome);
-            } catch (final RuntimeException e) {
-                LOGGER.error("A parse outcome handler failed on job {}: {}", outcome.jobId(), e.getMessage(), e);
-            }
-        }
-        if (!taken) {
+        if (!isTaken(outcome)) {
             LOGGER.warn("No handler took the outcome of parse job {}; the sweep offers it again later",
+                outcome.jobId());
+            return;
+        }
+        if (!this.parseService.discardStaging(job.getStagedPath())) {
+            // Not recorded: the record stays, the sweep tries again, and reports the folder if it never goes
+            LOGGER.warn("The staging folder of parse job {} cannot be removed yet; its record stays",
                 outcome.jobId());
             return;
         }
@@ -122,19 +123,27 @@ public class ParseOutcomeDispatcher
             resolver.commit();
         } catch (final PersistenceException e) {
             LOGGER.error("Cannot delete the record of parse job {}: {}", outcome.jobId(), e.getMessage(), e);
-            // The sweep keeps using this session, and a failed delete left in it would fail every later commit
+            // A failed delete left in the session would fail the caller's next commit
             resolver.revert();
         }
     }
 
-    private static ParseOutcome describe(final ValueMap properties, final String target,
-        final boolean offeredAgain)
+    private boolean isTaken(final ParseOutcome outcome)
     {
-        final String jobId = Objects.requireNonNull(properties.get(ParseJob.PN_JOB_ID, String.class),
-            "Every job record holds its id");
-        final boolean succeeded = ParseJob.STATUS_COMPLETED.equals(properties.get(ParseJob.PN_STATUS, String.class));
-        final String[] outputs = properties.get(ParseJob.PN_OUTPUTS, new String[0]);
-        return new ParseOutcome(jobId, target, succeeded, properties.get(ParseJob.PN_ERROR, String.class),
-            outputs.length > 0 ? outputs[0] : null, properties.get(ParseJob.PN_TOKENS, Long.class), offeredAgain);
+        boolean taken = false;
+        for (final ParseOutcomeHandler handler : this.handlers) {
+            try {
+                taken |= handler.handle(outcome);
+            } catch (final RuntimeException e) {
+                LOGGER.error("A parse outcome handler failed on job {}: {}", outcome.jobId(), e.getMessage(), e);
+            }
+        }
+        return taken;
+    }
+
+    private static ParseOutcome describe(final JobRecord job, final String target, final boolean offeredAgain)
+    {
+        return new ParseOutcome(job.getJobId(), target, job.isCompleted(), job.getError(), job.getMarkdownPath(),
+            job.getTokens(), offeredAgain);
     }
 }

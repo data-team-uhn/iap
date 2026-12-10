@@ -33,14 +33,14 @@
         "io.uhndata.iap.documents-api:parse-jobs=[iap-documents]"
       ]
     },
-    // How to reach the daemon, read by both callers: the dispatch and the stop. The daemon's own
-    // token and the response timeout also go here, as "daemonToken" and "responseTimeout".
-    // Where the daemon POSTs parse outcomes is set on the daemon itself
-    // (IAP_DOCLING_CALLBACK_URL), not sent with the dispatch: that call carries the shared token and
-    // the daemon's port is unauthenticated. The callback is authenticated with the shared JWT both
-    // sides read from the IAP_DOCLING_CALLBACK_JWT environment variable. A "callbackToken" property on
-    // the ...internal.ParseCallbackServlet and ...internal.ParseJobConsumer configurations overrides
-    // it. Without a token the consumer refuses to dispatch, since no callback could be accepted.
+    // How to reach the daemon, read by everything that talks to it: the dispatch, the stop, the
+    // sweep and the callback endpoint. The daemon's own token and the response timeout also go here,
+    // as "daemonToken" and "responseTimeout". Where the daemon POSTs parse outcomes is set on the
+    // daemon itself (IAP_DOCLING_CALLBACK_URL), not sent with the dispatch: that call carries the
+    // shared token and the daemon's port is unauthenticated. The callback is authenticated with the
+    // shared JWT both sides read from the IAP_DOCLING_CALLBACK_JWT environment variable; a
+    // "callbackToken" here overrides it for the dispatch and the callback endpoint at once. Without a
+    // token the consumer refuses to dispatch, since no callback could be accepted.
     "io.uhndata.iap.documents.internal.DaemonConnection":{
       "daemonUrl":"${docling.url}"
     },

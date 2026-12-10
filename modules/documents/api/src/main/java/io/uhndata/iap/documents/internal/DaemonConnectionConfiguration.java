@@ -22,8 +22,8 @@ import org.osgi.service.metatype.annotations.AttributeType;
 import org.osgi.service.metatype.annotations.ObjectClassDefinition;
 
 /**
- * The settings for reaching the document daemon. {@link DaemonConnection} reads them from the one shared
- * configuration, {@link DaemonConnection#DAEMON_PID}.
+ * The settings for reaching the document daemon, and for accepting what it sends back. Every component that talks
+ * to the daemon reads them from the one shared configuration, {@link DaemonConnection#DAEMON_PID}.
  *
  * @version $Id$
  * @since 0.1.0
@@ -44,10 +44,10 @@ public @interface DaemonConnectionConfiguration
     /**
      * How long to wait for the daemon to answer.
      *
-     * @return a number of seconds; zero or less uses the default
+     * @return a number of seconds; zero or less is reported and replaced by the default
      */
     @AttributeDefinition(name = "Response timeout",
-        description = "Seconds to wait for the daemon to answer a request. Zero or less uses the default of 30.")
+        description = "Seconds to wait for the daemon to answer a request, 30 when not set.")
     long responseTimeout() default DaemonConnection.DEFAULT_RESPONSE_TIMEOUT_SECONDS;
 
     /**
@@ -59,4 +59,15 @@ public @interface DaemonConnectionConfiguration
         description = "The bearer token the daemon requires, when it requires one. Leave empty to use the "
             + "IAP_DOCLING_TOKEN environment variable.")
     String daemonToken() default "";
+
+    /**
+     * The token the daemon presents when it sends a parse outcome back. The dispatch refuses to start a parse
+     * without one, since no outcome could then be accepted.
+     *
+     * @return the token, or empty to use the IAP_DOCLING_CALLBACK_JWT environment variable
+     */
+    @AttributeDefinition(name = "Callback token", type = AttributeType.PASSWORD,
+        description = "The token the daemon presents when it sends a parse outcome back. Leave empty to use the "
+            + "IAP_DOCLING_CALLBACK_JWT environment variable.")
+    String callbackToken() default "";
 }

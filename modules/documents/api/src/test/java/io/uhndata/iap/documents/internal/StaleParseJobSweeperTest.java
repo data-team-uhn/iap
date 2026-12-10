@@ -22,7 +22,6 @@ import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 
@@ -84,10 +83,12 @@ class StaleParseJobSweeperTest
 
     private final SlingContext context = new SlingContext();
 
-    private final ParseOutcomeDispatcher dispatcher = new ParseOutcomeDispatcher();
-
-    /** What the sweeper asked to be taken off the volume. */
+    /** What the sweeper and the dispatcher asked to be taken off the volume. */
     private final List<String> discarded = new ArrayList<>();
+
+    private final DaemonCancellation cancellation = Mockito.mock(DaemonCancellation.class);
+
+    private ParseOutcomeDispatcher dispatcher;
 
     /** What the handlers were told. */
     private final List<ParseOutcome> handed = new ArrayList<>();
@@ -98,12 +99,13 @@ class StaleParseJobSweeperTest
     void setUp() throws Exception
     {
         this.context.create().resource(ParseJob.JOBS_PATH);
+        this.dispatcher = TestJobs.createDispatcher(new RecordingParseService(this.discarded));
         this.dispatcher.bindHandler(outcome -> {
             this.handed.add(outcome);
             return true;
         });
         this.sweeper = sweeperFor(this.context.resourceResolver());
-        this.sweeper.activate(Map.of());
+        this.sweeper.activate(new TestSweeperSettings(StaleParseJobSweeper.DEFAULT_MAX_AGE_MINUTES));
     }
 
     @Test
@@ -121,6 +123,7 @@ class StaleParseJobSweeperTest
         assertFalse(this.handed.get(0).succeeded());
         assertTrue(this.handed.get(0).error().contains("No outcome arrived within 30 minutes"),
             this.handed.get(0).error());
+        Mockito.verify(this.cancellation).cancel(OLD_JOB);
     }
 
     // The abandoned document and anything half written beside it, such as a .tmp a killed worker never renamed
@@ -144,6 +147,7 @@ class StaleParseJobSweeperTest
         this.sweeper.run();
 
         assertEquals(1, this.handed.size());
+        Mockito.verifyNoInteractions(this.cancellation);
     }
 
     @Test
@@ -192,7 +196,7 @@ class StaleParseJobSweeperTest
         final Resource swept = this.context.resourceResolver().getResource(ParseJob.nodePath(OLD_JOB));
         assertNotNull(swept, "a job nobody claims keeps its record for polling");
         assertEquals(ParseJob.STATUS_FAILED, swept.getValueMap().get(ParseJob.PN_STATUS, String.class));
-        assertEquals(List.of(STAGED), this.discarded);
+        assertTrue(this.discarded.isEmpty(), "the folder goes with the record, once it is forgotten");
         assertTrue(this.handed.isEmpty());
     }
 
@@ -240,7 +244,7 @@ class StaleParseJobSweeperTest
         assertEquals(1, this.handed.size());
         assertTrue(this.handed.get(0).offeredAgain());
         assertNull(this.context.resourceResolver().getResource(ParseJob.nodePath(OLD_JOB)), "taken this time");
-        assertTrue(this.discarded.isEmpty(), "the handler clears the folder once it reads the parse in");
+        assertEquals(List.of(STAGED), this.discarded, "the folder goes with the record");
     }
 
     // The request that settled it may still be handing it over
@@ -300,11 +304,11 @@ class StaleParseJobSweeperTest
         Mockito.verify(recorder).logProblem(Mockito.any(), Mockito.any());
     }
 
+    // A stop takes the target away, so nothing waits on the job and dropping it is no fault
     @Test
-    void doesNotReportAStoppedOutcome()
+    void forgetsAStoppedJobQuietly()
     {
-        edit(createSettledJob(OLD_JOB, ParseJob.STATUS_FAILED, PAST_THE_MAX_AGE, TARGET))
-            .put(ParseJob.PN_ERROR, ParseOutcome.STOPPED_ERROR);
+        createSettledJob(OLD_JOB, ParseJob.STATUS_STOPPED, PAST_THE_MAX_AGE, null);
         final ErrorLoggerService recorder = Mockito.mock(ErrorLoggerService.class);
         ErrorLogger.setService(recorder);
         try {
@@ -315,6 +319,7 @@ class StaleParseJobSweeperTest
 
         Mockito.verifyNoInteractions(recorder);
         assertNull(this.context.resourceResolver().getResource(ParseJob.nodePath(OLD_JOB)));
+        assertEquals(List.of(STAGED), this.discarded, "and the volume goes with it");
     }
 
     // Only polled, so nothing waits on it and dropping it is no fault
@@ -354,20 +359,15 @@ class StaleParseJobSweeperTest
         assertFalse(this.context.resourceResolver().getResource(ParseJob.JOBS_PATH).hasChildren());
     }
 
-    // The engine walk that asked for the stop failed and was rolled back, so the file still waits on the job
     @Test
-    void handsAStoppedParseToAFileStillWaitingOnIt()
+    void neverOffersAStoppedJob()
     {
-        edit(createSettledJob(OLD_JOB, ParseJob.STATUS_FAILED, PAST_THE_RETRY, TARGET))
-            .put(ParseJob.PN_ERROR, ParseOutcome.STOPPED_ERROR);
+        createSettledJob(OLD_JOB, ParseJob.STATUS_STOPPED, PAST_THE_RETRY, null);
 
         this.sweeper.run();
 
-        assertEquals(1, this.handed.size());
-        assertEquals(TARGET, this.handed.get(0).target());
-        assertFalse(this.handed.get(0).succeeded());
-        assertEquals(ParseOutcome.STOPPED_ERROR, this.handed.get(0).error());
-        assertNull(this.context.resourceResolver().getResource(ParseJob.nodePath(OLD_JOB)), "taken");
+        assertTrue(this.handed.isEmpty());
+        assertNotNull(this.context.resourceResolver().getResource(ParseJob.nodePath(OLD_JOB)));
     }
 
     // The sweep keeps using the same session, so one failed delete must not fail the deletes after it
@@ -487,7 +487,7 @@ class StaleParseJobSweeperTest
     @Test
     void honoursAConfiguredMaximumAge()
     {
-        this.sweeper.activate(Map.of(StaleParseJobSweeper.MAX_AGE_PROPERTY, "120"));
+        this.sweeper.activate(new TestSweeperSettings(120));
         createJob(OLD_JOB, ParseJob.STATUS_ACTIVE, minutesAgo(PAST_THE_MAX_AGE), TARGET);
 
         this.sweeper.run();
@@ -496,20 +496,27 @@ class StaleParseJobSweeperTest
     }
 
     @Test
-    void fallsBackToTheDefaultForAnUnusableMaximumAge()
+    void reportsAndReplacesANegativeMaximumAge()
     {
-        this.sweeper.activate(Map.of(StaleParseJobSweeper.MAX_AGE_PROPERTY, "half an hour"));
         createJob(OLD_JOB, ParseJob.STATUS_ACTIVE, minutesAgo(PAST_THE_MAX_AGE), TARGET);
+        final ErrorLoggerService recorder = Mockito.mock(ErrorLoggerService.class);
+        ErrorLogger.setService(recorder);
+        try {
+            this.sweeper.activate(new TestSweeperSettings(-30));
+        } finally {
+            ErrorLogger.unsetService(recorder);
+        }
 
         this.sweeper.run();
 
+        Mockito.verify(recorder).logProblem(Mockito.any(), Mockito.any());
         assertEquals(1, this.handed.size());
     }
 
     @Test
     void fallsBackToTheDefaultForAMaximumAgeOfZero()
     {
-        this.sweeper.activate(Map.of(StaleParseJobSweeper.MAX_AGE_PROPERTY, "0"));
+        this.sweeper.activate(new TestSweeperSettings(0));
         createJob(YOUNG_JOB, ParseJob.STATUS_ACTIVE, minutesAgo(WITHIN_THE_MAX_AGE), TARGET);
 
         this.sweeper.run();
@@ -566,6 +573,7 @@ class StaleParseJobSweeperTest
         TestJobs.inject(built, "resolverFactory", TestResolverFactory.serving(resolver));
         TestJobs.inject(built, "outcomes", this.dispatcher);
         TestJobs.inject(built, "parseService", new RecordingParseService(this.discarded));
+        TestJobs.inject(built, "cancellation", this.cancellation);
         return built;
     }
 

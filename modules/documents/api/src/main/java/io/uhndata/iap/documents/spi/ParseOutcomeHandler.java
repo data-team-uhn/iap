@@ -25,13 +25,14 @@ import io.uhndata.iap.documents.api.ParseOutcome;
  * Told how a parse ended, for the node it was queued for. Register one to be handed the outcome of every parse
  * that named a {@code target}; a parse queued without one is only ever polled for.
  *
- * <p>A handler that takes the outcome - stored what the parse produced, or recorded why it failed - says so, and
- * the job record is deleted: what it held now lives where it belongs. A handler that could not take it leaves the
- * record in place.</p>
+ * <p>A handler that takes the outcome says so once it has stored what the parse produced, or recorded why it
+ * failed. Then the job's staging folder and its record are deleted, so a handler reads what it needs from the
+ * folder before it answers. A handler that could not take the outcome leaves both in place. A stopped parse is
+ * never handed over: nobody waits for it.</p>
  *
  * <p>The same outcome can be handed over more than once. One that nobody took is offered again on every sweep until
- * its record is old enough to be dropped. One that was taken is offered again when its record could not be
- * deleted. So {@link #handle} must be idempotent.</p>
+ * its record is old enough to be dropped. One that was taken is offered again when its staging folder or its record
+ * could not be deleted. So {@link #handle} must be idempotent.</p>
  *
  * @version $Id$
  * @since 0.1.0
