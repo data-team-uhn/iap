@@ -67,6 +67,12 @@ public class Submission extends Entity
     /** The {@code lifecycle} tag a submission carries once the reviewers have accepted it. */
     public static final String APPROVED_TAG = "approved";
 
+    /** How far reading answers out of the documents has got: {@link #READING_STATUS}, done or failed. */
+    public static final String EXTRACTION_STATUS_PROPERTY = "extractionStatus";
+
+    /** The {@link #EXTRACTION_STATUS_PROPERTY} while a reading of the documents is going on. */
+    public static final String READING_STATUS = "running";
+
     @OSGiService
     private ConditionEvaluator conditionEvaluator;
 
@@ -150,6 +156,17 @@ public class Submission extends Entity
             .filter(validation -> validation.isAbout(requirement))
             .findFirst()
             .orElse(null);
+    }
+
+    /**
+     * Whether a reading of this submission's documents is going on. The reading writes what it finds onto the
+     * answers and reads the latest uploads, so neither may change under it.
+     *
+     * @return {@code true} while the reading status is {@link #READING_STATUS}
+     */
+    public boolean isBeingRead()
+    {
+        return READING_STATUS.equals(this.get(EXTRACTION_STATUS_PROPERTY, String.class));
     }
 
     /**

@@ -70,6 +70,11 @@
   // `in-review`, `approved` or `rejected`. A submission is created as a
   // draft, and its workflow moves it on.
 
+  // How far reading answers out of the attached documents has got: running,
+  // done or failed, and a short message for the person looking at it.
+  - extractionStatus (STRING)
+  - extractionMessage (STRING)
+
   // Allow any other properties for extensibility
   - * (UNDEFINED)
   - * (UNDEFINED) multiple

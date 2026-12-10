@@ -271,6 +271,17 @@ class SubmissionTest
     }
 
     @Test
+    void isBeingReadOnlyWhileAReadingRuns()
+    {
+        final Resource resource = this.context.create().resource(SUBMISSION_PATH,
+            SLING_RESOURCE_TYPE, Submission.RESOURCE_TYPE, Submission.EXTRACTION_STATUS_PROPERTY, "running");
+
+        assertTrue(resource.adaptTo(Submission.class).isBeingRead());
+        resource.adaptTo(ModifiableValueMap.class).put(Submission.EXTRACTION_STATUS_PROPERTY, "done");
+        assertFalse(resource.adaptTo(Submission.class).isBeingRead());
+    }
+
+    @Test
     void reportsApprovedWhenTaggedApproved()
     {
         PropertyTagging.installIn(this.context);
