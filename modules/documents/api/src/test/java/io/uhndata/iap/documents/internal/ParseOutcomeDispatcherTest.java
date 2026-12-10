@@ -27,10 +27,13 @@ import org.apache.sling.api.resource.ResourceResolver;
 import org.apache.sling.api.wrappers.ResourceResolverWrapper;
 import org.apache.sling.testing.mock.sling.junit5.SlingContext;
 import org.apache.sling.testing.mock.sling.junit5.SlingContextExtension;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mockito;
 
 import io.uhndata.iap.documents.api.ParseOutcome;
+import io.uhndata.iap.documents.api.ParseService;
 import io.uhndata.iap.documents.spi.ParseOutcomeHandler;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -52,6 +55,9 @@ class ParseOutcomeDispatcherTest
 
     private static final String TARGET = "/Submissions/ab/cd/ef/aRequest/d1/v1/file";
 
+    /** Where the job's document was staged. */
+    private static final String STAGED = "/shared-docs/x/proposal.pdf";
+
     private static final String MARKDOWN = "/shared-docs/x/proposal.md";
 
     /** How large the daemon said the document was. */
@@ -59,7 +65,9 @@ class ParseOutcomeDispatcherTest
 
     private final SlingContext context = new SlingContext();
 
-    private final ParseOutcomeDispatcher dispatcher = new ParseOutcomeDispatcher();
+    private final ParseService staging = Mockito.mock(ParseService.class);
+
+    private ParseOutcomeDispatcher dispatcher;
 
     /** Remembers what it was handed, and answers as told. */
     private static final class RecordingHandler implements ParseOutcomeHandler
@@ -79,6 +87,13 @@ class ParseOutcomeDispatcherTest
             this.seen.add(outcome);
             return this.takes;
         }
+    }
+
+    @BeforeEach
+    void setUp() throws ReflectiveOperationException
+    {
+        Mockito.when(this.staging.discardStaging(STAGED)).thenReturn(true);
+        this.dispatcher = TestJobs.createDispatcher(this.staging);
     }
 
     @Test
@@ -101,6 +116,19 @@ class ParseOutcomeDispatcherTest
         assertFalse(outcome.offeredAgain());
         assertNull(this.context.resourceResolver().getResource(ParseJob.nodePath(JOB_ID)),
             "what the record held now lives where it belongs");
+        Mockito.verify(this.staging).discardStaging(STAGED);
+    }
+
+    // The record is the only thing that names the folder, so it stays for the sweep to try again
+    @Test
+    void keepsTheRecordWhileItsFolderCannotBeRemoved()
+    {
+        this.dispatcher.bindHandler(new RecordingHandler(true));
+        Mockito.when(this.staging.discardStaging(STAGED)).thenReturn(false);
+
+        this.dispatcher.settle(this.context.resourceResolver(), completed(TARGET, MARKDOWN));
+
+        assertNotNull(this.context.resourceResolver().getResource(ParseJob.nodePath(JOB_ID)));
     }
 
     // A handler waiting for its target to catch up need not wait for an outcome minutes old
@@ -135,6 +163,7 @@ class ParseOutcomeDispatcherTest
         final Resource job = this.context.create().resource(ParseJob.nodePath(JOB_ID),
             ParseJob.PN_JOB_ID, JOB_ID,
             ParseJob.PN_STATUS, ParseJob.STATUS_FAILED,
+            ParseJob.PN_PATH, STAGED,
             ParseJob.PN_TARGET, TARGET,
             ParseJob.PN_ERROR, "The daemon answered HTTP 500");
 
@@ -157,6 +186,7 @@ class ParseOutcomeDispatcherTest
         assertEquals(1, handler.seen.size());
         assertNotNull(this.context.resourceResolver().getResource(ParseJob.nodePath(JOB_ID)),
             "offered again on the next sweep");
+        Mockito.verifyNoInteractions(this.staging);
     }
 
     @Test
@@ -232,6 +262,7 @@ class ParseOutcomeDispatcherTest
         final List<Object> properties = new ArrayList<>(List.of(
             ParseJob.PN_JOB_ID, JOB_ID,
             ParseJob.PN_STATUS, ParseJob.STATUS_COMPLETED,
+            ParseJob.PN_PATH, STAGED,
             ParseJob.PN_OUTPUTS, outputs));
         if (target != null) {
             properties.add(ParseJob.PN_TARGET);

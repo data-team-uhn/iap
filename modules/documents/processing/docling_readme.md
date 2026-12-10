@@ -115,8 +115,8 @@ Setting **`IAP_DOCLING_TOKEN`** additionally requires `Authorization: Bearer <to
 endpoints, so that reaching the port is not by itself authority to use it. `GET /health` stays
 open, so container probes need no credential. The generated deployment always sets it, to a random
 value it writes into `.env`; a hand-run daemon has no token unless you set one. IAP's own calls
-(`ParseJobConsumer` for `/parse`, `ParseAbandonment` for `/cancel`) read the same variable, or
-the `daemonToken` setting, and send it back. So when you set it on the daemon, set it on IAP's
+(`ParseJobConsumer` for `/parse`, `DaemonCancellation` for `/cancel`) read the same variable,
+or the `daemonToken` of the shared daemon configuration, and send it back. So when you set it on the daemon, set it on IAP's
 side too; see `modules/documents/api`.
 
 With no token set the port is the only boundary, and parsing is slow, which makes a reachable

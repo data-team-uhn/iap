@@ -110,6 +110,15 @@ class _FakeHandler:
     _handle_cancel = daemon.DoclingDaemonHandler._handle_cancel
 
 
+@pytest.fixture
+def short_batch_timeouts(monkeypatch):
+    """Give page batches a real, short timeout. The docling stand-in has a mock in its place, so
+    an abandoned conversion would wait on a mock instead of a number of seconds."""
+    monkeypatch.setattr(pdf_parser, "ABANDON_TIMEOUT_SECONDS", 1.0)
+    monkeypatch.setattr(pdf_parser, "PDF_PIPELINE_OPTIONS", SimpleNamespace(document_timeout=1.0))
+
+
+@pytest.mark.usefixtures("short_batch_timeouts")
 class TestAbandonBatches:
     """What happens to sibling page batches when one batch fails."""
 
@@ -157,6 +166,7 @@ def _make_slow_chunk(seconds: float):
     return parse
 
 
+@pytest.mark.usefixtures("short_batch_timeouts")
 class TestRunPdfChunksAbandonsOnCancel:
     """A cancelled parse drops the batches not yet started instead of running the whole conversion.
 
@@ -213,13 +223,30 @@ class TestRunPdfChunksAbandonsOnCancel:
         monkeypatch.setattr(
             pdf_parser, "PDF_PIPELINE_OPTIONS", SimpleNamespace(document_timeout=600.0)
         )
-        assert pdf_parser.get_cancel_wait_seconds() == 600.0 + pdf_parser.ABANDON_TIMEOUT_SECONDS
+        assert pdf_parser.get_abandon_wait_seconds() == 600.0 + pdf_parser.ABANDON_TIMEOUT_SECONDS
 
     def test_a_cancel_waits_only_the_margin_without_a_batch_timeout(self, monkeypatch):
         monkeypatch.setattr(
             pdf_parser, "PDF_PIPELINE_OPTIONS", SimpleNamespace(document_timeout=None)
         )
-        assert pdf_parser.get_cancel_wait_seconds() == pdf_parser.ABANDON_TIMEOUT_SECONDS
+        assert pdf_parser.get_abandon_wait_seconds() == pdf_parser.ABANDON_TIMEOUT_SECONDS
+
+    def test_a_timeout_waits_out_a_healthy_batch_instead_of_calling_it_stuck(self, monkeypatch):
+        monkeypatch.setattr(pdf_parser, "ABANDON_POLL_SECONDS", 0.02)
+        monkeypatch.setattr(pdf_parser, "ABANDON_TIMEOUT_SECONDS", 0.1)
+        monkeypatch.setattr(
+            pdf_parser, "PDF_PIPELINE_OPTIONS", SimpleNamespace(document_timeout=1.0)
+        )
+        monkeypatch.setattr(pdf_parser, "parse_pdf_chunk", _make_slow_chunk(0.4))
+
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            with pytest.raises(RuntimeError, match="exceeded"):
+                pdf_parser._run_pdf_chunks(
+                    [("doc.pdf", 1, 1)],
+                    pool,
+                    log=lambda _message: None,
+                    timeout=0.05,
+                )
 
     def test_a_short_timeout_still_raises_as_before(self, monkeypatch):
         monkeypatch.setattr(pdf_parser, "ABANDON_POLL_SECONDS", 0.02)
@@ -772,6 +799,7 @@ class TestCliBatchPagesFlag:
         assert self._run(monkeypatch, tmp_path)["pdf_batch_pages"] is None
 
 
+@pytest.mark.usefixtures("short_batch_timeouts")
 class TestRunPdfChunksBrokenPool:
     """A dead pool must surface as BrokenProcessPool so the daemon can act on it."""
 
@@ -809,6 +837,7 @@ class TestRunPdfChunksBrokenPool:
         assert "pages 1-2" in str(raised.value)
 
 
+@pytest.mark.usefixtures("short_batch_timeouts")
 class TestAConversionHasADeadline:
     """``document_timeout`` bounds one page batch, and a document is up to 125 of them.
 
@@ -849,6 +878,9 @@ class TestAConversionHasADeadline:
 
         monkeypatch.setattr(pdf_parser, "parse_pdf_chunk", wedged)
         monkeypatch.setattr(pdf_parser, "ABANDON_TIMEOUT_SECONDS", 0.2)
+        monkeypatch.setattr(
+            pdf_parser, "PDF_PIPELINE_OPTIONS", SimpleNamespace(document_timeout=None)
+        )
         with ThreadPoolExecutor(max_workers=1) as pool:
             future = pool.submit(pdf_parser.parse_pdf_chunk, ("doc.pdf", 1, 2))
             try:
@@ -1286,6 +1318,8 @@ class TestBackgroundParseScheduling:
         finally:
             release.set()
             worker.join(10)
+            # The outcome goes out on its own thread, which must not outlive the stubbed delivery
+            state.callback_executor.shutdown(wait=True)
         assert state.parse_slots.acquire(blocking=False)
 
     def test_parses_run_one_at_a_time(self, monkeypatch):

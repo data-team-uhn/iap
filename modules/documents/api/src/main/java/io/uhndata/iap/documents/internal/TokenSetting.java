@@ -17,8 +17,6 @@
  */
 package io.uhndata.iap.documents.internal;
 
-import java.util.Map;
-
 /**
  * Reads a token the document daemon and this module share: the callback JWT, or the daemon's own token.
  *
@@ -33,19 +31,16 @@ final class TokenSetting
     }
 
     /**
-     * Reads a token: the OSGi property when set, the environment value otherwise.
+     * Reads a token: the configured value when set, the environment value otherwise.
      *
-     * @param configuration the component configuration
-     * @param property the OSGi property that holds the token
+     * @param configured what the configuration holds, may be {@code null} or blank when unset
      * @param environmentValue what the token's environment variable holds, may be {@code null} when unset
      * @return the token to use, or an empty string when none is configured
      */
-    static String resolve(final Map<String, Object> configuration, final String property,
-        final String environmentValue)
+    static String resolve(final String configured, final String environmentValue)
     {
-        final String configured = String.valueOf(configuration.getOrDefault(property, "")).trim();
-        if (!configured.isEmpty()) {
-            return configured;
+        if (configured != null && !configured.isBlank()) {
+            return configured.trim();
         }
         return environmentValue == null ? "" : environmentValue.trim();
     }

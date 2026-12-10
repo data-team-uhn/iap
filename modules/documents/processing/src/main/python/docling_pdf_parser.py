@@ -119,8 +119,9 @@ LogFn = Callable[[str], None]
 PARSE_TIMEOUT_VARIABLE = "IAP_DOCLING_PARSE_TIMEOUT_SECONDS"
 DEFAULT_PARSE_TIMEOUT_SECONDS = 900.0
 
-# How long an abandoned batch is given to stop before its worker is called wedged. Docling
-# checks its own timeout between page batches, so a batch stuck inside one page never returns.
+# The margin past Docling's own per-batch timeout that an abandoned batch is given to stop,
+# before its worker is called wedged. Docling checks its timeout between pages, so a batch
+# stuck inside one page never returns.
 ABANDON_TIMEOUT_SECONDS = 120.0
 
 
@@ -146,8 +147,9 @@ class ParseAbandonedError(RuntimeError):
 ABANDON_POLL_SECONDS = 2.0
 
 
-def get_cancel_wait_seconds() -> float:
-    """Return how long a cancel waits for running batches before calling a worker stuck.
+def get_abandon_wait_seconds() -> float:
+    """Return how long an abandoned conversion waits for its running batches before calling
+    a worker stuck.
 
     A running batch cannot be interrupted. It can run until Docling's per-batch
     ``document_timeout``, far past :data:`ABANDON_TIMEOUT_SECONDS`, so waiting less would
@@ -176,7 +178,7 @@ def _run_pdf_chunks(
     @param timeout: seconds allowed for the whole conversion, or ``None`` for no ceiling
     @param should_abandon: checked at least every :data:`ABANDON_POLL_SECONDS` while
         batches run; once it returns ``True`` the conversion is abandoned as on a timeout,
-        but running batches get :func:`get_cancel_wait_seconds` to stop
+        but running batches get :func:`get_abandon_wait_seconds` to stop
     @raise RuntimeError: when a batch failed, or the conversion outlasted ``timeout``
     @raise ParseAbandonedError: when ``should_abandon`` asked to stop
     @raise StuckWorkerError: when an abandoned batch could not be reclaimed
@@ -198,7 +200,7 @@ def _run_pdf_chunks(
     while pending:
         if should_abandon is not None and should_abandon():
             log("Parse was cancelled; abandoning the remaining page batches")
-            _abandon_batches(future_to_chunk, log=log, timeout=get_cancel_wait_seconds())
+            _abandon_batches(future_to_chunk, log=log)
             raise ParseAbandonedError("the caller cancelled this parse")
 
         poll_seconds = ABANDON_POLL_SECONDS
@@ -257,21 +259,20 @@ def _run_pdf_chunks(
     return completed_results
 
 
-def _abandon_batches(futures, *, log: LogFn, timeout: float | None = None) -> None:
+def _abandon_batches(futures, *, log: LogFn) -> None:
     """Cancel what has not started and wait out what already has, before giving up on a
     conversion.
 
     ``cancel()`` cannot stop a batch already running, and in daemon mode the executor outlives
     the request. Returning early would leave those batches spending workers and RAM on a result
-    nobody wants, starving the next caller.
+    nobody wants, starving the next caller. A running batch is waited for as long as it may
+    legitimately run, :func:`get_abandon_wait_seconds`, whether the conversion was stopped, ran
+    out of time, or lost another batch.
 
-    @param timeout: seconds to wait for running batches, :data:`ABANDON_TIMEOUT_SECONDS` when
-        ``None``
-    @raise StuckWorkerError: when a batch is still running after ``timeout``, which means
-        nothing here can reclaim its worker
+    @raise StuckWorkerError: when a batch is still running after that, which means nothing here
+        can reclaim its worker
     """
-    if timeout is None:
-        timeout = ABANDON_TIMEOUT_SECONDS
+    timeout = get_abandon_wait_seconds()
     still_running = [future for future in futures if not future.cancel() and not future.done()]
     if not still_running:
         return

@@ -17,25 +17,14 @@
  */
 package io.uhndata.iap.documents.internal;
 
-import java.io.IOException;
-import java.io.OutputStream;
-import java.net.InetSocketAddress;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
-import java.nio.charset.StandardCharsets;
-import java.time.Duration;
 import java.util.Calendar;
-import java.util.Map;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 
 import org.apache.sling.api.resource.LoginException;
 import org.apache.sling.api.resource.ModifiableValueMap;
 import org.apache.sling.api.resource.PersistenceException;
-import org.apache.sling.api.resource.Resource;
 import org.apache.sling.api.resource.ResourceResolverFactory;
 import org.apache.sling.api.resource.ValueMap;
 import org.apache.sling.api.wrappers.ResourceResolverWrapper;
@@ -46,14 +35,11 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mockito;
 
-import com.sun.net.httpserver.HttpServer;
-import io.uhndata.iap.documents.api.ParseOutcome;
 import io.uhndata.iap.errortracking.api.ErrorLogger;
 import io.uhndata.iap.errortracking.api.ErrorLoggerService;
 import io.uhndata.iap.utils.testing.TestResolverFactory;
 
 import static io.uhndata.iap.utils.testing.TestResolverFactory.serving;
-import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -77,47 +63,16 @@ class ParseAbandonmentTest
 
     private final SlingContext context = new SlingContext();
 
+    private final DaemonCancellation cancellation = Mockito.mock(DaemonCancellation.class);
+
     private ParseAbandonment abandonment;
-
-    private HttpRequest sent;
-
-    private String statusWhenSent;
-
-    private IOException sendFailure;
-
-    private int status = 200;
 
     @BeforeEach
     void setUp() throws Exception
     {
-        this.abandonment = new ParseAbandonment()
-        {
-            @Override
-            protected CompletableFuture<HttpResponse<String>> sendAsync(final HttpRequest request)
-            {
-                ParseAbandonmentTest.this.sent = request;
-                final Resource job = ParseAbandonmentTest.this.context.resourceResolver()
-                    .getResource(ParseJob.nodePath(JOB_ID));
-                ParseAbandonmentTest.this.statusWhenSent = job == null ? null
-                    : job.getValueMap().get(ParseJob.PN_STATUS, String.class);
-                if (ParseAbandonmentTest.this.sendFailure != null) {
-                    return CompletableFuture.failedFuture(ParseAbandonmentTest.this.sendFailure);
-                }
-                @SuppressWarnings("unchecked")
-                final HttpResponse<String> response = Mockito.mock(HttpResponse.class);
-                Mockito.when(response.statusCode()).thenReturn(ParseAbandonmentTest.this.status);
-                Mockito.when(response.body()).thenReturn("{}");
-                return CompletableFuture.completedFuture(response);
-            }
-
-            @Override
-            protected String getEnvironmentVariable(final String name)
-            {
-                return null;
-            }
-        };
+        this.abandonment = new ParseAbandonment();
         inject(this.abandonment, TestResolverFactory.serving(this.context.resourceResolver()));
-        this.abandonment.activate(Map.of());
+        TestJobs.inject(this.abandonment, "cancellation", this.cancellation);
     }
 
     @Test
@@ -128,9 +83,21 @@ class ParseAbandonmentTest
         this.abandonment.stopParse(JOB_ID);
 
         final ValueMap stopped = getRecord();
-        assertEquals(ParseJob.STATUS_FAILED, stopped.get(ParseJob.PN_STATUS, String.class));
-        assertEquals(ParseOutcome.STOPPED_ERROR, stopped.get(ParseJob.PN_ERROR, String.class));
+        assertEquals(ParseJob.STATUS_STOPPED, stopped.get(ParseJob.PN_STATUS, String.class));
+        assertNull(stopped.get(ParseJob.PN_ERROR, String.class));
         assertNotNull(stopped.get(ParseJob.PN_FINISHED, Calendar.class));
+    }
+
+    // Nobody waits for a stopped parse, so no handler is offered it, and the sweep deletes the folder with the record
+    @Test
+    void dropsTheTargetAndKeepsTheRecord()
+    {
+        createJob(ParseJob.STATUS_ACTIVE);
+
+        assertFalse(this.abandonment.stopParse(JOB_ID), "the record still names the folder");
+
+        assertNull(getRecord().get(ParseJob.PN_TARGET, String.class));
+        assertEquals(DOCUMENT, getRecord().get(ParseJob.PN_PATH, String.class));
     }
 
     // Marked first, so a dispatch that comes later finds the job stopped and does not send it
@@ -138,90 +105,15 @@ class ParseAbandonmentTest
     void marksTheRecordBeforeAskingTheDaemon()
     {
         createJob(ParseJob.STATUS_QUEUED);
+        final AtomicReference<String> statusWhenAsked = new AtomicReference<>();
+        Mockito.doAnswer(call -> {
+            statusWhenAsked.set(getRecord().get(ParseJob.PN_STATUS, String.class));
+            return null;
+        }).when(this.cancellation).cancel(JOB_ID);
 
         this.abandonment.stopParse(JOB_ID);
 
-        assertEquals(ParseJob.STATUS_FAILED, this.statusWhenSent);
-    }
-
-    @Test
-    void asksTheDaemonToCancelTheJob()
-    {
-        createJob(ParseJob.STATUS_QUEUED);
-
-        this.abandonment.stopParse(JOB_ID);
-
-        assertEquals(DaemonConnection.DEFAULT_URL + "/cancel?job_id=" + JOB_ID, this.sent.uri().toString());
-    }
-
-    // The sweep hands the stop over, then deletes the record and the folder together
-    @Test
-    void keepsTheRecordSoTheStopCanBeUndone()
-    {
-        createJob(ParseJob.STATUS_QUEUED);
-
-        assertFalse(this.abandonment.stopParse(JOB_ID), "the record still names the folder");
-
-        assertEquals(TARGET, getRecord().get(ParseJob.PN_TARGET, String.class));
-        assertEquals(DOCUMENT, getRecord().get(ParseJob.PN_PATH, String.class));
-    }
-
-    @Test
-    void dropsWhateverAStoppedParseHadProduced()
-    {
-        createJob(ParseJob.STATUS_ACTIVE).put(ParseJob.PN_OUTPUTS, new String[] { "/shared-docs/half.md" });
-
-        this.abandonment.stopParse(JOB_ID);
-
-        assertArrayEquals(new String[0], getRecord().get(ParseJob.PN_OUTPUTS, new String[0]));
-    }
-
-    @Test
-    void stillStopsTheJobWhenTheDaemonRefusesToStopIt()
-    {
-        createJob(ParseJob.STATUS_ACTIVE);
-        this.status = 401;
-        final ErrorLoggerService recorder = Mockito.mock(ErrorLoggerService.class);
-        ErrorLogger.setService(recorder);
-        try {
-            this.abandonment.stopParse(JOB_ID);
-
-            Mockito.verify(recorder).logProblem(Mockito.any(), Mockito.any());
-        } finally {
-            ErrorLogger.unsetService(recorder);
-        }
-        assertEquals(ParseJob.STATUS_FAILED, getRecord().get(ParseJob.PN_STATUS, String.class));
-    }
-
-    // An unreachable daemon is only warned about: the stop is already recorded
-    @Test
-    void onlyWarnsWhenTheDaemonCannotBeReached()
-    {
-        createJob(ParseJob.STATUS_ACTIVE);
-        this.sendFailure = new IOException("connection refused");
-        final ErrorLoggerService recorder = Mockito.mock(ErrorLoggerService.class);
-        ErrorLogger.setService(recorder);
-        try {
-            this.abandonment.stopParse(JOB_ID);
-
-            Mockito.verifyNoInteractions(recorder);
-        } finally {
-            ErrorLogger.unsetService(recorder);
-        }
-        // CompletableFuture adds an exception thrown by the answer handler to this one, so none means it ran cleanly
-        assertEquals(0, this.sendFailure.getSuppressed().length);
-        assertEquals(ParseJob.STATUS_FAILED, getRecord().get(ParseJob.PN_STATUS, String.class));
-    }
-
-    @Test
-    void usesTheConfiguredTimeoutForTheCancel()
-    {
-        this.abandonment.activate(Map.of("responseTimeout", "5"));
-        createJob(ParseJob.STATUS_QUEUED);
-
-        this.abandonment.stopParse(JOB_ID);
-
-        assertEquals(Duration.ofSeconds(5), this.sent.timeout().orElseThrow());
+        assertEquals(ParseJob.STATUS_STOPPED, statusWhenAsked.get());
     }
 
     @Test
@@ -232,7 +124,7 @@ class ParseAbandonmentTest
         assertFalse(this.abandonment.stopParse(JOB_ID), "the folder is not the caller's to remove");
 
         assertEquals(ParseJob.STATUS_COMPLETED, getRecord().get(ParseJob.PN_STATUS, String.class));
-        assertNull(this.sent, "the daemon is done with it");
+        Mockito.verifyNoInteractions(this.cancellation);
     }
 
     @Test
@@ -243,9 +135,10 @@ class ParseAbandonmentTest
         assertFalse(this.abandonment.stopParse(JOB_ID));
 
         assertEquals("The daemon answered HTTP 500", getRecord().get(ParseJob.PN_ERROR, String.class));
+        Mockito.verifyNoInteractions(this.cancellation);
     }
 
-    // The callback recorded an outcome between the read and the commit: a normal race, so no error is logged
+    // The dispatch marked the job active between the read and the commit: a normal race, so no error is logged
     @Test
     void triesTheStopAgainWhenTheDispatchChangedTheRecordFirst() throws Exception
     {
@@ -273,8 +166,8 @@ class ParseAbandonmentTest
         assertFalse(this.abandonment.stopParse(JOB_ID), "the record still names the folder");
 
         assertEquals(2, commits.get());
-        assertEquals(ParseOutcome.STOPPED_ERROR, getRecord().get(ParseJob.PN_ERROR, String.class));
-        assertNotNull(this.sent, "the daemon drops what the dispatch sent it");
+        assertEquals(ParseJob.STATUS_STOPPED, getRecord().get(ParseJob.PN_STATUS, String.class));
+        Mockito.verify(this.cancellation).cancel(JOB_ID);
     }
 
     // The callback recorded an outcome between the read and the commit, so the daemon has nothing to drop
@@ -300,12 +193,13 @@ class ParseAbandonmentTest
 
         assertFalse(this.abandonment.stopParse(JOB_ID), "the folder is not the caller's to remove");
 
-        assertNull(this.sent);
         assertEquals(ParseJob.STATUS_COMPLETED, getRecord().get(ParseJob.PN_STATUS, String.class));
+        Mockito.verifyNoInteractions(this.cancellation);
     }
 
+    // The parse then finishes and is recorded as usual, rather than dropped by the daemon with nothing to say so
     @Test
-    void asksTheDaemonEvenWhenTheStopCannotBeRecorded() throws Exception
+    void sendsNoCancelWhenTheStopCannotBeRecorded() throws Exception
     {
         createJob(ParseJob.STATUS_ACTIVE);
         this.context.resourceResolver().commit();
@@ -315,7 +209,7 @@ class ParseAbandonmentTest
             @Override
             public void commit() throws PersistenceException
             {
-                throw new PersistenceException("the callback changed it first");
+                throw new PersistenceException("the record keeps changing");
             }
 
             @Override
@@ -331,10 +225,10 @@ class ParseAbandonmentTest
             assertFalse(this.abandonment.stopParse(JOB_ID), "the record still names the folder");
 
             Mockito.verifyNoInteractions(recorder);
-            assertNotNull(this.sent, "the record may have moved to active, so the daemon is still asked");
         } finally {
             ErrorLogger.unsetService(recorder);
         }
+        Mockito.verifyNoInteractions(this.cancellation);
         assertTrue(reverted.get(), "nothing half written is left in the session");
     }
 
@@ -343,60 +237,20 @@ class ParseAbandonmentTest
     {
         assertTrue(this.abandonment.stopParse("not-a-uuid"));
 
-        assertNull(this.sent);
+        Mockito.verifyNoInteractions(this.cancellation);
     }
 
-    @Test
-    void sendsTheDaemonTokenWhenOneIsConfigured()
-    {
-        this.abandonment.activate(Map.of(ParseJob.DAEMON_TOKEN_PROPERTY, "s3cret"));
-        createJob(ParseJob.STATUS_QUEUED);
-
-        this.abandonment.stopParse(JOB_ID);
-
-        assertEquals("Bearer s3cret", this.sent.headers().firstValue("Authorization").orElseThrow());
-    }
-
-    // No record names the folder any more, so the caller deletes it
+    // No record names the folder any more, so the caller deletes it, and there is nothing to stop
     @Test
     void handsTheFolderBackWhenTheRecordIsAlreadyGone()
     {
         assertTrue(this.abandonment.stopParse(JOB_ID));
 
-        assertEquals(DaemonConnection.DEFAULT_URL + "/cancel?job_id=" + JOB_ID, this.sent.uri().toString());
+        Mockito.verifyNoInteractions(this.cancellation);
     }
 
     @Test
-    void talksRealHttpToTheDaemon() throws Exception
-    {
-        final HttpServer daemon = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
-        final CountDownLatch asked = new CountDownLatch(1);
-        try {
-            daemon.createContext("/cancel", exchange -> {
-                final byte[] body = "{\"status\":\"cancelled\"}".getBytes(StandardCharsets.UTF_8);
-                exchange.sendResponseHeaders(200, body.length);
-                try (OutputStream out = exchange.getResponseBody()) {
-                    out.write(body);
-                }
-                asked.countDown();
-            });
-            daemon.start();
-            final ParseAbandonment real = new ParseAbandonment();
-            inject(real, TestResolverFactory.serving(this.context.resourceResolver()));
-            real.activate(Map.of("daemonUrl", "http://127.0.0.1:" + daemon.getAddress().getPort() + "/"));
-            createJob(ParseJob.STATUS_QUEUED);
-
-            real.stopParse(JOB_ID);
-
-            assertTrue(asked.await(10, TimeUnit.SECONDS), "the daemon was asked");
-            assertEquals(ParseJob.STATUS_FAILED, getRecord().get(ParseJob.PN_STATUS, String.class));
-        } finally {
-            daemon.stop(0);
-        }
-    }
-
-    @Test
-    void recordsTheFailureAndStillAsksTheDaemonWhenTheJobsCannotBeOpened() throws Exception
+    void recordsTheFailureWhenTheJobsCannotBeOpened() throws Exception
     {
         inject(this.abandonment, TestResolverFactory.withoutServiceUser());
         createJob(ParseJob.STATUS_QUEUED);
@@ -409,7 +263,7 @@ class ParseAbandonmentTest
         } finally {
             ErrorLogger.unsetService(recorder);
         }
-        assertNotNull(this.sent, "the daemon can still drop the parse");
+        Mockito.verifyNoInteractions(this.cancellation);
         assertEquals(ParseJob.STATUS_QUEUED, getRecord().get(ParseJob.PN_STATUS, String.class));
     }
 
@@ -425,7 +279,7 @@ class ParseAbandonmentTest
         final ModifiableValueMap record = this.context.resourceResolver().getResource(ParseJob.nodePath(JOB_ID))
             .adaptTo(ModifiableValueMap.class);
         record.put(ParseJob.PN_STATUS, jobStatus);
-        record.remove(ParseJob.PN_ERROR);
+        record.put(ParseJob.PN_TARGET, TARGET);
     }
 
     private ValueMap getRecord()

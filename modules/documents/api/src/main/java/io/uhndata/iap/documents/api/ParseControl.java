@@ -28,16 +28,17 @@ import org.jetbrains.annotations.NotNull;
 public interface ParseControl
 {
     /**
-     * Stops one parse that has not finished.
+     * Stops one parse that has not finished. Call it once the change that made the parse unwanted has committed,
+     * for example from {@code WorkflowTaskContext.afterCommit}: nothing undoes a stop.
      *
-     * <p>A queued or active job is marked failed with the error {@code Stopped}. Then the daemon is asked to drop
-     * the conversion, without waiting for its answer. The job keeps its target, so the sweep later hands this
-     * failure to whoever still waits on the job, then deletes the record and its staging folder.</p>
+     * <p>A queued or active job is marked {@code stopped} and loses its target, so no handler is offered it. Then the
+     * daemon is asked to drop the conversion, without waiting for its answer. The record stays until the sweep
+     * forgets it, together with its staging folder.</p>
      *
-     * <p>A job that already has an outcome is left as it is, and the daemon is not asked. A record that changes
-     * while it is being stopped is also left as it is. The daemon is still asked, because the change may be the
-     * dispatch and not an outcome. A valid job id with no record is still sent to the daemon, which answers
-     * {@code unknown}. Nothing is sent for a value that is not a job id.</p>
+     * <p>A job that already ended is left as it is, and so is one whose record cannot be read or keeps changing
+     * under the stop. The daemon is asked only when the stop was recorded. A stop that loses a race with the dispatch
+     * is tried once more on the fresh record. Nothing is sent for a job with no record, or for a value that is not a
+     * job id.</p>
      *
      * @param jobId the id of the job to stop, as {@link ParseService#queue} returned it
      * @return {@code true} when no job record names the staging folder, so the caller should delete it;
