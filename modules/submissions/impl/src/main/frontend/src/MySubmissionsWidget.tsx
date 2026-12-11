@@ -78,7 +78,7 @@ function MySubmissionsWidget({ extension }: MySubmissionsWidgetProps) {
     setDialogOpen(false);
     setRefreshToken(current => current + 1);
     if (path) {
-      void navigate(path);
+      void navigate(`${path}.edit`);
     }
   };
 
