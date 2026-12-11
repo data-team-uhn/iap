@@ -131,11 +131,23 @@ own. These properties place an entry:
 |---|---|---|
 | `ext:appBarSection` | `start` | The `start`, `middle` or `end` section. The middle one is centered between the other two |
 | `defaultOrder` | none | The entry's order within its section |
-| `ext:appBarPriority` | `normal` | For the `end` section, whether the entry stays in a compact bar, as `high`, or becomes a line of its hamburger menu |
+| `ext:appBarPriority` | `normal` in the `end` section, `high` elsewhere | Whether the entry stays in a compact bar, as `high`, or becomes a line of its hamburger menu |
+| `ext:appBarCompactBelow` | `md` | Set to `sm`, the entry follows the compact bar only below `sm` |
 
-The entries are the logo and the page heading (start), then at the end the page search,
-the page tools, the Administration button for administrators, the dark mode toggle, the
-notifications bell, and the user menu with the persona choice. No entry uses `middle`.
+The entries are the logo, the navigation and the page heading (start), then at the end
+the page search, the page tools, the Administration button for administrators, the dark
+mode toggle, the notifications bell, and the user menu with the persona choice. No entry
+uses `middle`.
+
+The navigation is the entry at `defaultOrder` 15, between the logo and the page heading.
+Its links are extensions on a point of their own, `iap/appBar/nav` (node `AppBarNav`),
+and the module that owns a page ships its link. `ext:name` is the link's label,
+`ext:targetURL` its path, `defaultOrder` its place and `ext:personas` who sees it. No
+link ships by default, and the entry shows nothing until a module adds one. The active
+link has `aria-current="page"`: the one whose path is the current page's or a parent of
+it, with `/` matching only itself. A page that needs the room calls
+`useAppBarNavHidden()` while it is shown, as the workflow editor does, and
+`useIsAppBarNavShown()` tells the entry whether to render.
 
 The page heading, the page search and the page tools are empty slots that the current
 page fills. A page reaches the bar with these, from `frontend-commons`:
@@ -146,6 +158,7 @@ page fills. A page reaches the bar with these, from `frontend-commons`:
 | `appBarSlot` | `useAppBarBack({ to, label })` | A back arrow in the logo's place |
 | `appBarSlot` | `useAppBarCompact()` | A compact bar at any width |
 | `appBarSlot` | `useAppBarMenuNotice(notice)` | A dot on the hamburger menu's button |
+| `appBarSlot` | `useAppBarNavHidden()` | Hiding the navigation, for the room it takes |
 | `components/AppBarTitle` | `<AppBarTitle>` | Laying the heading out |
 | `components/AppBarSearch` | `<AppBarSearch>` | A search field |
 
@@ -192,16 +205,19 @@ the logo's entry draws the arrow itself, from what `useAppBarBackArrow()` return
 entry calls it, there is no arrow, and the breadcrumb trail stays.
 
 Below the `md` breakpoint the bar is compact, and a page can make it compact at any
-width with `useAppBarCompact()`. An end entry whose `ext:appBarPriority` is `high` stays
-in the bar, and the others become the lines of one hamburger menu, in their order. The
-default entries give only the page search, the page tools and the notifications bell
-`high`. An entry that opens a menu of its own needs `high`, since a menu does not nest
-in a menu.
+width with `useAppBarCompact()`. An entry whose `ext:appBarPriority` is `high` stays in
+the bar, and the `normal` ones become the lines of one hamburger menu: the start and
+middle sections' first, then the page's own actions, then the end section's. The default
+entries give the page search, the page tools and the notifications bell `high`, and the
+navigation `normal`, so that its links lead the menu. An entry that opens a menu of its
+own needs `high`, since a menu does not nest in a menu. Between `sm` and `md`, an entry
+with `ext:appBarCompactBelow` set to `sm` stays in the row, and the navigation has it. A
+page that asks for a compact bar compacts every entry.
 
 Page tools follow the same rule: `<AppBarTools priority="high">` stays in the bar, and
-the default, `normal`, goes to the top of the hamburger menu while the bar is compact,
-above the bar's own lines. There they are portaled inside a list of their own, which
-gives MUI's `MenuItem` the list it needs above it. The hamburger menu moves the focus
+the default, `normal`, goes into the hamburger menu while the bar is compact, between the
+navigation and the end section's lines. There they are portaled inside a list of their
+own, which gives MUI's `MenuItem` the list it needs above it. The hamburger menu moves the focus
 across both lists with the arrow keys, Home and End. A page that has something to say
 about its tools while they are in the menu, such as "unsaved changes" beside Save, calls
 `useAppBarMenuNotice`. The menu's button then has a dot, and the notice in its name.
