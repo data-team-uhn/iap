@@ -159,4 +159,70 @@ describe("AppBar", () => {
     const menu = screen.getByRole("menu");
     expectBefore(within(menu).getByRole("menuitem", { name: "Publish" }), within(menu).getByText("Theme content"));
   });
+
+  it("keeps a normal priority start entry in the row on a wide screen", async () => {
+    stubPhone(false);
+    mockedLoadExtensions.mockResolvedValue([
+      entry("Links", { "ext:appBarSection": "start", "ext:appBarPriority": "normal" }),
+    ]);
+
+    render(<AppBar />);
+
+    expect(await screen.findByText("Links content")).toBeVisible();
+    expect(screen.queryByRole("button", { name: "More" })).not.toBeInTheDocument();
+  });
+
+  it("lists a normal priority start entry in the ⋮ menu below md, before the page's actions", async () => {
+    stubPhone(true);
+    mockedLoadExtensions.mockResolvedValue([
+      entry("Links", {
+        "ext:appBarSection": "start",
+        "ext:appBarPriority": "normal",
+        "ext:render": () => <ActionIcon label="Links" icon={null} onClick={vi.fn()} />,
+      }),
+      entry("Brand", { "ext:appBarSection": "start" }),
+    ]);
+
+    render(
+      <>
+        <AppBar />
+        <AppBarTools><ActionIcon label="Publish" icon={null} onClick={vi.fn()} /></AppBarTools>
+      </>
+    );
+
+    expect(await screen.findByText("Brand content")).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Links" })).not.toBeInTheDocument();
+    fireEvent.click(await screen.findByRole("button", { name: "More" }));
+    const menu = screen.getByRole("menu");
+    expectBefore(within(menu).getByRole("menuitem", { name: "Links" }), within(menu).getByRole("menuitem", { name: "Publish" }));
+  });
+
+  it("keeps an entry with ext:appBarCompactBelow in the row between sm and md, and moves it below sm", async () => {
+    const stubWidth = (md: boolean, sm: boolean) => vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: query.includes("max-width") && (query.includes("599") ? sm : md), media: query, onchange: null,
+      addEventListener: () => undefined, removeEventListener: () => undefined,
+      addListener: () => undefined, removeListener: () => undefined, dispatchEvent: () => false,
+    }));
+    const links = entry("Links", {
+      "ext:appBarSection": "start",
+      "ext:appBarPriority": "normal",
+      "ext:appBarCompactBelow": "sm",
+      "ext:render": () => <ActionIcon label="Links" icon={null} onClick={vi.fn()} />,
+    });
+    // Without a line of its own, the ⋮ menu is not shown
+    mockedLoadExtensions.mockResolvedValue([ links, entry("Theme", {
+      "ext:appBarSection": "end",
+      "ext:render": () => <ActionIcon label="Theme" icon={null} onClick={vi.fn()} />,
+    }) ]);
+
+    stubWidth(true, false);
+    const { unmount } = render(<AppBar />);
+    expect(await screen.findByRole("button", { name: "Links" })).toBeVisible();
+    unmount();
+
+    stubWidth(true, true);
+    render(<AppBar />);
+    expect(await screen.findByRole("button", { name: "More" })).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Links" })).not.toBeInTheDocument();
+  });
 });
