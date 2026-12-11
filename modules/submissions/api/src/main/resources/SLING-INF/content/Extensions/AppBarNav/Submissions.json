@@ -1,0 +1,7 @@
+{
+  "jcr:primaryType": "ext:Extension",
+  "ext:pointId": "iap/appBar/nav",
+  "ext:name": "Submissions",
+  "ext:targetURL": "/Submissions",
+  "defaultOrder": 20
+}

@@ -30,7 +30,7 @@ import {
 import { useBlocker, useNavigate } from "react-router";
 
 import AdminScreen from "@iap/admin-console/AdminScreen";
-import { useAppBarBack } from "@iap/frontend-commons/appBarSlot";
+import { useAppBarBack, useAppBarNavHidden } from "@iap/frontend-commons/appBarSlot";
 import LoadError from "@iap/frontend-commons/components/LoadError";
 import { useNotice } from "@iap/frontend-commons/components/NoticeSnackbar";
 import { PageAction } from "@iap/frontend-commons/components/PageActions";
@@ -77,8 +77,9 @@ interface WorkflowEditorProps {
 function WorkflowEditor({ path, homepage, editing }: WorkflowEditorProps) {
   const requestedEdit = editing;
   const navigate = useNavigate();
-  // Use a focused, compact screen: no footer, and a back arrow in place of the breadcrumb trail.
+  // Use a focused, compact screen: no footer, no navigation links, and a back arrow in place of the breadcrumb trail.
   useWorkspacePage();
+  useAppBarNavHidden();
   useAppBarBack();
 
   const [ dirty, setDirty ] = useState(false);
@@ -218,12 +219,10 @@ function WorkflowEditor({ path, homepage, editing }: WorkflowEditorProps) {
       heading="appBar"
       title={`Version ${label}`}
       titlePrefix={workflow?.title}
-      status={(
-        <>
-          { version && <LifecycleChip tags={version.tags} /> }
-          { dirty && <Typography variant="description">Unsaved changes</Typography> }
-        </>
-      )}
+      status={[
+        version && <LifecycleChip key="lifecycle" tags={version.tags} />,
+        dirty && <Typography key="dirty" variant="description">Unsaved changes</Typography>,
+      ]}
       description={version?.description}
       action={
         <>

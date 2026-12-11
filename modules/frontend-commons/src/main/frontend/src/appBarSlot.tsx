@@ -44,10 +44,12 @@ interface Slot {
 
 // The slots registered under each name, the latest last. A bar collapsed on a short screen renders its
 // entries again, in a drawer. While the drawer is open, its slot stands in for the hidden one. The count of
-// pages that ask for a compact bar, and the back arrows pages ask for, the latest last, are kept beside them.
+// pages that ask for a compact bar or for no navigation, and the back arrows pages ask for, the latest last, are kept
+// beside them.
 interface Store {
   slots: Partial<Record<AppBarSlotName, Slot[]>>;
   compactPages: number;
+  navHiddenPages: number;
   backs: AppBarBack[];
 }
 
@@ -61,7 +63,7 @@ export interface AppBarBack {
 
 const holder = () => window as unknown as Record<string, Store | undefined>;
 
-const store = (): Store => holder()[STORE_KEY] ?? { slots: {}, compactPages: 0, backs: [] };
+const store = (): Store => holder()[STORE_KEY] ?? { slots: {}, compactPages: 0, navHiddenPages: 0, backs: [] };
 
 const update = (change: Partial<Store>): void => {
   holder()[STORE_KEY] = { ...store(), ...change };
@@ -93,12 +95,23 @@ export function useAppBarCompact(): void {
   }, []);
 }
 
-// Whether the bar is compact: below `md`, or while a page asks for it
-export function useIsAppBarCompact(): boolean {
-  const narrow = useMediaQuery(useTheme().breakpoints.down("md"), { noSsr: true });
+// Whether the bar is compact: below `md` or the given breakpoint, or while a page asks for it
+export function useIsAppBarCompact(below: "sm" | "md" = "md"): boolean {
+  const narrow = useMediaQuery(useTheme().breakpoints.down(below), { noSsr: true });
   const asked = useSyncExternalStore(subscribe, () => store().compactPages > 0);
   return narrow || asked;
 }
+
+// For a page: hides the bar's navigation links while the page is shown
+export function useAppBarNavHidden(): void {
+  useEffect(() => {
+    update({ navHiddenPages: store().navHiddenPages + 1 });
+    return () => update({ navHiddenPages: store().navHiddenPages - 1 });
+  }, []);
+}
+
+// Whether the bar shows its navigation links: unless a page hides them
+export const useIsAppBarNavShown = (): boolean => useSyncExternalStore(subscribe, () => store().navHiddenPages === 0);
 
 // For a page: shows a back arrow in the app bar in place of the logo while the page is shown
 export function useAppBarBack({ to, label }: AppBarBack = {}): void {
@@ -186,11 +199,12 @@ export function AppBarTools({ priority = "normal", children }: AppBarToolsProps)
   if (toMenu && menu?.menu) {
     // A MenuItem needs a MenuList above it, and the portal is outside the bar's own. The tools remount as they move
     // into the menu or out of it, and lose their state, such as an open dialog.
-    return createPortal(
-      <ActionsMenuContext value={menu.menu}>
-        <MenuList role="group" aria-label="Page actions" disablePadding>{children}</MenuList>
-      </ActionsMenuContext>,
-      menu.element,
+    return (
+      <SlotPortal slot={menu.element}>
+        <ActionsMenuContext value={menu.menu}>
+          <MenuList role="group" aria-label="Page actions" disablePadding>{children}</MenuList>
+        </ActionsMenuContext>
+      </SlotPortal>
     );
   }
   return <SlotPortal slot={toMenu ? null : tools}>{children}</SlotPortal>;
