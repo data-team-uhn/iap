@@ -199,11 +199,12 @@ export function AppBarTools({ priority = "normal", children }: AppBarToolsProps)
   if (toMenu && menu?.menu) {
     // A MenuItem needs a MenuList above it, and the portal is outside the bar's own. The tools remount as they move
     // into the menu or out of it, and lose their state, such as an open dialog.
-    return createPortal(
-      <ActionsMenuContext value={menu.menu}>
-        <MenuList role="group" aria-label="Page actions" disablePadding>{children}</MenuList>
-      </ActionsMenuContext>,
-      menu.element,
+    return (
+      <SlotPortal slot={menu.element}>
+        <ActionsMenuContext value={menu.menu}>
+          <MenuList role="group" aria-label="Page actions" disablePadding>{children}</MenuList>
+        </ActionsMenuContext>
+      </SlotPortal>
     );
   }
   return <SlotPortal slot={toMenu ? null : tools}>{children}</SlotPortal>;

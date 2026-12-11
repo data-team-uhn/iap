@@ -219,12 +219,10 @@ function WorkflowEditor({ path, homepage, editing }: WorkflowEditorProps) {
       heading="appBar"
       title={`Version ${label}`}
       titlePrefix={workflow?.title}
-      status={(
-        <>
-          { version && <LifecycleChip tags={version.tags} /> }
-          { dirty && <Typography variant="description">Unsaved changes</Typography> }
-        </>
-      )}
+      status={[
+        version && <LifecycleChip key="lifecycle" tags={version.tags} />,
+        dirty && <Typography key="dirty" variant="description">Unsaved changes</Typography>,
+      ]}
       description={version?.description}
       action={
         <>
