@@ -61,7 +61,6 @@
           </iap:fields>
           <iap:fields name="purpose" label="Purpose" multiline="true" />
           <iap:fields name="extractionPrompt" label="Extraction prompt" multiline="true" />
-          <iap:fields name="aiCheckPrompt" label="AI check prompt" multiline="true" />
         </iap:updateContent>
       </bpmn:extensionElements>
       <bpmn:incoming>toUpdate</bpmn:incoming>

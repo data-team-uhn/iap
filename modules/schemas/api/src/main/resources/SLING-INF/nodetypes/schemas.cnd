@@ -223,6 +223,34 @@
   - * (UNDEFINED) multiple
 
 //-----------------------------------------------------------------------------
+// A check a model makes on the requirement it belongs to, such as whether a
+// document requirement's upload is a research proposal. It is not a
+// requirement: nobody fulfills it, and the submitter never answers it.
+[sch:Validation] > sch:SchemaPart, mix:referenceable
+  - sling:resourceType (STRING) = "sch/Validation" mandatory autocreated protected
+
+  // The check's short name, such as "Is this a research proposal?"
+  - label (STRING) mandatory
+
+  // What the model is asked to decide, and how to tell
+  - prompt (STRING) mandatory
+
+  // How sure the model's answer must be to count
+  - confidenceThreshold (DOUBLE)
+
+  // Domain knowledge the model judges against, such as the typical structure
+  // of a research protocol. A Markdown file loaded as initial content keeps
+  // its extension, as reference.md.
+  + reference (nt:file)
+
+  // Allow any other properties for extensibility
+  - * (UNDEFINED)
+  - * (UNDEFINED) multiple
+
+  // Allow any other children for extensibility
+  + * (nt:base) = nt:unstructured
+
+//-----------------------------------------------------------------------------
 // The base of what a submission must fulfill: a form to answer, a document to
 // provide, an approval to obtain. Documents, reviews, comments and topics
 // reference it. It may carry one condition deciding whether it applies to a
@@ -241,6 +269,9 @@
   // Allow any other properties for extensibility
   - * (UNDEFINED)
   - * (UNDEFINED) multiple
+
+  // The checks a model makes on this requirement
+  + * (sch:Validation)
 
   // Allow any other children for extensibility
   + * (nt:base) = nt:unstructured
@@ -271,10 +302,6 @@
   // The media types the document may have, such as application/pdf; any
   // when there are none
   - acceptedFileTypes (STRING) multiple
-
-  // The prompt an AI agent is given to check whether the provided document
-  // meets this requirement
-  - aiCheckPrompt (STRING)
 
   // A template of the document, offered to submitters
   + template (nt:file)

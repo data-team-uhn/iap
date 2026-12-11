@@ -68,13 +68,11 @@ class DocumentRequirementTest
         final Resource resource = this.context.create().resource("/Schemas/schema/1.0/consent", Map.of(
             "sling:resourceType", DocumentRequirement.RESOURCE_TYPE,
             "label", "Patient consent",
-            "acceptedFileTypes", new String[]{ "application/pdf" },
-            "aiCheckPrompt", "Confirm the document is signed and dated"));
+            "acceptedFileTypes", new String[]{ "application/pdf" }));
         final DocumentRequirement requirement = resource.adaptTo(DocumentRequirement.class);
 
         assertEquals("Patient consent", requirement.getLabel());
         assertEquals(List.of("application/pdf"), requirement.getAcceptedFileTypes());
-        assertEquals("Confirm the document is signed and dated", requirement.getAiCheckPrompt());
     }
 
     @Test

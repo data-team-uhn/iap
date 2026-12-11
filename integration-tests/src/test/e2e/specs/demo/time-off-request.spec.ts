@@ -111,15 +111,12 @@ test.describe('the time off request demo', () => {
     const requirement = (await response.json()) as {
       'jcr:primaryType'?: string;
       acceptedFileTypes?: string[];
-      aiCheckPrompt?: string;
       'cond:condition'?: { comparator?: string; operandA?: { value?: string[] }; operandB?: { value?: string[] } };
     };
     expect(requirement['jcr:primaryType']).toBe('sch:DocumentRequirement');
     expect(requirement.acceptedFileTypes).toContain('application/pdf');
     expect(requirement['cond:condition']?.operandA?.value).toEqual([ 'details/absenceType' ]);
     expect(requirement['cond:condition']?.operandB?.value).toEqual([ 'sick' ]);
-    // Deliberately absent: nothing reads the prompt yet, and one here would suggest that something acts on it.
-    expect(requirement.aiCheckPrompt).toBeUndefined();
   });
 
   test('routes approval to the approvers group', async ({ request }) => {

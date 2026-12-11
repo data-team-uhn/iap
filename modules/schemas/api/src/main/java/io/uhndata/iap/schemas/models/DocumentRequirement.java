@@ -49,9 +49,6 @@ public class DocumentRequirement extends Requirement
     @ValueMapValue
     private String[] acceptedFileTypes;
 
-    @ValueMapValue
-    private String aiCheckPrompt;
-
     /**
      * Whether the submission is incomplete without this document. An optional document is still asked for.
      *
@@ -71,17 +68,6 @@ public class DocumentRequirement extends Requirement
     public List<String> getAcceptedFileTypes()
     {
         return this.acceptedFileTypes == null ? List.of() : List.of(this.acceptedFileTypes);
-    }
-
-    /**
-     * The prompt an AI agent is given to check whether the provided document meets this requirement.
-     *
-     * @return the prompt; {@code null} if none is set
-     */
-    @Nullable
-    public String getAiCheckPrompt()
-    {
-        return this.aiCheckPrompt;
     }
 
     /**

@@ -17,6 +17,8 @@
  */
 package io.uhndata.iap.schemas.models;
 
+import java.util.List;
+
 import org.apache.sling.models.annotations.injectorspecific.ValueMapValue;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -68,6 +70,17 @@ public abstract class Requirement extends EntityPart implements Conditionable, R
     public String getDescription()
     {
         return this.description;
+    }
+
+    /**
+     * The checks a model makes on this requirement.
+     *
+     * @return the validations, in stored order; empty if there are none
+     */
+    @NotNull
+    public List<Validation> getValidations()
+    {
+        return this.getChildren(Validation.RESOURCE_TYPE, Validation.class);
     }
 
     @Override

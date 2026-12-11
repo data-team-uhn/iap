@@ -30,8 +30,8 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Checks, against the shipped {@code /libs/sch} definitions, that every requirement and form item resolves to
- * {@code sch/SchemaPart}, and that a version and an answer option do not.
+ * Checks, against the shipped {@code /libs/sch} definitions, that every requirement, form item and validation
+ * resolves to {@code sch/SchemaPart}, and that a version and an answer option do not.
  *
  * @version $Id$
  * @since 0.1.0
@@ -48,13 +48,13 @@ class SchemaPartTypeTest
     {
         for (final String type : new String[] { "SchemaPart", "Requirement", "FormRequirement",
             "DocumentRequirement", "SectionRequirement", "ApprovalRequirement", "FormItem", "Section", "Question",
-            "AnswerOption", "SchemaVersion" }) {
+            "Validation", "AnswerOption", "SchemaVersion" }) {
             this.context.load().json("/SLING-INF/content/libs/sch/" + type + "/ROOT.json", "/libs/sch/" + type);
         }
     }
 
     @Test
-    void requirementsAndFormItemsAreSchemaParts()
+    void requirementsFormItemsAndValidationsAreSchemaParts()
     {
         // Each node carries the supertype its node type sets, as in Oak
         assertTrue(this.isPart("sch/Question", "sch/FormItem"));
@@ -63,6 +63,7 @@ class SchemaPartTypeTest
         assertTrue(this.isPart("sch/DocumentRequirement", "sch/Requirement"));
         assertTrue(this.isPart("sch/SectionRequirement", "sch/Requirement"));
         assertTrue(this.isPart("sch/ApprovalRequirement", "sch/Requirement"));
+        assertTrue(this.isPart("sch/Validation", SCHEMA_PART));
     }
 
     @Test
