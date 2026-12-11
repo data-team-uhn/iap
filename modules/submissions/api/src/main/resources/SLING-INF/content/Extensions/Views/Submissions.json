@@ -1,0 +1,7 @@
+{
+  "jcr:primaryType": "ext:Extension",
+  "ext:pointId": "iap/coreUI/view",
+  "ext:name": "Submissions",
+  "ext:targetURL": "/Submissions",
+  "ext:renderURL": "asset:iap-submissions.SubmissionsHome.js?lazy"
+}
