@@ -88,7 +88,8 @@ public abstract sealed class DecisionRequirement extends Requirement
 
     /**
      * Optional reference text the model is shown with the prompt. Read from a {@code template} child, or else a
-     * {@code template.md} child, the name a Markdown file keeps when it is loaded as initial content.
+     * {@code template.md} child, the name a Markdown file keeps when it is loaded as initial content, or else the
+     * shared file {@code templatePath} names.
      *
      * @return the template file, or {@code null} if there is none
      */

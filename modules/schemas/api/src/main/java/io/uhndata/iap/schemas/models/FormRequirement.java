@@ -58,7 +58,7 @@ public class FormRequirement extends Requirement
 
     /**
      * Optional reference text the model is shown with this form's questions. Read from a {@code template} child,
-     * or else a {@code template.md} child.
+     * or else a {@code template.md} child, or else the shared file {@code templatePath} names.
      *
      * @return the template file, or {@code null} if there is none
      */

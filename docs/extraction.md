@@ -531,8 +531,10 @@ than one big one.
     (`&lt;/document&gt;`). The document cannot end its own block or open a block of
     questions and pass what follows off as instructions.
   - `<reference>`, only when the requirement has one: the template of the validation,
-    the classification or the form. It comes after the document so it does not change
-    the start that the calls share.
+    the classification or the form, its own or the shared one its `templatePath` names,
+    such as `/libs/iap/extractionTemplates/studyProtocol.md`, which the extraction module
+    ships. It comes after the document so it does not change the start that the calls
+    share.
   - `<questions>`: one entry per question, under its key (`### study.title`), with
     `Question`, `Details` (the description), `Asked because` (the purpose),
     `How to find it` (the `extractionPrompt`, or the classification's `prompt`; left out

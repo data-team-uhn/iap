@@ -54,6 +54,9 @@ public abstract class Requirement extends EntityPart implements Conditionable, R
     @ValueMapValue
     private String description;
 
+    @ValueMapValue
+    private String templatePath;
+
     /**
      * The requirement's short name, such as "Patient consent".
      *
@@ -115,7 +118,8 @@ public abstract class Requirement extends EntityPart implements Conditionable, R
     /**
      * Reference text a model is shown with what it is asked, for the requirements a model reads. Read from a
      * {@code template} child, or else a {@code template.md} child, the name a Markdown file keeps when it is loaded
-     * as initial content.
+     * as initial content, or else the file {@code templatePath} names, which several requirements may share, such as
+     * IAP's own {@code /libs/iap/extractionTemplates/studyProtocol.md}.
      *
      * @return the template file, or {@code null} if there is none
      */
@@ -123,6 +127,13 @@ public abstract class Requirement extends EntityPart implements Conditionable, R
     protected Resource getReferenceTemplate()
     {
         final Resource template = this.resource.getChild(TEMPLATE_CHILD);
-        return template != null ? template : this.resource.getChild(TEMPLATE_CHILD + ".md");
+        if (template != null) {
+            return template;
+        }
+        final Resource markdown = this.resource.getChild(TEMPLATE_CHILD + ".md");
+        if (markdown != null || this.templatePath == null || this.templatePath.isBlank()) {
+            return markdown;
+        }
+        return this.resource.getResourceResolver().getResource(this.templatePath);
     }
 }

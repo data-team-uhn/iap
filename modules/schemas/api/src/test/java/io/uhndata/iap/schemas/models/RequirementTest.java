@@ -115,6 +115,28 @@ class RequirementTest
         assertNull(none.adaptTo(Requirement.class).getReferenceTemplate());
     }
 
+    // Several requirements may share one template kept elsewhere, while a template of its own still wins
+    @Test
+    void findsASharedTemplateByItsPath()
+    {
+        final String shared = "/libs/iap/extractionTemplates/studyProtocol.md";
+        this.context.create().resource(shared, "jcr:primaryType", "nt:file");
+        final Resource sharing = this.context.create().resource("/Schemas/schema/1.0/sharing",
+            "sling:resourceType", ApprovalRequirement.RESOURCE_TYPE, "templatePath", shared);
+        final Resource own = this.context.create().resource("/Schemas/schema/1.0/own",
+            "sling:resourceType", ApprovalRequirement.RESOURCE_TYPE, "templatePath", shared);
+        this.context.create().resource(own.getPath() + "/template.md", "jcr:primaryType", "nt:file");
+        final Resource missing = this.context.create().resource("/Schemas/schema/1.0/missing",
+            "sling:resourceType", ApprovalRequirement.RESOURCE_TYPE, "templatePath", "/libs/iap/nowhere.md");
+        final Resource blank = this.context.create().resource("/Schemas/schema/1.0/blank",
+            "sling:resourceType", ApprovalRequirement.RESOURCE_TYPE, "templatePath", " ");
+
+        assertEquals(shared, sharing.adaptTo(Requirement.class).getReferenceTemplate().getPath());
+        assertEquals(own.getPath() + "/template.md", own.adaptTo(Requirement.class).getReferenceTemplate().getPath());
+        assertNull(missing.adaptTo(Requirement.class).getReferenceTemplate());
+        assertNull(blank.adaptTo(Requirement.class).getReferenceTemplate());
+    }
+
     @Test
     void hasNoConditionWhenNotSet()
     {

@@ -294,6 +294,10 @@
   // also works.
   + template (nt:file)
 
+  // Or the path of a reference text several requirements share, used when
+  // there is no template child
+  - templatePath (STRING)
+
   // The questions and sections of the form
   + * (sch:FormItem)
 
@@ -316,6 +320,11 @@
   // Optional reference text the model is shown with the prompt, e.g. the
   // typical structure of a research protocol. A template.md child also works.
   + template (nt:file)
+
+  // Or the path of a reference text several requirements share, such as
+  // /libs/iap/extractionTemplates/studyProtocol.md, used when there is no
+  // template child
+  - templatePath (STRING)
 
 //-----------------------------------------------------------------------------
 // Whether an uploaded document is what the request needs, e.g. "is this a

@@ -58,9 +58,12 @@
         <configuration>
           <instructions>
             <!-- The system workflows that read a parse in and read answers out, contributed for the submissions
-                 this module works on, the way each module contributes the system workflows for its own homepages -->
+                 this module works on, the way each module contributes the system workflows for its own homepages;
+                 and the reference texts that requirements share through their templatePath, under /libs/iap, which
+                 everyone may read -->
             <Sling-Initial-Content>
               SLING-INF/content/SystemWorkflows;path:=/SystemWorkflows;overwriteProperties:=true;uninstall:=true;ignoreImportProviders:="xml",
+              SLING-INF/content/extractionTemplates;path:=/libs/iap/extractionTemplates;overwriteProperties:=true;uninstall:=true,
             </Sling-Initial-Content>
           </instructions>
         </configuration>

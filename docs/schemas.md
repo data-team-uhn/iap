@@ -66,8 +66,14 @@ list it.
 Two requirements ask a model about an uploaded document before anything else is read
 out of it. Both name the document requirement whose upload is read (`document`), what
 to ask (`prompt`), how sure the answer must be (`confidenceThreshold`, default 0.7), and
-optional reference text (a `template` or `template.md` child). They share the abstract
+optional reference text (a `template` or `template.md` child, or else `templatePath`, the
+path of a reference text several requirements share). They share the abstract
 `sch:DecisionRequirement`.
+
+IAP ships one shared reference text, the usual content of a study protocol, at
+`/libs/iap/extractionTemplates/studyProtocol.md`. A validation asking whether an upload is
+a study protocol points at it (`"templatePath": "/libs/iap/extractionTemplates/studyProtocol.md"`)
+rather than keeping a copy of its own.
 
 | Type | Asks | The answer is saved as |
 |---|---|---|
@@ -91,8 +97,8 @@ the right question when the version is copied.
 A form requirement names the documents whose uploads a model reads to answer its
 questions (`documents`, the names of document requirements, in the order they are
 sent). It may carry reference text the model is shown with the questions, such as where
-a protocol usually states its sample size (a `template` or `template.md` child, as the
-decisions have). A form that names no documents is not read: its questions are left to
+a protocol usually states its sample size (a `template` or `template.md` child, or
+`templatePath`, as the decisions have). A form that names no documents is not read: its questions are left to
 the submitter.
 
 | Form | `documents` | What the model reads |
