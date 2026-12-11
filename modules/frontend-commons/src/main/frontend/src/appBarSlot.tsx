@@ -95,9 +95,9 @@ export function useAppBarCompact(): void {
   }, []);
 }
 
-// Whether the bar is compact: below `md`, or while a page asks for it
-export function useIsAppBarCompact(): boolean {
-  const narrow = useMediaQuery(useTheme().breakpoints.down("md"), { noSsr: true });
+// Whether the bar is compact: below `md` or the given breakpoint, or while a page asks for it
+export function useIsAppBarCompact(below: "sm" | "md" = "md"): boolean {
+  const narrow = useMediaQuery(useTheme().breakpoints.down(below), { noSsr: true });
   const asked = useSyncExternalStore(subscribe, () => store().compactPages > 0);
   return narrow || asked;
 }
