@@ -1,0 +1,10 @@
+{
+  "jcr:primaryType": "ext:Extension",
+  "ext:pointId": "iap/appBar/entry",
+  "ext:name": "Navigation",
+  "ext:renderURL": "asset:iap-homepage.AppBarNav.js",
+  "ext:appBarSection": "start",
+  "ext:appBarPriority": "normal",
+  "ext:appBarCompactBelow": "sm",
+  "defaultOrder": 15
+}

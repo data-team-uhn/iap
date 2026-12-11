@@ -22,7 +22,7 @@ import userEvent from "@testing-library/user-event";
 import { createMemoryRouter, RouterProvider, useLocation } from "react-router";
 
 import { clearActions } from "@iap/frontend-commons/actionsManager";
-import { useAppBarBackRequest } from "@iap/frontend-commons/appBarSlot";
+import { useAppBarBackRequest, useIsAppBarNavShown } from "@iap/frontend-commons/appBarSlot";
 import { appTheme } from "@iap/frontend-commons/appTheme";
 import { NoticeProvider } from "@iap/frontend-commons/components/NoticeSnackbar";
 import { jsonResponse, stubFailingFetch, stubFetch, type FetchRoute } from "@iap/frontend-commons/fetch.fixture";
@@ -172,6 +172,20 @@ describe("WorkflowEditor", () => {
     render(<Asked />);
 
     await waitFor(() => expect(asked).toHaveBeenLastCalledWith({}));
+  });
+
+  it("hides the app bar's navigation links", async () => {
+    stubServer();
+    const shown = vi.fn();
+    function Shown() {
+      shown(useIsAppBarNavShown());
+      return null;
+    }
+
+    renderEditor();
+    render(<Shown />);
+
+    await waitFor(() => expect(shown).toHaveBeenLastCalledWith(false));
   });
 
   it("names the version it has open, with its lifecycle", async () => {
