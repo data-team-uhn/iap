@@ -19,11 +19,11 @@
 import { useMemo, useState } from "react";
 
 import AddIcon from "@mui/icons-material/Add";
-import { Button } from "@mui/material";
 import { useNavigate } from "react-router";
 
 import AdminScreen from "@iap/admin-console/AdminScreen";
 import { ActionsMenu } from "@iap/frontend-commons/components/ActionsMenu";
+import { PageAction } from "@iap/frontend-commons/components/PageActions";
 import EntityDataGrid from "@iap/frontend-commons/entityGrid/EntityDataGrid";
 import type { EntityGridColumn } from "@iap/frontend-commons/entityGrid/registry";
 import { useAuthenticatedFetch } from "@iap/frontend-commons/reLogin";
@@ -76,9 +76,7 @@ function SchemaManager() {
       description={"What submissions are asked for. Each schema is versioned. A draft can change in any way, "
         + "an active version only in its wording."}
       action={
-        <Button variant="contained" startIcon={<AddIcon />} onClick={() => setCreating(true)}>
-          New schema
-        </Button>
+        <PageAction variant="contained" icon={<AddIcon />} label="New schema" onClick={() => setCreating(true)} />
       }
     >
       <EntityDataGrid

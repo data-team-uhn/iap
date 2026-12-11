@@ -68,7 +68,8 @@ test.describe('stories: a workflow from its first draft to its retirement', () =
     await workflows.create(TITLE, 'Who approves time off');
     first = await workflows.edit('1.0');
 
-    await expect(workflows.editorHeading(TITLE, '1.0')).toBeVisible();
+    await expect(workflows.editorHeading(TITLE)).toBeVisible();
+    await expect(workflows.editorVersion('1.0')).toBeVisible();
     await expect(page.getByText('Draft', { exact: true })).toBeVisible();
     expect(await tagsOf(request, first)).toEqual([ 'draft' ]);
   });

@@ -1,0 +1,9 @@
+{
+  "jcr:primaryType": "ext:Extension",
+  "ext:pointId": "iap/appBar/entry",
+  "ext:name": "Page tools",
+  "ext:renderURL": "asset:iap-homepage.PageTools.js",
+  "ext:appBarSection": "end",
+  "ext:appBarPriority": "high",
+  "defaultOrder": 1
+}

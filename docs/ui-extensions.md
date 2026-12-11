@@ -62,6 +62,12 @@ middle that scrolls. Each region is an extension point:
 | `iap/coreUI/pageTop` | Above the main content, between the rails | Scrolls with the content |
 | `iap/coreUI/pageBottom` | Below the main content, between the rails | Scrolls with the content |
 
+A page that fills the screen, such as a diagram editor, calls `useWorkspacePage()` from
+`frontend-commons/workspacePage`. While it is shown, the shell leaves out `pageBottom`,
+keeps the breadcrumb trail to one dense line, and, from `md` up, stops scrolling: it is as high as the
+screen, and the main content takes the height the other regions leave, so the page can
+size itself with `height: 100%`. Below `md` the main content scrolls instead, for a page that stacks its panels.
+
 An empty region renders nothing: no rail, no bar and no pull tab. Thresholds and widths
 are per region, in the theme's `iapShell` section
 (`modules/frontend-commons/src/main/frontend/src/appTheme.ts`). The defaults are 200px
@@ -122,9 +128,67 @@ own. `ext:appBarSection` places an entry in the `start`, `middle` or `end` secti
 entry without one is at the start. The `middle` section is centered between the other
 two. `defaultOrder` orders the entries within a section.
 
-The entries are the logo (start), then at the end the Administration button for
-administrators, the dark mode toggle, the notifications bell, and the user menu with
-the persona choice. No entry uses `middle`.
+The entries are the logo and the page heading (start), then at the end the page search, the page tools,
+the Administration button for administrators, the dark mode toggle, the notifications
+bell, and the user menu with the persona choice. No entry uses `middle`.
+
+The page heading, the page search and the page tools are empty slots that the current page fills, from
+`frontend-commons/appBarSlot`. `<AppBarHeading>` portals its children into the heading
+slot, and `<AppBarTools>` its children into the tools slot, ahead of the bar's own
+controls. Each renders its children in place where the bar has no such slot. The
+children stay in the page's React tree, with its state and its providers, so a heading
+can hold a button that opens one of the page's dialogs. They render into an element of
+their own, which the slot adopts, so they keep their state as they move between the
+page and the bar. Page tools moving into the hamburger menu or out of it remount, and lose
+their state.
+A page puts a search field in the search slot with `<AppBarSearch>`, which sits at the right of the bar,
+ahead of the page's tools. From `md` up it is the field, 300px wide and widening to 440px while it has the focus. Below `md` it is a search button, with a dot while a query
+is active, and the button opens the field across the whole bar. The entry is `high` priority, so a compact bar keeps the button out of
+its hamburger menu. The page keeps the query. The field is
+`components/FindField`: a count, previous and next buttons and a clear button once there is a query, with Enter,
+Shift+Enter, the arrow keys and Escape for the same.
+
+`components/AppBarTitle` lays a heading out for the bar: a line of identifier, version, status chips
+and details over an ellipsized `<h1>`. A detail shows its value alone; its label is in the drop-down.
+The items wrap away from the end of the line, which clips them, and
+an `IntersectionObserver` per item reports the clipped ones. Those, the description and a title cut short
+are listed in a "More details" drop-down under the bar. Its contents stay in the page's tree, so a version
+menu works from it. Below `sm` the bar shows the identifier alone, or the title where there is none, and
+that is the drop-down's trigger.
+An admin page gets all of this with `<AdminScreen heading="appBar">`, which makes `titlePrefix` the title
+and its own title the version.
+
+The logo links to the landing page, so the breadcrumb trail has no crumb for it. Below
+`sm` it is the compact mark, `logoCompactLight` or `logoCompactDark` on
+`/libs/iap/conf/Media`, or the full logo at a smaller size where a deployment sets
+neither. IAP's own full logo comes with IAP's own compact mark. A page that leads back
+somewhere calls `useAppBarBack({ to, label })` to show a back arrow in the logo's place. The arrow leads to the nearest crumb unless `to` says
+otherwise, the breadcrumb trail is left out while it shows, and the user menu gains a Home line.
+
+Below the `md` breakpoint the bar is compact, and a page can make it compact at any
+width with `useAppBarCompact()`. An end entry whose `ext:appBarPriority` is `high`
+stays in the bar, and the others become the lines of one hamburger menu, in their order. The
+default entries give only the page search, the page tools and the notifications bell
+`high`. An entry that opens a menu of its own needs `high`, since a menu does not nest in
+a menu.
+
+Page tools follow the same rule: `<AppBarTools priority="high">` stays in the bar, and
+the default, `normal`, goes to the top of the hamburger menu while the bar is compact, above
+the bar's own lines. There they are portaled inside a list of their own, which gives
+MUI's `MenuItem` the list it needs above it. The hamburger menu moves the focus across both
+lists with the arrow keys, Home and End.
+
+A page does not lay its actions out. It gives `AdminScreen` its actions, which the screen puts in a
+`PageActions`: a row on the page or in the bar, and the bare lines of the menu inside the hamburger menu. Each
+action is a `PageAction`, or an `ActionIcon` or an `ActionBar`'s extension, and takes the form its place needs, so
+no two differ in spacing. A page has no `Stack` of its own to wrap them in.
+
+An entry or a page tool tells which form to take from `ActionsMenuContext`, which is
+set inside the hamburger menu. An icon action rendered through `ActionIcon` takes care of this itself, as
+the dark mode toggle does. The Administration entry becomes a line with an icon. The
+user menu drops its avatar and lists the account's lines last: the username, the
+persona choice and Sign out. Every control in the bar is at least 40px square on a
+touch screen (`TOUCH_TARGET`).
 
 A banner, such as a maintenance notice, is an extension on `frameTop` itself, with a
 `defaultOrder` below the app bar's 20 to sit above it. The `iap-commons.NoticeBanner`

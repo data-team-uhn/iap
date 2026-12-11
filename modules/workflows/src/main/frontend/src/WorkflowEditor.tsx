@@ -21,7 +21,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Alert,
   Button,
-  CircularProgress,
   DialogActions,
   DialogContent,
   DialogContentText,
@@ -31,8 +30,10 @@ import {
 import { useBlocker, useNavigate } from "react-router";
 
 import AdminScreen from "@iap/admin-console/AdminScreen";
+import { useAppBarBack } from "@iap/frontend-commons/appBarSlot";
 import LoadError from "@iap/frontend-commons/components/LoadError";
 import { useNotice } from "@iap/frontend-commons/components/NoticeSnackbar";
+import { PageAction } from "@iap/frontend-commons/components/PageActions";
 import ResponsiveDialog from "@iap/frontend-commons/components/ResponsiveDialog";
 import { usePageCrumbs } from "@iap/frontend-commons/pageCrumbs";
 import { useAuthenticatedFetch } from "@iap/frontend-commons/reLogin";
@@ -40,6 +41,7 @@ import { messageOf } from "@iap/frontend-commons/requestFailure";
 import { lastSegmentOf, stringsOf } from "@iap/frontend-commons/serializedNode";
 import { readNode } from "@iap/frontend-commons/useNode";
 import { offers } from "@iap/frontend-commons/workflowEvents";
+import { useWorkspacePage } from "@iap/frontend-commons/workspacePage";
 import LifecycleChip from "@iap/tags/LifecycleChip";
 
 import BpmnEditor, { type DiagramEditor } from "./BpmnEditor";
@@ -75,6 +77,9 @@ interface WorkflowEditorProps {
 function WorkflowEditor({ path, homepage, editing }: WorkflowEditorProps) {
   const requestedEdit = editing;
   const navigate = useNavigate();
+  // Use a focused, compact screen: no footer, and a back arrow in place of the breadcrumb trail.
+  useWorkspacePage();
+  useAppBarBack();
 
   const [ dirty, setDirty ] = useState(false);
   // The same, readable at once: a save clears it and navigates in one go, before a render could catch up
@@ -210,24 +215,23 @@ function WorkflowEditor({ path, homepage, editing }: WorkflowEditorProps) {
 
   return (
     <AdminScreen
+      heading="appBar"
       title={`Version ${label}`}
       titlePrefix={workflow?.title}
-      status={version && <LifecycleChip tags={version.tags} />}
+      status={(
+        <>
+          { version && <LifecycleChip tags={version.tags} /> }
+          { dirty && <Typography variant="description">Unsaved changes</Typography> }
+        </>
+      )}
       description={version?.description}
       action={
-        <Stack direction="row" spacing={2} sx={{ alignItems: "center" }}>
+        <>
           { editable && (
             <>
-              { dirty && <Typography variant="description">Unsaved changes</Typography> }
-              <Button variant="contained" onClick={() => save()} disabled={saving}>
-                { saving ? <CircularProgress size={20} /> : "Save" }
-              </Button>
-              <Button variant="outlined" onClick={() => save(adminUrl(path))} disabled={saving}>
-                Save and view
-              </Button>
-              <Button variant="outlined" onClick={() => save(adminUrl(definitionPath))} disabled={saving}>
-                Save and close
-              </Button>
+              <PageAction variant="contained" label="Save" loading={saving} onClick={() => save()} />
+              <PageAction label="Save and view" disabled={saving} onClick={() => save(adminUrl(path))} />
+              <PageAction label="Save and close" disabled={saving} onClick={() => save(adminUrl(definitionPath))} />
             </>
           )}
           { /* The version's own actions, Edit among them where saving is offered, while it is only shown */ }
@@ -235,7 +239,7 @@ function WorkflowEditor({ path, homepage, editing }: WorkflowEditorProps) {
             <WorkflowVersionActions version={version} workflow={workflow} reload={reloadWorkflow}
               removed={() => void navigate(adminUrl(definitionPath))} />
           )}
-        </Stack>
+        </>
       }
     >
       <Stack spacing={2}>

@@ -16,10 +16,12 @@
  * limitations under the License.
  */
 
+import { MenuList } from "@mui/material";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter, useLocation } from "react-router";
 
 import AdminConsoleButton from "@iap/admin-console/AdminConsoleButton";
+import { ActionsMenuContext } from "@iap/frontend-commons/components/ActionsMenu";
 
 // Shows the router's current path, for the test to read
 function LocationProbe() {
@@ -38,5 +40,22 @@ describe("AdminConsoleButton", () => {
     fireEvent.click(screen.getByRole("button", { name: "Administration" }));
 
     expect(screen.getByTestId("location")).toHaveTextContent("/admin");
+  });
+
+  it("is a line leading to the administration console in the compact app bar's menu", () => {
+    const close = vi.fn();
+    render(
+      <MemoryRouter initialEntries={["/"]}>
+        <ActionsMenuContext value={{ close, trigger: document.body }}>
+          <MenuList><AdminConsoleButton /></MenuList>
+        </ActionsMenuContext>
+        <LocationProbe />
+      </MemoryRouter>
+    );
+
+    fireEvent.click(screen.getByRole("menuitem", { name: "Administration" }));
+
+    expect(screen.getByTestId("location")).toHaveTextContent("/admin");
+    expect(close).toHaveBeenCalled();
   });
 });

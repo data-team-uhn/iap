@@ -58,7 +58,7 @@ test.describe('stories: a new version checked from a phone', () => {
     await test.step('she signs in on her phone, and starts a schema', async () => {
       await signInThroughForm(page, ADMIN);
       await page.goto('/');
-      await page.getByRole('button', { name: 'Administration' }).click();
+      await shell.openAdministration();
       await page.getByRole('link', { name: /Schemas/ }).first().click();
       await page.getByRole('button', { name: 'New schema' }).click();
       const dialog = page.getByRole('dialog', { name: 'New schema' });

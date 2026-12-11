@@ -16,16 +16,51 @@
  * limitations under the License.
  */
 
+import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import { Link } from "@mui/material";
 import { Link as RouterLink } from "react-router";
 
+import { useAppBarBackRequest } from "@iap/frontend-commons/appBarSlot";
+import { ActionIcon } from "@iap/frontend-commons/components/EventAction";
 import Logo from "@iap/frontend-commons/components/Logo";
+import { TOUCH_TARGET } from "@iap/frontend-commons/touchTarget";
 
-// The application's logo, linking to the landing page
+import { useCrumbs } from "./useCrumbs";
+
+// The application's logo, linking to the landing page, or a back arrow while a page asks for one with useAppBarBack.
+// Below `sm`, the logo is its compact mark.
 function Branding() {
+  const back = useAppBarBackRequest();
+  const nearest = useCrumbs().at(-1);
+
+  if (back) {
+    return (
+      <ActionIcon
+        label={back.label ?? (nearest ? `Back to ${nearest.label}` : "Back")}
+        icon={<ArrowBackIcon />}
+        to={back.to ?? nearest?.path ?? "/"}
+        edge="start"
+      />
+    );
+  }
   return (
-    <Link component={RouterLink} to="/" underline="none" color="inherit">
-      <Logo sx={{ display: "block", blockSize: { xs: 18, sm: 32 } }} />
+    <Link
+      component={RouterLink}
+      to="/"
+      underline="none"
+      color="inherit"
+      sx={{ ...TOUCH_TARGET, display: "flex", alignItems: "center" }}
+    >
+      <Logo
+        variant="compact"
+        sx={{
+          display: { xs: "block", sm: "none" },
+          blockSize: 32,
+          // The full logo, where the deployment has no compact mark
+          "&[data-variant='full']": { blockSize: 18 },
+        }}
+      />
+      <Logo sx={{ display: { xs: "none", sm: "block" }, blockSize: 32 }} />
     </Link>
   );
 }

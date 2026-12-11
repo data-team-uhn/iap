@@ -21,7 +21,10 @@ import type { ReactNode } from "react";
 import { Box, Chip, Stack, Typography } from "@mui/material";
 import { useTheme } from "@mui/material/styles";
 
+import { AppBarHeading, AppBarTools } from "@iap/frontend-commons/appBarSlot";
 import { chipStyle } from "@iap/frontend-commons/chipStyle";
+import AppBarTitle from "@iap/frontend-commons/components/AppBarTitle";
+import { PageActions } from "@iap/frontend-commons/components/PageActions";
 import Panel from "@iap/frontend-commons/components/Panel";
 
 // The color of the "Admin" chip, MUI's default error red. chipStyle adapts its text to the color
@@ -37,20 +40,58 @@ interface AdminScreenProps {
   titlePrefix?: string;
   // The state of the page's subject, such as its tags, right after the title
   status?: ReactNode;
-  // The page's main action, such as a "New category" button, on the heading's row
+  // The page's actions, such as a `PageAction` named "New category", on the heading's row.
   action?: ReactNode;
   // A line under the heading saying what the tool is for
   description?: ReactNode;
+  // Where the heading goes:
+  // - page: above the content
+  // - appBar: in the app bar for a more compact vertical layout
+  heading?: "page" | "appBar";
   // Lays the content directly on the page, not on a panel, for content with surfaces of its own such
   // as the landing page's widgets
   disablePanel?: boolean;
   children?: ReactNode;
 }
 
-// The frame of a page of the administration console: a heading above the content, which is on a
-// panel. A page with a title also has an "Admin" chip in its heading.
-function AdminScreen({ title, titlePrefix, status, action, description, disablePanel, children }: AdminScreenProps) {
+// The frame of a page of the administration console: a heading, and the content on a panel. A heading
+// above the content has an "Admin" chip after a title.
+function AdminScreen({
+  title,
+  titlePrefix,
+  status,
+  action,
+  description,
+  heading = "page",
+  disablePanel,
+  children,
+}: AdminScreenProps) {
   const theme = useTheme();
+  const content = disablePanel ? children : <Panel>{children}</Panel>;
+
+  if (heading === "appBar") {
+    return (
+      <>
+        <AppBarHeading>
+          { /* The thing a page is of, such as a workflow, is the title, and its own title the version */ }
+          <AppBarTitle
+            title={titlePrefix ?? title ?? "Administration"}
+            version={titlePrefix && title}
+            status={status}
+            description={description}
+          />
+        </AppBarHeading>
+        { action && (
+          // Empty while the action is in the app bar
+          <Stack direction="row" sx={{ justifyContent: "flex-end", mb: 2, "&:empty": { display: "none" } }}>
+            <AppBarTools><PageActions>{action}</PageActions></AppBarTools>
+          </Stack>
+        )}
+        {content}
+      </>
+    );
+  }
+
   return (
     <>
       <Stack sx={{ gap: 1, mb: 3 }}>
@@ -63,11 +104,11 @@ function AdminScreen({ title, titlePrefix, status, action, description, disableP
             {status}
             { title && <Chip size="small" label="Admin" sx={chipStyle(theme, ADMIN_RED)} /> }
           </Stack>
-          {action}
+          { action && <PageActions>{action}</PageActions> }
         </Stack>
         { description && <Typography variant="description">{description}</Typography> }
       </Stack>
-      {disablePanel ? children : <Panel>{children}</Panel>}
+      {content}
     </>
   );
 }
