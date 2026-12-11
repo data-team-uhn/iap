@@ -28,7 +28,9 @@ import {
   useAppBarBack,
   useAppBarBackRequest,
   useAppBarCompact,
+  useAppBarNavHidden,
   useIsAppBarCompact,
+  useIsAppBarNavShown,
 } from "@iap/frontend-commons/appBarSlot";
 import { ActionsMenu } from "@iap/frontend-commons/components/ActionsMenu";
 import { ActionIcon } from "@iap/frontend-commons/components/EventAction";
@@ -240,6 +242,36 @@ describe("useAppBarCompact", () => {
 
     rerender(<Mode />);
     expect(screen.getByText("full")).toBeInTheDocument();
+  });
+});
+
+describe("useAppBarNavHidden", () => {
+  function Nav() {
+    return <span>{useIsAppBarNavShown() ? "shown" : "hidden"}</span>;
+  }
+
+  function HidingPage() {
+    useAppBarNavHidden();
+    return null;
+  }
+
+  it("shows the navigation by default", () => {
+    render(<Nav />);
+    expect(screen.getByText("shown")).toBeInTheDocument();
+  });
+
+  it("hides the navigation while a page that hides it is shown, and shows it again after", () => {
+    const { rerender } = render(<><Nav /><HidingPage /></>);
+    expect(screen.getByText("hidden")).toBeInTheDocument();
+
+    rerender(<Nav />);
+    expect(screen.getByText("shown")).toBeInTheDocument();
+  });
+
+  it("keeps the navigation hidden until every page that hides it is gone", () => {
+    const { rerender } = render(<><Nav /><HidingPage /><HidingPage /></>);
+    rerender(<><Nav /><HidingPage /></>);
+    expect(screen.getByText("hidden")).toBeInTheDocument();
   });
 });
 
