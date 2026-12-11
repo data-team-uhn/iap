@@ -128,9 +128,17 @@ own. `ext:appBarSection` places an entry in the `start`, `middle` or `end` secti
 entry without one is at the start. The `middle` section is centered between the other
 two. `defaultOrder` orders the entries within a section.
 
-The entries are the logo and the page heading (start), then at the end the page search, the page tools,
+The entries are the logo, the navigation and the page heading (start), then at the end the page search, the page tools,
 the Administration button for administrators, the dark mode toggle, the notifications
 bell, and the user menu with the persona choice. No entry uses `middle`.
+
+The navigation is the entry at `defaultOrder` 15, between the logo and the page heading. Its links are
+extensions on a point of their own, `iap/appBar/nav` (node `AppBarNav`), and the module that owns a page ships its
+link. `ext:name` is the link's label, `ext:targetURL` its path, `defaultOrder` its place and `ext:personas` who sees
+it. The default links are Dashboard (`/`) and Submissions (`/Submissions`). The active link has
+`aria-current="page"`: the one whose path is the current page's or a parent of it, with `/` matching only itself. A
+page that needs the room calls `useAppBarNavHidden()` while it is shown, as the workflow editor does, and
+`useIsAppBarNavShown()` tells the entry whether to render.
 
 The page heading, the page search and the page tools are empty slots that the current page fills, from
 `frontend-commons/appBarSlot`. `<AppBarHeading>` portals its children into the heading
@@ -166,11 +174,14 @@ somewhere calls `useAppBarBack({ to, label })` to show a back arrow in the logo'
 otherwise, the breadcrumb trail is left out while it shows, and the user menu gains a Home line.
 
 Below the `md` breakpoint the bar is compact, and a page can make it compact at any
-width with `useAppBarCompact()`. An end entry whose `ext:appBarPriority` is `high`
-stays in the bar, and the others become the lines of one hamburger menu, in their order. The
-default entries give only the page search, the page tools and the notifications bell
-`high`. An entry that opens a menu of its own needs `high`, since a menu does not nest in
-a menu.
+width with `useAppBarCompact()`. An entry whose `ext:appBarPriority` is `high` stays in the bar, and the
+`normal` ones become the lines of one hamburger menu: the start and middle sections' first, then the page's own
+actions, then the end section's. Without the property, an entry is `high` in the start and middle sections and `normal`
+in the end section. The default entries give the page search, the page tools and the notifications bell `high`, and
+the navigation `normal`, so that its links lead the menu. An entry that opens a menu of its own needs `high`, since a
+menu does not nest in a menu. An entry with `ext:appBarCompactBelow` set to `sm` follows the compact bar only below
+`sm`: between `sm` and `md` it stays in the row, and the navigation has it. A page that asks for a compact bar
+compacts every entry.
 
 Page tools follow the same rule: `<AppBarTools priority="high">` stays in the bar, and
 the default, `normal`, goes to the top of the hamburger menu while the bar is compact, above
