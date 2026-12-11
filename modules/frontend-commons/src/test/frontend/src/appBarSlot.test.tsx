@@ -223,6 +223,30 @@ describe("AppBarTools, as the bar turns compact", () => {
     // Before afterEach drops the slots, which would leave the page's count below zero for the next test
     unmount();
   });
+  it("keeps a tool's state as a later menu, such as the drawer's, stands in for the bar's", () => {
+    stubScreen(false);
+    const menus = (drawer: boolean) => (
+      <>
+        <header>
+          <ActionsMenu label="More" collapsed><AppBarSlot name="menu" /></ActionsMenu>
+          { drawer && <ActionsMenu label="Drawer" collapsed><AppBarSlot name="menu" /></ActionsMenu> }
+        </header>
+        <main><AppBarTools><Counter /></AppBarTools></main>
+        <CompactPage />
+      </>
+    );
+    // The menus stay mounted while closed, and show no button while they hold no lines
+    const { rerender, unmount } = render(menus(false));
+    fireEvent.click(screen.getByText("Count 0"));
+
+    rerender(menus(true));
+    const tool = screen.getByText("Count 1");
+    expect(screen.getAllByRole("menu", { hidden: true }).at(-1)).toContainElement(tool);
+
+    rerender(menus(false));
+    expect(screen.getByText("Count 1")).toBe(tool);
+    unmount();
+  });
 });
 
 describe("useAppBarCompact", () => {
