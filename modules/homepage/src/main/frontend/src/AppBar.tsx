@@ -32,12 +32,15 @@ import { loadExtensions } from "@iap/ui-extension/extensionManager";
 // entry without one is at the start, and an entry naming any other section is not shown. Within a
 // section, entries follow their `defaultOrder`. An entry that needs more room can grow itself.
 //
-// While the bar is compact, the end section keeps only the entries whose `ext:appBarPriority` is `high`. The others
-// are the lines of one hamburger menu, after the page's own actions. An entry reads `ActionsMenuContext` to render as a
-// line there. The menu's button has a dot while the page has a notice about its own actions.
+// While the bar is compact, only the entries whose `ext:appBarPriority` is `high` stay in the row, which is the default
+// in the start and middle sections. The others are the lines of one hamburger menu: the start and middle sections'
+// first, then the page's own actions, then the end section's. An entry reads `ActionsMenuContext` to render as a line
+// there. An entry with `ext:appBarCompactBelow` set to `sm` stays in the row down to that width, unless a page asks for
+// a compact bar. The menu's button has a dot while the page has a notice about its own actions.
 function AppBar() {
   const [ entries, setEntries ] = useState<Extension[]>([]);
   const compact = useIsAppBarCompact();
+  const compactBelowSm = useIsAppBarCompact("sm");
   const notice = useAppBarMenuNoticeText();
 
   useEffect(() => {
@@ -48,7 +51,12 @@ function AppBar() {
 
   const section = (name: string) =>
     entries.filter(entry => (entry["ext:appBarSection"] ?? "start") === name);
-  const isHighPriority = (entry: Extension) => entry["ext:appBarPriority"] === "high";
+  const isHighPriority = (entry: Extension) =>
+    (entry["ext:appBarPriority"] ?? (entry["ext:appBarSection"] === "end" ? "normal" : "high")) === "high";
+  const isCompact = (entry: Extension) => (entry["ext:appBarCompactBelow"] === "sm" ? compactBelowSm : compact);
+  const staysInRow = (entry: Extension) => isHighPriority(entry) || !isCompact(entry);
+  const inRow = (name: string) => section(name).filter(staysInRow);
+  const inMenu = (name: string) => section(name).filter(entry => !staysInRow(entry));
 
   return (
     <Toolbar
@@ -66,19 +74,20 @@ function AppBar() {
         "& > .MuiButton-root": { flexShrink: 0 },
       }}
     >
-      <ExtensionList extensions={section("start")} />
+      <ExtensionList extensions={inRow("start")} />
       { /* The spacers share the free space, so that the middle section is centered between the
            other two, and the end section is at the far edge */ }
       <Box sx={{ flexGrow: 1 }} />
-      <ExtensionList extensions={section("middle")} />
+      <ExtensionList extensions={inRow("middle")} />
       <Box sx={{ flexGrow: 1 }} />
       { compact ? (
         <>
-          <ExtensionList extensions={section("end").filter(isHighPriority)} />
+          <ExtensionList extensions={inRow("end")} />
           <CollapsedActions
             label={notice ? `More, ${notice}` : "More"}
             icon={<Badge color="primary" variant="dot" invisible={!notice}><MenuIcon /></Badge>}
           >
+            <ExtensionList extensions={[ ...inMenu("start"), ...inMenu("middle") ]} />
             <AppBarSlot
               name="menu"
               sx={{
@@ -93,10 +102,10 @@ function AppBar() {
                 },
               }}
             />
-            <ExtensionList extensions={section("end").filter(entry => !isHighPriority(entry))} />
+            <ExtensionList extensions={inMenu("end")} />
           </CollapsedActions>
         </>
-      ) : <ExtensionList extensions={section("end")} /> }
+      ) : <ExtensionList extensions={inRow("end")} /> }
     </Toolbar>
   );
 }

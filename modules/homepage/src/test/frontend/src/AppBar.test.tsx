@@ -20,7 +20,7 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 
 import { AppBarTools, STORE_KEY, useAppBarMenuNotice } from "@iap/frontend-commons/appBarSlot";
 import { ActionIcon } from "@iap/frontend-commons/components/EventAction";
-import { stubPhone } from "@iap/frontend-commons/phone.fixture";
+import { onNarrowScreen, stubPhone, stubResizableScreen } from "@iap/frontend-commons/phone.fixture";
 import AppBar from "@iap/homepage/AppBar";
 import { loadExtensions } from "@iap/ui-extension/extensionManager";
 
@@ -173,5 +173,66 @@ describe("AppBar", () => {
     fireEvent.click(await screen.findByRole("button", { name: "More" }));
     const menu = screen.getByRole("menu");
     expectBefore(within(menu).getByRole("menuitem", { name: "Publish" }), within(menu).getByText("Theme content"));
+  });
+
+  it("keeps a normal priority start entry in the row on a wide screen", async () => {
+    stubPhone(false);
+    mockedLoadExtensions.mockResolvedValue([
+      entry("Links", { "ext:appBarSection": "start", "ext:appBarPriority": "normal" }),
+    ]);
+
+    render(<AppBar />);
+
+    expect(await screen.findByText("Links content")).toBeVisible();
+    expect(screen.queryByRole("button", { name: "More" })).not.toBeInTheDocument();
+  });
+
+  it("lists a normal priority start entry in the hamburger menu below md, before the page's actions", async () => {
+    stubPhone(true);
+    mockedLoadExtensions.mockResolvedValue([
+      entry("Links", {
+        "ext:appBarSection": "start",
+        "ext:appBarPriority": "normal",
+        "ext:render": () => <ActionIcon label="Links" icon={null} onClick={vi.fn()} />,
+      }),
+      entry("Brand", { "ext:appBarSection": "start" }),
+    ]);
+
+    render(
+      <>
+        <AppBar />
+        <AppBarTools><ActionIcon label="Publish" icon={null} onClick={vi.fn()} /></AppBarTools>
+      </>
+    );
+
+    expect(await screen.findByText("Brand content")).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Links" })).not.toBeInTheDocument();
+    fireEvent.click(await screen.findByRole("button", { name: "More" }));
+    const line = (name: string) => within(screen.getByRole("menu")).getByRole("menuitem", { name });
+    expectBefore(line("Links"), line("Publish"));
+  });
+
+  it("keeps an entry with ext:appBarCompactBelow in the row between sm and md, and moves it below sm", async () => {
+    // At first wider than `sm`, whose query names 599.95px, and narrower than `md`
+    const resize = stubResizableScreen(query => onNarrowScreen(query) && !query.includes("599"));
+    const links = entry("Links", {
+      "ext:appBarSection": "start",
+      "ext:appBarPriority": "normal",
+      "ext:appBarCompactBelow": "sm",
+      "ext:render": () => <ActionIcon label="Links" icon={null} onClick={vi.fn()} />,
+    });
+    // Without a line of its own, the hamburger menu is not shown
+    mockedLoadExtensions.mockResolvedValue([ links, entry("Theme", {
+      "ext:appBarSection": "end",
+      "ext:render": () => <ActionIcon label="Theme" icon={null} onClick={vi.fn()} />,
+    }) ]);
+
+    render(<AppBar />);
+    expect(await screen.findByRole("button", { name: "Links" })).toBeVisible();
+
+    resize(onNarrowScreen);
+
+    expect(await screen.findByRole("button", { name: "More" })).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Links" })).not.toBeInTheDocument();
   });
 });
