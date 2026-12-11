@@ -1,0 +1,5 @@
+{
+  "jcr:primaryType": "ext:Point",
+  "ext:pointId": "iap/appBar/nav",
+  "ext:pointName": "Links displayed in the application bar"
+}
