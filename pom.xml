@@ -159,7 +159,7 @@
     <sling.servlet-helpers.version>2.0.0</sling.servlet-helpers.version>
     <sling.servlets.get.version>3.0.0</sling.servlets.get.version>
     <sling.servlets.post.version>3.0.2</sling.servlets.post.version>
-    <sling.servlets.resolver.version>3.0.10</sling.servlets.resolver.version>
+    <sling.servlets.resolver.version>3.0.12</sling.servlets.resolver.version>
     <sling.settings.version>1.5.0</sling.settings.version>
     <sling.validation.api.version>1.0.2</sling.validation.api.version>
     <sling.validation.core.version>1.0.4</sling.validation.core.version>
