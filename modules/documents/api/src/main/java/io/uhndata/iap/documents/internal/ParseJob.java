@@ -47,18 +47,12 @@ final class ParseJob
     /** The environment variable carrying the shared callback JWT, same name on both sides. */
     static final String TOKEN_VARIABLE = "IAP_DOCLING_CALLBACK_JWT";
 
-    /** The OSGi property overriding {@link #TOKEN_VARIABLE} on the Java side. */
-    static final String TOKEN_PROPERTY = "callbackToken";
-
     /**
      * The environment variable carrying the daemon's own optional access token, the same name on both sides. Unlike
-     * {@link #TOKEN_VARIABLE} this one is not required: the daemon accepts {@code /parse} with no credential unless
+     * {@link #TOKEN_VARIABLE} this one is not required: the daemon accepts its requests with no credential unless
      * it is configured with one, and this side only needs to send it when it is.
      */
     static final String DAEMON_TOKEN_VARIABLE = "IAP_DOCLING_TOKEN";
-
-    /** The OSGi property overriding {@link #DAEMON_TOKEN_VARIABLE} on the Java side. */
-    static final String DAEMON_TOKEN_PROPERTY = "daemonToken";
 
     /** The name of the subservice performing all repository access to the job nodes. */
     static final String SUBSERVICE_NAME = "parse-jobs";
@@ -90,7 +84,7 @@ final class ParseJob
     /** The name of the property holding the moment the daemon call started. */
     static final String PN_STARTED = "started";
 
-    /** The name of the property holding the moment the job completed or failed. */
+    /** The name of the property holding the moment the job completed, failed or was stopped. */
     static final String PN_FINISHED = "finished";
 
     /** The name of the property holding the paths of the produced outputs, once completed. */
@@ -110,6 +104,9 @@ final class ParseJob
 
     /** The parse could not be completed; the error is recorded on the job. */
     static final String STATUS_FAILED = "failed";
+
+    /** The parse was stopped before it finished; nobody waits for it any more. */
+    static final String STATUS_STOPPED = "stopped";
 
     private ParseJob()
     {

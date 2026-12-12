@@ -26,7 +26,7 @@ import logging
 import multiprocessing
 import os
 from collections.abc import Callable
-from concurrent.futures import ProcessPoolExecutor, as_completed
+from concurrent.futures import FIRST_COMPLETED, ProcessPoolExecutor, wait
 from concurrent.futures import TimeoutError as FutureTimeoutError
 from concurrent.futures.process import BrokenProcessPool
 from pathlib import Path
@@ -119,8 +119,9 @@ LogFn = Callable[[str], None]
 PARSE_TIMEOUT_VARIABLE = "IAP_DOCLING_PARSE_TIMEOUT_SECONDS"
 DEFAULT_PARSE_TIMEOUT_SECONDS = 900.0
 
-# How long an abandoned batch is given to stop before its worker is called wedged. Docling
-# checks its own timeout between page batches, so a batch stuck inside one page never returns.
+# The margin past Docling's own per-batch timeout that an abandoned batch is given to stop,
+# before its worker is called wedged. Docling checks its timeout between pages, so a batch
+# stuck inside one page never returns.
 ABANDON_TIMEOUT_SECONDS = 120.0
 
 
@@ -131,6 +132,30 @@ class StuckWorkerError(RuntimeError):
     nobody wants, and nothing here can stop it. :mod:`docling_daemon` answers this the way it
     answers a broken pool, so ``/health`` starts failing and the container is restarted.
     """
+
+
+class ParseAbandonedError(RuntimeError):
+    """The caller stopped this parse before it finished.
+
+    Raised instead of a result: either before the conversion starts, or after
+    :func:`_abandon_batches` has reclaimed what it could, the same way as on a timeout.
+    """
+
+
+# How often the page-batch loop checks ``should_abandon`` while batches run. Short enough to
+# notice a cancel quickly, long enough not to spin.
+ABANDON_POLL_SECONDS = 2.0
+
+
+def get_abandon_wait_seconds() -> float:
+    """Return how long an abandoned conversion waits for its running batches before calling
+    a worker stuck.
+
+    A running batch cannot be interrupted. It can run until Docling's per-batch
+    ``document_timeout``, far past :data:`ABANDON_TIMEOUT_SECONDS`, so waiting less would
+    restart a daemon that was fine.
+    """
+    return (PDF_PIPELINE_OPTIONS.document_timeout or 0.0) + ABANDON_TIMEOUT_SECONDS
 
 
 def get_parse_timeout_seconds() -> float | None:
@@ -146,11 +171,16 @@ def _run_pdf_chunks(
     *,
     log: LogFn,
     timeout: float | None = None,
+    should_abandon: Callable[[], bool] | None = None,
 ) -> list[tuple[int, int, str, str, int, float, str | None]]:
     """Submit page batches to executor and collect results in page order.
 
     @param timeout: seconds allowed for the whole conversion, or ``None`` for no ceiling
+    @param should_abandon: checked at least every :data:`ABANDON_POLL_SECONDS` while
+        batches run; once it returns ``True`` the conversion is abandoned as on a timeout,
+        but running batches get :func:`get_abandon_wait_seconds` to stop
     @raise RuntimeError: when a batch failed, or the conversion outlasted ``timeout``
+    @raise ParseAbandonedError: when ``should_abandon`` asked to stop
     @raise StuckWorkerError: when an abandoned batch could not be reclaimed
     """
     completed_results: list[tuple[int, int, str, str, int, float, str | None]] = []
@@ -163,11 +193,29 @@ def _run_pdf_chunks(
         for chunk in chunks
     }
 
-    try:
-        # One deadline for the lot, and it is the only one: a batch wedged inside a single page
-        # never comes back, so waiting on it held the daemon's one parse slot for good while
-        # /health kept answering 200.
-        for future in as_completed(future_to_chunk, timeout=timeout):
+    # One deadline for the whole conversion. A batch stuck inside one page never returns, and
+    # without a deadline it would hold the parse slot for good while /health still answers 200.
+    deadline = None if timeout is None else perf_counter() + timeout
+    pending = set(future_to_chunk)
+    while pending:
+        if should_abandon is not None and should_abandon():
+            log("Parse was cancelled; abandoning the remaining page batches")
+            _abandon_batches(future_to_chunk, log=log)
+            raise ParseAbandonedError("the caller cancelled this parse")
+
+        poll_seconds = ABANDON_POLL_SECONDS
+        if deadline is not None:
+            remaining = deadline - perf_counter()
+            if remaining <= 0:
+                log(f"Conversion exceeded {timeout:.0f}s; abandoning the remaining page batches")
+                _abandon_batches(future_to_chunk, log=log)
+                raise RuntimeError(
+                    f"conversion exceeded the {timeout:.0f}s {PARSE_TIMEOUT_VARIABLE} ceiling"
+                )
+            poll_seconds = min(poll_seconds, remaining)
+
+        done, pending = wait(pending, timeout=poll_seconds, return_when=FIRST_COMPLETED)
+        for future in done:
             _, start_page, end_page = future_to_chunk[future]
             try:
                 result = future.result()
@@ -176,8 +224,8 @@ def _run_pdf_chunks(
                 # in-process. Let the real exception type through so the daemon's handler flags
                 # the pool and asks for a restart; a "failed batch" tuple would leave it
                 # reporting healthy.
-                for pending in future_to_chunk:
-                    pending.cancel()
+                for other in future_to_chunk:
+                    other.cancel()
                 raise
             except Exception as e:
                 result = (
@@ -197,17 +245,12 @@ def _run_pdf_chunks(
                 had_failure = f"pages {r_start}-{r_end}: {error}"
                 log(f"FAILED pages {r_start}-{r_end}: {error}")
                 _abandon_batches(future_to_chunk, log=log)
+                pending = set()
                 break
             log(
                 f"Completed pages {r_start}-{r_end}: status={status}, "
                 f"markdown={md_len:,} chars, time={elapsed:.2f}s"
             )
-    except FutureTimeoutError:
-        log(f"Conversion exceeded {timeout:.0f}s; abandoning the remaining page batches")
-        _abandon_batches(future_to_chunk, log=log)
-        raise RuntimeError(
-            f"conversion exceeded the {timeout:.0f}s {PARSE_TIMEOUT_VARIABLE} ceiling"
-        ) from None
 
     if had_failure:
         raise RuntimeError(f"Page batch conversion failed ({had_failure})")
@@ -222,22 +265,25 @@ def _abandon_batches(futures, *, log: LogFn) -> None:
 
     ``cancel()`` cannot stop a batch already running, and in daemon mode the executor outlives
     the request. Returning early would leave those batches spending workers and RAM on a result
-    nobody wants, starving the next caller.
+    nobody wants, starving the next caller. A running batch is waited for as long as it may
+    legitimately run, :func:`get_abandon_wait_seconds`, whether the conversion was stopped, ran
+    out of time, or lost another batch.
 
-    @raise StuckWorkerError: when a batch is still running after
-        :data:`ABANDON_TIMEOUT_SECONDS`, which means nothing here can reclaim its worker
+    @raise StuckWorkerError: when a batch is still running after that, which means nothing here
+        can reclaim its worker
     """
+    timeout = get_abandon_wait_seconds()
     still_running = [future for future in futures if not future.cancel() and not future.done()]
     if not still_running:
         return
     log(f"Waiting for {len(still_running)} in-flight page batch(es) to stop")
-    deadline = perf_counter() + ABANDON_TIMEOUT_SECONDS
+    deadline = perf_counter() + timeout
     for future in still_running:
         try:
             future.result(timeout=max(0.0, deadline - perf_counter()))
         except FutureTimeoutError:
             raise StuckWorkerError(
-                f"a page batch did not stop within {ABANDON_TIMEOUT_SECONDS:.0f}s; "
+                f"a page batch did not stop within {timeout:.0f}s; "
                 "the worker pool cannot be reused"
             ) from None
         except Exception:  # noqa: BLE001 -- already failing; a batch's outcome is moot now
@@ -251,6 +297,7 @@ def convert_pdf_to_markdown(
     workers: int | None = None,
     executor: ProcessPoolExecutor | None = None,
     log: LogFn | None = None,
+    should_abandon: Callable[[], bool] | None = None,
 ) -> str:
     """
     Convert a PDF file to Markdown and return the text.
@@ -260,6 +307,7 @@ def convert_pdf_to_markdown(
     @param workers: optional override for parallel worker process count
     @param executor: optional persistent ProcessPoolExecutor (daemon mode)
     @param log: optional log sink; defaults to print
+    @param should_abandon: see :func:`_run_pdf_chunks`
     @return: cleaned Markdown text
     """
     log_fn = log if log is not None else print
@@ -309,9 +357,13 @@ def convert_pdf_to_markdown(
             initializer=_init_worker,
             mp_context=get_worker_context(),
         ) as pool:
-            completed_results = _run_pdf_chunks(chunks, pool, log=log_fn, timeout=timeout)
+            completed_results = _run_pdf_chunks(
+                chunks, pool, log=log_fn, timeout=timeout, should_abandon=should_abandon
+            )
     else:
-        completed_results = _run_pdf_chunks(chunks, executor, log=log_fn, timeout=timeout)
+        completed_results = _run_pdf_chunks(
+            chunks, executor, log=log_fn, timeout=timeout, should_abandon=should_abandon
+        )
 
     all_markdown: list[str] = []
     for _start_page, _end_page, _status, md, _md_len, _elapsed, _error in completed_results:

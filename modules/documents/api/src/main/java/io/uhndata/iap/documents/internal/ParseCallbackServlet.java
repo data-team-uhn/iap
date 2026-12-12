@@ -21,7 +21,6 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.Calendar;
-import java.util.Map;
 
 import jakarta.json.Json;
 import jakarta.json.JsonException;
@@ -58,20 +57,22 @@ import io.uhndata.iap.utils.JsonResponses;
  * <p>
  * The endpoint is outside Sling authentication (the daemon has no user session), so it authenticates callers itself:
  * the daemon must present the shared JWT as a bearer token, the same value both sides read from the
- * {@code IAP_DOCLING_CALLBACK_JWT} environment variable (an explicit {@code callbackToken} OSGi property overrides
- * it on this side). The token is compared as an opaque secret in constant time; its claims are not inspected. With
+ * {@code IAP_DOCLING_CALLBACK_JWT} environment variable. The {@code callbackToken} of the shared
+ * {@link DaemonConnectionConfiguration} overrides it on this side, for the dispatch and this endpoint at once. The token is compared as an opaque secret in constant time; its claims are not inspected. With
  * no token configured anywhere, every delivery is refused — fail closed, since an unauthenticated endpoint would let
  * anyone "complete" jobs with fabricated outputs.
  * </p>
  *
  * <p>
- * A repeated delivery for the same job simply overwrites the same outcome, so the daemon's retries are harmless.
+ * A job that has ended is final. A repeated delivery, or one that comes after a stop or after the sweep gave up on
+ * the job, is answered with the status the job already has, and a delivery for a deleted record gets a 404. So the
+ * daemon's retries are harmless.
  * </p>
  *
  * @version $Id$
  * @since 0.1.0
  */
-@Component(service = { Servlet.class },
+@Component(service = { Servlet.class }, configurationPid = DaemonConnection.DAEMON_PID,
     property = { "sling.auth.requirements=-" + ParseJob.CALLBACK_PATH })
 @SlingServletPaths(value = ParseJob.CALLBACK_PATH)
 public class ParseCallbackServlet extends SlingJakartaAllMethodsServlet
@@ -90,20 +91,21 @@ public class ParseCallbackServlet extends SlingJakartaAllMethodsServlet
     private transient byte[] expectedAuthorization;
 
     /**
-     * Read the shared authorization token: the {@link ParseJob#TOKEN_PROPERTY} OSGi property when set, the
+     * Read the shared authorization token: the configured {@code callbackToken} when set, the
      * {@link ParseJob#TOKEN_VARIABLE} environment variable otherwise.
      *
-     * @param configuration the component configuration
+     * @param configuration the shared daemon configuration
      */
     @Activate
     @Modified
-    protected void activate(final Map<String, Object> configuration)
+    protected void activate(final DaemonConnectionConfiguration configuration)
     {
-        final String token = CallbackToken.resolve(configuration, environment(ParseJob.TOKEN_VARIABLE));
+        final String token = TokenSetting.resolve(configuration.callbackToken(),
+            getEnvironmentVariable(ParseJob.TOKEN_VARIABLE));
         if (token.isEmpty()) {
             this.expectedAuthorization = null;
-            LOGGER.warn("No authorization token is configured ({} or the {} environment variable);"
-                + " parse callbacks will be refused", ParseJob.TOKEN_PROPERTY, ParseJob.TOKEN_VARIABLE);
+            LOGGER.warn("No authorization token is configured (callbackToken or the {} environment variable);"
+                + " parse callbacks will be refused", ParseJob.TOKEN_VARIABLE);
         } else {
             this.expectedAuthorization = ("Bearer " + token).getBytes(StandardCharsets.UTF_8);
         }
@@ -164,49 +166,72 @@ public class ParseCallbackServlet extends SlingJakartaAllMethodsServlet
                 JsonResponses.writeError(response, HttpServletResponse.SC_NOT_FOUND, "No such job: " + jobId);
                 return;
             }
-            // An outcome replaces whatever the node said before, so the properties belonging to the other outcome
-            // are removed as well. A job can already carry an error when it gets here — a dispatch that timed out
-            // while the daemon went on to parse anyway, for one — and leaving it in place would report a completed
-            // job that still says what went wrong.
-            final String status;
-            if (outcome.getBoolean("ok", false)) {
-                status = ParseJob.STATUS_COMPLETED;
-                properties.put(ParseJob.PN_OUTPUTS, new String[] { markdown });
-                // The daemon measures the document as it writes it, and nothing else does: the parse leaves no
-                // outline file behind to read it from afterwards.
-                if (outcome.containsKey(ParseJob.PN_TOKENS)) {
-                    properties.put(ParseJob.PN_TOKENS, (long) outcome.getInt(ParseJob.PN_TOKENS, 0));
-                }
-                properties.remove(ParseJob.PN_ERROR);
-            } else {
-                status = ParseJob.STATUS_FAILED;
-                properties.put(ParseJob.PN_ERROR,
-                    outcome.getString(ParseJob.PN_ERROR, "The daemon reported a failure without details"));
-                properties.remove(ParseJob.PN_OUTPUTS);
+            final JobRecord job = new JobRecord(jobNode);
+            if (job.isSettled()) {
+                // A repeated delivery, or one that lost to a stop or the sweep: answered, so the daemon stops retrying
+                LOGGER.info("Parse job {} has already ended; this outcome is not recorded", jobId);
+                writeStatus(response, jobId, job.getStatus());
+                return;
             }
-            properties.put(ParseJob.PN_STATUS, status);
-            properties.put(ParseJob.PN_FINISHED, Calendar.getInstance());
+            if (outcome.getBoolean("ok", false)) {
+                // The daemon measures the document as it writes it, and the parse leaves nothing to measure it from
+                job.markCompleted(markdown, outcome.containsKey(ParseJob.PN_TOKENS)
+                    ? (long) outcome.getInt(ParseJob.PN_TOKENS, 0) : null);
+            } else {
+                job.markFailed(outcome.getString(ParseJob.PN_ERROR, "The daemon reported a failure without details"));
+            }
             resolver.commit();
+            // Read now: handing the outcome over may delete the record
+            final String status = job.getStatus();
             // The daemon measures nothing for us, and the job record is about to be deleted, so this is the only
             // moment the conversion's own wall time exists anywhere. It is the slowest step in the pipeline.
             LOGGER.info("Parse {}: job={} parseMs={} tokens={}", status, jobId,
-                elapsedMilliseconds(properties.get(ParseJob.PN_STARTED, Calendar.class)),
-                properties.get(ParseJob.PN_TOKENS, Long.class));
+                elapsedMilliseconds(job.getStarted()), job.getTokens());
             // Recorded first, then handed over: whoever queued the parse for a node takes it from here, and the
             // record goes with it
             settle(resolver, jobNode, jobId);
-            JobStateResponse.write(response, HttpServletResponse.SC_OK, Json.createObjectBuilder()
-                .add(ParseJob.JSON_JOB_ID, jobId)
-                .add(ParseJob.PN_STATUS, status)
-                .build());
+            writeStatus(response, jobId, status);
         } catch (final LoginException e) {
             LOGGER.error("Cannot access the parse jobs storage: {}", e.getMessage(), e);
             JsonResponses.writeError(response, HttpServletResponse.SC_INTERNAL_SERVER_ERROR,
                 "The parse jobs storage is not accessible");
         } catch (final PersistenceException e) {
-            LOGGER.error("Cannot record the outcome of parse job {}: {}", jobId, e.getMessage(), e);
-            JsonResponses.writeError(response, HttpServletResponse.SC_INTERNAL_SERVER_ERROR,
-                "The outcome could not be recorded");
+            // The sweep may have deleted the record since it was read: answer the usual "no such job". A record
+            // still there, such as one a stop just marked, gets a 500, and the daemon retries.
+            if (hasJob(jobId)) {
+                LOGGER.error("Cannot record the outcome of parse job {}: {}", jobId, e.getMessage(), e);
+                JsonResponses.writeError(response, HttpServletResponse.SC_INTERNAL_SERVER_ERROR,
+                    "The outcome could not be recorded");
+            } else {
+                LOGGER.info("Parse job {} was removed before this outcome could be recorded", jobId);
+                JsonResponses.writeError(response, HttpServletResponse.SC_NOT_FOUND, "No such job: " + jobId);
+            }
+        }
+    }
+
+    private static void writeStatus(final SlingJakartaHttpServletResponse response, final String jobId,
+        final String status) throws IOException
+    {
+        JobStateResponse.write(response, HttpServletResponse.SC_OK, Json.createObjectBuilder()
+            .add(ParseJob.JSON_JOB_ID, jobId)
+            .add(ParseJob.PN_STATUS, status)
+            .build());
+    }
+
+    /**
+     * Checks, with a new session, whether a job's record still exists. Used after a failed commit, whose session
+     * cannot be trusted for another read.
+     *
+     * @param jobId the job to check
+     * @return {@code true} when the record exists, or when this cannot be determined
+     */
+    private boolean hasJob(final String jobId)
+    {
+        try (ResourceResolver resolver = ParseJob.openResolver(this.resolverFactory)) {
+            return resolver.getResource(ParseJob.nodePath(jobId)) != null;
+        } catch (final LoginException e) {
+            // Cannot tell, so the commit failure stays a logged server error
+            return true;
         }
     }
 
@@ -262,7 +287,7 @@ public class ParseCallbackServlet extends SlingJakartaAllMethodsServlet
      * @param name the variable to read
      * @return the value, or {@code null} when not set
      */
-    protected String environment(final String name)
+    protected String getEnvironmentVariable(final String name)
     {
         return System.getenv(name);
     }

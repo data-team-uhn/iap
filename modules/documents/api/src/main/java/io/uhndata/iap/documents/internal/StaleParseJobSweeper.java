@@ -20,42 +20,42 @@ package io.uhndata.iap.documents.internal;
 import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.List;
-import java.util.Map;
 
 import org.apache.sling.api.resource.LoginException;
-import org.apache.sling.api.resource.ModifiableValueMap;
 import org.apache.sling.api.resource.PersistenceException;
 import org.apache.sling.api.resource.Resource;
 import org.apache.sling.api.resource.ResourceResolver;
 import org.apache.sling.api.resource.ResourceResolverFactory;
-import org.apache.sling.api.resource.ValueMap;
 import org.osgi.service.component.annotations.Activate;
 import org.osgi.service.component.annotations.Component;
 import org.osgi.service.component.annotations.Modified;
 import org.osgi.service.component.annotations.Reference;
+import org.osgi.service.metatype.annotations.Designate;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import io.uhndata.iap.documents.api.ParseService;
+import io.uhndata.iap.errortracking.api.ErrorContext;
+import io.uhndata.iap.errortracking.api.ErrorLogger;
 
 /**
  * Fails parse jobs that nobody will ever finish, drops the records of jobs nobody came back for, and takes their
  * staging folders off the shared volume with them.
  *
  * <p>
- * The daemon is the only thing that ends an {@code active} job, through the callback. A daemon killed mid-parse, a
- * container replaced while it was working, a callback refused because the token was wrong — each leaves a job
- * {@code active} for good. Nothing upstream copes with that: the {@code sub:File} stays {@code queued}, so no
- * submission ever sees all its parses settle, the reading is never queued, and the submitter is left with a
- * spinner that has nothing behind it. A stuck job is worse than a failed one, because a failure can be retried and
- * a spinner cannot.
+ * Only the daemon's callback, a failed dispatch, or a stop ends an {@code active} job. A daemon killed mid-parse, a
+ * container replaced while it was working, or a callback refused for a wrong token leaves the job {@code active} for
+ * good. Then the {@code sub:File} stays {@code queued}, the submission never sees all its parses finish, the reading
+ * never starts, and the submitter sees a spinner that never stops. A stuck job is worse than a failed one: a failure
+ * can be retried, a spinner cannot.
  * </p>
  *
  * <p>
  * So a job unanswered past {@link #DEFAULT_MAX_AGE_MINUTES} minutes is declared failed and handed to the outcome
- * handlers exactly as a real failure is. Re-submitting is the retry, which is how every other failure here already
- * works. The age is generous on purpose: it has to sit comfortably above the daemon's own
- * {@code IAP_DOCLING_PARSE_TIMEOUT_SECONDS}, or this would fail parses that were still going to answer.
+ * handlers exactly as a real failure is. The daemon is asked to drop it too, since it may still hold it. An outcome
+ * no handler took is offered again on each sweep, until its record is old enough to drop. The age is generous on
+ * purpose: it has to sit comfortably above the daemon's own {@code IAP_DOCLING_PARSE_TIMEOUT_SECONDS}, or this would
+ * fail parses that were still going to answer.
  * </p>
  *
  * <p>
@@ -78,17 +78,16 @@ import io.uhndata.iap.documents.api.ParseService;
     "scheduler.concurrent:Boolean=false",
     "scheduler.runOn=LEADER"
 })
+@Designate(ocd = StaleParseJobSweeperConfiguration.class)
 public class StaleParseJobSweeper implements Runnable
 {
     /** How often the sweep runs when nothing says otherwise: every five minutes. */
     static final long DEFAULT_PERIOD_SECONDS = 300;
 
-    /** The configuration property overriding how long a job may go unanswered. */
-    static final String MAX_AGE_PROPERTY = "maxAgeMinutes";
-
     /**
      * How long a job may go unanswered before it is declared lost. Half an hour, which is above the daemon's own
-     * quarter-hour ceiling on a whole conversion, with room for the queue in front of it.
+     * quarter-hour ceiling on a PDF conversion, with room for the queue in front of it. A Word document has no
+     * such ceiling.
      */
     static final long DEFAULT_MAX_AGE_MINUTES = 30;
 
@@ -99,6 +98,12 @@ public class StaleParseJobSweeper implements Runnable
 
     private static final long MILLISECONDS_PER_MINUTE = 60_000L;
 
+    /** How long a settled record is left alone before its outcome is offered again: two minutes. */
+    private static final long RETRY_AFTER_MILLISECONDS = 2 * MILLISECONDS_PER_MINUTE;
+
+    /** How long a record is kept for a staging folder that cannot be removed: a day. */
+    private static final long GIVE_UP_ON_FOLDER_MILLISECONDS = 24 * 60 * MILLISECONDS_PER_MINUTE;
+
     @Reference
     private ResourceResolverFactory resolverFactory;
 
@@ -107,6 +112,9 @@ public class StaleParseJobSweeper implements Runnable
 
     @Reference
     private ParseService parseService;
+
+    @Reference
+    private DaemonCancellation cancellation;
 
     /** Volatile because the sweep reads it on the scheduler's thread while a reconfiguration writes it. */
     private volatile long maxAgeMinutes;
@@ -118,18 +126,10 @@ public class StaleParseJobSweeper implements Runnable
      */
     @Activate
     @Modified
-    protected void activate(final Map<String, Object> configuration)
+    protected void activate(final StaleParseJobSweeperConfiguration configuration)
     {
-        long minutes = DEFAULT_MAX_AGE_MINUTES;
-        final Object configured = configuration.get(MAX_AGE_PROPERTY);
-        if (configured != null) {
-            try {
-                minutes = Long.parseLong(String.valueOf(configured));
-            } catch (final NumberFormatException e) {
-                LOGGER.warn("Ignoring non-numeric {}: {}", MAX_AGE_PROPERTY, configured);
-            }
-        }
-        this.maxAgeMinutes = minutes > 0 ? minutes : DEFAULT_MAX_AGE_MINUTES;
+        this.maxAgeMinutes = PositiveSetting.read(configuration.maxAgeMinutes(), DEFAULT_MAX_AGE_MINUTES,
+            "maxAgeMinutes", StaleParseJobSweeper.class);
     }
 
     @Override
@@ -141,75 +141,79 @@ public class StaleParseJobSweeper implements Runnable
                 return;
             }
             final long deadline = System.currentTimeMillis() - this.maxAgeMinutes * MILLISECONDS_PER_MINUTE;
-            for (final Resource jobNode : stale(jobsRoot, deadline)) {
-                sweep(resolver, jobNode);
-            }
-            for (final Resource jobNode : forgotten(jobsRoot, deadline)) {
-                forget(resolver, jobNode);
-            }
+            final long settledBefore = System.currentTimeMillis() - RETRY_AFTER_MILLISECONDS;
+            final List<Resource> jobs = new ArrayList<>();
+            jobsRoot.getChildren().forEach(jobs::add);
+            // Collected before anything is written, because sweeping or forgetting a job deletes it from the listing
+            final List<Resource> lost = jobs.stream().filter(job -> isLost(job, deadline)).toList();
+            final List<Resource> untaken =
+                jobs.stream().filter(job -> isUntaken(job, deadline, settledBefore)).toList();
+            final List<Resource> forgotten = jobs.stream().filter(job -> isForgotten(job, deadline)).toList();
+            lost.forEach(job -> sweep(resolver, job));
+            untaken.forEach(job -> this.outcomes.settleAgain(resolver, job));
+            forgotten.forEach(job -> forget(resolver, job));
         } catch (final LoginException e) {
             LOGGER.error("Cannot access the parse jobs storage to sweep it: {}", e.getMessage(), e);
         }
     }
 
     /**
-     * The jobs that have been waiting too long.
+     * Whether a job has waited too long for its outcome.
      *
-     * <p>Collected before anything is written, because sweeping one deletes its node and the listing being walked
-     * is the one it would be deleted from.</p>
-     *
-     * @param jobsRoot the node holding the job nodes
+     * @param jobNode the job
      * @param deadline the moment before which an unfinished job is declared lost
-     * @return the job nodes to sweep
+     * @return {@code true} for a queued or active job waiting since before the deadline
      */
-    private static List<Resource> stale(final Resource jobsRoot, final long deadline)
+    private static boolean isLost(final Resource jobNode, final long deadline)
     {
-        final List<Resource> stale = new ArrayList<>();
-        for (final Resource jobNode : jobsRoot.getChildren()) {
-            final ValueMap properties = jobNode.getValueMap();
-            final String status = properties.get(ParseJob.PN_STATUS, String.class);
-            if (!ParseJob.STATUS_QUEUED.equals(status) && !ParseJob.STATUS_ACTIVE.equals(status)) {
-                continue;
-            }
-            final Calendar since = waitingSince(properties);
-            if (since != null && since.getTimeInMillis() < deadline) {
-                stale.add(jobNode);
-            }
-        }
-        return stale;
+        final JobRecord job = new JobRecord(jobNode);
+        final Calendar since = job.getWaitingSince();
+        return job.isWaiting() && since != null && since.getTimeInMillis() < deadline;
     }
 
     /**
-     * The settled jobs nobody came back for.
+     * Whether a settled job with a target still waits for a handler to take its outcome. Only jobs settled at least
+     * two minutes ago, so the request that settled them is over. A handler may refuse an outcome only for now, so
+     * the outcome is offered again on every sweep until it is taken or forgotten. A stopped job has no target, so
+     * it is never offered.
+     *
+     * @param jobNode the job
+     * @param deadline the moment before which a settled record is forgotten instead
+     * @param settledBefore the moment the job must have settled before
+     * @return {@code true} for a job to hand over again
+     */
+    private static boolean isUntaken(final Resource jobNode, final long deadline, final long settledBefore)
+    {
+        final JobRecord job = new JobRecord(jobNode);
+        return job.isSettled() && job.getTarget() != null && isBetween(job.getFinished(), deadline, settledBefore);
+    }
+
+    /** Whether a moment is at or after {@code from} and before {@code to}; {@code false} for a missing moment. */
+    private static boolean isBetween(final Calendar when, final long from, final long to)
+    {
+        return when != null && when.getTimeInMillis() >= from && when.getTimeInMillis() < to;
+    }
+
+    /**
+     * Whether nobody came back for a settled job.
      *
      * <p>A job queued with a {@code target} is handed to its handler and its record deleted straight away. A job
-     * queued without one is nobody's to hand over, so its record is kept for polling - and was kept for good,
-     * because nothing deleted it and this sweep only ever looked at jobs that had not finished. Its staging
-     * folder stayed on the volume with it. So did the record of a job whose handler refused the outcome, which
-     * nothing retries either.</p>
+     * queued without one is nobody's to hand over, so its record is kept for polling, then dropped here with its
+     * staging folder. So is the record of a job whose handler refused the outcome, which is offered again on
+     * every sweep until then.</p>
      *
      * <p>The same age answers both: a settled record is worth keeping while somebody might still poll it, and
      * worth nothing afterwards.</p>
      *
-     * @param jobsRoot the node holding the job nodes
+     * @param jobNode the job
      * @param deadline the moment before which a settled job's record is no longer worth keeping
-     * @return the job nodes to forget
+     * @return {@code true} for a job to forget
      */
-    private static List<Resource> forgotten(final Resource jobsRoot, final long deadline)
+    private static boolean isForgotten(final Resource jobNode, final long deadline)
     {
-        final List<Resource> forgotten = new ArrayList<>();
-        for (final Resource jobNode : jobsRoot.getChildren()) {
-            final ValueMap properties = jobNode.getValueMap();
-            final String status = properties.get(ParseJob.PN_STATUS, String.class);
-            if (!ParseJob.STATUS_COMPLETED.equals(status) && !ParseJob.STATUS_FAILED.equals(status)) {
-                continue;
-            }
-            final Calendar finished = properties.get(ParseJob.PN_FINISHED, Calendar.class);
-            if (finished != null && finished.getTimeInMillis() < deadline) {
-                forgotten.add(jobNode);
-            }
-        }
-        return forgotten;
+        final JobRecord job = new JobRecord(jobNode);
+        final Calendar finished = job.getFinished();
+        return job.isSettled() && finished != null && finished.getTimeInMillis() < deadline;
     }
 
     /**
@@ -220,14 +224,26 @@ public class StaleParseJobSweeper implements Runnable
      */
     private void forget(final ResourceResolver resolver, final Resource jobNode)
     {
-        final String jobId = jobNode.getValueMap().get(ParseJob.PN_JOB_ID, jobNode.getName());
-        final String staged = jobNode.getValueMap().get(ParseJob.PN_PATH, String.class);
-        this.parseService.discardStaging(staged);
+        final JobRecord job = new JobRecord(jobNode);
+        final String jobId = job.getJobId();
+        final String staged = job.getStagedPath();
+        if (!this.parseService.discardStaging(staged)) {
+            if (!isFolderPastRetryLimit(job.getFinished())) {
+                // Keep the record: it is the only thing that names the folder, so the next sweep tries again
+                return;
+            }
+            reportFolderLeftBehind(jobId, staged);
+        }
+        // Read before the delete: a deleted node's properties can no longer be read
+        final String target = job.getTarget();
         try {
             resolver.delete(jobNode);
             resolver.commit();
             LOGGER.info("Parse job {} settled more than {} minutes ago; its record is dropped", jobId,
                 this.maxAgeMinutes);
+            if (target != null) {
+                reportUntaken(jobId, target);
+            }
         } catch (final PersistenceException e) {
             LOGGER.error("Cannot drop the record of parse job {}: {}", jobId, e.getMessage(), e);
             resolver.revert();
@@ -235,38 +251,57 @@ public class StaleParseJobSweeper implements Runnable
     }
 
     /**
-     * When a job started waiting: from the dispatch, or failing that from when it was queued. A job that never
-     * reached the daemon is as lost as one that did, and it has no started time to be judged by.
-     *
-     * @param properties the job node
-     * @return the moment to measure the wait from, or {@code null} when the job records neither
+     * Reports that an outcome nobody took was dropped. A job with a target is deleted as soon as a handler takes it,
+     * so one still here was usually refused on every sweep, and whatever waited on it may now wait for good.
      */
-    private static Calendar waitingSince(final ValueMap properties)
+    private void reportUntaken(final String jobId, final String target)
     {
-        final Calendar started = properties.get(ParseJob.PN_STARTED, Calendar.class);
-        return started == null ? properties.get(ParseJob.PN_CREATED, Calendar.class) : started;
+        LOGGER.warn("No handler took the outcome of parse job {} for {} within {} minutes; it is dropped", jobId,
+            target, this.maxAgeMinutes);
+        ErrorLogger.logProblem("A parse outcome was never taken in, so its file may stay waiting for it",
+            ErrorContext.of(StaleParseJobSweeper.class, "forget").about(target).with("job", jobId));
     }
 
     /**
-     * Declare one job lost: record the failure, clear the volume, then tell whoever was waiting on it.
+     * Whether to stop retrying a staging folder that cannot be removed. A worker lets go of a file within minutes,
+     * so after a day something else holds it, and keeping the record would keep it forever.
+     *
+     * @param finished when the job whose folder could not be removed settled
+     * @return {@code true} when the job finished more than a day ago, so the record is dropped anyway
+     */
+    private static boolean isFolderPastRetryLimit(final Calendar finished)
+    {
+        return finished.getTimeInMillis() < System.currentTimeMillis() - GIVE_UP_ON_FOLDER_MILLISECONDS;
+    }
+
+    /**
+     * Reports a staging folder the sweep stops retrying. Nothing will name it once the record goes.
+     *
+     * @param jobId the settled job whose folder could not be removed
+     * @param staged the folder
+     */
+    private static void reportFolderLeftBehind(final String jobId, final String staged)
+    {
+        LOGGER.error("The staging folder of parse job {} still cannot be removed after a day; giving up on {}",
+            jobId, staged);
+        // Nothing will name the folder once the record goes, so only an administrator can clear it now
+        ErrorLogger.logProblem("A parse staging folder cannot be removed",
+            ErrorContext.of(StaleParseJobSweeper.class, "forget").with("job", jobId).with("folder", staged));
+    }
+
+    /**
+     * Declare one job lost: record the failure, ask the daemon to drop it, then tell whoever was waiting on it.
      *
      * @param resolver the session the job nodes are read and written through
      * @param jobNode the job to give up on
      */
     private void sweep(final ResourceResolver resolver, final Resource jobNode)
     {
-        final String jobId = jobNode.getValueMap().get(ParseJob.PN_JOB_ID, jobNode.getName());
-        final ModifiableValueMap properties = jobNode.adaptTo(ModifiableValueMap.class);
-        if (properties == null) {
-            LOGGER.error("Cannot give up on parse job {}: its node cannot be modified", jobId);
-            return;
-        }
-        final String staged = jobNode.getValueMap().get(ParseJob.PN_PATH, String.class);
-        properties.put(ParseJob.PN_STATUS, ParseJob.STATUS_FAILED);
-        properties.put(ParseJob.PN_ERROR, String.format(LOST_MESSAGE, this.maxAgeMinutes));
-        properties.put(ParseJob.PN_FINISHED, Calendar.getInstance());
-        properties.remove(ParseJob.PN_OUTPUTS);
+        final JobRecord job = new JobRecord(jobNode);
+        final String jobId = job.getJobId();
+        final boolean dispatched = job.isActive();
         try {
+            job.markFailed(String.format(LOST_MESSAGE, this.maxAgeMinutes));
             resolver.commit();
         } catch (final PersistenceException e) {
             LOGGER.error("Cannot give up on parse job {}: {}", jobId, e.getMessage(), e);
@@ -274,9 +309,11 @@ public class StaleParseJobSweeper implements Runnable
             return;
         }
         LOGGER.warn("Parse job {} gave no outcome within {} minutes; declared failed", jobId, this.maxAgeMinutes);
-        // The outputs are missing or half written and the upload is one the repository already holds, so there is
-        // nothing left on the volume worth keeping
-        this.parseService.discardStaging(staged);
+        if (dispatched) {
+            // The daemon may still hold it, queued behind other parses or converting a document with no ceiling
+            this.cancellation.cancel(jobId);
+        }
+        // The staging folder goes with the record: once a handler takes the outcome, or when the sweep forgets it
         this.outcomes.settle(resolver, jobNode);
     }
 }
