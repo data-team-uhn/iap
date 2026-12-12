@@ -9,6 +9,10 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
+    ignore:
+      # 3.0.6 answers a 404 with an empty body: it never runs the error handler pages
+      - dependency-name: "org.apache.sling:org.apache.sling.engine"
+        versions: ["3.0.6"]
     groups:
       java-dependencies-minor-updates:
         applies-to: version-updates
