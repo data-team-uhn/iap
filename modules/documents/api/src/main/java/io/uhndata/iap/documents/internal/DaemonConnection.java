@@ -91,7 +91,7 @@ final class DaemonConnection
     static DaemonConnection read(final DaemonConnectionConfiguration configuration,
         final Function<String, String> environment)
     {
-        final String token = TokenSetting.resolve(configuration.daemonToken(),
+        final String token = TextSetting.resolve(configuration.daemonToken(),
             environment.apply(ParseJob.DAEMON_TOKEN_VARIABLE));
         return new DaemonConnection(readUrl(configuration.daemonUrl()),
             Duration.ofSeconds(PositiveSetting.read(configuration.responseTimeout(),

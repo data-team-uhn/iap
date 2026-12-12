@@ -119,7 +119,7 @@ public class ParseJobConsumer implements JobConsumer
     protected void activate(final DaemonConnectionConfiguration configuration)
     {
         this.daemon = DaemonConnection.read(configuration, this::getEnvironmentVariable);
-        final String token = TokenSetting.resolve(configuration.callbackToken(),
+        final String token = TextSetting.resolve(configuration.callbackToken(),
             getEnvironmentVariable(ParseJob.TOKEN_VARIABLE));
         this.callbackConfigured = !token.isEmpty();
         if (!this.callbackConfigured) {

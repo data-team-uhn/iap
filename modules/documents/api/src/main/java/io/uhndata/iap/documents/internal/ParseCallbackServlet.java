@@ -101,7 +101,7 @@ public class ParseCallbackServlet extends SlingJakartaAllMethodsServlet
     @Modified
     protected void activate(final DaemonConnectionConfiguration configuration)
     {
-        final String token = TokenSetting.resolve(configuration.callbackToken(),
+        final String token = TextSetting.resolve(configuration.callbackToken(),
             getEnvironmentVariable(ParseJob.TOKEN_VARIABLE));
         if (token.isEmpty()) {
             this.expectedAuthorization = null;

@@ -172,6 +172,16 @@ class TestLegitimatePathsStillWork:
         assert os.path.commonpath([root_s, resolved]) == root_s
 
 
+class TestTheRootSetting:
+    def test_it_is_trimmed(self, monkeypatch, tmp_path):
+        monkeypatch.setenv("IAP_SHARED_DOCS", f"  {tmp_path}  ")
+        assert shared_docs.get_shared_docs_root() == tmp_path.resolve()
+
+    def test_a_blank_one_is_unset(self, monkeypatch):
+        monkeypatch.setenv("IAP_SHARED_DOCS", "   ")
+        assert shared_docs.get_shared_docs_root() == Path(shared_docs.DEFAULT_SHARED_DOCS).resolve()
+
+
 class TestIoHelpersWorkOutsideTheJail:
     def test_write_text_and_replace_on_tmp_path(self, tmp_path):
         # The CLI and pytest write beside files that are not under IAP_SHARED_DOCS.

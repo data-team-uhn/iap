@@ -91,13 +91,9 @@ public class ParseJobService implements ParseService
     protected void activate(final Map<String, Object> configuration)
     {
         final Object configured = configuration.get(SHARED_DOCS_PROPERTY);
-        String directory = configured == null ? "" : String.valueOf(configured).trim();
-        if (directory.isEmpty()) {
-            final String fromEnvironment = getEnvironmentVariable(SHARED_DOCS_VARIABLE);
-            directory = fromEnvironment == null || fromEnvironment.isBlank() ? DEFAULT_SHARED_DOCS
-                : fromEnvironment.trim();
-        }
-        this.sharedDocs = Path.of(directory);
+        final String directory = TextSetting.resolve(configured == null ? null : String.valueOf(configured),
+            getEnvironmentVariable(SHARED_DOCS_VARIABLE));
+        this.sharedDocs = Path.of(directory.isEmpty() ? DEFAULT_SHARED_DOCS : directory);
     }
 
     @Override

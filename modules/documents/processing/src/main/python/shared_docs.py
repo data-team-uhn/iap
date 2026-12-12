@@ -75,7 +75,7 @@ class ParseRequestError(ValueError):
 
 def get_shared_docs_root() -> Path:
     """Root of the shared volume; paths outside it are refused."""
-    configured = (os.environ.get("IAP_SHARED_DOCS") or DEFAULT_SHARED_DOCS).strip()
+    configured = (os.environ.get("IAP_SHARED_DOCS") or "").strip() or DEFAULT_SHARED_DOCS
     return Path(configured).resolve()
 
 
