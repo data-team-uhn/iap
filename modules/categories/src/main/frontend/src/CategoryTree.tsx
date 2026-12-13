@@ -40,6 +40,7 @@ import {
 } from "@mui/material";
 
 import { getCutShortStyle } from "@iap/frontend-commons/cutShortStyle";
+import { TOUCH_TARGET } from "@iap/frontend-commons/touchTarget";
 import { offers } from "@iap/frontend-commons/workflowEvents";
 
 import type { CategoryNode } from "./categoryModel";
@@ -99,7 +100,7 @@ function CategoryTreeItem({ node, actions, depth, onMoveUp, onMoveDown }: Catego
           <Stack direction="row" spacing={0.5}>
             <Tooltip title="Move up">
               <span>
-                <IconButton size="small" aria-label={`Move ${node.label} up`}
+                <IconButton size="small" sx={TOUCH_TARGET} aria-label={`Move ${node.label} up`}
                   disabled={!onMoveUp || !offers(node, "move")} onClick={onMoveUp}>
                   <ArrowUpwardIcon fontSize="small" />
                 </IconButton>
@@ -107,7 +108,7 @@ function CategoryTreeItem({ node, actions, depth, onMoveUp, onMoveDown }: Catego
             </Tooltip>
             <Tooltip title="Move down">
               <span>
-                <IconButton size="small" aria-label={`Move ${node.label} down`}
+                <IconButton size="small" sx={TOUCH_TARGET} aria-label={`Move ${node.label} down`}
                   disabled={!onMoveDown || !offers(node, "move")} onClick={onMoveDown}>
                   <ArrowDownwardIcon fontSize="small" />
                 </IconButton>
@@ -115,7 +116,7 @@ function CategoryTreeItem({ node, actions, depth, onMoveUp, onMoveDown }: Catego
             </Tooltip>
             <Tooltip title="Add subcategory">
               <span>
-                <IconButton size="small" color="primary" aria-label={`Add subcategory to ${node.label}`}
+                <IconButton size="small" sx={TOUCH_TARGET} color="primary" aria-label={`Add subcategory to ${node.label}`}
                   disabled={!offers(node, "create")} onClick={() => actions.onAddChild(node)}>
                   <AddCircleOutlinedIcon fontSize="small" />
                 </IconButton>
@@ -123,7 +124,7 @@ function CategoryTreeItem({ node, actions, depth, onMoveUp, onMoveDown }: Catego
             </Tooltip>
             <Tooltip title="Edit">
               <span>
-                <IconButton size="small" aria-label={`Edit ${node.label}`}
+                <IconButton size="small" sx={TOUCH_TARGET} aria-label={`Edit ${node.label}`}
                   disabled={!offers(node, "update")} onClick={() => actions.onEdit(node)}>
                   <EditOutlinedIcon fontSize="small" />
                 </IconButton>
@@ -135,7 +136,7 @@ function CategoryTreeItem({ node, actions, depth, onMoveUp, onMoveDown }: Catego
                 ? "Reopen: allow new submissions again"
                 : "Retire: keep existing submissions, but allow no new ones"}>
               <span>
-                <IconButton size="small" color={node.retired ? "default" : "warning"}
+                <IconButton size="small" sx={TOUCH_TARGET} color={node.retired ? "default" : "warning"}
                   aria-label={`${node.retired ? "Reopen" : "Retire"} ${node.label}`}
                   disabled={!offers(node, retirement)}
                   onClick={() => actions.onToggleRetired(node)}>
@@ -147,7 +148,7 @@ function CategoryTreeItem({ node, actions, depth, onMoveUp, onMoveDown }: Catego
             </Tooltip>
             <Tooltip title={hasChildren ? "Delete or move its subcategories first" : "Delete"}>
               <span>
-                <IconButton size="small" color="error" aria-label={`Delete ${node.label}`}
+                <IconButton size="small" sx={TOUCH_TARGET} color="error" aria-label={`Delete ${node.label}`}
                   disabled={hasChildren} onClick={() => actions.onDelete(node)}>
                   <DeleteOutlinedIcon fontSize="small" />
                 </IconButton>
@@ -160,7 +161,7 @@ function CategoryTreeItem({ node, actions, depth, onMoveUp, onMoveDown }: Catego
           size="small"
           aria-label={open ? `Collapse ${node.label}` : `Expand ${node.label}`}
           onClick={() => setOpen(!open)}
-          sx={{ mr: 1, visibility: hasChildren ? "visible" : "hidden" }}
+          sx={{ ...TOUCH_TARGET, mr: 1, visibility: hasChildren ? "visible" : "hidden" }}
         >
           { open ? <ExpandLessIcon fontSize="small" /> : <ExpandMoreIcon fontSize="small" /> }
         </IconButton>
