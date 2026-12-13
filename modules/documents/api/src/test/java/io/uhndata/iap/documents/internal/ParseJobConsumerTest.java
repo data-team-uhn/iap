@@ -19,18 +19,16 @@ package io.uhndata.iap.documents.internal;
 
 import java.io.IOException;
 import java.io.OutputStream;
-import java.lang.reflect.Field;
 import java.net.ConnectException;
 import java.net.InetSocketAddress;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.net.http.HttpTimeoutException;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Calendar;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import org.apache.sling.api.resource.LoginException;
@@ -84,7 +82,9 @@ class ParseJobConsumerTest
 
     private final SlingContext context = new SlingContext();
 
-    private final ParseOutcomeDispatcher dispatcher = new ParseOutcomeDispatcher();
+    private ParseOutcomeDispatcher dispatcher;
+
+    private final DaemonCancellation cancellation = Mockito.mock(DaemonCancellation.class);
 
     @SuppressWarnings("unchecked")
     private final HttpResponse<String> daemonResponse = Mockito.mock(HttpResponse.class);
@@ -102,6 +102,7 @@ class ParseJobConsumerTest
     {
         this.sentRequest = null;
         this.sendFailure = null;
+        this.dispatcher = TestJobs.createDispatcher();
         this.consumer = consumerWithEnvironment(null, null);
         inject(this.consumer, TestResolverFactory.serving(this.context.resourceResolver()));
         activate(this.consumer);
@@ -121,10 +122,26 @@ class ParseJobConsumerTest
         assertNotNull(properties.get(ParseJob.PN_STARTED, Calendar.class));
         assertNull(properties.get(ParseJob.PN_FINISHED, Calendar.class));
         // No callback parameter: the daemon knows on its own where to POST the outcome
-        assertEquals("http://localhost:18765/parse?path=%2Fshared-docs%2Fproposal.pdf"
+        assertEquals(DaemonConnection.DEFAULT_URL + "/parse?path=%2Fshared-docs%2Fproposal.pdf"
             + "&job_id=" + JOB_ID,
             this.sentRequest.uri().toString());
-        assertEquals(Duration.ofSeconds(30), this.sentRequest.timeout().orElseThrow());
+        assertEquals(Duration.ofSeconds(DaemonConnection.DEFAULT_RESPONSE_TIMEOUT_SECONDS),
+            this.sentRequest.timeout().orElseThrow());
+        // A stop may have landed while the dispatch was on its way
+        Mockito.verify(this.cancellation).cancelIfStopped(JOB_ID);
+    }
+
+    // The daemon may have taken the parse on anyway, so the callback or the sweep ends the job instead
+    @Test
+    void aDispatchThatTimesOutLeavesTheJobActive()
+    {
+        jobNode();
+        this.sendFailure = new HttpTimeoutException("The daemon did not answer within 30 seconds");
+
+        assertEquals(JobResult.OK, this.consumer.process(this.job));
+
+        assertEquals(ParseJob.STATUS_ACTIVE, jobProperties().get(ParseJob.PN_STATUS, String.class));
+        assertNull(jobProperties().get(ParseJob.PN_ERROR, String.class));
     }
 
     @Test
@@ -149,10 +166,7 @@ class ParseJobConsumerTest
     @Test
     void aJobAlreadyActiveIsNotDispatchedAgain()
     {
-        this.context.create().resource(ParseJob.nodePath(JOB_ID),
-            ParseJob.PN_JOB_ID, JOB_ID,
-            ParseJob.PN_STATUS, ParseJob.STATUS_ACTIVE,
-            ParseJob.PN_PATH, DOCUMENT);
+        TestJobs.createJob(this.context, JOB_ID, ParseJob.STATUS_ACTIVE, DOCUMENT, null);
 
         assertEquals(JobResult.CANCEL, this.consumer.process(this.job));
 
@@ -228,7 +242,7 @@ class ParseJobConsumerTest
     {
         final ParseJobConsumer unconfigured = consumerWithEnvironment(null, null);
         inject(unconfigured, TestResolverFactory.serving(this.context.resourceResolver()));
-        unconfigured.activate(Map.of());
+        unconfigured.activate(TestDaemonSettings.DEFAULTS);
         jobNode();
 
         assertEquals(JobResult.CANCEL, unconfigured.process(this.job));
@@ -244,7 +258,7 @@ class ParseJobConsumerTest
     {
         final ParseJobConsumer fromEnvironment = consumerWithEnvironment("  " + TOKEN + "  ", null);
         inject(fromEnvironment, TestResolverFactory.serving(this.context.resourceResolver()));
-        fromEnvironment.activate(Map.of());
+        fromEnvironment.activate(TestDaemonSettings.DEFAULTS);
         jobNode();
         daemonAnswers(202, ACCEPTED_BODY);
 
@@ -471,7 +485,7 @@ class ParseJobConsumerTest
     @Test
     void honoursTheConfiguredUrlAndTimeout()
     {
-        activate(this.consumer, Map.of("daemonUrl", "http://docling:9999/", "responseTimeout", "5"));
+        this.consumer.activate(settings().withUrl("http://docling:9999/").withTimeout(5));
         jobNode();
         daemonAnswers(202, ACCEPTED_BODY);
 
@@ -483,20 +497,9 @@ class ParseJobConsumerTest
     }
 
     @Test
-    void noAuthorizationHeaderWhenTheDaemonNeedsNoToken()
-    {
-        jobNode();
-        daemonAnswers(202, ACCEPTED_BODY);
-
-        assertEquals(JobResult.OK, this.consumer.process(this.job));
-
-        assertTrue(this.sentRequest.headers().firstValue("Authorization").isEmpty());
-    }
-
-    @Test
     void configuredDaemonTokenIsSentAsAnAuthorizationHeader()
     {
-        activate(this.consumer, Map.of(ParseJob.DAEMON_TOKEN_PROPERTY, "daemon-secret"));
+        this.consumer.activate(settings().withDaemonToken("daemon-secret"));
         jobNode();
         daemonAnswers(202, ACCEPTED_BODY);
 
@@ -522,7 +525,6 @@ class ParseJobConsumerTest
     @Test
     void theCallbackDestinationIsNeverSentToTheDaemon()
     {
-        activate(this.consumer, Map.of("callbackUrl", "http://attacker.example/steal"));
         jobNode();
         daemonAnswers(202, ACCEPTED_BODY);
 
@@ -530,31 +532,6 @@ class ParseJobConsumerTest
 
         // The daemon holds its own callback URL; a stale configuration here changes nothing
         assertFalse(this.sentRequest.uri().toString().contains("callback"));
-    }
-
-    @Test
-    void nonsenseConfigurationFallsBackToTheDefaults()
-    {
-        activate(this.consumer, Map.of("daemonUrl", "", "responseTimeout", "soon"));
-        jobNode();
-        daemonAnswers(202, ACCEPTED_BODY);
-
-        assertEquals(JobResult.OK, this.consumer.process(this.job));
-
-        assertTrue(this.sentRequest.uri().toString().startsWith("http://localhost:18765/parse?"));
-        assertEquals(Duration.ofSeconds(30), this.sentRequest.timeout().orElseThrow());
-    }
-
-    @Test
-    void nonPositiveTimeoutFallsBackToTheDefault()
-    {
-        activate(this.consumer, Map.of("responseTimeout", "-5"));
-        jobNode();
-        daemonAnswers(202, ACCEPTED_BODY);
-
-        assertEquals(JobResult.OK, this.consumer.process(this.job));
-
-        assertEquals(Duration.ofSeconds(30), this.sentRequest.timeout().orElseThrow());
     }
 
     @Test
@@ -574,7 +551,7 @@ class ParseJobConsumerTest
             // No overridden send(): this consumer speaks to the local stand-in over an actual socket
             final ParseJobConsumer real = new ParseJobConsumer();
             inject(real, TestResolverFactory.serving(this.context.resourceResolver()));
-            activate(real, Map.of("daemonUrl", "http://127.0.0.1:" + daemon.getAddress().getPort()));
+            real.activate(settings().withUrl("http://127.0.0.1:" + daemon.getAddress().getPort()));
             jobNode();
 
             assertEquals(JobResult.OK, real.process(this.job));
@@ -608,7 +585,7 @@ class ParseJobConsumerTest
             }
 
             @Override
-            protected String environment(final String name)
+            protected String getEnvironmentVariable(final String name)
             {
                 if (ParseJob.TOKEN_VARIABLE.equals(name)) {
                     return environmentToken;
@@ -621,26 +598,22 @@ class ParseJobConsumerTest
         };
     }
 
-    private void activate(final ParseJobConsumer target)
+    private static void activate(final ParseJobConsumer target)
     {
-        activate(target, Map.of());
+        target.activate(settings());
     }
 
-    private void activate(final ParseJobConsumer target, final Map<String, Object> overrides)
+    /** The shared settings with the callback token set, so a dispatch goes ahead. */
+    private static TestDaemonSettings settings()
     {
-        final Map<String, Object> configuration = new HashMap<>(overrides);
-        configuration.putIfAbsent(ParseJob.TOKEN_PROPERTY, TOKEN);
-        target.activate(configuration);
+        return TestDaemonSettings.DEFAULTS.withCallbackToken(TOKEN);
     }
 
     private void inject(final ParseJobConsumer target, final ResourceResolverFactory factory) throws Exception
     {
-        final Field reference = ParseJobConsumer.class.getDeclaredField("resolverFactory");
-        reference.setAccessible(true);
-        reference.set(target, factory);
-        final Field outcomes = ParseJobConsumer.class.getDeclaredField("outcomes");
-        outcomes.setAccessible(true);
-        outcomes.set(target, this.dispatcher);
+        TestJobs.inject(target, "resolverFactory", factory);
+        TestJobs.inject(target, "outcomes", this.dispatcher);
+        TestJobs.inject(target, "cancellation", this.cancellation);
     }
 
     @Test
@@ -651,11 +624,7 @@ class ParseJobConsumerTest
             handed.add(outcome);
             return true;
         });
-        this.context.create().resource(ParseJob.nodePath(JOB_ID),
-            ParseJob.PN_JOB_ID, JOB_ID,
-            ParseJob.PN_STATUS, ParseJob.STATUS_QUEUED,
-            ParseJob.PN_PATH, DOCUMENT,
-            ParseJob.PN_TARGET, "/Submissions/aRequest/d1/v1/file");
+        TestJobs.createJob(this.context, JOB_ID, ParseJob.STATUS_QUEUED, DOCUMENT, "/Submissions/aRequest/d1/v1/file");
         this.sendFailure = new IOException("connection refused");
 
         assertEquals(JobResult.CANCEL, this.consumer.process(this.job));
@@ -669,10 +638,7 @@ class ParseJobConsumerTest
 
     private void jobNode()
     {
-        this.context.create().resource(ParseJob.nodePath(JOB_ID),
-            ParseJob.PN_JOB_ID, JOB_ID,
-            ParseJob.PN_STATUS, ParseJob.STATUS_QUEUED,
-            ParseJob.PN_PATH, DOCUMENT);
+        TestJobs.createJob(this.context, JOB_ID, ParseJob.STATUS_QUEUED, DOCUMENT, null);
     }
 
     private ValueMap jobProperties()

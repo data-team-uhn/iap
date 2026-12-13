@@ -25,9 +25,8 @@ starts with the root is still refused. Derived writes (``{stem}.md``) are
 new path expressions and stay tainted; they go through the I/O helpers that repeat
 ``realpath`` + ``startswith`` in the same function as the syscall.
 
-Deliberately not in ``test_docling_runtime.py``: that module skips itself wherever
-Docling is absent, which includes CI, and a security check that does not run in CI is
-not a check. :mod:`shared_docs` has no Docling dependency so this runs everywhere.
+A security check should not lean on a stand-in for Docling, so :mod:`shared_docs` has no
+Docling dependency and this runs everywhere.
 """
 
 import os
@@ -171,6 +170,16 @@ class TestLegitimatePathsStillWork:
         resolved = os.path.realpath(accepted)
         assert resolved.startswith(root_s)
         assert os.path.commonpath([root_s, resolved]) == root_s
+
+
+class TestTheRootSetting:
+    def test_it_is_trimmed(self, monkeypatch, tmp_path):
+        monkeypatch.setenv("IAP_SHARED_DOCS", f"  {tmp_path}  ")
+        assert shared_docs.get_shared_docs_root() == tmp_path.resolve()
+
+    def test_a_blank_one_is_unset(self, monkeypatch):
+        monkeypatch.setenv("IAP_SHARED_DOCS", "   ")
+        assert shared_docs.get_shared_docs_root() == Path(shared_docs.DEFAULT_SHARED_DOCS).resolve()
 
 
 class TestIoHelpersWorkOutsideTheJail:
