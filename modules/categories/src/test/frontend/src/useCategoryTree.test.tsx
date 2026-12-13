@@ -45,6 +45,7 @@ const treeJson = {
   "jcr:primaryType": "cat:CategoriesHomepage",
   "Retrospective": {
     "jcr:primaryType": "cat:Category",
+    "@name": "Retrospective",
     "label": "Retrospective studies",
   },
 };
@@ -72,7 +73,7 @@ describe("useCategoryTree", () => {
     stubServer(treeJson);
     const result = await loadedHook();
 
-    expect(sentRequests()[0].url).toBe("/Categories.deep.simple.json");
+    expect(sentRequests()[0].url).toBe("/Categories.deep.simple.events.order.json");
     expect(result.current.tree.map(node => node.label)).toEqual(["Retrospective studies"]);
     expect(result.current.loadError).toBeUndefined();
   });

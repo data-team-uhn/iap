@@ -24,15 +24,23 @@ import { NoticeProvider } from "@iap/frontend-commons/components/NoticeSnackbar"
 import { jsonResponse, sentRequests, stubFailingFetch, stubFetch } from "@iap/frontend-commons/fetch.fixture";
 import type { FetchRoute, FetchRoutes } from "@iap/frontend-commons/fetch.fixture";
 
+// The events the category workflows accept on an open category, and on one retired by itself
+const OPEN = [ "create", "update", "move", "retire" ];
+const RETIRED_HERE = [ "create", "update", "move", "activate" ];
+
 // A tree with a branch (whose deletion must be blocked), a bound leaf, and a retired category.
 const treeJson = {
   "jcr:primaryType": "cat:CategoriesHomepage",
   "Retrospective": {
     "jcr:primaryType": "cat:Category",
+    "@name": "Retrospective",
+    "@events": OPEN,
     "label": "Retrospective studies",
     "description": "Existing data or specimens only.",
     "RetrospectiveData": {
       "jcr:primaryType": "cat:Category",
+      "@name": "RetrospectiveData",
+      "@events": OPEN,
       "label": "Retrospective Data Studies",
       "schemaVersion": {
         "jcr:primaryType": "sch:SchemaVersion",
@@ -43,6 +51,8 @@ const treeJson = {
   },
   "Paper": {
     "jcr:primaryType": "cat:Category",
+    "@name": "Paper",
+    "@events": RETIRED_HERE,
     "label": "Paper submissions",
     "tags": ["retired"],
   },
@@ -230,12 +240,12 @@ describe("CategoryManager", () => {
       expect(writes()).toHaveLength(0);
     });
 
-    it("unretires a retired category without asking", async () => {
+    it("reopens a retired category without asking", async () => {
       stubServer();
       renderManager();
       await screen.findByText("Paper submissions");
 
-      fireEvent.click(screen.getByRole("button", { name: "Unretire Paper submissions" }));
+      fireEvent.click(screen.getByRole("button", { name: "Reopen Paper submissions" }));
 
       await waitFor(() => {
         expect(eventsSent("/Categories/Paper", "activate")).toHaveLength(1);
@@ -271,21 +281,21 @@ describe("CategoryManager", () => {
     it("retires a category that could not be deleted, having said why", async () => {
       // The deletion endpoint refuses, naming what refers to the category
       stubServer({
-        "DELETE /Categories/Paper": jsonResponse({
+        "DELETE /Categories/Retrospective/RetrospectiveData": jsonResponse({
           "status": "referenced",
           "status.message": "This item is referenced in 2 submissions (S-1, S-2).",
         }, 409),
       });
       renderManager();
-      await screen.findByText("Paper submissions");
-      fireEvent.click(screen.getByRole("button", { name: "Delete Paper submissions" }));
+      await screen.findByText("Retrospective Data Studies");
+      fireEvent.click(screen.getByRole("button", { name: "Delete Retrospective Data Studies" }));
       fireEvent.click(await screen.findByRole("button", { name: "Delete" }));
 
       expect(await screen.findByText(/referenced in 2 submissions/)).toBeInTheDocument();
       fireEvent.click(screen.getByRole("button", { name: "Retire instead" }));
 
       await waitFor(() => {
-        expect(eventsSent("/Categories/Paper", "retire")).toHaveLength(1);
+        expect(eventsSent("/Categories/Retrospective/RetrospectiveData", "retire")).toHaveLength(1);
       });
     });
 
@@ -337,10 +347,10 @@ describe("CategoryManager", () => {
       await screen.findByText("Paper submissions");
       // What fetch rejects with when the request never completes
       fetchMock.mockRejectedValueOnce(new TypeError("Failed to fetch"));
-      fireEvent.click(screen.getByRole("button", { name: "Unretire Paper submissions" }));
+      fireEvent.click(screen.getByRole("button", { name: "Reopen Paper submissions" }));
 
       const notice = await screen.findByRole("alert");
-      expect(notice).toHaveTextContent("Paper submissions could not be unretired");
+      expect(notice).toHaveTextContent("Paper submissions could not be reopened");
       expect(notice).toHaveTextContent("The server could not be reached");
       expect(notice).not.toHaveTextContent("Failed to fetch");
 
@@ -351,7 +361,7 @@ describe("CategoryManager", () => {
       await waitFor(() => {
         expect(eventsSent("/Categories/Paper", "activate")).toHaveLength(2);
       });
-      expect(await screen.findByRole("alert")).toHaveTextContent("Paper submissions could not be unretired");
+      expect(await screen.findByRole("alert")).toHaveTextContent("Paper submissions could not be reopened");
 
       fireEvent.click(screen.getByRole("button", { name: "Retry" }));
 
@@ -359,6 +369,20 @@ describe("CategoryManager", () => {
         expect(eventsSent("/Categories/Paper", "activate")).toHaveLength(3);
       });
       await waitFor(() => { expect(screen.queryByRole("alert")).not.toBeInTheDocument(); });
+    });
+
+    it("offers no retry of an action the workflow refused", async () => {
+      stubServer({
+        "POST /Categories/Paper.move.json": jsonResponse({ error: "There is nothing called Gone to go before." }, 400),
+      });
+      renderManager();
+      await screen.findByText("Paper submissions");
+
+      fireEvent.click(screen.getByRole("button", { name: "Move Paper submissions up" }));
+
+      const notice = await screen.findByRole("alert");
+      expect(notice).toHaveTextContent("There is nothing called Gone to go before.");
+      expect(within(notice).queryByRole("button", { name: "Retry" })).not.toBeInTheDocument();
     });
 
     it("reports a refused retirement inside the dialog that asked for it", async () => {

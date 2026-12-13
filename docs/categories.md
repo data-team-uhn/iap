@@ -74,11 +74,15 @@ carries it too.
 |---|---|
 | `.deep.json` | The tree in stored order, with bound schema versions inlined by `dereference` |
 | `.deep.simple.json` | The same, with each schema version cut to its own properties |
+| `.deep.simple.events.order.json` | The same, with each category's `@events` and `@order` |
 | `.paginate.json` | A flat listing, with the standard filtering and sorting parameters |
 | `.doc.md` / `.doc.json` | The autodoc catalogue, not the tree |
 
-The manager reads `.deep.simple.json`. Without `simple`, each inlined schema version
-brings its requirements and its workflow, BPMN included.
+The manager reads `.deep.simple.events.order.json`. Without `simple`, each inlined
+schema version brings its requirements and its workflow, BPMN included. `events` lists
+what the current user may send each category, and the manager enables only those
+actions. `order` lists the children in stored order, which a JavaScript object cannot
+keep for a name that looks like a number.
 
 The catalogue is a flat list of the **live leaves**: the categories a submission may be
 filed under now. `collectLiveLeaves()` stops at a retired category instead of checking

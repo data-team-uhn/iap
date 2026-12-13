@@ -40,6 +40,7 @@ import {
 } from "@mui/material";
 
 import { getCutShortStyle } from "@iap/frontend-commons/cutShortStyle";
+import { offers } from "@iap/frontend-commons/workflowEvents";
 
 import type { CategoryNode } from "./categoryModel";
 
@@ -74,11 +75,13 @@ interface CategoryTreeItemProps {
 
 // One row of the category tree: the category's label, retirement and schema binding, its actions,
 // and its subcategories, which collapse. Each row is an outlined card. The indentation comes from
-// the nested lists, not from the row.
+// the nested lists, not from the row. An action is enabled only where the category's workflows
+// accept its event.
 function CategoryTreeItem({ node, actions, depth, onMoveUp, onMoveDown }: CategoryTreeItemProps) {
   const [ open, setOpen ] = useState(true);
   const hasChildren = node.children.length > 0;
   const inheritedRetirement = node.retired && !node.retiredHere;
+  const retirement = node.retired ? "activate" : "retire";
 
   return (
     <>
@@ -97,7 +100,7 @@ function CategoryTreeItem({ node, actions, depth, onMoveUp, onMoveDown }: Catego
             <Tooltip title="Move up">
               <span>
                 <IconButton size="small" aria-label={`Move ${node.label} up`}
-                  disabled={!onMoveUp} onClick={onMoveUp}>
+                  disabled={!onMoveUp || !offers(node, "move")} onClick={onMoveUp}>
                   <ArrowUpwardIcon fontSize="small" />
                 </IconButton>
               </span>
@@ -105,31 +108,36 @@ function CategoryTreeItem({ node, actions, depth, onMoveUp, onMoveDown }: Catego
             <Tooltip title="Move down">
               <span>
                 <IconButton size="small" aria-label={`Move ${node.label} down`}
-                  disabled={!onMoveDown} onClick={onMoveDown}>
+                  disabled={!onMoveDown || !offers(node, "move")} onClick={onMoveDown}>
                   <ArrowDownwardIcon fontSize="small" />
                 </IconButton>
               </span>
             </Tooltip>
             <Tooltip title="Add subcategory">
-              <IconButton size="small" color="primary" aria-label={`Add subcategory to ${node.label}`}
-                onClick={() => actions.onAddChild(node)}>
-                <AddCircleOutlinedIcon fontSize="small" />
-              </IconButton>
+              <span>
+                <IconButton size="small" color="primary" aria-label={`Add subcategory to ${node.label}`}
+                  disabled={!offers(node, "create")} onClick={() => actions.onAddChild(node)}>
+                  <AddCircleOutlinedIcon fontSize="small" />
+                </IconButton>
+              </span>
             </Tooltip>
             <Tooltip title="Edit">
-              <IconButton size="small" aria-label={`Edit ${node.label}`} onClick={() => actions.onEdit(node)}>
-                <EditOutlinedIcon fontSize="small" />
-              </IconButton>
+              <span>
+                <IconButton size="small" aria-label={`Edit ${node.label}`}
+                  disabled={!offers(node, "update")} onClick={() => actions.onEdit(node)}>
+                  <EditOutlinedIcon fontSize="small" />
+                </IconButton>
+              </span>
             </Tooltip>
             <Tooltip title={inheritedRetirement
-              ? "Retired by a parent category: unretire that one to reopen this"
+              ? "Retired by a parent category. Reopen that one to reopen this."
               : node.retired
-                ? "Unretire: allow new submissions again"
+                ? "Reopen: allow new submissions again"
                 : "Retire: keep existing submissions, but allow no new ones"}>
               <span>
                 <IconButton size="small" color={node.retired ? "default" : "warning"}
-                  aria-label={`${node.retired ? "Unretire" : "Retire"} ${node.label}`}
-                  disabled={inheritedRetirement}
+                  aria-label={`${node.retired ? "Reopen" : "Retire"} ${node.label}`}
+                  disabled={!offers(node, retirement)}
                   onClick={() => actions.onToggleRetired(node)}>
                   { node.retired
                     ? <UnarchiveOutlinedIcon fontSize="small" />

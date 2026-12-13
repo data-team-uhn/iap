@@ -21,6 +21,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { CategoryNode } from "@iap/categories/categoryModel";
 import DeleteCategoryDialog from "@iap/categories/DeleteCategoryDialog";
 import { DeletionRefusedError } from "@iap/categories/useCategoryTree";
+import { RequestError } from "@iap/frontend-commons/requestFailure";
 
 const node: CategoryNode = {
   name: "Paper",
@@ -28,18 +29,23 @@ const node: CategoryNode = {
   label: "Paper submissions",
   retired: false,
   retiredHere: false,
+  "@events": [ "retire" ],
   children: [],
 };
+
+// The same category, retired: its workflows no longer accept retiring it
+const retired: CategoryNode = { ...node, retired: true, retiredHere: true, "@events": [ "activate" ] };
 
 // The deletion endpoint's reason for a refusal.
 const REFUSAL = "This item is referenced in 2 submissions (S-1, S-2).";
 
 const renderDialog = ({
+  target = node,
   onDelete = vi.fn().mockResolvedValue(undefined),
   onRetire = vi.fn().mockResolvedValue(undefined),
   onClose = vi.fn(),
 } = {}) => {
-  render(<DeleteCategoryDialog node={node} onClose={onClose} onDelete={onDelete} onRetire={onRetire} />);
+  render(<DeleteCategoryDialog node={target} onClose={onClose} onDelete={onDelete} onRetire={onRetire} />);
   return { onDelete, onRetire, onClose };
 };
 
@@ -88,6 +94,29 @@ describe("DeleteCategoryDialog", () => {
 
     await waitFor(() => { expect(onRetire).toHaveBeenCalledWith(node); });
     await waitFor(() => { expect(onClose).toHaveBeenCalled(); });
+  });
+
+  it("states a refusal alone for a category that cannot be retired", async () => {
+    const onDelete = vi.fn().mockRejectedValue(new DeletionRefusedError(REFUSAL));
+    renderDialog({ target: retired, onDelete });
+
+    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+
+    expect(await screen.findByText(REFUSAL)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Retire instead" })).not.toBeInTheDocument();
+    // Deleting again would be refused again
+    expect(screen.getByRole("button", { name: "Delete" })).toBeDisabled();
+  });
+
+  it("does not offer a refused retirement again", async () => {
+    const onDelete = vi.fn().mockRejectedValue(new DeletionRefusedError(REFUSAL));
+    const onRetire = vi.fn().mockRejectedValue(new RequestError(409, "Someone retired it meanwhile."));
+    renderDialog({ onDelete, onRetire });
+    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Retire instead" }));
+
+    expect(await screen.findByText("Someone retired it meanwhile.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Retire instead" })).toBeDisabled();
   });
 
   it("reports a deletion that failed for some other reason, and stays open", async () => {

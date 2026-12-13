@@ -21,9 +21,10 @@ import { useCallback, useEffect, useState } from "react";
 import type { PatchValue } from "@iap/frontend-commons/fields/fieldsModel";
 import { useAuthenticatedFetch } from "@iap/frontend-commons/reLogin";
 import { describeRequestFailure, messageOf, readJson, RequestError } from "@iap/frontend-commons/requestFailure";
+import type { SerializedNode } from "@iap/frontend-commons/serializedNode";
 import { patch, sendEvent } from "@iap/frontend-commons/workflowEvents";
 
-import { parseCategoryTree, type CategoryNode, type JcrNode } from "./categoryModel";
+import { parseCategoryTree, type CategoryNode } from "./categoryModel";
 
 // The repository path of the category tree's root.
 export const CATEGORIES_ROOT = "/Categories";
@@ -116,11 +117,12 @@ export function useCategoryTree() {
 
   // `deep` reads the whole tree, and the default `dereference` inlines each bound schema version.
   // `simple` keeps an inlined version to its own properties, without its requirements and the
-  // workflow it references.
+  // workflow it references. `events` lists what the user may do to each category, and `order` keeps
+  // the stored order of the children.
   const reload = useCallback((): Promise<void> =>
     reporting(async () => {
-      const response = checkOk(await authenticatedFetch(`${CATEGORIES_ROOT}.deep.simple.json`));
-      return parseCategoryTree(await readJson<JcrNode>(response));
+      const response = checkOk(await authenticatedFetch(`${CATEGORIES_ROOT}.deep.simple.events.order.json`));
+      return parseCategoryTree(await readJson<SerializedNode>(response));
     })
       .then(nodes => {
         setTree(nodes);

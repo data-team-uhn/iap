@@ -30,9 +30,11 @@ const tree = parseCategoryTree({
   "jcr:primaryType": "cat:CategoriesHomepage",
   "Retrospective": {
     "jcr:primaryType": "cat:Category",
+    "@name": "Retrospective",
     "label": "Retrospective studies",
     "RetrospectiveData": {
       "jcr:primaryType": "cat:Category",
+      "@name": "RetrospectiveData",
       "label": "Retrospective Data Studies",
       "schemaVersion": {
         "jcr:primaryType": "sch:SchemaVersion",
@@ -43,6 +45,7 @@ const tree = parseCategoryTree({
   },
   "Prospective": {
     "jcr:primaryType": "cat:Category",
+    "@name": "Prospective",
     "label": "Prospective studies",
   },
 });

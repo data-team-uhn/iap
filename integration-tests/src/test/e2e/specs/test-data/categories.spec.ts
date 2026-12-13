@@ -73,7 +73,7 @@ test.describe('the sample category taxonomy', () => {
       expect(response.ok()).toBeTruthy();
 
       const category = (await response.json()) as { tags?: string[]; inheritedTags?: string[] };
-      // Inherited, not placed: the leaf was never written to, and only the branch can be unretired
+      // Inherited, not placed: the leaf was never written to, and only the branch can be reopened
       expect(category.inheritedTags).toContain('retired');
       expect(category.tags ?? []).not.toContain('retired');
     } finally {

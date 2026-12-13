@@ -20,6 +20,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 
 import type { CategoryNode } from "@iap/categories/categoryModel";
 import RetireCategoryDialog from "@iap/categories/RetireCategoryDialog";
+import { RequestError } from "@iap/frontend-commons/requestFailure";
 
 const node: CategoryNode = {
   name: "Paper",
@@ -76,7 +77,7 @@ describe("RetireCategoryDialog", () => {
     expect(onRetire).not.toHaveBeenCalled();
   });
 
-  it("reports a refused retirement and stays open", async () => {
+  it("reports a failed retirement and stays open, ready to try again", async () => {
     const onRetire = vi.fn().mockRejectedValue(new Error("HTTP 403"));
     const { onClose } = renderDialog({ onRetire });
 
@@ -85,6 +86,16 @@ describe("RetireCategoryDialog", () => {
     expect(await screen.findByText("HTTP 403")).toBeInTheDocument();
     expect(onClose).not.toHaveBeenCalled();
     expect(screen.getByRole("button", { name: "Retire" })).toBeEnabled();
+  });
+
+  it("does not offer a retirement the workflow refused again", async () => {
+    const onRetire = vi.fn().mockRejectedValue(new RequestError(409, "Someone retired it meanwhile."));
+    renderDialog({ onRetire });
+
+    fireEvent.click(screen.getByRole("button", { name: "Retire" }));
+
+    expect(await screen.findByText("Someone retired it meanwhile.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Retire" })).toBeDisabled();
   });
 
   it("takes no second instruction while the retirement is in flight", async () => {
