@@ -16,7 +16,7 @@
  * limitations under the License.
  */
 
-import { isNode, lastSegmentOf, stringsOf } from "@iap/frontend-commons/serializedNode";
+import { isNode, lastSegmentOf, stringsOf, type SerializedNode } from "@iap/frontend-commons/serializedNode";
 import { versionLabel } from "@iap/frontend-commons/versionNumbers";
 
 // What the workflow screens know about the repository: where workflows live, how a version's
@@ -36,12 +36,6 @@ export const WORKFLOWS_ROOT = "/Workflows";
 // so these are only read to describe it.
 export const ACTIVE_TAG = "active";
 export const RETIRED_TAG = "retired";
-
-// A node parsed from the repository's JSON serialization: a known primary type, everything else
-// read defensively.
-export type JcrNode = {
-  "jcr:primaryType"?: string;
-} & Record<string, unknown>;
 
 // One homepage workflows are stored in, as the discovery endpoint reports it.
 export interface WorkflowHomepage {
@@ -90,11 +84,11 @@ function text(value: unknown): string {
 }
 
 // The versions stored under a serialized workflow definition, in the repository's own order.
-function parseVersions(definitionPath: string, definition: JcrNode): WorkflowVersionSummary[] {
+function parseVersions(definitionPath: string, definition: SerializedNode): WorkflowVersionSummary[] {
   return Object.entries(definition)
     .filter(([, value]) => isNode(value) && value["jcr:primaryType"] === "wf:WorkflowVersion")
     .map(([name, value]) => {
-      const version = value as JcrNode;
+      const version = value as SerializedNode;
       return {
         name,
         path: `${definitionPath}/${name}`,
@@ -108,7 +102,7 @@ function parseVersions(definitionPath: string, definition: JcrNode): WorkflowVer
 }
 
 // Reads a workflow from its definition, as served with its versions and the events offered on each.
-export function workflowFrom(path: string, definition: JcrNode): WorkflowSummary {
+export function workflowFrom(path: string, definition: SerializedNode): WorkflowSummary {
   const versions = parseVersions(path, definition);
   return {
     path,
@@ -125,7 +119,7 @@ export function workflowFrom(path: string, definition: JcrNode): WorkflowSummary
 }
 
 // The homepages a discovery answer names, each one that has a path, in the order given.
-export function homepagesFrom(answer: JcrNode): WorkflowHomepage[] {
+export function homepagesFrom(answer: SerializedNode): WorkflowHomepage[] {
   return (Array.isArray(answer.homepages) ? answer.homepages : [])
     .filter(isNode)
     .map(homepage => ({ path: text(homepage.path), title: text(homepage.title) }))
