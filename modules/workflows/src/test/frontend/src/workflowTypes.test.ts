@@ -24,6 +24,7 @@ import {
   applicableTypes,
   elementTypeOf,
   entriesOf,
+  isImplemented,
   isMultiple,
   isReachable,
   isRequired,
@@ -565,5 +566,32 @@ describe("element types and switching between them", () => {
 
     expect(replacementFor(bpmnElement("ServiceTask"), looped))
       .toEqual({ type: "bpmn:ServiceTask", eventDefinitionType: undefined });
+  });
+});
+
+describe("isImplemented", () => {
+  const timerStart = { type: "bpmn:StartEvent", eventDefinitionType: "bpmn:TimerEventDefinition" };
+
+  it("finds an entry for an element named the way bpmn-js names it", () => {
+    const types = [ drawnEntry("Review", "userTask", [ "User Task" ]) ];
+
+    expect(isImplemented({ type: "bpmn:UserTask" }, types)).toBe(true);
+    expect(isImplemented({ type: "bpmn:ManualTask" }, types)).toBe(false);
+  });
+
+  it("finds an event carrying a definition only through an entry asking for that definition", () => {
+    const plain = drawnEntry("Start", "startEvent", [ "Start Event" ]);
+    const timer = drawnEntry("Timer start", "startEvent", [ "Start Event" ],
+      { xmlChildElement: "bpmn:timerEventDefinition" });
+
+    expect(isImplemented(timerStart, [ plain ])).toBe(false);
+    expect(isImplemented(timerStart, [ timer ])).toBe(true);
+    expect(isImplemented({ type: "bpmn:StartEvent" }, [ timer ])).toBe(false);
+  });
+
+  it("passes over an entry naming no node type, as matching does", () => {
+    const unread = drawnEntry("Review", "userTask", [ "User Task" ], { jcrNodeType: " " });
+
+    expect(isImplemented({ type: "bpmn:UserTask" }, [ unread ])).toBe(false);
   });
 });

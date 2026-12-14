@@ -857,6 +857,11 @@ From the `lg` breakpoint the properties panel sits beside the canvas, as tall as
 On a narrower screen it lies over the canvas's right edge, stopping above the bpmn.io logo, and a tab folds it
 away. It opens when an element is selected.
 
+The modeler offers to add only what the [vocabulary](#the-vocabulary) gives a meaning, plus text annotations.
+Its palette, context pad and replace menu drop every other element. A vocabulary entry for a sub-process would
+bring the sub-process tool back. An event counts only in the kinds an entry names, such as a timer start event. A
+conditional flow is never offered, since the server refuses a `conditionExpression`.
+
 The buttons are extensions, not part of the pages: a workflow's own on
 **`WorkflowActions`** (`wf/workflow/actions`), beside its title, and each version's on
 **`WorkflowVersionActions`** (`wf/workflowVersion/actions`), in its row and beside its
