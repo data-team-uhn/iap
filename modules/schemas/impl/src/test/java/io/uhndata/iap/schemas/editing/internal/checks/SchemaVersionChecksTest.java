@@ -134,24 +134,59 @@ class SchemaVersionChecksTest
     }
 
     @Test
+    void acceptsDecisionsOnQuestionsOfTheSameVersion() throws PersistenceException
+    {
+        final Resource draft = this.fixture.version(this.schema, "v1", "draft");
+        final ResourceResolver resolver = this.context.resourceResolver();
+        final Resource form = resolver.create(draft, "form", Map.of(PRIMARY_TYPE, "sch:FormRequirement",
+            "label", "Form"));
+        final Resource question = resolver.create(form, "kind", Map.of(PRIMARY_TYPE, "sch:Question",
+            "text", "Kind?"));
+        resolver.commit();
+        final String uuid = question.getValueMap().get("jcr:uuid", String.class);
+        final Resource byPath = resolver.create(form, "byPath", Map.of(PRIMARY_TYPE, "sch:Section",
+            "title", "By path"));
+        condition(resolver, byPath, "equals", Map.of("source", "decision", "value", new String[] { "form/kind" }));
+        final Resource byUuid = resolver.create(form, "byUuid", Map.of(PRIMARY_TYPE, "sch:Section",
+            "title", "By identifier"));
+        condition(resolver, byUuid, "equals", Map.of("source", "decision", "value", new String[] { uuid }));
+        resolver.commit();
+
+        assertEquals("", problems(draft));
+    }
+
+    @Test
+    void reportsADecisionOnAQuestionTheVersionLacks() throws PersistenceException
+    {
+        final Resource draft = this.fixture.version(this.schema, "v1", "draft");
+        final ResourceResolver resolver = this.context.resourceResolver();
+        final Resource form = resolver.create(draft, "form", Map.of(PRIMARY_TYPE, "sch:FormRequirement",
+            "label", "Form"));
+        condition(resolver, form, "equals", Map.of("source", "decision", "value", new String[] { "form/gone" }));
+        resolver.commit();
+
+        assertEquals("\"Form\" has a condition on a question that is not in this version", problems(draft));
+    }
+
+    @Test
     void acceptsConditionsOnQuestionsOfTheSameVersion() throws PersistenceException
     {
         final Resource draft = this.fixture.version(this.schema, "v1", "draft");
         final ResourceResolver resolver = this.context.resourceResolver();
-        final Resource form = resolver.create(draft, "form", Map.of("jcr:primaryType", "sch:FormRequirement",
+        final Resource form = resolver.create(draft, "form", Map.of(PRIMARY_TYPE, "sch:FormRequirement",
             "label", "Form"));
-        final Resource question = resolver.create(form, "consent", Map.of("jcr:primaryType", "sch:Question",
+        final Resource question = resolver.create(form, "consent", Map.of(PRIMARY_TYPE, "sch:Question",
             "text", "Consent?", "dataType", "boolean", "maxAnswers", 0L, "minAnswers", 4L));
         resolver.commit();
         final String uuid = question.getValueMap().get("jcr:uuid", String.class);
-        final Resource byPath = resolver.create(form, "byPath", Map.of("jcr:primaryType", "sch:Section",
+        final Resource byPath = resolver.create(form, "byPath", Map.of(PRIMARY_TYPE, "sch:Section",
             "title", "By path"));
         condition(resolver, byPath, "equals", Map.of("source", "answer", "value", new String[] { "form/consent" },
             "aggregate", "count"));
-        final Resource byUuid = resolver.create(form, "byUuid", Map.of("jcr:primaryType", "sch:Section",
+        final Resource byUuid = resolver.create(form, "byUuid", Map.of(PRIMARY_TYPE, "sch:Section",
             "title", "By identifier"));
         condition(resolver, byUuid, "is not empty", Map.of("source", "answer", "value", new String[] { uuid }));
-        final Resource onTags = resolver.create(form, "onTags", Map.of("jcr:primaryType", "sch:Section",
+        final Resource onTags = resolver.create(form, "onTags", Map.of(PRIMARY_TYPE, "sch:Section",
             "title", "Tags"));
         condition(resolver, onTags, "includes", Map.of("source", "tags"));
         resolver.commit();
