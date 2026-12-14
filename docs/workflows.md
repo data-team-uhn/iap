@@ -639,6 +639,7 @@ the execution has created, once it has created something, and on the target othe
 | `startWorkflow` | `workflowFrom`, `replaceActive` | Starts the content workflow a chain of references leads to, and runs it to its first wait; with `replaceActive`, after cancelling any instance of it still active on the host |
 | `addTag` | `tag`, `replaceExisting` | Places the tag; with `replaceExisting`, in place of the host's own tags sharing any of its categories |
 | `removeTag` | `tag` | Removes the tag |
+| `grantRead` | `principals` | Lets the users and groups named, or special names such as `@creator`, read the host from then on; a name the deployment lacks is passed over |
 | `checkValid` | — | Refuses the event with every problem the applicable `ValidityCheck`s report |
 | `updateContent` | `fields` | Applies the event's `patch` to the listed fields |
 | `createContent` | `types`, `nameFrom`, `namePattern`, `nameHint` | Creates content of the event's `type` in the target |
@@ -1387,6 +1388,9 @@ definitions, but reading cannot be, since no engine can run a workflow per query
 the engine writes an ACL granting read to the person the instance runs for and to the
 performers of every node a token waits on, user tasks and catching events alike. It is
 derived from `performers`, so the two cannot disagree.
+Somebody who only follows the host, and should see it from a given point of the process
+on, is admitted there by a `grantRead` service task, such as the people who follow what
+was submitted, who are not to see the drafts.
 
 ### More than one branch at once
 

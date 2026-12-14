@@ -44,6 +44,9 @@ set ACL for iap-userprofile
     # down, and the failure would look like "no such account" rather than "cannot read the catalogue".
     allow   jcr:read    on /ProfileFields
     allow   jcr:read    on /home/users
+    # The groups an account belongs to, which the profile reports as its principals for the persona chooser: without
+    # reading the groups, an account seems to belong to none
+    allow   jcr:read    on /home/groups
     allow   rep:write   on /home/users restriction(rep:glob,*/profile*)
     allow   rep:write   on /home/users restriction(rep:glob,*/preferences*)
     allow   rep:write   on /home/users restriction(rep:glob,*/rep:fullname)

@@ -16,7 +16,7 @@
  * limitations under the License.
  */
 
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { backgroundFetch, useBackgroundPoll } from "@iap/frontend-commons/backgroundPoll";
 import { fetchEntityPage } from "@iap/frontend-commons/entityGrid/pagination";
@@ -31,25 +31,28 @@ import {
   READ,
   parseNotification,
   RECIPIENT,
-  SHOWN,
 } from "./notificationsModel";
 
-// The requests of the notification bell: what it asks for, how often, and how it marks
-// notifications read.
+// The requests of the notification feeds, the bell's and the What's new panel's: what they ask for, how often, and
+// how they mark notifications read.
 
-// How often the bell asks again, so that a page left open does not show a stale count
+// How often a feed asks again, so that a page left open does not show a stale count
 const REFRESH_MILLIS = 60_000;
 
 /** The heading of the browser notification announcing a new notification. */
 const ANNOUNCEMENT_TITLE = "New notification";
 
-/** How many notifications to ask for. The dropdown shows fewer. */
+/** How many notifications to ask for. */
 const LIMIT = 100;
+
+// Told to every feed on the page when some are read, so that the bell and the What's new panel agree at once
+const READ_EVENT = "iap-notifications-read";
+interface ReadNews { paths: string[]; unreadCount: number }
 
 /**
  * The current user's notifications, newest first. It asks for the caller's own by name, as well as
  * reading them on the caller's session. Access control does not apply to an administrator, whose
- * dropdown would otherwise list, and mark read, everybody's notifications.
+ * feed would otherwise list, and mark read, everybody's notifications.
  */
 const list = async (fetchUtil: AuthenticatedFetch): Promise<Notification[]> => {
   const page = await fetchEntityPage(fetchUtil, {
@@ -84,12 +87,6 @@ const mark = async (fetchUtil: AuthenticatedFetch, notification: Notification): 
   }
 };
 
-/** Marks as read the unread notifications the dropdown shows. Nothing can mark one unread again. */
-const markShownRead = async (fetchUtil: AuthenticatedFetch, recent: Notification[]): Promise<void> => {
-  await Promise.all(recent.slice(0, SHOWN).filter(notification => !notification.read)
-    .map(notification => mark(fetchUtil, notification)));
-};
-
 export interface NotificationsFeed {
   /** The current user's notifications, newest first. */
   notifications: Notification[];
@@ -97,29 +94,41 @@ export interface NotificationsFeed {
   unreadCount: number;
   /** Whether the list failed to load when it was last opened. The next load that succeeds clears it. */
   failed: boolean;
-  /** Loads the list again, then marks as read the unread ones the dropdown shows. Never rejects. */
-  read: () => Promise<void>;
+  /**
+   * Loads the list again, saying so in `failed` if it cannot, as a list is opened. Asks the user to let the browser
+   * show notifications, which a browser does only in answer to a click. Never rejects.
+   */
+  reload: () => Promise<void>;
+  /** Marks notifications read, at once in every feed on the page, then on the server. Never rejects. */
+  readThese: (chosen: Notification[]) => Promise<void>;
+}
+
+interface NotificationsOptions {
+  // Whether this feed announces new notifications in the browser. One feed on a page does, the bell's; another feed
+  // announcing too would announce each one twice.
+  announce?: boolean;
 }
 
 /**
  * The current user's notifications and unread count, asked for again every minute.
  *
  * The asking is a background poll, which does not keep the session alive. Once the user lets the
- * browser show notifications, it goes on while the page is hidden, and announces each new unread
- * notification there. Until then, it waits while the page is hidden. Opening the list asks for that
- * permission, since a browser asks only in answer to a click.
+ * browser show notifications, an announcing feed goes on while the page is hidden, and announces each
+ * new unread notification there. Until then, it waits while the page is hidden.
  *
- * Opening the list marks as read the unread notifications it shows. `read` does both in one call,
- * so that the count and the list cannot disagree.
+ * Opening a notification reads it, and `readThese` reads several, such as all of them. Those read
+ * through one feed are read in all of them on the page.
  *
- * @returns the notifications, the unread count, whether loading failed, and `read`
+ * @param options whether the feed announces new notifications; it does by default
+ * @returns the notifications, the unread count, whether loading failed, `reload` and `readThese`
  */
-export function useNotifications(): NotificationsFeed {
+export function useNotifications({ announce = true }: NotificationsOptions = {}): NotificationsFeed {
   const doFetch = useAuthenticatedFetch();
   const [ notifications, setNotifications ] = useState<Notification[]>([]);
   const [ unreadCount, setUnreadCount ] = useState(0);
   const [ failed, setFailed ] = useState(false);
-  const [ announcing, setAnnouncing ] = useState(notificationsAllowed);
+  const [ allowed, setAllowed ] = useState(notificationsAllowed);
+  const announcing = announce && allowed;
   // The notifications already listed, which are not news; null before the first load
   const known = useRef<Set<string> | null>(null);
 
@@ -143,21 +152,39 @@ export function useNotifications(): NotificationsFeed {
 
   useBackgroundPoll(poll, REFRESH_MILLIS, announcing);
 
-  const read = useCallback(async (): Promise<void> => {
-    void askToNotify().then(setAnnouncing);
-    let recent: Notification[];
-    try {
-      recent = await load(doFetch);
-    } catch {
-      // The dropdown says the list could not be loaded, instead of looking empty
-      setFailed(true);
+  useEffect(() => {
+    const heard = (event: Event) => {
+      const { paths, unreadCount: count } = (event as CustomEvent<ReadNews>).detail;
+      const read = new Set(paths);
+      setNotifications(current => current.map(one => (read.has(one.path) ? { ...one, read: true } : one)));
+      setUnreadCount(count);
+    };
+    window.addEventListener(READ_EVENT, heard);
+    return () => window.removeEventListener(READ_EVENT, heard);
+  }, []);
+
+  const reload = useCallback(async (): Promise<void> => {
+    if (announce) {
+      void askToNotify().then(setAllowed);
+    }
+    // The list says it could not be loaded, instead of looking empty
+    await load(doFetch).catch(() => setFailed(true));
+  }, [ announce, doFetch, load ]);
+
+  const readThese = useCallback(async (chosen: Notification[]): Promise<void> => {
+    const unread = chosen.filter(one => !one.read);
+    if (unread.length === 0) {
       return;
     }
-    // The list loaded, so a failure from here on leaves it on screen
-    await markShownRead(doFetch, recent).catch(() => undefined);
-    // A count that cannot be loaded keeps its last value until the next try
-    await countUnread(doFetch).then(setUnreadCount, () => undefined);
-  }, [ doFetch, load ]);
+    const paths = unread.map(one => one.path);
+    const tell = (count: number) => window.dispatchEvent(new CustomEvent<ReadNews>(READ_EVENT,
+      { detail: { paths, unreadCount: count } }));
+    // Read on screen at once; a mark the server refuses shows again as unread at the next reading
+    tell(Math.max(0, unreadCount - unread.length));
+    await Promise.all(unread.map(one => mark(doFetch, one).catch(() => undefined)));
+    // The server's own count, which may hold unread ones the list does not show
+    await countUnread(doFetch).then(tell, () => undefined);
+  }, [ doFetch, unreadCount ]);
 
-  return { notifications, unreadCount, failed, read };
+  return { notifications, unreadCount, failed, reload, readThese };
 }

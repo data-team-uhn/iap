@@ -255,6 +255,20 @@ async function moveToSecondPage(user: ReturnType<typeof userEvent.setup>) {
 }
 
 describe("EntityDataGrid", () => {
+  it("shows only the type's columns asked for, in the order asked, and every added one", async () => {
+    mockPage([ { "@path": "/GridEntities/one", "title": "One", "status": "open" } ]);
+
+    render(
+      <EntityDataGrid entityType={TEST_TYPE} disableVirtualization shownColumns={[ "status", "missing", "title" ]}
+        extraColumns={[ { field: "__extra__", headerName: "Extra" } ]} />,
+      { wrapper: MemoryRouter }
+    );
+
+    await screen.findByText("One");
+    expect(screen.getAllByRole("columnheader").map(header => header.textContent))
+      .toEqual([ "Status", "Title", "Extra" ]);
+  });
+
   afterEach(() => {
     vi.unstubAllGlobals();
     window.localStorage.clear();

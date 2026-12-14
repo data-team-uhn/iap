@@ -41,6 +41,8 @@ import { SESSION_INFO_URL } from "@iap/frontend-commons/reLogin";
 import { readJson } from "@iap/frontend-commons/requestFailure";
 import { TOUCH_TARGET } from "@iap/frontend-commons/touchTarget";
 import { initialsOf } from "@iap/frontend-commons/words";
+import { getActivePersona, setActivePersona, setHeldPrincipals, STORE_KEY as PERSONA_KEY } from "@iap/ui-extension/personas";
+import { currentValue, readProfile } from "@iap/user-profiles/profileApi";
 
 import PersonaSwitcher from "./PersonaSwitcher";
 
@@ -124,10 +126,27 @@ async function loadCurrentUser(): Promise<CurrentUser> {
   if (!userName) {
     return { userName, fullName: "" };
   }
-  const properties = await fetch(userInfoUrl(userName))
-    .then(response => response.ok ? readJson<Record<string, unknown>>(response) : {})
-    .catch(() => ({}));
+  const [ properties ] = await Promise.all([
+    fetch(userInfoUrl(userName))
+      .then(response => response.ok ? readJson<Record<string, unknown>>(response) : {})
+      .catch(() => ({})),
+    // Without a profile, the user is offered the personas that need no principal
+    adoptProfile().catch(() => setHeldPrincipals([])),
+  ]);
   return { userName, fullName: fullNameOf(properties) };
+}
+
+// Takes from the user's profile the principals they hold, which decide the personas they are offered, and the
+// persona they start in, unless one was chosen on this page already
+async function adoptProfile(): Promise<void> {
+  const profile = await readProfile(fetch);
+  const field = profile.fields.find(one => one.name === "persona");
+  const preferred = field ? currentValue(field) : "";
+  const chosen = (window as unknown as Record<string, { active?: string } | undefined>)[PERSONA_KEY]?.active;
+  setHeldPrincipals(profile.principals);
+  if (!chosen && preferred && preferred !== getActivePersona()) {
+    setActivePersona(preferred);
+  }
 }
 
 // The current user, read from Sling once per page. Undefined until it is known.

@@ -18,6 +18,7 @@
 import { useState } from "react";
 
 import AddIcon from "@mui/icons-material/Add";
+import ArrowForwardIcon from "@mui/icons-material/ArrowForward";
 import { Button } from "@mui/material";
 
 import { useNotice } from "@iap/frontend-commons/components/NoticeSnackbar";
@@ -31,11 +32,17 @@ interface NewSubmissionButtonProps {
   // Called with the path of the submission raised, or with an empty string when the engine created
   // nothing to open
   onCreated: (path: string) => void;
+  // The schema version every submission raised here follows, which then raises one at once; any open one if absent
+  schemaVersion?: string;
+  // Drawn as the way to start, "Start" and an arrow forward, named for screen readers by `name`, such as "Start a
+  // study", for a page with nothing else to do yet; otherwise as "New submission" with a plus
+  start?: boolean;
+  name?: string;
 }
 
-// The action raising a submission. With one kind of submission open it raises one at once, there
-// being nothing to choose; otherwise the New submission dialog asks which.
-function NewSubmissionButton({ onCreated }: NewSubmissionButtonProps) {
+// The action raising a submission. Given a schema version, or with one kind of submission open, it raises one at
+// once, there being nothing to choose; otherwise the New submission dialog asks which.
+function NewSubmissionButton({ onCreated, schemaVersion, start = false, name }: NewSubmissionButtonProps) {
   const doFetch = useAuthenticatedFetch();
   const notify = useNotice();
   const { choices, loading } = useSchemas();
@@ -48,21 +55,31 @@ function NewSubmissionButton({ onCreated }: NewSubmissionButtonProps) {
   };
 
   const raise = () => {
-    if (loading || choices.length !== 1) {
+    const chosen = schemaVersion ?? (!loading && choices.length === 1 ? choices[0].path : undefined);
+    if (!chosen) {
       setDialogOpen(true);
       return;
     }
     setCreating(true);
-    createSubmission(doFetch, choices[0].path).then(created)
+    createSubmission(doFetch, chosen).then(created)
       .catch((error: unknown) => notify({ title: "The submission was not created", message: messageOf(error) }))
       .finally(() => setCreating(false));
   };
 
   return (
     <>
-      <Button variant="contained" startIcon={<AddIcon />} disabled={creating} onClick={raise}>
-        New submission
-      </Button>
+      { start
+        ? (
+          <Button variant="contained" endIcon={<ArrowForwardIcon />} disabled={creating} onClick={raise}
+            aria-label={name}>
+            Start
+          </Button>
+        )
+        : (
+          <Button variant="contained" startIcon={<AddIcon />} disabled={creating} onClick={raise}>
+            New submission
+          </Button>
+        ) }
       { /* Mounted only while open, so that each opening reads the schemas on offer again and starts
            empty */ }
       { dialogOpen && <NewSubmissionDialog onClose={() => setDialogOpen(false)} onCreated={created} /> }

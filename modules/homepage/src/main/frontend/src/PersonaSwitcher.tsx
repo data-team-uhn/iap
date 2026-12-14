@@ -26,9 +26,9 @@ import {
 } from "@mui/material";
 
 import {
-  availablePersonas,
   personaLabel,
   setActivePersona,
+  useAvailablePersonas,
   usePersona,
 } from "@iap/ui-extension/personas";
 
@@ -37,7 +37,7 @@ import {
 // persona to act as.
 function PersonaSwitcher({ onChoose }: { onChoose?: () => void }) {
   const active = usePersona();
-  const personas = availablePersonas();
+  const personas = useAvailablePersonas();
 
   if (personas.length < 2) {
     return null;

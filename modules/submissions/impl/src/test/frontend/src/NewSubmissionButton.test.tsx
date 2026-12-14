@@ -76,6 +76,28 @@ describe("NewSubmissionButton", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
+  it("raises a submission of the schema version given, though several kinds are open", async () => {
+    const created = vi.fn();
+    stubServer(TWO_KINDS);
+
+    render(<NewSubmissionButton onCreated={created} schemaVersion="/Schemas/trip/v1" />, { wrapper: NoticeProvider });
+    await userEvent.click(button());
+
+    await waitFor(() => expect(created).toHaveBeenCalledWith(SUBMISSION_PATH));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    const [ , init ] = vi.mocked(fetch).mock.calls.find(([ , sent ]) => sent?.method === "POST")!;
+    expect((init?.body as URLSearchParams).get("schemaVersion")).toBe("/Schemas/trip/v1");
+  });
+
+  it("is drawn as the way to start, under the name it is given", () => {
+    stubServer(SCHEMAS);
+
+    render(<NewSubmissionButton onCreated={vi.fn()} start name="Start a study" />, { wrapper: NoticeProvider });
+
+    expect(screen.getByRole("button", { name: "Start a study" })).toHaveTextContent("Start");
+    expect(screen.queryByRole("button", { name: /New submission/ })).not.toBeInTheDocument();
+  });
+
   it("asks which kind to raise when several are open, and closes once it is raised", async () => {
     const created = vi.fn();
     stubServer(TWO_KINDS);

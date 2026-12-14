@@ -17,16 +17,16 @@
  */
 
 import { MenuList } from "@mui/material";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 
 import PersonaSwitcher from "@iap/homepage/PersonaSwitcher";
-import { STORE_KEY, availablePersonas, getActivePersona } from "@iap/ui-extension/personas";
+import { STORE_KEY, getActivePersona, setHeldPrincipals, useAvailablePersonas } from "@iap/ui-extension/personas";
 
-// Only availablePersonas is replaced, so that a test can offer a single persona. The rest is the
+// Only useAvailablePersonas is replaced, so that a test can offer a single persona. The rest is the
 // real store.
 vi.mock("@iap/ui-extension/personas", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@iap/ui-extension/personas")>();
-  return { ...actual, availablePersonas: vi.fn(actual.availablePersonas) };
+  return { ...actual, useAvailablePersonas: vi.fn(actual.useAvailablePersonas) };
 });
 
 // The active persona is kept on `window`, which would carry it into the next test
@@ -46,6 +46,15 @@ describe("PersonaSwitcher", () => {
     expect(screen.getByRole("menuitemradio", { name: "Submitter", checked: true })).toBeInTheDocument();
     expect(screen.getByRole("menuitemradio", { name: "Reviewer", checked: false })).toBeInTheDocument();
     expect(screen.getByRole("menuitemradio", { name: "Administrator", checked: false })).toBeInTheDocument();
+    expect(screen.queryByRole("menuitemradio", { name: "Navigator" })).not.toBeInTheDocument();
+  });
+
+  it("offers navigator once the user turns out to be one", () => {
+    renderInMenu();
+
+    act(() => setHeldPrincipals([ "iap-navigators" ]));
+
+    expect(screen.getByRole("menuitemradio", { name: "Navigator", checked: false })).toBeInTheDocument();
   });
 
   it("puts on the chosen hat, and says so", () => {
@@ -61,7 +70,7 @@ describe("PersonaSwitcher", () => {
   });
 
   it("renders nothing when there is only one persona to act as", () => {
-    vi.mocked(availablePersonas).mockReturnValueOnce([ "submitter" ]);
+    vi.mocked(useAvailablePersonas).mockReturnValueOnce([ "submitter" ]);
 
     renderInMenu();
 

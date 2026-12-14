@@ -32,6 +32,7 @@ Properties of every extension:
 | `defaultOrder` | Long | The position within the point, lowest first, 0 by default |
 | `ext:defaultDisabled` | Boolean | `true` leaves the extension out, without deleting it |
 | `ext:personas` | String[] | The personas the extension is for; absent means all. The dashboards show an extension only to its personas, and other points ignore the property |
+| `ext:replaces` | String[] | The paths of the extensions this one stands in for, such as a derivative project's widget in place of the platform's own. While this one is enabled, they are left out, without being deleted |
 
 ## Catalogue
 
@@ -230,10 +231,15 @@ Where local accounts should not be offered, disable the credentials form with
 Tiled on the landing page's dashboard in a responsive grid, each framed with a title
 (`ext:name`) and optional `ext:subtitle`. The frame is set by `ext:widgetWidth`
 (`normal`/`wide`/`full`), `ext:widgetEmphasis`, `ext:widgetBorderless`,
-`ext:widgetHideHeader`, and `ext:actionLabel`. The last is a button in the header
-leading to `ext:targetURL`, an in-app path, and the title then links there too. It
-needs both properties. `ext:personas` restricts a widget, and `ext:widgetGroup` files
-it under a [widget group](#widget-groups).
+`ext:widgetHideHeader`, `ext:widgetFill`, `ext:widgetSidePanel`, and `ext:actionLabel`.
+`ext:widgetFill` makes a widget, on a wide screen, as tall as the window leaves it below
+the rows above it, its content scrolling inside; the widgets beside it are as tall.
+`ext:widgetSidePanel` hides a widget behind a pull tab at the side of a screen narrower
+than `lg`, as the frame's rails do, instead of moving it below the others. A widget with
+nothing to show hides its place, frame included, with `useWidgetHidden`.
+`ext:actionLabel` is a button in the header leading to `ext:targetURL`, an in-app path,
+and the title then links there too. It needs both properties. `ext:personas` restricts a
+widget, and `ext:widgetGroup` files it under a [widget group](#widget-groups).
 Each column gets an equal share of the dashboard's width, regardless of how wide a
 widget's content is, so the dashboard always fits on a phone's screen. When a
 widget's content is wider than the widget itself, such as a table with many columns,

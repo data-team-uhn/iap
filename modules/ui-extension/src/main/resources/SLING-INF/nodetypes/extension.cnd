@@ -90,6 +90,11 @@
   // these. A persona decides what is shown, and never controls access.
   - ext:personas (STRING) multiple
 
+  // The paths of the extensions this one stands in for, such as the
+  // platform's own widget that a derivative project replaces. While this one
+  // is enabled, they are left out of their point, without being deleted.
+  - ext:replaces (STRING) multiple
+
   // The places an action is shown in, by the names the pages give them, such
   // as "versionList" for a list of versions. Absent means every place.
   - ext:places (STRING) multiple

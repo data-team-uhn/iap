@@ -16,11 +16,14 @@
  * limitations under the License.
  */
 
-import { useCallback, useEffect, useId, useMemo, useState, type ComponentType, type ReactNode } from "react";
+import {
+  useCallback, useEffect, useId, useMemo, useRef, useState, type ComponentType, type ReactNode, type RefObject,
+} from "react";
 
 import ArrowForwardIcon from "@mui/icons-material/ArrowForward";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
-import { Box, Button, ButtonBase, Collapse, Stack, Typography } from "@mui/material";
+import { Box, Button, ButtonBase, Collapse, Stack, Typography, useMediaQuery } from "@mui/material";
+import { useTheme } from "@mui/material/styles";
 import { Link as RouterLink } from "react-router";
 
 import { loadExtensions, visibleInPersona } from "@iap/ui-extension/extensionManager";
@@ -28,12 +31,14 @@ import { usePersona } from "@iap/ui-extension/personas";
 
 import { useStoredSetting } from "../useStoredSetting";
 import LoadingOverlay from "./LoadingOverlay";
-import Widget from "./Widget";
+import SideDrawer from "./SideDrawer";
+import Widget, { WidgetHiddenContext } from "./Widget";
 import {
   gridColumns,
   groupWidgets,
   isRenderableWidget,
   isWidgetGroup,
+  splitSidePanel,
   type DashboardExtension,
   type WidgetGroupSlot,
 } from "./widgetDashboardModel";
@@ -80,13 +85,124 @@ function useCollapsedGroups(point: string): [ string[], (id: string) => void ] {
   return [ ids, toggle ];
 }
 
+// The CSS variable a grid holds how far below its top its first filling widget starts, the rows above it taking that
+const LEAD = "--iap-dashboard-lead";
+
+// How tall a widget filling the window is: all the window leaves between the app bar and what is under the page,
+// which stays in view, less the page's padding and the rows of the grid above it, such as an introduction
+const FILL_HEIGHT = "calc(100dvh - var(--iap-frame-top, 0px) - var(--iap-frame-bottom, 0px)"
+  + ` - var(--iap-page-bottom, 0px) - var(${LEAD}, 0px) - 48px)`;
+
+// Keeps the grid's LEAD in step with the rows above its first filling widget, as they come, go or change height. A
+// grid with no filling widget, or a browser that cannot observe sizes, leaves it unset.
+function useFillLead(grid: RefObject<HTMLElement | null>, widgets: WidgetExtension[]) {
+  const fills = widgets.some(widget => Boolean(widget["ext:widgetFill"]));
+  useEffect(() => {
+    const element = grid.current;
+    if (!fills || !element || typeof ResizeObserver === "undefined") {
+      return undefined;
+    }
+    const measure = () => {
+      const filling = element.querySelector(":scope > [data-widget-fill]");
+      const lead = filling ? filling.getBoundingClientRect().top - element.getBoundingClientRect().top : 0;
+      element.style.setProperty(LEAD, `${String(Math.max(0, lead))}px`);
+    };
+    // A row above coming, going or changing height moves the filling widgets, and resizes the grid
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    [ ...element.children ].forEach(child => observer.observe(child));
+    measure();
+    return () => {
+      observer.disconnect();
+      element.style.removeProperty(LEAD);
+    };
+  }, [ grid, fills, widgets ]);
+}
+
+interface WidgetCellProps {
+  span: number;
+  smColumns: number;
+  lgColumns: number;
+  fill: boolean;
+  children: ReactNode;
+}
+
+// One widget's place in the grid, which the widget can hide (see useWidgetHidden). Hidden, its content stays
+// mounted, to show itself again.
+function WidgetCell({ span, smColumns, lgColumns, fill, children }: WidgetCellProps) {
+  const [ hidden, setHidden ] = useState(false);
+  return (
+    <Box
+      data-widget-fill={fill || undefined}
+      sx={{
+        minWidth: 0,
+        gridColumn: {
+          xs: "span 1",
+          sm: `span ${Math.min(span, smColumns)}`,
+          lg: `span ${Math.min(span, lgColumns)}`,
+        },
+        ...fill ? { height: { lg: FILL_HEIGHT } } : {},
+        ...hidden ? { display: "none" } : {},
+      }}
+    >
+      <WidgetHiddenContext value={setHidden}>{children}</WidgetHiddenContext>
+    </Box>
+  );
+}
+
+// The columns a widget asks to span, from its `ext:widgetWidth`
+const spanOf = (widget: WidgetExtension) => WIDTH_SPAN[(widget["ext:widgetWidth"] as string | undefined) ?? "normal"] ?? 1;
+
+// A widget in its frame, which its extension's properties set
+function FramedWidget({ widget }: { widget: WidgetExtension }) {
+  const WidgetContent = widget["ext:render"] as ComponentType<WidgetContentProps>;
+  const title = (widget["ext:name"] as string | undefined) ?? "";
+  const actionLabel = widget["ext:actionLabel"] as string | undefined;
+  // `ext:targetURL` counts only with `ext:actionLabel`, for the title link as well
+  const targetURL = actionLabel ? widget["ext:targetURL"] as string | undefined : undefined;
+  const action = targetURL
+    ? (
+      <Button
+        size="small"
+        variant="text"
+        endIcon={<ArrowForwardIcon />}
+        component={RouterLink}
+        to={targetURL}
+        // Several widgets may share a verb such as "Manage", so the accessible name adds the
+        // title. A screen reader's list of links reads the button away from its header.
+        aria-label={title ? `${actionLabel}: ${title}` : actionLabel}
+      >
+        {actionLabel}
+      </Button>
+    )
+    : undefined;
+  return (
+    <Widget
+      title={title}
+      // The title leads to the same place as the action
+      titleHref={targetURL}
+      subtitle={widget["ext:subtitle"] ? (widget["ext:subtitle"] as string) : undefined}
+      action={action}
+      emphasis={Boolean(widget["ext:widgetEmphasis"])}
+      borderless={Boolean(widget["ext:widgetBorderless"])}
+      hideHeader={Boolean(widget["ext:widgetHideHeader"])}
+      fill={Boolean(widget["ext:widgetFill"])}
+    >
+      <WidgetContent extension={widget} />
+    </Widget>
+  );
+}
+
 // One run of widgets in a grid of one to three columns, each in its Widget frame. The number of
-// columns follows the number of widgets in the run.
+// columns follows the columns the widgets in the run span.
 function WidgetGrid({ widgets }: { widgets: WidgetExtension[] }) {
-  const { sm: smColumns, lg: lgColumns } = gridColumns(widgets.length);
+  const { sm: smColumns, lg: lgColumns } = gridColumns(widgets.map(spanOf));
+  const grid = useRef<HTMLDivElement>(null);
+  useFillLead(grid, widgets);
 
   return (
     <Box
+      ref={grid}
       sx={{
         display: "grid",
         gap: 2,
@@ -101,56 +217,17 @@ function WidgetGrid({ widgets }: { widgets: WidgetExtension[] }) {
       }}
     >
       {
-        widgets.map((widget, index) => {
-          const WidgetContent = widget["ext:render"] as ComponentType<WidgetContentProps>;
-          const span = WIDTH_SPAN[(widget["ext:widgetWidth"] as string | undefined) ?? "normal"] ?? 1;
-          const title = (widget["ext:name"] as string | undefined) ?? "";
-          const actionLabel = widget["ext:actionLabel"] as string | undefined;
-          // `ext:targetURL` counts only with `ext:actionLabel`, for the title link as well
-          const targetURL = actionLabel ? widget["ext:targetURL"] as string | undefined : undefined;
-          const action = targetURL
-            ? (
-              <Button
-                size="small"
-                variant="text"
-                endIcon={<ArrowForwardIcon />}
-                component={RouterLink}
-                to={targetURL}
-                // Several widgets may share a verb such as "Manage", so the accessible name adds the
-                // title. A screen reader's list of links reads the button away from its header.
-                aria-label={title ? `${actionLabel}: ${title}` : actionLabel}
-              >
-                {actionLabel}
-              </Button>
-            )
-            : undefined;
-          return (
-            <Box
-              key={widgetKey(widget, index)}
-              sx={{
-                minWidth: 0,
-                gridColumn: {
-                  xs: "span 1",
-                  sm: `span ${Math.min(span, smColumns)}`,
-                  lg: `span ${Math.min(span, lgColumns)}`,
-                },
-              }}
-            >
-              <Widget
-                title={title}
-                // The title leads to the same place as the action
-                titleHref={targetURL}
-                subtitle={widget["ext:subtitle"] ? (widget["ext:subtitle"] as string) : undefined}
-                action={action}
-                emphasis={Boolean(widget["ext:widgetEmphasis"])}
-                borderless={Boolean(widget["ext:widgetBorderless"])}
-                hideHeader={Boolean(widget["ext:widgetHideHeader"])}
-              >
-                <WidgetContent extension={widget} />
-              </Widget>
-            </Box>
-          );
-        })
+        widgets.map((widget, index) => (
+          <WidgetCell
+            key={widgetKey(widget, index)}
+            span={spanOf(widget)}
+            smColumns={smColumns}
+            lgColumns={lgColumns}
+            fill={Boolean(widget["ext:widgetFill"])}
+          >
+            <FramedWidget widget={widget} />
+          </WidgetCell>
+        ))
       }
     </Box>
   );
@@ -216,6 +293,27 @@ function WidgetGroupPanel({ slot, collapsed, onToggle }: WidgetGroupPanelProps) 
   );
 }
 
+// Wide enough for a list to read well, leaving some of the page in view on a phone, to close the drawer from
+const SIDE_PANEL_WIDTH = "min(360px, calc(100vw - 48px))";
+
+// The widgets that make way for the others on a narrow screen, in a drawer behind a pull tab
+function SidePanel({ widgets, expanded }: { widgets: WidgetExtension[]; expanded: string }) {
+  // Named by its widget, unless there are several
+  const name = widgets.length === 1 ? widgets[0]["ext:name"] as string | undefined : undefined;
+  return (
+    <SideDrawer
+      edge="end"
+      expanded={expanded}
+      width={SIDE_PANEL_WIDTH}
+      label={`Open ${name ?? "the side panel"}`}
+      hintTitle={`${name ?? "The side panel"} is available here`}
+      tour="side-panel"
+    >
+      {widgets.map((widget, index) => <FramedWidget key={widgetKey(widget, index)} widget={widget} />)}
+    </SideDrawer>
+  );
+}
+
 interface WidgetDashboardProps {
   // The node name of the extension point whose extensions are the widgets, such as
   // "DashboardWidget".
@@ -233,13 +331,19 @@ interface WidgetDashboardProps {
 //   - `ext:widgetBorderless`: drops the widget's fill, so it sits on the page.
 //   - `ext:widgetHideHeader`: leaves out the title, subtitle and action, for a widget that draws
 //     its own.
+//   - `ext:widgetFill`: on a wide screen, the widget is as tall as the window leaves it below the
+//     rows above it, and its content shares that height out, scrolling what it lists; the widgets
+//     beside it are as tall.
+//   - `ext:widgetSidePanel`: on a screen too narrow to keep the widget beside the others, it hides
+//     behind a pull tab at the end side of the screen, rather than moving below them.
 //   - `ext:actionLabel` with `ext:targetURL`: a text button with a forward arrow in the header,
 //     leading to that in-app path. The title links there too. Both must be set. The label is best a
 //     single verb for what the tool behind the widget does, such as "Manage" or "Triage".
 //   - `ext:personas`: the personas the widget is shown to; all of them if absent.
 //   - `ext:widgetGroup`: the node name of the widget group it is listed under.
 //
-// A widget with no component to render, in `ext:render`, is left off the dashboard.
+// A widget with no component to render, in `ext:render`, is left off the dashboard. A widget can
+// hide its own place while it has nothing to show, with useWidgetHidden.
 //
 // Widgets are filed under widget groups, which collapse, as widgetDashboardModel.ts describes.
 function WidgetDashboard({ point, empty }: WidgetDashboardProps) {
@@ -259,10 +363,15 @@ function WidgetDashboard({ point, empty }: WidgetDashboardProps) {
   const widgets = useMemo(() => extensions.filter(isRenderableWidget), [extensions]);
 
   // Filtered by the current persona here, not at load time, so switching persona fetches nothing
-  const slots = useMemo(
+  const allSlots = useMemo(
     () => groupWidgets(widgets, groups, extension => visibleInPersona(extension, persona)),
     [ widgets, groups, persona ]
   );
+  // The width from which a grid has all its columns
+  const expanded = useTheme().breakpoints.up("lg");
+  const wide = useMediaQuery(expanded, { noSsr: true });
+  const { slots: narrowSlots, sidePanel } = useMemo(() => splitSidePanel(allSlots), [allSlots]);
+  const slots = wide ? allSlots : narrowSlots;
 
   if (!loading && slots.length === 0) {
     return <>{empty}</>;
@@ -284,6 +393,8 @@ function WidgetDashboard({ point, empty }: WidgetDashboardProps) {
           ))
         }
       </Stack>
+      {/* There on a wide screen too, its tab hidden, to point at the tab as the screen narrows */}
+      {sidePanel.length > 0 && <SidePanel widgets={sidePanel} expanded={expanded} />}
     </>
   );
 }
