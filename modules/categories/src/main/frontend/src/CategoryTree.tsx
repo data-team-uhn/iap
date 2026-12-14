@@ -40,6 +40,8 @@ import {
 } from "@mui/material";
 
 import { getCutShortStyle } from "@iap/frontend-commons/cutShortStyle";
+import { TOUCH_TARGET } from "@iap/frontend-commons/touchTarget";
+import { offers } from "@iap/frontend-commons/workflowEvents";
 
 import type { CategoryNode } from "./categoryModel";
 
@@ -52,9 +54,9 @@ export interface CategoryActions {
   onAddChild: (node: CategoryNode) => void;
   onDelete: (node: CategoryNode) => void;
   onToggleRetired: (node: CategoryNode) => void;
-  // `order` is in Sling's :order syntax, such as "before <siblingName>". `direction` is the same
-  // move as the user asked for it.
-  onReorder: (node: CategoryNode, order: string, direction: MoveDirection) => void;
+  // `before` names the sibling the category goes before; undefined puts it last. `direction` is the
+  // same move as the user asked for it.
+  onReorder: (node: CategoryNode, before: string | undefined, direction: MoveDirection) => void;
 }
 
 interface CategoryTreeProps {
@@ -74,11 +76,13 @@ interface CategoryTreeItemProps {
 
 // One row of the category tree: the category's label, retirement and schema binding, its actions,
 // and its subcategories, which collapse. Each row is an outlined card. The indentation comes from
-// the nested lists, not from the row.
+// the nested lists, not from the row. An action is enabled only where the category's workflows
+// accept its event.
 function CategoryTreeItem({ node, actions, depth, onMoveUp, onMoveDown }: CategoryTreeItemProps) {
   const [ open, setOpen ] = useState(true);
   const hasChildren = node.children.length > 0;
   const inheritedRetirement = node.retired && !node.retiredHere;
+  const retirement = node.retired ? "activate" : "retire";
 
   return (
     <>
@@ -96,40 +100,45 @@ function CategoryTreeItem({ node, actions, depth, onMoveUp, onMoveDown }: Catego
           <Stack direction="row" spacing={0.5}>
             <Tooltip title="Move up">
               <span>
-                <IconButton size="small" aria-label={`Move ${node.label} up`}
-                  disabled={!onMoveUp} onClick={onMoveUp}>
+                <IconButton size="small" sx={TOUCH_TARGET} aria-label={`Move ${node.label} up`}
+                  disabled={!onMoveUp || !offers(node, "move")} onClick={onMoveUp}>
                   <ArrowUpwardIcon fontSize="small" />
                 </IconButton>
               </span>
             </Tooltip>
             <Tooltip title="Move down">
               <span>
-                <IconButton size="small" aria-label={`Move ${node.label} down`}
-                  disabled={!onMoveDown} onClick={onMoveDown}>
+                <IconButton size="small" sx={TOUCH_TARGET} aria-label={`Move ${node.label} down`}
+                  disabled={!onMoveDown || !offers(node, "move")} onClick={onMoveDown}>
                   <ArrowDownwardIcon fontSize="small" />
                 </IconButton>
               </span>
             </Tooltip>
             <Tooltip title="Add subcategory">
-              <IconButton size="small" color="primary" aria-label={`Add subcategory to ${node.label}`}
-                onClick={() => actions.onAddChild(node)}>
-                <AddCircleOutlinedIcon fontSize="small" />
-              </IconButton>
+              <span>
+                <IconButton size="small" sx={TOUCH_TARGET} color="primary" aria-label={`Add subcategory to ${node.label}`}
+                  disabled={!offers(node, "create")} onClick={() => actions.onAddChild(node)}>
+                  <AddCircleOutlinedIcon fontSize="small" />
+                </IconButton>
+              </span>
             </Tooltip>
             <Tooltip title="Edit">
-              <IconButton size="small" aria-label={`Edit ${node.label}`} onClick={() => actions.onEdit(node)}>
-                <EditOutlinedIcon fontSize="small" />
-              </IconButton>
+              <span>
+                <IconButton size="small" sx={TOUCH_TARGET} aria-label={`Edit ${node.label}`}
+                  disabled={!offers(node, "update")} onClick={() => actions.onEdit(node)}>
+                  <EditOutlinedIcon fontSize="small" />
+                </IconButton>
+              </span>
             </Tooltip>
             <Tooltip title={inheritedRetirement
-              ? "Retired by a parent category: unretire that one to reopen this"
+              ? "Retired by a parent category. Reopen that one to reopen this."
               : node.retired
-                ? "Unretire: allow new submissions again"
+                ? "Reopen: allow new submissions again"
                 : "Retire: keep existing submissions, but allow no new ones"}>
               <span>
-                <IconButton size="small" color={node.retired ? "default" : "warning"}
-                  aria-label={`${node.retired ? "Unretire" : "Retire"} ${node.label}`}
-                  disabled={inheritedRetirement}
+                <IconButton size="small" sx={TOUCH_TARGET} color={node.retired ? "default" : "warning"}
+                  aria-label={`${node.retired ? "Reopen" : "Retire"} ${node.label}`}
+                  disabled={!offers(node, retirement)}
                   onClick={() => actions.onToggleRetired(node)}>
                   { node.retired
                     ? <UnarchiveOutlinedIcon fontSize="small" />
@@ -139,7 +148,7 @@ function CategoryTreeItem({ node, actions, depth, onMoveUp, onMoveDown }: Catego
             </Tooltip>
             <Tooltip title={hasChildren ? "Delete or move its subcategories first" : "Delete"}>
               <span>
-                <IconButton size="small" color="error" aria-label={`Delete ${node.label}`}
+                <IconButton size="small" sx={TOUCH_TARGET} color="error" aria-label={`Delete ${node.label}`}
                   disabled={hasChildren} onClick={() => actions.onDelete(node)}>
                   <DeleteOutlinedIcon fontSize="small" />
                 </IconButton>
@@ -152,7 +161,7 @@ function CategoryTreeItem({ node, actions, depth, onMoveUp, onMoveDown }: Catego
           size="small"
           aria-label={open ? `Collapse ${node.label}` : `Expand ${node.label}`}
           onClick={() => setOpen(!open)}
-          sx={{ mr: 1, visibility: hasChildren ? "visible" : "hidden" }}
+          sx={{ ...TOUCH_TARGET, mr: 1, visibility: hasChildren ? "visible" : "hidden" }}
         >
           { open ? <ExpandLessIcon fontSize="small" /> : <ExpandMoreIcon fontSize="small" /> }
         </IconButton>
@@ -197,6 +206,11 @@ function CategoryTreeItem({ node, actions, depth, onMoveUp, onMoveDown }: Catego
   );
 }
 
+// The sibling to place the category at `index` before, to move it down one place: the one after its
+// next sibling, since placing it before its next sibling would leave it where it is. Undefined puts
+// it last.
+const placeBelow = (nodes: CategoryNode[], index: number): string | undefined => nodes.at(index + 2)?.name;
+
 // A list of categories, each with its subcategories under it. The move actions are built here,
 // where the siblings' names are known. A nested list indents with a logical property, so the
 // indentation mirrors in a right-to-left language.
@@ -210,10 +224,10 @@ function CategoryTree({ nodes, actions, depth = 0 }: CategoryTreeProps) {
           actions={actions}
           depth={depth}
           onMoveUp={index > 0
-            ? () => actions.onReorder(node, `before ${nodes[index - 1].name}`, "up")
+            ? () => actions.onReorder(node, nodes[index - 1].name, "up")
             : undefined}
           onMoveDown={index < nodes.length - 1
-            ? () => actions.onReorder(node, `after ${nodes[index + 1].name}`, "down")
+            ? () => actions.onReorder(node, placeBelow(nodes, index), "down")
             : undefined}
         />
       ))}

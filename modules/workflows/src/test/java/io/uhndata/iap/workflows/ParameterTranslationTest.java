@@ -28,6 +28,8 @@ import org.junit.jupiter.api.Test;
 
 import io.uhndata.iap.workflows.ParseFixture.Parsed;
 import io.uhndata.iap.workflows.models.Parameter;
+import io.uhndata.iap.workflows.testing.NodeTypesFixture;
+import io.uhndata.iap.workflows.testing.VocabularyFixture;
 
 import static io.uhndata.iap.workflows.ParseFixture.parse;
 import static io.uhndata.iap.workflows.ParseFixture.parsed;

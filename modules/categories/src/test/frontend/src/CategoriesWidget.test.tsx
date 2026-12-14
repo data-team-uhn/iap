@@ -25,15 +25,18 @@ const treeJson = {
   "jcr:primaryType": "cat:CategoriesHomepage",
   "Retrospective": {
     "jcr:primaryType": "cat:Category",
+    "@name": "Retrospective",
     "label": "Retrospective studies",
     "description": "Existing data or specimens only.",
     "RetrospectiveData": {
       "jcr:primaryType": "cat:Category",
+      "@name": "RetrospectiveData",
       "label": "Retrospective Data Studies",
     },
   },
   "Paper": {
     "jcr:primaryType": "cat:Category",
+    "@name": "Paper",
     "label": "Paper submissions",
     "tags": ["retired"],
   },

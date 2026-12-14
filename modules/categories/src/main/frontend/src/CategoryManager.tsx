@@ -24,7 +24,7 @@ import { Button, Typography } from "@mui/material";
 import AdminScreen from "@iap/admin-console/AdminScreen";
 import LoadingOverlay from "@iap/frontend-commons/components/LoadingOverlay";
 import { useNotice } from "@iap/frontend-commons/components/NoticeSnackbar";
-import { messageOf } from "@iap/frontend-commons/requestFailure";
+import { isRefusal, messageOf } from "@iap/frontend-commons/requestFailure";
 
 import CategoryDialog, { SaveStepFailure, type CategorySubmission, type SaveStep } from "./CategoryDialog";
 import CategoryLoadError from "./CategoryLoadError";
@@ -59,7 +59,7 @@ const attempt = async (step: SaveStep, write: () => Promise<unknown>): Promise<v
 function CategoryManager() {
   const {
     tree, loading, loadError, reload,
-    create, update, unbindSchemaVersion, move, reorder, setRetired, remove,
+    create, update, move, retire, reopen, remove,
   } = useCategoryTree();
   const [ dialog, setDialog ] = useState<DialogState>();
   const [ deleteTarget, setDeleteTarget ] = useState<CategoryNode>();
@@ -67,13 +67,14 @@ function CategoryManager() {
   const notify = useNotice();
 
   // Runs a row action that acts as soon as it is clicked. It has no dialog to report in, so a
-  // failure raises a notice over the tree, titled with what did not happen and offering a retry. A
-  // retry that fails raises a notice of its own.
+  // failure raises a notice over the tree, titled with what did not happen. A failure offers a retry,
+  // and a refusal does not, since it would be refused again. A retry that fails raises a notice of
+  // its own.
   const run = (title: string, action: () => Promise<void>): void => {
     action().catch((error: unknown) => notify({
       title,
       message: messageOf(error),
-      onRetry: () => { run(title, action); },
+      onRetry: isRefusal(error) ? undefined : () => { run(title, action); },
     }));
   };
 
@@ -81,18 +82,17 @@ function CategoryManager() {
     onEdit: node => setDialog({ mode: "edit", node, parentPath: parentPathOf(node.path) }),
     onAddChild: node => setDialog({ mode: "create", parentPath: node.path }),
     onDelete: node => setDeleteTarget(node),
-    // Retiring asks for confirmation, and unretiring acts at once. The tree disables the action on a
-    // category retired only through an ancestor.
+    // Retiring asks for confirmation, and reopening acts at once
     onToggleRetired: node => {
-      if (node.retiredHere) {
-        run(`${node.label} could not be unretired`, () => setRetired(node.path, false));
+      if (node.retired) {
+        run(`${node.label} could not be reopened`, () => reopen(node.path));
       } else {
         setRetireTarget(node);
       }
     },
     // The title names the direction, since the edit dialog also moves a category, to another parent
-    onReorder: (node, order, direction) => {
-      run(`${node.label} could not be moved ${direction}`, () => reorder(node.path, order));
+    onReorder: (node, before, direction) => {
+      run(`${node.label} could not be moved ${direction}`, () => move(node.path, { before }));
     },
   };
 
@@ -107,7 +107,7 @@ function CategoryManager() {
       return;
     }
     if (unbindParent) {
-      await attempt("unbind", () => unbindSchemaVersion(parentPath));
+      await attempt("unbind", () => update(parentPath, { schemaVersion: null }));
     }
     if (dialog.mode === "create") {
       await attempt("create", () => create(dialog.parentPath, fields));
@@ -115,7 +115,7 @@ function CategoryManager() {
       const { path } = dialog.node;
       await attempt("update", () => update(path, fields));
       if (parentPath !== parentPathOf(path)) {
-        await attempt("move", () => move(path, parentPath));
+        await attempt("move", () => move(path, { parent: parentPath }));
       }
     }
   };
@@ -161,7 +161,7 @@ function CategoryManager() {
           <RetireCategoryDialog
             node={retireTarget}
             onClose={() => setRetireTarget(undefined)}
-            onRetire={node => setRetired(node.path, true)}
+            onRetire={node => retire(node.path)}
           />
         )}
       { deleteTarget
@@ -170,7 +170,7 @@ function CategoryManager() {
             node={deleteTarget}
             onClose={() => setDeleteTarget(undefined)}
             onDelete={node => remove(node.path)}
-            onRetire={node => setRetired(node.path, true)}
+            onRetire={node => retire(node.path)}
           />
         )}
     </AdminScreen>

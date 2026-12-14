@@ -19,6 +19,7 @@
 import { DialogContentText } from "@mui/material";
 
 import ConfirmActionDialog from "@iap/frontend-commons/components/ConfirmActionDialog";
+import { isRefusal } from "@iap/frontend-commons/requestFailure";
 
 import type { CategoryNode } from "./categoryModel";
 
@@ -47,6 +48,7 @@ function RetireCategoryDialog({ node, onClose, onRetire }: RetireCategoryDialogP
       confirmLabel="Retire"
       confirmColor="warning"
       onConfirm={() => onRetire(node)}
+      isFinal={isRefusal}
       onClose={onClose}
     >
       <DialogContentText>

@@ -22,29 +22,34 @@ import SchemaVersionSelect from "@iap/categories/SchemaVersionSelect";
 import { jsonResponse, stubFailingFetch, stubFetch } from "@iap/frontend-commons/fetch.fixture";
 
 // The JSON of /Schemas: a titled schema, and one whose title falls back to its node name. The
-// picker skips the rest: nodes that are not schemas or versions, a version with no `jcr:uuid`, and
-// a schema with no versions.
+// picker skips the rest: nodes that are not schemas or versions, and a schema with no versions.
 const schemasJson = {
   "jcr:primaryType": "sch:SchemasHomepage",
   "notASchema": { "jcr:primaryType": "nt:unstructured" },
   "basic": {
     "jcr:primaryType": "sch:Schema",
+    "@name": "basic",
     "title": "Basic study",
     "tags": ["retired"],
     "notAVersion": { "jcr:primaryType": "nt:unstructured" },
-    "v1": { "jcr:primaryType": "sch:SchemaVersion", "jcr:uuid": "uuid-1", "version": "1.0", "tags": ["active"] },
-    "v2": { "jcr:primaryType": "sch:SchemaVersion", "jcr:uuid": "uuid-2", "version": "2.0", "tags": ["retired"] },
-    "v4": {
-      "jcr:primaryType": "sch:SchemaVersion", "jcr:uuid": "uuid-4", "version": "4.0",
-      "tags": ["active"], "inheritedTags": ["retired"],
+    "v10": {
+      "jcr:primaryType": "sch:SchemaVersion", "@name": "v10", "@path": "/Schemas/basic/v10", "version": "10.0",
     },
-    "unreferenceable": { "jcr:primaryType": "sch:SchemaVersion", "version": "3.0" },
+    "v1": {
+      "jcr:primaryType": "sch:SchemaVersion", "@name": "v1", "@path": "/Schemas/basic/v1", "version": "1.0",
+      "tags": ["active"],
+    },
+    "v2": {
+      "jcr:primaryType": "sch:SchemaVersion", "@name": "v2", "@path": "/Schemas/basic/v2", "version": "2.0",
+      "tags": ["retired"],
+    },
   },
   "untitled": {
     "jcr:primaryType": "sch:Schema",
-    "v1": { "jcr:primaryType": "sch:SchemaVersion", "jcr:uuid": "uuid-3" },
+    "@name": "untitled",
+    "v1": { "jcr:primaryType": "sch:SchemaVersion", "@name": "v1", "@path": "/Schemas/untitled/v1" },
   },
-  "empty": { "jcr:primaryType": "sch:Schema" },
+  "empty": { "jcr:primaryType": "sch:Schema", "@name": "empty" },
 };
 
 // The tag definitions the lifecycle chips look up
@@ -102,20 +107,30 @@ describe("SchemaVersionSelect", () => {
 
     const schema = within(listbox).getByText("Basic study").closest("li") as HTMLElement;
     expect(await within(schema).findByText("Retired")).toBeInTheDocument();
-    const active = within(listbox).getByText("v1.0").closest("li") as HTMLElement;
+    const active = within(listbox).getByText("Version 1.0").closest("li") as HTMLElement;
     expect(await within(active).findByText("Active")).toBeInTheDocument();
-    const retired = within(listbox).getByText("v2.0").closest("li") as HTMLElement;
+    const retired = within(listbox).getByText("Version 2.0").closest("li") as HTMLElement;
     expect(await within(retired).findByText("Retired")).toBeInTheDocument();
   });
 
-  it("falls back to the node name for a schema with no title, and to '?' for a version with no label", async () => {
+  it("falls back to the node name for a schema with no title, and for a version with no label", async () => {
     stubSchemas();
     renderSelect();
 
     const listbox = await openMenu();
 
     expect(within(listbox).getByText("untitled")).toBeInTheDocument();
-    expect(within(listbox).getByText("v?")).toBeInTheDocument();
+    expect(within(listbox).getByText("Version v1")).toBeInTheDocument();
+  });
+
+  it("lists a schema's versions by number", async () => {
+    stubSchemas();
+    renderSelect();
+
+    const listbox = await openMenu();
+
+    const labels = within(listbox).getAllByText(/^Version \d/).map(label => label.textContent);
+    expect(labels).toEqual(["Version 1.0", "Version 2.0", "Version 10.0"]);
   });
 
   it("leaves out schemas with nothing referenceable in them", async () => {
@@ -124,14 +139,13 @@ describe("SchemaVersionSelect", () => {
 
     const listbox = await openMenu();
 
-    // "empty" has no versions at all, and basic's identifier-less v3.0 cannot be bound to
+    // "empty" has no versions at all
     expect(within(listbox).queryByText("empty")).not.toBeInTheDocument();
-    expect(within(listbox).queryByText("v3.0")).not.toBeInTheDocument();
   });
 
   it("offers leaving the category unbound", async () => {
     stubSchemas();
-    const { onChange } = renderSelect("uuid-1");
+    const { onChange } = renderSelect("/Schemas/basic/v1");
 
     const listbox = await openMenu();
     fireEvent.click(within(listbox).getByText(/None/));
@@ -144,14 +158,14 @@ describe("SchemaVersionSelect", () => {
     const { onChange } = renderSelect();
 
     const listbox = await openMenu();
-    fireEvent.click(within(listbox).getByText("v2.0"));
+    fireEvent.click(within(listbox).getByText("Version 2.0"));
 
-    expect(onChange).toHaveBeenCalledWith("uuid-2");
+    expect(onChange).toHaveBeenCalledWith("/Schemas/basic/v2");
   });
 
   it("keeps a binding it cannot account for selectable", async () => {
     stubSchemas();
-    renderSelect("uuid-gone");
+    renderSelect("/Schemas/gone/v1");
 
     const listbox = await openMenu();
 
@@ -160,7 +174,6 @@ describe("SchemaVersionSelect", () => {
   });
 
   it("says so when the schemas cannot be loaded", async () => {
-    vi.spyOn(console, "error").mockImplementation(() => { /* keep the output quiet */ });
     stubFailingFetch(500);
 
     renderSelect();
@@ -170,12 +183,10 @@ describe("SchemaVersionSelect", () => {
   });
 
   it("says so when the request fails outright", async () => {
-    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => { /* keep the output quiet */ });
     vi.stubGlobal("fetch", vi.fn(() => Promise.reject(new Error("offline"))));
 
     renderSelect();
 
     expect(await screen.findByText("The available schemas could not be loaded")).toBeInTheDocument();
-    expect(errorSpy).toHaveBeenCalledWith("Could not load the available schema versions", expect.any(Error));
   });
 });

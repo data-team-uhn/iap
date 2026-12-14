@@ -51,6 +51,15 @@ export class SaveStepFailure extends Error {
   }
 }
 
+// The binding a save writes: the path of the version chosen, or null to remove the binding. A choice
+// equal to the binding the dialog opened with writes nothing.
+const bindingChange = (chosen: string, opened: string): string | null | undefined => {
+  if (chosen === opened) {
+    return undefined;
+  }
+  return chosen === "" ? null : chosen;
+};
+
 interface CategoryDialogProps {
   // "create" adds a new category under `parentPath`; "edit" modifies `node`.
   mode: "create" | "edit";
@@ -68,7 +77,8 @@ interface CategoryDialogProps {
 function CategoryDialog({ mode, node, parentPath, tree, onClose, onSave }: CategoryDialogProps) {
   const [ label, setLabel ] = useState(node?.label ?? "");
   const [ description, setDescription ] = useState(node?.description ?? "");
-  const [ schemaVersion, setSchemaVersion ] = useState(node?.schemaVersion?.uuid ?? "");
+  const boundVersion = node?.schemaVersion?.path ?? "";
+  const [ schemaVersion, setSchemaVersion ] = useState(boundVersion);
   const [ parent, setParent ] = useState(parentPath);
   const { working: saving, failure: saveError, run } = useAsyncAction({
     onFailure: (error: unknown) => ({ lead: leadFor(error), detail: messageOf(error) }),
@@ -119,10 +129,7 @@ function CategoryDialog({ mode, node, parentPath, tree, onClose, onSave }: Categ
     const fields: CategoryFields = {
       label: label.trim(),
       description,
-      // No selection removes an existing binding (null), and otherwise leaves the property alone
-      schemaVersion: schemaVersion === ""
-        ? (node?.schemaVersion ? null : undefined)
-        : schemaVersion,
+      schemaVersion: bindingChange(schemaVersion, boundVersion),
     };
     run(() => onSave({ fields, parentPath: parent, unbindParent }));
   };

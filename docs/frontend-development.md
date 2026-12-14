@@ -133,9 +133,9 @@ re-login provider on the page, or when the user gives up, the promise rejects wi
 
 Endpoints let the caller decide how much comes back — see
 [JSON serialization](json-serialization.md). This is a real performance lever, not a detail.
-The category manager fetches `.deep.simple.json`; without `simple`, naming a bound
-schema on a chip would pull down that schema's whole requirement subtree and a BPMN
-document with it.
+The category manager fetches `.deep.simple.events.order.json`; without `simple`,
+naming a bound schema on a chip would pull down that schema's whole requirement
+subtree and a BPMN document with it.
 
 ### One hook owns a feature's I/O
 
@@ -143,7 +143,7 @@ Put every request for a feature behind one hook, exposing operations rather than
 requests, and let components call those:
 
 ```tsx
-const { tree, create, update, move, reorder, setRetired, remove, reload } = useCategoryTree();
+const { tree, create, update, move, retire, reopen, remove, reload } = useCategoryTree();
 ```
 
 The advantage is that the reload policy, the error wording and the request shapes live

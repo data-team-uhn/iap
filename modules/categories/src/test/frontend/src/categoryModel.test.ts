@@ -25,7 +25,7 @@ import {
   parseCategoryTree,
 } from "@iap/categories/categoryModel";
 
-// A trimmed-down /Categories.deep.simple.json response: two top-level categories, one nested leaf with
+// A trimmed-down /Categories.deep.simple.events.order.json response: two top-level categories, one nested leaf with
 // an inlined (dereferenced) schema version, a retired category, and non-category entries that
 // must be ignored.
 const homepageJson = {
@@ -34,24 +34,27 @@ const homepageJson = {
   "link:links": { "jcr:primaryType": "link:Links" },
   "Retrospective": {
     "jcr:primaryType": "cat:Category",
+    "@name": "Retrospective",
     "label": "Retrospective studies",
     "description": "Existing data or specimens only.",
     "RetrospectiveData": {
       "jcr:primaryType": "cat:Category",
+      "@name": "RetrospectiveData",
       "label": "Retrospective Data Studies",
       "schemaVersion": {
         "jcr:primaryType": "sch:SchemaVersion",
-        "jcr:uuid": "uuid-sv1",
         "version": "1.0",
         "@path": "/Schemas/basic/1.0",
       },
     },
     "Unnamed": {
       "jcr:primaryType": "cat:Category",
+      "@name": "Unnamed",
     },
   },
   "Paper": {
     "jcr:primaryType": "cat:Category",
+    "@name": "Paper",
     "label": "Paper submissions",
     "tags": ["retired"],
     // The raw `jcr:uuid` that a serialization without `dereference` leaves
@@ -70,6 +73,26 @@ describe("parseCategoryTree", () => {
     expect(tree[0].description).toBe("Existing data or specimens only.");
   });
 
+  it("keeps the stored order, even for a name that looks like a number", () => {
+    const tree = parseCategoryTree({
+      "jcr:primaryType": "cat:CategoriesHomepage",
+      "@order": [ "Pilot", "2024" ],
+      "Pilot": { "jcr:primaryType": "cat:Category", "@name": "Pilot" },
+      "2024": { "jcr:primaryType": "cat:Category", "@name": "2024" },
+    });
+
+    expect(tree.map(node => node.name)).toEqual([ "Pilot", "2024" ]);
+  });
+
+  it("keeps the events the category's workflows accept", () => {
+    const tree = parseCategoryTree({
+      "jcr:primaryType": "cat:CategoriesHomepage",
+      "Pilot": { "jcr:primaryType": "cat:Category", "@name": "Pilot", "@events": [ "update", "retire" ] },
+    });
+
+    expect(tree[0]["@events"]).toEqual([ "update", "retire" ]);
+  });
+
   it("reads retirement from the tag placed on the category", () => {
     const tree = parseCategoryTree(homepageJson);
 
@@ -84,10 +107,12 @@ describe("parseCategoryTree", () => {
       "jcr:primaryType": "cat:CategoriesHomepage",
       "Legacy": {
         "jcr:primaryType": "cat:Category",
+        "@name": "Legacy",
         "label": "Legacy studies",
         "tags": ["retired"],
         "LegacyData": {
           "jcr:primaryType": "cat:Category",
+          "@name": "LegacyData",
           "label": "Legacy Data Studies",
           "inheritedTags": ["retired"],
         },
@@ -104,6 +129,7 @@ describe("parseCategoryTree", () => {
       "jcr:primaryType": "cat:CategoriesHomepage",
       "Draft": {
         "jcr:primaryType": "cat:Category",
+        "@name": "Draft",
         "label": "Draft",
         "tags": ["sensitive"],
         "inheritedTags": ["sensitive"],
@@ -124,7 +150,6 @@ describe("parseCategoryTree", () => {
     const tree = parseCategoryTree(homepageJson);
 
     expect(tree[0].children[0].schemaVersion).toEqual({
-      uuid: "uuid-sv1",
       path: "/Schemas/basic/1.0",
       schemaName: "basic",
       version: "1.0",

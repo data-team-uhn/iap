@@ -22,6 +22,8 @@ import org.apache.sling.testing.mock.sling.context.SlingContextImpl;
 
 import io.uhndata.iap.conditions.internal.ConditionEvaluatorImpl;
 import io.uhndata.iap.conditions.internal.LiteralOperandResolver;
+import io.uhndata.iap.conditions.internal.OwnPropertyOperandResolver;
+import io.uhndata.iap.conditions.internal.PropertyOperandResolver;
 import io.uhndata.iap.conditions.internal.TagsOperandResolver;
 import io.uhndata.iap.notifications.api.NotificationService;
 import io.uhndata.iap.principals.internal.CreatorResolver;
@@ -69,7 +71,10 @@ final class EnginePlugin extends AbstractContextPlugin<SlingContextImpl>
 
     private static void registerConditions(final SlingContextImpl context)
     {
+        WorkflowResourceTypes.installIn(context, "cond");
         context.registerInjectActivateService(LiteralOperandResolver.class);
+        context.registerInjectActivateService(PropertyOperandResolver.class);
+        context.registerInjectActivateService(OwnPropertyOperandResolver.class);
         context.registerInjectActivateService(TagsOperandResolver.class);
         context.registerInjectActivateService(VariableOperandResolver.class);
         context.registerInjectActivateService(ConditionEvaluatorImpl.class);

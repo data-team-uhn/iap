@@ -16,17 +16,14 @@
  * limitations under the License.
  */
 
+import { childrenOfPrimaryType, type SerializedNode } from "@iap/frontend-commons/serializedNode";
+
 // The category tree as the administrative UI works with it: parsed out of the JSON of /Categories,
 // with the computations on it that the UI needs. Nothing here renders or fetches.
-
-// The JSON serialization of a repository node, with each child node as a nested record.
-export type JcrNode = Record<string, unknown>;
 
 // The schema version a category is bound to, as the default `dereference` JSON processor inlines it
 // in the category's JSON.
 export interface SchemaVersionRef {
-  // The `jcr:uuid` of the schema version, which the category's `schemaVersion` property stores.
-  uuid?: string;
   // The path of the schema version, such as `/Schemas/basic/v1`.
   path?: string;
   // The node name of the schema this version belongs to, taken from the path.
@@ -52,6 +49,9 @@ export interface CategoryNode {
   retiredHere: boolean;
   // The schema version bound to this category, if any.
   schemaVersion?: SchemaVersionRef;
+  // The workflow events the current user may send it, as the `events` selector lists them. Read
+  // through `offers`.
+  "@events"?: unknown;
   // The subcategories, in their stored order.
   children: CategoryNode[];
 }
@@ -66,11 +66,7 @@ const OWN_TAGS = "tags";
 
 const INHERITED_TAGS = "inheritedTags";
 
-const isCategory = (value: unknown): value is JcrNode =>
-  typeof value === "object" && value !== null
-    && (value as JcrNode)["jcr:primaryType"] === CATEGORY_PRIMARY_TYPE;
-
-const hasTag = (node: JcrNode, property: string, tag: string): boolean => {
+const hasTag = (node: SerializedNode, property: string, tag: string): boolean => {
   const tags = node[property];
   return Array.isArray(tags) && tags.includes(tag);
 };
@@ -81,19 +77,19 @@ const parseSchemaVersion = (value: unknown): SchemaVersionRef | undefined => {
   if (typeof value !== "object" || value === null) {
     return undefined;
   }
-  const node = value as JcrNode;
+  const node = value as SerializedNode;
   const path = node["@path"] as string | undefined;
   // The schema's own name is the next-to-last path segment: /Schemas/<schema>/<version>
   const schemaName = path?.split("/").at(-2);
   return {
-    uuid: node["jcr:uuid"] as string | undefined,
     path,
     schemaName,
     version: node.version as string | undefined,
   };
 };
 
-const parseCategory = (name: string, node: JcrNode, parentPath: string): CategoryNode => {
+const parseCategory = (node: SerializedNode, parentPath: string): CategoryNode => {
+  const name = node["@name"] as string;
   const path = `${parentPath}/${name}`;
   const retiredHere = hasTag(node, OWN_TAGS, RETIRED_TAG);
   return {
@@ -104,19 +100,17 @@ const parseCategory = (name: string, node: JcrNode, parentPath: string): Categor
     retired: retiredHere || hasTag(node, INHERITED_TAGS, RETIRED_TAG),
     retiredHere,
     schemaVersion: parseSchemaVersion(node.schemaVersion),
+    "@events": node["@events"],
     children: parseCategoryChildren(node, path),
   };
 };
 
-const parseCategoryChildren = (node: JcrNode, path: string): CategoryNode[] =>
-  Object.entries(node)
-    .filter(([, value]) => isCategory(value))
-    .map(([name, value]) => parseCategory(name, value as JcrNode, path));
+const parseCategoryChildren = (node: SerializedNode, path: string): CategoryNode[] =>
+  childrenOfPrimaryType(node, CATEGORY_PRIMARY_TYPE).map(child => parseCategory(child, path));
 
-// Parses the category tree out of the deep JSON of the /Categories homepage. The children keep the
-// order the JSON lists them in, which is their stored order. The exception is a node name that looks
-// like an integer: JavaScript lists such keys first, in numeric order.
-export const parseCategoryTree = (homepage: JcrNode, path = "/Categories"): CategoryNode[] =>
+// Parses the category tree out of the deep JSON of the /Categories homepage. The children keep their
+// stored order when the JSON comes with the `order` selector.
+export const parseCategoryTree = (homepage: SerializedNode, path = "/Categories"): CategoryNode[] =>
   parseCategoryChildren(homepage, path);
 
 // Whether `path` is a strict descendant of `ancestorPath`.
