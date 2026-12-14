@@ -34,9 +34,9 @@ import io.uhndata.iap.conditions.models.ConditionOperand;
 import io.uhndata.iap.validation.spi.ValidityCheck;
 
 /**
- * Checks that every condition on an answer names a question of the same schema version, by {@code jcr:uuid} or by
- * its path within the version, and that every condition on a validation names a validation of the version by its
- * path. Otherwise the condition is never true.
+ * Checks that every condition on an answer or a decision names a question of the same schema version, by
+ * {@code jcr:uuid} or by its path within the version, and that every condition on a validation names a validation
+ * of the version by its path. Otherwise the condition is never true.
  *
  * @version $Id$
  * @since 0.1.0
@@ -63,7 +63,7 @@ public class ConditionQuestionsCheck extends SchemaVersionCheck
         final ValueMap properties = operand.getValueMap();
         final String[] reference = properties.get("value", new String[0]);
         final String missing = switch (properties.get("source", ConditionOperand.DEFAULT_SOURCE)) {
-            case AnswerDependencies.ANSWER_SOURCE ->
+            case AnswerDependencies.ANSWER_SOURCE, ConditionOperand.DECISION_SOURCE ->
                 reference.length > 0 && isQuestionOf(reference[0], version) ? null : "a question";
             case ConditionOperand.VALIDATION_SOURCE ->
                 reference.length > 0 && isValidationOf(reference[0], version) ? null : "a validation";

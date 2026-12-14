@@ -91,6 +91,7 @@ mismatched is not comparable and fails closed with a warning.
 | `tags` | the enclosing entity's effective tags — `tags` + `aggregatedTags` + `inheritedTags`; `value` ignored |
 | `property` | the enclosing entity's property named by `value` — e.g. `status`, `jcr:createdBy` |
 | `ownProperty` | the property named by `value`, read on the content the condition is evaluated on rather than on its enclosing entity — e.g. a question's `optionsFrom` |
+| `decision` | the submitter's answer to the question named by `value` (named as for `answer`), or else the newest suggestion a reading made; workflow steps only, since form conditions use `answer`; served by the submissions module |
 | `validation` | what a model decided for the `sch:Validation` named by `value`: `yes`, `no` or `unsure`; empty until the model is asked; served by the submissions module |
 
 `answer` has two details worth knowing. The question is identified by UUID or by a path
