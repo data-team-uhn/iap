@@ -70,7 +70,8 @@ jobs:
 
       # Converts a real document with no network at all, which is how the image must work in
       # production: a missing model weight fails here rather than on a deployment's first upload.
-      # The PDF comes from the image's own LibreOffice, so the check needs no fixture file.
+      # The PDF comes from the image's own LibreOffice, so the check needs no fixture file. It goes
+      # through DOCX, so the Word filters that real uploads use are loaded too.
       - name: Convert a document offline
         run: |
           docs=$(mktemp -d)
@@ -80,9 +81,12 @@ jobs:
 
           # A profile directory of its own, as the daemon gives LibreOffice: the user ID has no account in
           # the image, and LibreOffice cannot set up a default profile without one
-          docker run --rm "${container_options[@]}" --entrypoint soffice "$IMAGE" \
-            --headless -env:UserInstallation=file:///tmp/libreoffice-profile \
-            --convert-to pdf --outdir /shared-docs /shared-docs/sample.txt
+          for step in docx:sample.txt pdf:sample.docx; do
+            docker run --rm "${container_options[@]}" --entrypoint soffice "$IMAGE" \
+              --headless -env:UserInstallation=file:///tmp/libreoffice-profile \
+              --convert-to "${step%%:*}" --outdir /shared-docs "/shared-docs/${step#*:}"
+          done
+          test -s "$docs/sample.docx"
           test -s "$docs/sample.pdf"
 
           docker run --detach --name docling --init "${container_options[@]}" "$IMAGE"

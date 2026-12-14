@@ -271,6 +271,9 @@ Four entries in `.github/dependabot.yml` cover it, weekly:
 | `/modules/documents/processing` | `docker` | the Docling parser's `python` base image |
 | `/modules/documents/processing` | `pip` | the Docling parser's pinned Python packages |
 
+The Docling parser's LibreOffice is not among them: `.github/workflows/update-build-tools.yml`
+proposes its new releases. Rebuild the image after merging one.
+
 A Dependabot pull request against `images/docker-compose.yml` therefore changes what the next
 `generate_compose.py` actually deploys, rather than editing a file nobody reads. Regenerate after
 merging one; a `docker-compose.yml` already generated keeps whatever it was written with.
