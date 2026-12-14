@@ -37,21 +37,52 @@
 # The same base as the Docling image, pinned by digest for the reason given there
 FROM python:3.14-slim@sha256:51dafde81dbdb6ebde285137a295cf18a47ca95234fe388a343719cb97305b3d
 
-# Writer is all a DOCX-to-PDF conversion needs; unlike the Docling image there is no JRE.
 # The fonts are what keeps a Word template's layout: Carlito and Caladea have Calibri's and
 # Cambria's metrics, Liberation has Arial's, Times New Roman's and Courier New's, so lines
 # wrap and pages break where they did in Word. tini is PID 1, so a soffice.bin that outlives
-# its launcher is reaped whether or not the container was started with --init.
+# its launcher is reaped whether or not the container was started with --init. The rest of
+# the list is what LibreOffice links against, since its own packages declare no dependencies.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
         curl \
         tini \
-        libreoffice-writer \
         fonts-dejavu-core \
         fonts-liberation \
         fonts-crosextra-carlito \
         fonts-crosextra-caladea \
+        libcairo2 \
+        libcups2 \
+        libdbus-1-3 \
+        libfontconfig1 \
+        libfreetype6 \
+        libglib2.0-0 \
+        libnss3 \
+        libx11-6 \
+        libx11-xcb1 \
+        libxext6 \
+        libxinerama1 \
     && rm -rf /var/lib/apt/lists/*
+
+# Writer is all a DOCX-to-PDF conversion needs, installed as the Docling image installs it:
+# The Document Foundation's own packages, at the version update-build-tools.yml keeps current.
+ARG LIBREOFFICE_VERSION=26.8.3.1
+ARG LIBREOFFICE_SHA256_AMD64=e7cd3538e85818ff9dd9bb65386769fde927011242aace5a144989f4000dcabf
+ARG LIBREOFFICE_SHA256_ARM64=378a0766e4a815a5a96fb7473f346d072e23e3cc28606bdc8cd6f834cfaa14db
+RUN case "$(dpkg --print-architecture)" in \
+        amd64) folder=x86_64 platform=x86-64 sha256="$LIBREOFFICE_SHA256_AMD64" ;; \
+        arm64) folder=aarch64 platform=aarch64 sha256="$LIBREOFFICE_SHA256_ARM64" ;; \
+        *) echo "No LibreOffice build for $(dpkg --print-architecture)" >&2; exit 1 ;; \
+    esac \
+    && curl -fsSL -o /tmp/libreoffice.tar.gz "https://downloadarchive.documentfoundation.org/libreoffice/old/$LIBREOFFICE_VERSION/deb/$folder/LibreOffice_${LIBREOFFICE_VERSION}_Linux_${platform}_deb.tar.gz" \
+    && echo "$sha256  /tmp/libreoffice.tar.gz" | sha256sum -c - \
+    && mkdir /tmp/libreoffice \
+    && tar -xzf /tmp/libreoffice.tar.gz -C /tmp/libreoffice --strip-components=1 \
+    && cd /tmp/libreoffice/DEBS \
+    && dpkg -i *-ure_*.deb *-ooofonts_*.deb *-core_*.deb *-images_*.deb *-graphicfilter_*.deb \
+        *-writer_*.deb *-en-us_*.deb libreoffice*.[0-9]_*.deb \
+    && ln -s /opt/libreoffice*/program/soffice /usr/local/bin/soffice \
+    && cd / \
+    && rm -rf /tmp/libreoffice /tmp/libreoffice.tar.gz
 
 # The worker sets its own soffice limit, 10 s rather than the Docling image's 300 s, no matter how it's run
 ENV PYTHONUNBUFFERED=1 \
