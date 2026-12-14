@@ -20,8 +20,6 @@ package io.uhndata.iap.deletion.internal;
 import java.io.IOException;
 import java.util.stream.Collectors;
 
-import javax.jcr.Node;
-
 import jakarta.json.JsonObjectBuilder;
 import jakarta.servlet.Servlet;
 import jakarta.servlet.http.HttpServletResponse;
@@ -30,12 +28,12 @@ import org.apache.sling.api.SlingJakartaHttpServletRequest;
 import org.apache.sling.api.SlingJakartaHttpServletResponse;
 import org.apache.sling.api.servlets.SlingJakartaAllMethodsServlet;
 import org.apache.sling.servlets.annotations.SlingServletResourceTypes;
+import org.osgi.service.component.annotations.Activate;
 import org.osgi.service.component.annotations.Component;
 import org.osgi.service.component.annotations.Reference;
 
+import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import io.uhndata.iap.content.models.Content;
-import io.uhndata.iap.deletion.api.DeletionException;
-import io.uhndata.iap.deletion.api.DeletionImpact;
 import io.uhndata.iap.deletion.api.DeletionOptions;
 import io.uhndata.iap.deletion.api.DeletionResult;
 import io.uhndata.iap.deletion.api.DeletionService;
@@ -43,14 +41,14 @@ import io.uhndata.iap.deletion.api.Veto;
 
 /**
  * Deletes a content resource on {@code DELETE <path>}. By default it moves the resource into the archive, and refuses
- * if other resources reference it. Three boolean parameters change that. {@code recursive=true} deletes the
- * referencing resources too, and {@code permanent=true} skips the archive. {@code dryRun=true} only says what the
- * deletion would do.
+ * if other resources reference it. Two boolean parameters change that. {@code recursive=true} deletes the referencing
+ * resources too, and {@code permanent=true} skips the archive. It serves the integration tests, which clean up
+ * through it: {@link DirectDeletionFilter} lets a request reach it only on an instance that allows direct deletion.
  *
  * <p>
  * It answers in JSON: 200 with the outcome, and 409 when references or a guard block the deletion. It answers 401
- * or 403 when the requesting user may not remove everything the deletion affects. A resource with no JCR node gets
- * 404, one that cannot be deleted at all gets 400, and a failure gets 500.
+ * or 403 when the requesting user may not remove everything the deletion affects. Its failures are those of every
+ * deletion endpoint, which {@link DeletionEndpoint} answers.
  * </p>
  *
  * @version $Id$
@@ -62,42 +60,32 @@ public class DeleteServlet extends SlingJakartaAllMethodsServlet
 {
     private static final long serialVersionUID = 1L;
 
-    @Reference
-    private transient DeletionService deletionService;
+    private final transient DeletionService deletionService;
+
+    private final transient DeletionEndpoint endpoint = new DeletionEndpoint(DeleteServlet.class, "delete");
+
+    /**
+     * Binds the deletion service it asks.
+     *
+     * @param deletionService carries out deletions
+     */
+    @Activate
+    @SuppressFBWarnings(value = "EI_EXPOSE_REP2",
+        justification = "An OSGi service, shared by design; SpotBugs takes it for mutable state from its method names")
+    public DeleteServlet(@Reference final DeletionService deletionService)
+    {
+        this.deletionService = deletionService;
+    }
 
     @Override
     protected void doDelete(final SlingJakartaHttpServletRequest request,
         final SlingJakartaHttpServletResponse response) throws IOException
     {
-        if (request.getResource().adaptTo(Node.class) == null) {
-            DeletionResponses.send(response, HttpServletResponse.SC_NOT_FOUND, "missing",
-                "Not a repository resource");
-            return;
-        }
         final DeletionOptions options = DeletionOptions.of(
             Boolean.parseBoolean(request.getParameter("recursive")),
             Boolean.parseBoolean(request.getParameter("permanent")));
-        try {
-            if (Boolean.parseBoolean(request.getParameter("dryRun"))) {
-                this.sendDryRun(response, this.deletionService.analyze(request.getResource(), options));
-                return;
-            }
-            this.sendOutcome(request, response,
-                this.deletionService.delete(request.getResource(), options));
-        } catch (final IllegalArgumentException e) {
-            DeletionResponses.send(response, HttpServletResponse.SC_BAD_REQUEST, "invalid", e.getMessage());
-        } catch (final DeletionException e) {
-            DeletionResponses.send(response, HttpServletResponse.SC_INTERNAL_SERVER_ERROR, "failed", e.getMessage());
-        }
-    }
-
-    private void sendDryRun(final SlingJakartaHttpServletResponse response, final DeletionImpact impact)
-        throws IOException
-    {
-        final JsonObjectBuilder body = DeletionResponses.body(HttpServletResponse.SC_OK, "dryRun");
-        body.add("executable", impact.isExecutable());
-        DeletionResponses.describeImpact(body, impact);
-        DeletionResponses.send(response, HttpServletResponse.SC_OK, body);
+        this.endpoint.answer(request, response,
+            resource -> this.sendOutcome(request, response, this.deletionService.delete(resource, options)));
     }
 
     private void sendOutcome(final SlingJakartaHttpServletRequest request,

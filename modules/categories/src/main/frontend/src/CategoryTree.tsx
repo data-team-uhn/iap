@@ -149,7 +149,7 @@ function CategoryTreeItem({ node, actions, depth, onMoveUp, onMoveDown }: Catego
             <Tooltip title={hasChildren ? "Delete or move its subcategories first" : "Delete"}>
               <span>
                 <IconButton size="small" sx={TOUCH_TARGET} color="error" aria-label={`Delete ${node.label}`}
-                  disabled={hasChildren} onClick={() => actions.onDelete(node)}>
+                  disabled={hasChildren || !offers(node, "delete")} onClick={() => actions.onDelete(node)}>
                   <DeleteOutlinedIcon fontSize="small" />
                 </IconButton>
               </span>

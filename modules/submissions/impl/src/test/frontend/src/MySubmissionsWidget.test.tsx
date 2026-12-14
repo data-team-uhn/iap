@@ -20,7 +20,7 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 
-import { jsonResponse, stubFetch } from "@iap/frontend-commons/fetch.fixture";
+import { jsonResponse, sentRequests, stubFetch } from "@iap/frontend-commons/fetch.fixture";
 import { LocationProbe, probedPath } from "@iap/frontend-commons/location.fixture";
 import MySubmissionsWidget from "@iap/submissions/MySubmissionsWidget";
 import { tagAware } from "@iap/tags/tagDefinitions.fixture";
@@ -74,18 +74,16 @@ function page(rows: unknown[]) {
 }
 
 // A fetch covering everything the widget and the controls inside it ask for. The listing, the
-// schemas on offer, the POST that raises a submission, and the two DELETEs: the dry run the
-// confirmation is built from, then the deletion itself.
+// schemas on offer, the POST that raises a submission, and the deletion: the dry run the
+// confirmation is built from, then the delete event.
 function stubWidgetServer(options: { rows?: unknown[]; creates?: boolean } = {}) {
   const { rows = [], creates = true } = options;
   return stubFetch(request => {
-    if (request.method === "DELETE") {
-      return jsonResponse(request.url.includes("dryRun=true")
-        ? { "status.code": 200, "status": "dryRun", "executable": true, "items": [ SUBMISSION_PATH ] }
-        : { "status.code": 200, "status": "archived", "archiveEntry": "/Archive/ab/cd/ef/entry" });
-    }
     return request.url.startsWith("/Schemas") ? jsonResponse(SCHEMAS) : undefined;
   }, {
+    [`GET ${SUBMISSION_PATH}.deletion.json`]:
+      jsonResponse({ "status.code": 200, "status": "dryRun", "executable": true, "items": [ SUBMISSION_PATH ] }),
+    [`POST ${SUBMISSION_PATH}.delete.json`]: jsonResponse({ status: "completed" }),
     "POST /Submissions.create.json": creates
       ? jsonResponse({ status: "created", path: SUBMISSION_PATH }, 201)
       : jsonResponse({ status: "completed" }),
@@ -144,6 +142,8 @@ describe("MySubmissionsWidget", () => {
     await userEvent.click(confirmation.getByRole("button", { name: "Delete" }));
 
     await waitFor(() => expect(listings()).toBeGreaterThan(before));
+    expect(sentRequests().filter(request =>
+      request.method === "POST" && request.url === `${SUBMISSION_PATH}.delete.json`)).toHaveLength(1);
   });
 
   it("offers raising a new submission, and opens the one that was raised", async () => {

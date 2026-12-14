@@ -40,6 +40,13 @@ export class RequestError extends Error {
 export const isRefusal = (error: unknown): boolean =>
   error instanceof RequestError && error.reason !== undefined && error.status < 500;
 
+const CONFLICT = 409;
+
+// The server's reason for refusing what the target's state does not admit, such as a deletion that
+// something blocks; undefined for any other failure, a permission refused included.
+export const conflictReasonOf = (error: unknown): string | undefined =>
+  error instanceof RequestError && error.status === CONFLICT ? error.reason : undefined;
+
 // What a screen says when a response carried a page where data was expected
 export const UNREADABLE_RESPONSE = "The server's response could not be read. Reload and try again.";
 

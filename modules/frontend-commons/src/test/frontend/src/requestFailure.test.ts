@@ -18,6 +18,7 @@
 
 import { NotAuthenticatedError } from "@iap/frontend-commons/reLogin";
 import {
+  conflictReasonOf,
   describeRequestFailure,
   isRefusal,
   messageOf,
@@ -63,6 +64,18 @@ describe("a refusal", () => {
     expect(isRefusal(new RequestError(409))).toBe(false);
     expect(isRefusal(new RequestError(500, "Cannot update it"))).toBe(false);
     expect(isRefusal(new Error("Refused"))).toBe(false);
+  });
+});
+
+describe("a conflict", () => {
+  it("is a 409, whose reason says what in the target's state refuses it", () => {
+    expect(conflictReasonOf(new RequestError(409, "It is referenced in 2 submissions"))).toBe(
+      "It is referenced in 2 submissions");
+  });
+
+  it("is not any other refusal or failure", () => {
+    expect(conflictReasonOf(new RequestError(403, "You may not delete this"))).toBeUndefined();
+    expect(conflictReasonOf(new Error("Conflict"))).toBeUndefined();
   });
 });
 

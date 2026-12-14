@@ -34,7 +34,9 @@
 # submissions show up in admin's "My review queue".
 #
 # Re-running the script is safe: the schema is kept as it is, and every submission is removed
-# and recreated, so the same names are reused instead of accumulating.
+# and recreated, so the same names are reused. Removing one archives it, so each run leaves the
+# previous run's submissions in the archive. An approved submission cannot be deleted, so it is
+# kept as it is.
 #
 # Usage (run from the repository root):
 #   ./tools/dev/test-data/generate-test-data.sh [options]
@@ -115,21 +117,13 @@ trap 'rm -f "$SAMPLE_FILE"' EXIT
 printf 'This is a sample study protocol document, attached by generate-test-data.sh.\n' > "$SAMPLE_FILE"
 
 # Creates one node with the Sling POST servlet; $1 = node path, then the remaining arguments
-# are curl -F property assignments. The node is removed first (if present), because a plain
-# POST cannot change the primary type of an existing node, and the submission and its review
-# must be created in separate requests: combining them makes the POST servlet auto-create the
-# parent as nt:unstructured before the submission's own properties are applied.
-#
-# Removal is an HTTP DELETE rather than `:operation=delete`, because a POST to a submission is
-# a workflow event: the POST servlet never sees the parameter, and the event servlet refuses a
-# Sling operation with a 400. DELETE is
-# answered by the deletion servlet, which is bound to every content resource whatever lifecycle
-# state it is in, and `permanent` keeps repeated runs from filling the archive with copies of
-# the previous one.
+# are curl -F property assignments. The node must not exist yet, since a plain POST cannot change
+# the primary type of an existing node. The submission and its review must be created in separate
+# requests: combining them makes the POST servlet auto-create the parent as nt:unstructured before
+# the submission's own properties are applied.
 post_node() {
   local nodepath="$1"
   shift
-  curl -s -o /dev/null -u "admin:$PASSWORD" -X DELETE "$URL$nodepath?permanent=true" || true
   local status
   status="$(curl -s -o /dev/null -w '%{http_code}' -u "admin:$PASSWORD" -X POST "$@" \
     "$URL$nodepath")"
@@ -137,6 +131,31 @@ post_node() {
     echo "Failed with HTTP $status while creating $nodepath" >&2
     exit 1
   fi
+}
+
+# Removes the submission at a path through its `delete` event, the one way content is deleted. The
+# event is sent only to a submission that exists: posted to a missing path, it would reach the
+# default POST servlet, which can create a node there. Fails when the deletion guards keep it.
+remove_submission() {
+  local nodepath="$1"
+  local status
+  status="$(curl -s -o /dev/null -w '%{http_code}' -u "admin:$PASSWORD" "$URL$nodepath.json")"
+  if [ "$status" = 404 ]; then
+    return 0
+  fi
+  if [ "$status" != 200 ]; then
+    echo "Failed with HTTP $status while reading $nodepath" >&2
+    exit 1
+  fi
+  status="$(curl -s -o /dev/null -w '%{http_code}' -u "admin:$PASSWORD" -X POST "$URL$nodepath.delete.json")"
+  case "$status" in
+    2??) return 0 ;;
+    409) return 1 ;;
+    *)
+      echo "Failed with HTTP $status while removing $nodepath" >&2
+      exit 1
+      ;;
+  esac
 }
 
 # Cycles for some variety across the generated submissions. The lifecycle state is a tag (see
@@ -152,6 +171,10 @@ echo "Creating $COUNT submissions under /Submissions ..."
 for i in $(seq 1 "$COUNT"); do
   STATUS="${STATUSES[$(( i % ${#STATUSES[@]} ))]}"
   TOPIC="${TOPICS[$(( i % ${#TOPICS[@]} ))]}"
+  if ! remove_submission "/Submissions/demo-$i"; then
+    echo "Keeping /Submissions/demo-$i, which cannot be deleted"
+    continue
+  fi
   post_node "/Submissions/demo-$i" \
     -F "jcr:primaryType=sub:Submission" \
     -F "createdBy=admin" \

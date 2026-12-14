@@ -93,7 +93,7 @@ introduction are the homepage's autocreated `title` and `description`.
 
 ## Writes
 
-Every change but deletion is a workflow event, a POST to `<path>.<event>.json`. The
+Every change is a workflow event, a POST to `<path>.<event>.json`. The
 module ships one system workflow for each, built from the generic content steps, and
 each admits `iap-administrators` only. `useCategoryTree` reloads the whole tree after
 every write.
@@ -106,6 +106,7 @@ every write.
 | `moveCategory` | a category | `move` | Moves it to `parent`, before `before`, within the tree | |
 | `retireCategory` | a category | `retire` | Places the `retired` tag | it is retired |
 | `reopenCategory` | a category | `activate` | Removes the `retired` tag | not retired by itself, or a parent is |
+| `deleteCategory` | a category | `delete` | Moves it, with its subtree, to the archive | |
 
 `create` and `update` refuse a label a sibling already has. `schemaVersion` must name
 an `sch:SchemaVersion` under `/Schemas`, and `null` removes the binding.
@@ -113,10 +114,9 @@ an `sch:SchemaVersion` under `/Schemas`, and `null` removes the binding.
 Editing or moving a category checks it out and leaves it checked out. Retiring and
 reopening change only its tags, which a checked-in category still accepts.
 
-`DELETE` answers **409** when something still references the category or a deletion
-guard refuses, with the reason in `status.message`. `useCategoryTree` raises
-`DeletionRefusedError`, and the UI then offers to retire the category instead. Deleted
-content goes to the archive.
+A deletion is refused with **409** when something still references the category or a
+deletion guard objects, and the reason is in the response. The UI then offers to retire
+the category instead, when it can be retired.
 
 ## Frontend
 

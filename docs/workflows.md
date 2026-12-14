@@ -584,7 +584,7 @@ unless a selector names one: `POST /Schemas/x/1.0.activate.json` sends `activate
 default follows the resource type hierarchy rather than a list of paths, so a homepage a
 later module adds is covered without the servlet learning about it. A POST carrying a
 Sling `:operation` is refused with a 400, since it would otherwise arrive as an empty
-event; remove such a resource with an HTTP `DELETE`.
+event. Such a resource is removed by its `delete` event, where its workflows take one.
 
 The types under workflow control are the `targetResourceType` of every system workflow
 version, active or not, plus `wf/TaskInstance`. `WorkflowEventServlet` is bound to
