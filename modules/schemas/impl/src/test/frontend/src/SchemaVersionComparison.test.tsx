@@ -21,26 +21,25 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { MemoryRouter, Route, Routes } from "react-router";
 
 import { appTheme } from "@iap/frontend-commons/appTheme";
+import type { SerializedNode } from "@iap/frontend-commons/serializedNode";
 import SchemaPage from "@iap/schemas/SchemaPage";
 import { comparisonPageUrl } from "@iap/schemas/useSchemaList";
 
 import { serveSchemas } from "./schemaServer.fixture";
 
-type Node = Record<string, unknown>;
-
-const named = (children: [ string, Node ][]) => Object.fromEntries(children);
-const form = (label: string, ...items: [ string, Node ][]) => ({
+const named = (children: [ string, SerializedNode ][]) => Object.fromEntries(children);
+const form = (label: string, ...items: [ string, SerializedNode ][]) => ({
   "jcr:primaryType": "sch:FormRequirement", "sling:resourceType": "sch/FormRequirement",
   "sling:resourceSuperType": "sch/Requirement", label, ...named(items),
 });
-const question = (text: string, properties: Node = {}, ...options: [ string, Node ][]) => ({
+const question = (text: string, properties: SerializedNode = {}, ...options: [ string, SerializedNode ][]) => ({
   "jcr:primaryType": "sch:Question", "sling:resourceType": "sch/Question", "sling:resourceSuperType": "sch/FormItem",
   text, dataType: "text", ...properties, ...named(options),
 });
 const option = (label: string, value = label.toLowerCase()) => ({
   "jcr:primaryType": "sch:AnswerOption", "sling:resourceType": "sch/AnswerOption", value, label,
 });
-const version = (label: string, ...parts: [ string, Node ][]) => ({
+const version = (label: string, ...parts: [ string, SerializedNode ][]) => ({
   "jcr:primaryType": "sch:SchemaVersion", "sling:resourceType": "sch/SchemaVersion", version: label, tags: [ "draft" ],
   ...named(parts),
 });
@@ -54,8 +53,8 @@ const requirement = (type: string, label: string) => ({
   "jcr:primaryType": `sch:${type}`, "sling:resourceType": `sch/${type}`, "sling:resourceSuperType": "sch/Requirement",
   label,
 });
-const SITE: [ string, Node ][] = [ [ "north", option("North") ], [ "south", option("South") ] ];
-const UNCHANGED: [ string, Node ][] = [
+const SITE: [ string, SerializedNode ][] = [ [ "north", option("North") ], [ "south", option("South") ] ];
+const UNCHANGED: [ string, SerializedNode ][] = [
   [ "consent", requirement("DocumentRequirement", "Consent form") ],
   [ "review", requirement("ApprovalRequirement", "Review") ],
 ];
@@ -65,7 +64,7 @@ const oddly = (note: string) => ({
   "jcr:primaryType": "cond:ConditionGroup", "sling:resourceSuperType": "cond/Condition", requireAll: true, note,
 });
 
-const BASE: [ string, Node ][] = [
+const BASE: [ string, SerializedNode ][] = [
   [ "intake", form("Intake",
     [ "name", question("Your name") ],
     [ "nick", question("Your nickname") ],

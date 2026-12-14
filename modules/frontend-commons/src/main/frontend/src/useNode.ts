@@ -21,18 +21,17 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useAuthenticatedFetch, type AuthenticatedFetch } from "./reLogin";
 import { describeRequestFailure, messageOf, readJson, RequestError } from "./requestFailure";
 
-// A node as the repository serializes it
-type JcrNode = Record<string, unknown>;
+import type { SerializedNode } from "./serializedNode";
 
 // Reads the JSON of one node, from `<path>.<selectors>.json`. A failure rejects with an Error whose
 // message is a sentence for the user.
-export async function readNode(doFetch: AuthenticatedFetch, path: string, selectors: string): Promise<JcrNode> {
+export async function readNode(doFetch: AuthenticatedFetch, path: string, selectors: string): Promise<SerializedNode> {
   try {
     const response = await doFetch(`${path}.${selectors}.json`);
     if (!response.ok) {
       throw new RequestError(response.status);
     }
-    return await readJson<JcrNode>(response);
+    return await readJson<SerializedNode>(response);
   } catch (error: unknown) {
     throw new Error(describeRequestFailure(error));
   }
@@ -61,7 +60,7 @@ interface NodeState<T> {
   doFetch: AuthenticatedFetch;
 }
 
-const asRead = (node: JcrNode): JcrNode => node;
+const asRead = (node: SerializedNode): SerializedNode => node;
 
 // Reads one node for a page, and parses it with `parse` when one is given. When a reload fails, the
 // last value read is kept, so the page stays usable under the error message. When `path` or
@@ -70,10 +69,10 @@ const asRead = (node: JcrNode): JcrNode => node;
 //
 // `parse` must keep its identity across renders, such as a function defined at module level. A new
 // one on every render reads the node again on every render.
-export function useNode(path: string, selectors: string): NodeState<JcrNode>;
-export function useNode<T>(path: string, selectors: string, parse: (node: JcrNode) => T): NodeState<T>;
+export function useNode(path: string, selectors: string): NodeState<SerializedNode>;
+export function useNode<T>(path: string, selectors: string, parse: (node: SerializedNode) => T): NodeState<T>;
 export function useNode(
-  path: string, selectors: string, parse: (node: JcrNode) => unknown = asRead,
+  path: string, selectors: string, parse: (node: SerializedNode) => unknown = asRead,
 ): NodeState<unknown> {
   const doFetch = useAuthenticatedFetch();
   const of = `${path}.${selectors}`;

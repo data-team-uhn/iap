@@ -18,9 +18,10 @@
 
 import { useCallback } from "react";
 
+import type { SerializedNode } from "@iap/frontend-commons/serializedNode";
 import { useNode } from "@iap/frontend-commons/useNode";
 
-import { workflowFrom, type JcrNode } from "./workflowModel";
+import { workflowFrom } from "./workflowModel";
 
 // One workflow and its versions: what its page and its versions' pages show.
 //
@@ -30,7 +31,7 @@ import { workflowFrom, type JcrNode } from "./workflowModel";
 // rather than dragging a whole graph in behind every row. `events` adds what the current user may send
 // each of them, which decides the actions offered.
 export function useWorkflow(path: string) {
-  const parse = useCallback((definition: JcrNode) => workflowFrom(path, definition), [ path ]);
+  const parse = useCallback((definition: SerializedNode) => workflowFrom(path, definition), [ path ]);
   const { value, loading, loadError, reload } = useNode(path, "1.events", parse);
 
   return { workflow: value, loading, loadError, reload };
