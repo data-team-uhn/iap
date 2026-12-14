@@ -48,6 +48,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @ExtendWith(SlingContextExtension.class)
 class SchemaVersionChecksTest
 {
+    private static final String PRIMARY_TYPE = "jcr:primaryType";
+
     private final SlingContext context = new SlingContext(ResourceResolverType.JCR_OAK);
 
     private final List<ValidityCheck> checks = List.of(new QuestionBoundsCheck(), new QuestionPatternCheck(),
@@ -90,26 +92,26 @@ class SchemaVersionChecksTest
     {
         final Resource draft = this.fixture.version(this.schema, "v1", "draft");
         final ResourceResolver resolver = this.context.resourceResolver();
-        final Resource form = resolver.create(draft, "form", Map.of("jcr:primaryType", "sch:FormRequirement",
+        final Resource form = resolver.create(draft, "form", Map.of(PRIMARY_TYPE, "sch:FormRequirement",
             "label", "Form"));
-        final Resource counts = resolver.create(form, "counts", Map.of("jcr:primaryType", "sch:Question",
+        final Resource counts = resolver.create(form, "counts", Map.of(PRIMARY_TYPE, "sch:Question",
             "text", "Counts", "minAnswers", 3L, "maxAnswers", 2L, "minValue", 5.0d, "maxValue", 1.0d,
             "pattern", "(unclosed", "optionsFrom", "/Vocabularies/counts"));
-        resolver.create(counts, "a", Map.of("jcr:primaryType", "sch:AnswerOption", "value", "same"));
-        resolver.create(counts, "b", Map.of("jcr:primaryType", "sch:AnswerOption", "value", "same"));
-        resolver.create(counts, "c", Map.of("jcr:primaryType", "sch:AnswerOption", "value", " "));
-        final Resource section = resolver.create(form, "section", Map.of("jcr:primaryType", "sch:Section",
+        resolver.create(counts, "a", Map.of(PRIMARY_TYPE, "sch:AnswerOption", "value", "same"));
+        resolver.create(counts, "b", Map.of(PRIMARY_TYPE, "sch:AnswerOption", "value", "same"));
+        resolver.create(counts, "c", Map.of(PRIMARY_TYPE, "sch:AnswerOption", "value", " "));
+        final Resource section = resolver.create(form, "section", Map.of(PRIMARY_TYPE, "sch:Section",
             "title", "Details"));
         condition(resolver, section, "sometimes", Map.of("source", "answer", "value", new String[] { "form/gone" },
             "aggregate", "median"));
         final Resource outside = resolver.create(this.fixture.version(this.schema, "v0", "retired"), "q",
-            Map.of("jcr:primaryType", "sch:Question", "text", "Elsewhere"));
+            Map.of(PRIMARY_TYPE, "sch:Question", "text", "Elsewhere"));
         resolver.commit();
         final String elsewhere = outside.getValueMap().get("jcr:uuid", String.class);
-        final Resource requirement = resolver.create(draft, "docs", Map.of("jcr:primaryType",
+        final Resource requirement = resolver.create(draft, "docs", Map.of(PRIMARY_TYPE,
             "sch:DocumentRequirement", "label", "Documents"));
         condition(resolver, requirement, "equals", Map.of("source", "answer", "value", new String[] { elsewhere }));
-        final Resource approval = resolver.create(draft, "approval", Map.of("jcr:primaryType",
+        final Resource approval = resolver.create(draft, "approval", Map.of(PRIMARY_TYPE,
             "sch:ApprovalRequirement", "label", "Approval"));
         condition(resolver, approval, "equals",
             Map.of("source", "answer", "value", new String[] { "00000000-0000-0000-0000-000000000000" }));
@@ -158,13 +160,72 @@ class SchemaVersionChecksTest
     }
 
     @Test
+    void acceptsAConditionOnAValidationOfTheVersion() throws PersistenceException
+    {
+        final Resource draft = this.fixture.version(this.schema, "v1", "draft");
+        final ResourceResolver resolver = this.context.resourceResolver();
+        final Resource proposal = resolver.create(draft, "proposal", Map.of(PRIMARY_TYPE,
+            "sch:DocumentRequirement", "label", "Proposal"));
+        resolver.create(proposal, "is_proposal", Map.of(PRIMARY_TYPE, "sch:Validation",
+            "label", "Is it a proposal", "prompt", "Decide whether it is a proposal."));
+        final Resource form = resolver.create(draft, "form", Map.of(PRIMARY_TYPE, "sch:FormRequirement",
+            "label", "Form"));
+        condition(resolver, form, "equals",
+            Map.of("source", "validation", "value", new String[] { "proposal/is_proposal" }));
+        resolver.commit();
+
+        assertEquals("", problems(draft));
+    }
+
+    @Test
+    void reportsAConditionOnAMisnamedValidation() throws PersistenceException
+    {
+        final Resource draft = this.fixture.version(this.schema, "v1", "draft");
+        final ResourceResolver resolver = this.context.resourceResolver();
+        final Resource form = resolver.create(draft, "form", Map.of(PRIMARY_TYPE, "sch:FormRequirement",
+            "label", "Form"));
+        condition(resolver, form, "equals",
+            Map.of("source", "validation", "value", new String[] { "proposal/is_propsal" }));
+        resolver.commit();
+
+        assertEquals("\"Form\" has a condition on a validation that is not in this version", problems(draft));
+    }
+
+    @Test
+    void reportsAConditionOnAPartThatIsNoValidation() throws PersistenceException
+    {
+        final Resource draft = this.fixture.version(this.schema, "v1", "draft");
+        final ResourceResolver resolver = this.context.resourceResolver();
+        resolver.create(draft, "form", Map.of(PRIMARY_TYPE, "sch:FormRequirement", "label", "Form"));
+        final Resource approval = resolver.create(draft, "approval", Map.of(PRIMARY_TYPE,
+            "sch:ApprovalRequirement", "label", "Approval"));
+        condition(resolver, approval, "equals", Map.of("source", "validation", "value", new String[] { "form" }));
+        resolver.commit();
+
+        assertEquals("\"Approval\" has a condition on a validation that is not in this version", problems(draft));
+    }
+
+    @Test
+    void reportsAValidationConditionNamingNothing() throws PersistenceException
+    {
+        final Resource draft = this.fixture.version(this.schema, "v1", "draft");
+        final ResourceResolver resolver = this.context.resourceResolver();
+        final Resource form = resolver.create(draft, "form", Map.of(PRIMARY_TYPE, "sch:FormRequirement",
+            "label", "Form"));
+        condition(resolver, form, "equals", Map.of("source", "validation", "value", new String[0]));
+        resolver.commit();
+
+        assertEquals("\"Form\" has a condition on a validation that is not in this version", problems(draft));
+    }
+
+    @Test
     void namesAnUntitledItemByItsPath() throws PersistenceException
     {
         final Resource draft = this.fixture.version(this.schema, "v1", "draft");
         final ResourceResolver resolver = this.context.resourceResolver();
-        final Resource form = resolver.create(draft, "form", Map.of("jcr:primaryType", "sch:FormRequirement",
+        final Resource form = resolver.create(draft, "form", Map.of(PRIMARY_TYPE, "sch:FormRequirement",
             "label", "Form"));
-        final Resource section = resolver.create(form, "nameless", Map.of("jcr:primaryType", "sch:Section",
+        final Resource section = resolver.create(form, "nameless", Map.of(PRIMARY_TYPE, "sch:Section",
             "title", " "));
         condition(resolver, section, "equals", Map.of("source", "answer", "value", new String[0]));
         resolver.commit();
@@ -183,9 +244,9 @@ class SchemaVersionChecksTest
         final Map<String, Object> operandA) throws PersistenceException
     {
         final Resource condition = resolver.create(on, "cond:condition",
-            Map.of("jcr:primaryType", "cond:SingleCondition", "comparator", comparator));
+            Map.of(PRIMARY_TYPE, "cond:SingleCondition", "comparator", comparator));
         final Map<String, Object> operand = new HashMap<>(operandA);
-        operand.put("jcr:primaryType", "cond:ConditionOperand");
+        operand.put(PRIMARY_TYPE, "cond:ConditionOperand");
         resolver.create(condition, "operandA", operand);
     }
 }
