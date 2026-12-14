@@ -273,6 +273,22 @@ class SubmissionFormServletTest
         assertEquals("multiple-days", offered.getJsonObject(1).getString("label"));
     }
 
+    // The items the question offers, as the save check accepts them
+    @Test
+    void offersTheItemsAQuestionTakesItsAnswersFrom() throws IOException
+    {
+        this.context.create().resource("/Durations/half", Map.of("label", "Half day"));
+        this.context.create().resource(VERSION_PATH + "/" + DETAILS + "/duration", Map.of(
+            TYPE, Question.RESOURCE_TYPE, SUPER_TYPE, FORM_ITEM, "text", "How long?", "dataType", "text",
+            "optionsFrom", "/Durations"));
+
+        final JsonArray offered = item(requirement(form(REQUESTER), DETAILS), "duration").getJsonArray("options");
+
+        assertEquals(1, offered.size());
+        assertEquals("/Durations/half", offered.getJsonObject(0).getString("value"));
+        assertEquals("Half day", offered.getJsonObject(0).getString("label"));
+    }
+
     @Test
     void omitsABoundThatIsNotFinite() throws IOException
     {
