@@ -24,6 +24,7 @@ import { appTheme } from "@iap/frontend-commons/appTheme";
 import { jsonResponse, stubFetch } from "@iap/frontend-commons/fetch.fixture";
 import BpmnEditor from "@iap/workflows/BpmnEditor";
 import type { DiagramEditor } from "@iap/workflows/BpmnEditor";
+import implementedElementsModule from "@iap/workflows/implementedElements";
 import panelEditsModule from "@iap/workflows/panelEdits";
 import { EMPTY_BPMN } from "@iap/workflows/workflowModel";
 import { WORKFLOW_TYPES_PATH } from "@iap/workflows/workflowTypes";
@@ -223,7 +224,19 @@ describe("BpmnEditor", () => {
     await waitFor(() => expect(instances[0].importXML).toHaveBeenCalled());
     expect(instances[0].kind).toBe("modeler");
     // Taught the command that writes the panel's pending edits as one step to undo
-    expect(instances[0].options).toMatchObject({ additionalModules: [ panelEditsModule ] });
+    expect(instances[0].options)
+      .toMatchObject({ additionalModules: [ panelEditsModule, implementedElementsModule ] });
+  });
+
+  it("tells the modeler which elements the vocabulary implements", async () => {
+    stubDiagram();
+    const setTypes = vi.fn();
+
+    renderEditor({ editable: true });
+    instances[0].get.mockReturnValue({ setTypes });
+
+    await waitFor(() => expect(setTypes).toHaveBeenCalledWith([ expect.objectContaining({ name: "ServiceTask" }) ]));
+    expect(instances[0].get).toHaveBeenCalledWith("implementedElements", false);
   });
 
   it("draws the page's own controls over the canvas, even before the diagram has loaded", () => {
@@ -452,7 +465,7 @@ describe("BpmnEditor", () => {
     }));
     renderEditor();
     await waitFor(() => expect(instances).toHaveLength(1));
-    instances[0].get = vi.fn(() => new BpmnModdle());
+    instances[0].get = vi.fn((service: string) => service === "moddle" ? new BpmnModdle() : null);
 
     answer();
 

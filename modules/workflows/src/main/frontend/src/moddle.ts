@@ -81,6 +81,9 @@ export const localName = (qualified: string): string => qualified.slice(qualifie
 
 const lowerInitial = (name: string): string => name.charAt(0).toLowerCase() + name.slice(1);
 
+// The element name a BPMN type is written as, such as `serviceTask` for `bpmn:ServiceTask`.
+export const bpmnElementName = (type: string): string => lowerInitial(localName(type));
+
 // The element name a moddle object is written as, whatever prefix the document gave it, as the
 // server's parser compares it. A BPMN type is named `ServiceTask` but written `serviceTask`, which its
 // package declares with `tagAlias: "lowerCase"`. An element no package declares, an IAP one included,
@@ -91,7 +94,7 @@ export function elementName(element: ModdleElement): string {
   const named = descriptor?.ns?.localName;
   if (named === undefined) {
     const type = element.$type ?? "";
-    return type.startsWith("bpmn:") ? lowerInitial(localName(type)) : localName(type);
+    return type.startsWith("bpmn:") ? bpmnElementName(type) : localName(type);
   }
   return descriptor?.$pkg?.xml?.tagAlias === "lowerCase" ? lowerInitial(named) : named;
 }

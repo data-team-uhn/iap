@@ -25,7 +25,7 @@ import type { Choice } from "@iap/frontend-commons/inputs/choices";
 import { isNode, stringsOf } from "@iap/frontend-commons/serializedNode";
 import { capitalize } from "@iap/frontend-commons/words";
 
-import { bpmnChildren, elementName, iapExtensionNames, localName, text } from "./moddle";
+import { bpmnChildren, bpmnElementName, elementName, iapExtensionNames, localName, text } from "./moddle";
 
 import type { ModdleElement } from "./moddle";
 import type { ReplaceTarget } from "./panelEdits";
@@ -211,6 +211,18 @@ function entriesDrawnAs(drawn: DrawnElement, types: readonly FlowNodeType[]): Fl
     .filter(hasNodeType)
     .filter(type => type.xmlChildElement === undefined || drawn.children.has(localName(type.xmlChildElement)))
     .sort((one, other) => other.priority - one.priority || byName(one.name, other.name));
+}
+
+// Whether an entry gives a meaning to an element bpmn-js adds, such as a `bpmn:StartEvent` carrying a
+// `bpmn:TimerEventDefinition`. An event definition counts only where an entry asks for it. Otherwise the entry for a
+// plain event would stand in for every kind.
+export function isImplemented(target: Pick<ReplaceTarget, "type" | "eventDefinitionType">,
+  types: readonly FlowNodeType[]): boolean {
+  const name = bpmnElementName(target.type);
+  const definition = target.eventDefinitionType === undefined ? undefined : bpmnElementName(target.eventDefinitionType);
+  const asksFor = (type: FlowNodeType) =>
+    type.xmlChildElement === undefined ? definition === undefined : localName(type.xmlChildElement) === definition;
+  return types.some(type => hasNodeType(type) && localName(type.xmlElement) === name && asksFor(type));
 }
 
 // The most specific of them whose extension element is either not asked for or present.

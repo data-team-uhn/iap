@@ -31,12 +31,14 @@ import { describeRequestFailure, messageOf, RequestError } from "@iap/frontend-c
 import { useNode } from "@iap/frontend-commons/useNode";
 
 import { spelledOutBooleans } from "./bpmnBooleans";
+import implementedElementsModule from "./implementedElements";
 import panelEditsModule from "./panelEdits";
 import PropertiesPanel from "./PropertiesPanel";
 import { BPMN_FILE, EMPTY_BPMN } from "./workflowModel";
 import { parseWorkflowTypes, WORKFLOW_TYPES_PATH } from "./workflowTypes";
 
 import type { ModdleTypes } from "./bpmnBooleans";
+import type { ImplementedElements } from "./implementedElements";
 import type { FlowNodeType } from "./workflowTypes";
 import type BaseViewer from "bpmn-js/lib/BaseViewer";
 
@@ -126,7 +128,7 @@ export default function BpmnEditor({
     const options = { container, height: `calc(100vh - ${top}px - 100px)`, bpmnRenderer: SHAPE_COLORS };
     setHeight(options.height);
     const instance: BaseViewer = editable
-      ? new Modeler({ ...options, additionalModules: [ panelEditsModule ] })
+      ? new Modeler({ ...options, additionalModules: [ panelEditsModule, implementedElementsModule ] })
       : new NavigatedViewer(options);
     setViewer(instance);
     const logo = container.querySelector(".bjs-powered-by");
@@ -134,6 +136,11 @@ export default function BpmnEditor({
 
     return () => instance.destroy();
   }, [editable]);
+
+  // Only a modeler offers elements to add. A viewer has no such service.
+  useEffect(() => {
+    viewer?.get<ImplementedElements | null>("implementedElements", false)?.setTypes(types);
+  }, [viewer, types]);
 
   // Load the XML diagram into the modeler or viewer.
   useEffect(() => {
