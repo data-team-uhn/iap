@@ -121,7 +121,6 @@
           "label": "Accepted file types",
           "help": "Media types, such as application/pdf. None means any."
         },
-        "aiCheckPrompt": { "jcr:primaryType": "nt:unstructured", "label": "AI check prompt", "multiline": true },
         "approverGroup": { "jcr:primaryType": "nt:unstructured", "label": "Approver group" }
       },
       "jcr:reference:flowNodeType": "/WorkflowTypes/UpdateContent",

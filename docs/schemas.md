@@ -21,7 +21,8 @@ version. Once a version is published, only its wording can change.
         │   └── cond:condition   (when this requirement applies)
         ├── consent              sch:DocumentRequirement  required, acceptedFileTypes, template
         ├── protocol             sch:DocumentRequirement
-        │   └── funding          sch:SectionRequirement   label, required, headings, locationPrompt
+        │   ├── funding          sch:SectionRequirement   label, required, headings, locationPrompt
+        │   └── is_protocol      sch:Validation           label, prompt, confidenceThreshold, reference
         └── reb                  sch:ApprovalRequirement  approverGroup
             └── privacy          sch:Topic            text, description, assessmentPrompt, sources
 ```
@@ -34,14 +35,29 @@ whole numbers first. The schema editor therefore reads the order from `@order` (
 and the schema listing sorts them by label, with numbers compared as numbers (`2.0`
 before `10.0`). Every requirement and form item is `cond:Conditionable`, so it may carry
 one condition deciding whether it applies (see [conditions.md](conditions.md)).
-Questions, requirements and topics are referenceable: answers, documents, reviews,
-comments and assessments point back at them.
+Questions, requirements, validations and topics are referenceable: answers, documents,
+reviews, comments and assessments point back at them.
 
 An approval requirement lists, in order, the **topics** its approvers want assessed. A
 topic is a broad area, such as privacy or consent. Its `description` says what to look
 for, `sources` names the requirements and questions that bear on it, and
 `assessmentPrompt` is what the AI is asked. Each review, and the AI's screening,
 assesses every topic on its own.
+
+### Validations
+
+A **validation** is a check a model makes on the requirement it belongs to, such as
+whether a document requirement's upload is a research proposal. It sits under any
+requirement, and that requirement is what it checks. It is not a requirement itself:
+nobody fulfills it, the submitter never answers it, and a version's requirements do not
+list it.
+
+| Property | Notes |
+|---|---|
+| `label` | The check's short name, such as "Is this a research proposal?". |
+| `prompt` | What the model is asked to decide, and how to tell. |
+| `confidenceThreshold` | How sure the answer must be to count; `DEFAULT_CONFIDENCE_THRESHOLD` (0.7) when unset. |
+| `reference` | An optional `nt:file` of domain knowledge the model judges against, such as the typical structure of a protocol; `reference.md` for Markdown loaded as initial content. |
 
 ### Questions
 
@@ -53,7 +69,7 @@ assesses every topic on its own.
 | `minValue`, `maxValue` | Bounds for numeric answers. |
 | `pattern`, `patternMessage` | A regular expression every text value must match in full, and what the submitter is told when one does not. |
 | `optionsFrom` | A content path whose items are the options, instead of child options. |
-| `purpose`, `extractionPrompt`, `responseShape` | What answer extraction needs. |
+| `purpose`, `extractionPrompt` | What answer extraction needs. |
 
 A question with `sch:AnswerOption` children is answered only with their values. The
 **value** is what an answer stores and what a condition compares against, so changing it
@@ -92,9 +108,9 @@ from the expected protocol.
 
 ### Resource types
 
-Every requirement and form item resolves to the abstract `sch/SchemaPart`
-(`sch/Question` → `sch/FormItem` → `sch/SchemaPart` → `data/EntityPart`, and likewise
-through `sch/Requirement`). A servlet or a workflow bound to `sch/SchemaPart` therefore
+Every requirement, form item and validation resolves to the abstract `sch/SchemaPart`
+(`sch/Question` → `sch/FormItem` → `sch/SchemaPart` → `data/EntityPart`, likewise
+through `sch/Requirement`, and `sch/Validation` → `sch/SchemaPart` directly). A servlet or a workflow bound to `sch/SchemaPart` therefore
 serves every part of a schema, a new requirement type included. Answer options are not
 schema parts.
 
@@ -165,10 +181,11 @@ accepted. The updates of a published version list only its wording.
 While a version is a **draft**, its parts and answer options can change: a question's
 `dataType`, answer counts, bounds, pattern and `optionsFrom`, what a document
 requirement accepts and whether it is required, who approves an approval, an option's
-`value`, and all of their wording. No workflow edits a question's `displayMode` or
-`responseShape`, or a section requirement's `headings` or `locationPrompt`. Which fields
-a question offers follows its `dataType`: bounds only for numbers, a pattern only for
-text, and a field that stops applying when the `dataType` changes is removed.
+`value`, and all of their wording. No workflow edits a question's `displayMode`, or a
+section requirement's `headings` or `locationPrompt`, and no workflow creates or edits a
+validation yet. Which fields a question offers follows its `dataType`: bounds only for
+numbers, a pattern only for text, and a field that stops applying when the `dataType`
+changes is removed.
 
 Each of a version's two update workflows says what it allows as its `notice` (see
 [workflows.md](workflows.md)), which the version's page shows under its title: that
@@ -231,8 +248,8 @@ correction may not change what a stored answer means, which answers are valid, o
 parts apply: those take a new version. What can be corrected is what people read and
 what guides reading answers out of documents: a requirement's `label` and `description`,
 a section's `title` and `description`, a question's `text`, `description`,
-`patternMessage`, `purpose` and `extractionPrompt`, a document requirement's
-`aiCheckPrompt`, and an option's `label` and `description`. An option's `value`, a
+`patternMessage`, `purpose` and `extractionPrompt`, and an option's `label` and
+`description`. An option's `value`, a
 question's data type, answer counts, bounds, pattern and conditions, and what a
 requirement requires, cannot.
 

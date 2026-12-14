@@ -105,8 +105,8 @@ lookup as the first project-supplied handler. What is left:
   or a resolver extension point.
 - Validating the doctor's note against the reason given for the absence. The language-model client exists
   (`modules/llm`); what is missing is a check that sends it the document and the instruction.
-  `sch:DocumentRequirement.aiCheckPrompt` is where the instruction will go, and is deliberately left unset
-  until something reads it.
+  A `sch:Validation` under the note's document requirement is where the instruction will go, and is
+  deliberately left out until something reads it.
 - Requests over 30 days needing a second approval. **Partly unblocked**: a gateway's guard can read the
   request's answers, since an `answer` condition asked inside a workflow searches up to its submission. Two
   things are still missing. A guard names a question by a path relative to its own entity, the workflow

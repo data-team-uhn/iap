@@ -67,7 +67,6 @@
           <iap:fields name="description" label="Description" multiline="true" />
           <iap:fields name="required" label="Required" />
           <iap:fields name="acceptedFileTypes" label="Accepted file types" help="Media types, such as application/pdf. None means any." />
-          <iap:fields name="aiCheckPrompt" label="AI check prompt" multiline="true" />
           <iap:fields name="approverGroup" label="Approver group" />
         </iap:updateContent>
       </bpmn:extensionElements>
