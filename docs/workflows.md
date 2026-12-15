@@ -78,7 +78,8 @@ could disagree with its versions.
 A version keeps both representations of its graph: the `bpmn.xml` it was authored as,
 which the visual editor loads and saves, and the flow nodes it was parsed into, which
 the engine reads. `bpmnXmlParsedHash` records the source of the last parse, so a graph
-that has fallen behind its diagram can be spotted. A parse that throws removes it.
+that has fallen behind its diagram can be spotted. A parse that throws keeps it, so the same
+bytes are not parsed again; only bytes that cannot be read remove it.
 Saving the same bytes again changes nothing in the repository, so it parses nothing: a
 fix to the vocabulary reaches a version only when its diagram next changes.
 
@@ -87,7 +88,8 @@ aborts the whole commit. Each thing it complains about is a line of the version'
 `parseProblems`, which the editor shows after a save. `InvalidVersionCheck` refuses to
 activate or trial a version while the list holds anything, and lists it. The parse tags
 the version `invalid` while the list holds anything, so the state shows as a chip; the
-check reads the list, not the tag. Saving is never blocked. The lines go away on the
+check reads the list, not the tag. Initial content reloaded with `overwriteProperties`
+replaces the tags, and the editor then puts `invalid` back. Saving is never blocked. The lines go away on the
 next parse that finds nothing. A problem in the workflow vocabulary, which only an
 administrator can fix, ends with "Please contact an administrator", and only those are
 recorded as errors. A diagram that could not be read, or holds no process, records one
@@ -931,6 +933,28 @@ authoritative from creation, since its diagram is the only thing its flow nodes 
 come from. A copy takes the flag and `bpmnXmlParsedHash` from its source, so the editor
 leaves a copied graph as it is rather than reparsing it, and a hand-written graph stays
 hand-written.
+
+**A diagram saved while the editor is not running is parsed later.** Initial content can
+load before the editor registers, since the order varies from one start to the next, and
+a bundle update can stop the editor while content reloads. `BpmnXmlReconciler` looks for
+authoritative versions whose `bpmnXmlParsedHash` is missing or does not match their
+`bpmn.xml`. It runs once the editor is registered and again once the framework has
+started. It bumps each one's `revision`, and the editor reparses a stale version
+whenever its `revision` changes. Checked-in versions are left alone, and a version that
+cannot be read is logged and skipped.
+
+Oak adds the editor to its commit hook when it hears that the editor's provider is
+registered. The framework tells Oak and the reconciler in no fixed order, so the
+reconciler's first commits can miss the editor. A version that still has no hash after
+its new `revision` is looked for again ten seconds later, up to six times.
+
+A parse can also run before a vocabulary entry it needs has loaded, since each module
+ships its own. The version then has parse problems that blame the vocabulary. Every scan
+also retries the authoritative versions with such problems, and a change under
+`/WorkflowTypes` schedules a scan two seconds later, so that a module loading its entries
+one by one causes one scan. A version whose problems are all the diagram's own is not
+retried until its diagram changes. A valid version is not reparsed when an entry it uses
+changes.
 
 Saving a workflow's own properties goes through `saveProperties`, which writes only what
 the activity's `editable` list names and refuses what its `required` list says must
