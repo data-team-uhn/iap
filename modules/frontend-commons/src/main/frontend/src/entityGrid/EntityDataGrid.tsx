@@ -72,7 +72,7 @@ function TreeCell({ params, tree }: { params: GridRenderCellParams<EntityRow>; t
   );
 }
 
-interface EntityDataGridProps {
+export interface EntityDataGridProps {
   // The entity type to list, such as "sub/Submission", which registerEntityType has registered
   entityType: string;
   // The path of the homepage to list from, when it is not the type's registered one. Several

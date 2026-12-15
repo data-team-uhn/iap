@@ -136,3 +136,10 @@ export async function fetchEntityPage(
   }
   return await readJson<PaginatedPage>(response);
 }
+
+// Counts the entities matching a request. It asks for no rows, since the server stops counting after 100 pages
+// when it has rows to return.
+export async function countEntities(fetchUtil: AuthenticatedFetch,
+  request: Pick<PaginationRequest, "homepage" | "filters" | "childFilter">): Promise<number> {
+  return (await fetchEntityPage(fetchUtil, { ...request, limit: 0 })).totalrows;
+}
