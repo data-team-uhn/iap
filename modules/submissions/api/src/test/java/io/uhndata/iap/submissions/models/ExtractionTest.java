@@ -82,8 +82,8 @@ class ExtractionTest
     {
         final Resource resource = this.context.create().resource(EXTRACTION_PATH, Map.of(
             "sling:resourceType", Extraction.RESOURCE_TYPE,
-            "extractedValues", "42",
-            "evidenceRejected", true));
+            Extraction.EXTRACTED_VALUES_PROPERTY, "42",
+            Extraction.EVIDENCE_REJECTED_PROPERTY, true));
         final Extraction extraction = resource.adaptTo(Extraction.class);
 
         assertTrue(extraction.isEvidenceRejected());
@@ -95,10 +95,10 @@ class ExtractionTest
     {
         final Resource resource = this.context.create().resource(EXTRACTION_PATH, Map.of(
             "sling:resourceType", Extraction.RESOURCE_TYPE,
-            "extractedValues", "42",
-            "modelConfidence", 0.9,
-            "confidence", 0.87,
-            "reasoning", "The recruitment table gives 42 in the final column"));
+            Extraction.EXTRACTED_VALUES_PROPERTY, "42",
+            Extraction.MODEL_CONFIDENCE_PROPERTY, 0.9,
+            Extraction.CONFIDENCE_PROPERTY, 0.87,
+            Extraction.REASONING_PROPERTY, "The recruitment table gives 42 in the final column"));
         final Extraction extraction = resource.adaptTo(Extraction.class);
 
         assertEquals(List.of("42"), extraction.getExtractedValues());
@@ -106,7 +106,6 @@ class ExtractionTest
         assertEquals(0.87, extraction.getConfidence());
         assertEquals("The recruitment table gives 42 in the final column", extraction.getReasoning());
         assertFalse(extraction.isEvidenceRejected());
-        // Nobody has accepted or edited it yet, so there is nothing to compare against
         assertFalse(extraction.isActedOn());
         assertNull(extraction.getEditDistance());
         assertNull(extraction.getPercentageDistance());
@@ -119,10 +118,9 @@ class ExtractionTest
         this.registerVersion();
         final Resource resource = this.context.create().resource(EXTRACTION_PATH, Map.of(
             "sling:resourceType", Extraction.RESOURCE_TYPE,
-            "sources", new String[]{ VERSION_ID }));
+            Extraction.SOURCES_PROPERTY, new String[]{ VERSION_ID }));
         final Extraction extraction = resource.adaptTo(Extraction.class);
 
-        // The run's existence is the record that extraction happened; no answer means it found nothing
         assertTrue(extraction.getExtractedValues().isEmpty());
         assertEquals(1, extraction.getSources().size());
         assertEquals("v0", extraction.getSources().get(0).getName());
@@ -135,7 +133,7 @@ class ExtractionTest
         this.registerVersion();
         final Resource resource = this.context.create().resource(EXTRACTION_PATH, Map.of(
             "sling:resourceType", Extraction.RESOURCE_TYPE,
-            "sources", new String[]{ VERSION_ID, GONE_ID }));
+            Extraction.SOURCES_PROPERTY, new String[]{ VERSION_ID, GONE_ID }));
         final Extraction extraction = resource.adaptTo(Extraction.class);
 
         final List<DocumentVersion> sources = extraction.getSources();
@@ -149,9 +147,9 @@ class ExtractionTest
     {
         final Resource resource = this.context.create().resource(EXTRACTION_PATH, Map.of(
             "sling:resourceType", Extraction.RESOURCE_TYPE,
-            "extractedValues", "42 participants",
-            "editDistance", 3L,
-            "percentageDistance", 20.0));
+            Extraction.EXTRACTED_VALUES_PROPERTY, "42 participants",
+            Extraction.EDIT_DISTANCE_PROPERTY, 3L,
+            Extraction.PERCENTAGE_DISTANCE_PROPERTY, 20.0));
         final Extraction extraction = resource.adaptTo(Extraction.class);
 
         assertTrue(extraction.isActedOn());
