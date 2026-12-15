@@ -20,6 +20,7 @@ import { Link, Stack } from "@mui/material";
 import { Link as RouterLink } from "react-router";
 
 import { dateValue, dayOf } from "@iap/frontend-commons/entityGrid/columns";
+import { MUTED_CELL } from "@iap/frontend-commons/entityGrid/gridStyle";
 import { type EntityGridColumn, registerEntityType } from "@iap/frontend-commons/entityGrid/registry";
 import { type SerializedNode, isNode, textOf } from "@iap/frontend-commons/serializedNode";
 import TagChip from "@iap/tags/TagChip";
@@ -62,7 +63,7 @@ const SUBMISSION_COLUMNS: EntityGridColumn[] = [
   {
     field: "title",
     headerName: "Title",
-    flex: 2,
+    flex: 3,
     minWidth: 160,
     cardSlot: "title",
     valueGetter: (_title, row) => submissionTitle(row),
@@ -86,6 +87,7 @@ const SUBMISSION_COLUMNS: EntityGridColumn[] = [
   {
     field: "schemaVersion",
     headerName: "Schema",
+    cellClassName: MUTED_CELL,
     flex: 1,
     minWidth: 120,
     // Computed from the referenced schema version, which the server can neither sort nor filter by
@@ -97,7 +99,8 @@ const SUBMISSION_COLUMNS: EntityGridColumn[] = [
   {
     field: "tags",
     headerName: "Status",
-    width: 130,
+    // As wide as "Changes requested"
+    width: 172,
     type: "singleSelect",
     // The lifecycle tags defined under /Tags. Filtering on one matches a submission that carries it
     // among others.
@@ -110,7 +113,8 @@ const SUBMISSION_COLUMNS: EntityGridColumn[] = [
   {
     field: "jcr:created",
     headerName: "Created",
-    width: 160,
+    cellClassName: MUTED_CELL,
+    width: 176,
     type: "dateTime",
     valueGetter: value => dateValue(value),
     // The modification day already dates the card
@@ -119,7 +123,8 @@ const SUBMISSION_COLUMNS: EntityGridColumn[] = [
   {
     field: "jcr:lastModified",
     headerName: "Last modified",
-    width: 160,
+    cellClassName: MUTED_CELL,
+    width: 176,
     type: "dateTime",
     valueGetter: value => dateValue(value),
     cardSlot: "caption",
@@ -133,14 +138,15 @@ const SUBMISSION_COLUMNS: EntityGridColumn[] = [
 export const APPROVALS_COLUMN: EntityGridColumn = {
   field: "__approvals__",
   headerName: "Approvals",
+  cellClassName: MUTED_CELL,
   flex: 1,
-  minWidth: 180,
+  minWidth: 110,
   sortable: false,
   filterable: false,
   cardSlot: "row",
   renderCell: params => (
     <Stack direction="row" sx={{ alignItems: "center", height: "100%",
-      "&:empty::after": { content: '"—"', color: "text.secondary" } }}>
+      "&:empty::after": { content: '"—"' } }}>
       <TagChip tags={params.row.tags} category="approval" />
     </Stack>
   ),

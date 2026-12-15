@@ -29,6 +29,7 @@ import {
 import { useWidgetFill } from "@iap/frontend-commons/components/Widget";
 import { howLongAgo } from "@iap/frontend-commons/dates";
 import EntityDataGrid from "@iap/frontend-commons/entityGrid/EntityDataGrid";
+import { MUTED_CELL } from "@iap/frontend-commons/entityGrid/gridStyle";
 import { fetchEntityPage, type EntityRow, type PropertyFilter } from "@iap/frontend-commons/entityGrid/pagination";
 import { getEntityTypeConfig, type EntityGridColumn } from "@iap/frontend-commons/entityGrid/registry";
 import { useAuthenticatedFetch } from "@iap/frontend-commons/reLogin";
@@ -199,7 +200,7 @@ function MySubmissionsWidget({ extension }: MySubmissionsWidgetProps) {
       approvals: APPROVALS_COLUMN,
       // The grid's own last modification, after the approvals, under a shorter name and told from now, with the full
       // date under the pointer
-      ...updated && { updated: { ...updated, headerName: "Updated", sortable: true, width: 130,
+      ...updated && { updated: { ...updated, headerName: "Updated", sortable: true, width: 124,
         renderCell: params => (
           <span title={params.formattedValue as string}>{updatedAgo(params.row)}</span>
         ),
@@ -207,6 +208,7 @@ function MySubmissionsWidget({ extension }: MySubmissionsWidgetProps) {
       submittedBy: {
         field: "createdBy",
         headerName: "Submitted by",
+        cellClassName: MUTED_CELL,
         flex: 1,
         minWidth: 140,
         sortable: true,
@@ -215,7 +217,7 @@ function MySubmissionsWidget({ extension }: MySubmissionsWidgetProps) {
       actions: {
         field: "__actions__",
         headerName: "Actions",
-        width: 130,
+        width: 116,
         // Not a property of the entity, so there is nothing for the server to sort or filter on
         sortable: false,
         filterable: false,
@@ -322,6 +324,7 @@ function MySubmissionsWidget({ extension }: MySubmissionsWidgetProps) {
             extraColumns={extraColumns}
             refreshToken={refreshToken}
             hideToolbar={extension?.["ext:hideToolbar"] === true}
+            frameRows={extension?.["ext:hideToolbar"] === true}
             emptyMessage="No submissions"
             noResultsMessage="No matching submissions"
             height={filling ? "100%" : undefined}
@@ -333,7 +336,7 @@ function MySubmissionsWidget({ extension }: MySubmissionsWidgetProps) {
   }
 
   return (
-    <Stack spacing={1} sx={filling ? { flex: 1, minHeight: 0 } : undefined}>
+    <Stack spacing={2} sx={filling ? { flex: 1, minHeight: 0 } : undefined}>
       {/* The title and the action share a line, with the subtitle under the title */}
       <Box sx={{ display: "flex", alignItems: "flex-start", gap: 2 }}>
         <Box sx={{ flexGrow: 1, minWidth: 0 }}>

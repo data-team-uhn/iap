@@ -41,6 +41,8 @@ function DefinedTagChip({ definition }: { definition: TagDefinition }) {
       icon={tagIcon(definition.icon)}
       sx={{
         ...style,
+        fontSize: "caption.fontSize",
+        fontWeight: "fontWeightMedium",
         // The icon takes the text color instead of MUI's muted icon color, on a chip without a
         // usable color too
         "& .MuiChip-icon": { color: "inherit" },
