@@ -28,7 +28,7 @@ describe("useSettledPageSize", () => {
   afterEach(() => { vi.useRealTimers(); });
 
   it("takes a page size given as it is", () => {
-    const { result, rerender } = renderHook(({ size }) => useSettledPageSize(size, false),
+    const { result, rerender } = renderHook(({ size }) => useSettledPageSize(size, false, true),
       { initialProps: { size: 5 } });
 
     expect(result.current).toBe(5);
@@ -38,7 +38,7 @@ describe("useSettledPageSize", () => {
 
   it("waits for one worked out from the height to stop changing, and takes only the last", () => {
     const taken: (number | undefined)[] = [];
-    const { rerender } = renderHook(({ size }) => { taken.push(useSettledPageSize(size, true)); },
+    const { rerender } = renderHook(({ size }) => { taken.push(useSettledPageSize(size, true, true)); },
       { initialProps: { size: 5 } });
 
     settle(SETTLE_MILLISECONDS - 1);
@@ -50,8 +50,23 @@ describe("useSettledPageSize", () => {
     expect([ ...new Set(taken) ]).toEqual([ undefined, 11 ]);
   });
 
+  it("keeps the largest one on the first page, which holds the rows of a smaller one", () => {
+    const { result, rerender } = renderHook(({ size, first }) => useSettledPageSize(size, true, first),
+      { initialProps: { size: 14, first: true } });
+    settle();
+
+    rerender({ size: 10, first: true });
+    settle();
+    expect(result.current).toBe(14);
+    rerender({ size: 10, first: false });
+    expect(result.current).toBe(10);
+    rerender({ size: 16, first: true });
+    settle();
+    expect(result.current).toBe(16);
+  });
+
   it("keeps the last one taken while the next settles", () => {
-    const { result, rerender } = renderHook(({ size }) => useSettledPageSize(size, true),
+    const { result, rerender } = renderHook(({ size }) => useSettledPageSize(size, true, false),
       { initialProps: { size: 14 } });
     settle();
 
