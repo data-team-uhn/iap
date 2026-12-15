@@ -22,7 +22,7 @@ import {
 
 import ArrowForwardIcon from "@mui/icons-material/ArrowForward";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
-import { Box, Button, ButtonBase, Collapse, Stack, Typography, useMediaQuery } from "@mui/material";
+import { Box, Button, ButtonBase, CircularProgress, Collapse, Stack, Typography, useMediaQuery } from "@mui/material";
 import { useTheme } from "@mui/material/styles";
 import { Link as RouterLink } from "react-router";
 
@@ -30,7 +30,6 @@ import { loadExtensions, visibleInPersona } from "@iap/ui-extension/extensionMan
 import { usePersona } from "@iap/ui-extension/personas";
 
 import { useStoredSetting } from "../useStoredSetting";
-import LoadingOverlay from "./LoadingOverlay";
 import SideDrawer from "./SideDrawer";
 import Widget, { WidgetHiddenContext } from "./Widget";
 import {
@@ -314,6 +313,23 @@ function SidePanel({ widgets, expanded }: { widgets: WidgetExtension[]; expanded
   );
 }
 
+// How long loading takes before the spinner shows, in milliseconds
+const SPINNER_DELAY = 300;
+
+// A spinner that shows only after a delay, so that a quick load does not flash one.
+function DelayedSpinner() {
+  const [ shown, setShown ] = useState(false);
+
+  useEffect(() => {
+    const timer = setTimeout(() => setShown(true), SPINNER_DELAY);
+    return () => clearTimeout(timer);
+  }, []);
+
+  return shown
+    ? <CircularProgress aria-label="Loading the dashboard" sx={{ display: "block", mx: "auto", my: 4 }} />
+    : null;
+}
+
 interface WidgetDashboardProps {
   // The node name of the extension point whose extensions are the widgets, such as
   // "DashboardWidget".
@@ -373,13 +389,16 @@ function WidgetDashboard({ point, empty }: WidgetDashboardProps) {
   const { slots: narrowSlots, sidePanel } = useMemo(() => splitSidePanel(allSlots), [allSlots]);
   const slots = wide ? allSlots : narrowSlots;
 
-  if (!loading && slots.length === 0) {
+  if (loading) {
+    return <DelayedSpinner />;
+  }
+
+  if (slots.length === 0) {
     return <>{empty}</>;
   }
 
   return (
     <>
-      <LoadingOverlay open={loading} />
       <Stack sx={{ gap: 3 }}>
         {
           slots.map(slot => (

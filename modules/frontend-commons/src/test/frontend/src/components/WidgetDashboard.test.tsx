@@ -64,15 +64,43 @@ const grouped = (name: string, order: number, groupName: string) => ({
 });
 
 describe("WidgetDashboard", () => {
-  it("shows a loading indicator until the widgets are retrieved", () => {
-    // A promise that never resolves keeps the dashboard in its loading state
-    mockedLoadExtensions.mockReturnValue(new Promise(() => undefined));
+  describe("while the widgets load", () => {
+    beforeEach(() => {
+      vi.useFakeTimers();
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+    });
 
-    render(<WidgetDashboard point="TestWidgets" />);
+    it("shows a spinner once loading takes a while, without covering the screen", async () => {
+      let finishLoading: (widgets: Awaited<ReturnType<typeof loadExtensions>>) => void = () => undefined;
+      mockedLoadExtensions.mockReturnValue(new Promise(resolve => { finishLoading = resolve; }));
 
-    // The indicator lives in the LoadingOverlay's backdrop; jsdom never completes the fade so it
-    // stays visibility:hidden, hence { hidden: true } to assert it is rendered.
-    expect(screen.getAllByRole("progressbar", { hidden: true }).length).toBeGreaterThan(0);
+      render(<WidgetDashboard point="TestWidgets" />);
+
+      act(() => { vi.advanceTimersByTime(299); });
+      expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
+
+      act(() => { vi.advanceTimersByTime(1); });
+      expect(screen.getByRole("progressbar", { name: "Loading the dashboard" })).toBeInTheDocument();
+      expect(document.querySelector(".MuiBackdrop-root")).toBeNull();
+
+      await act(async () => {
+        finishLoading([ widget("Welcome", 0) ]);
+        await vi.advanceTimersByTimeAsync(0);
+      });
+      expect(screen.getByText("Welcome content")).toBeInTheDocument();
+      expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
+    });
+
+    it("renders nothing when there are no widgets and no empty state was given", async () => {
+      mockedLoadExtensions.mockResolvedValue([]);
+
+      const { container } = render(<WidgetDashboard point="TestWidgets" />);
+      await act(() => vi.advanceTimersByTimeAsync(1000));
+
+      expect(container).toBeEmptyDOMElement();
+    });
   });
 
   it("wraps each of the given point's widgets in a titled Widget frame", async () => {
@@ -120,15 +148,6 @@ describe("WidgetDashboard", () => {
     render(<MemoryRouter><WidgetDashboard point="TestWidgets" /></MemoryRouter>);
 
     expect(await screen.findByRole("link", { name: "Configure" })).toBeInTheDocument();
-  });
-
-  it("renders nothing when there are no widgets and no empty state was given", async () => {
-    mockedLoadExtensions.mockResolvedValue([]);
-
-    const { container } = render(<WidgetDashboard point="TestWidgets" />);
-
-    await waitFor(() => expect(screen.queryByRole("progressbar")).toBeNull());
-    expect(container).toBeEmptyDOMElement();
   });
 
   it("renders the given empty state when there are no widgets", async () => {
@@ -361,8 +380,8 @@ describe("WidgetDashboard", () => {
       // The mock is shared by every test in this file; only this render's calls should be counted.
       mockedLoadExtensions.mockClear();
 
-      render(<WidgetDashboard point="TestWidgets" />);
-      await waitFor(() => expect(screen.queryByRole("progressbar")).toBeNull());
+      render(<WidgetDashboard point="TestWidgets" empty={<span>Nothing to see</span>} />);
+      expect(await screen.findByText("Nothing to see")).toBeInTheDocument();
       expect(screen.queryByText("Reviews content")).not.toBeInTheDocument();
 
       act(() => setActivePersona("reviewer"));
