@@ -17,6 +17,9 @@
  */
 package io.uhndata.iap.submissions.internal;
 
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 import javax.jcr.ItemNotFoundException;
@@ -24,6 +27,7 @@ import javax.jcr.Node;
 import javax.jcr.RepositoryException;
 import javax.jcr.Session;
 
+import org.apache.sling.api.resource.Resource;
 import org.apache.sling.api.resource.ResourceResolver;
 import org.apache.sling.testing.mock.sling.junit5.SlingContext;
 import org.apache.sling.testing.mock.sling.junit5.SlingContextExtension;
@@ -207,6 +211,115 @@ class AnswerOperandResolverTest
         final ConditionOperand operand = this.createOperand("form/details/q1");
         Mockito.when(evaluator.applies(Mockito.argThat(Question.class::isInstance), Mockito.any()))
             .thenAnswer(invocation -> this.resolver.resolve(operand, submission).size() > 0);
+
+        assertEquals(0, this.resolver.resolve(operand, submission).size());
+    }
+
+    /** Creates answered questions {@code form/details/q0}, {@code q1} and so on, and a submission answering them. */
+    private Content createAnsweredQuestions(final int count)
+        throws RepositoryException
+    {
+        this.makeTheVersionReachable();
+        this.context.create().resource(VERSION_PATH + "/form", SLING_RESOURCE_TYPE, FormRequirement.RESOURCE_TYPE,
+            SLING_RESOURCE_SUPER_TYPE, "sch/Requirement", "label", "Form");
+        this.context.create().resource(VERSION_PATH + "/form/details", SLING_RESOURCE_TYPE, Section.RESOURCE_TYPE,
+            SLING_RESOURCE_SUPER_TYPE, "sch/FormItem", "title", "Details");
+        final Content submission = this.createSubmission("/Submissions/sub");
+        for (int i = 0; i < count; i++) {
+            final String identifier = String.format("00000000-0000-0000-0000-%012d", i);
+            this.context.create().resource(VERSION_PATH + "/form/details/q" + i, Map.of(SLING_RESOURCE_TYPE,
+                Question.RESOURCE_TYPE, SLING_RESOURCE_SUPER_TYPE, "sch/FormItem", "jcr:uuid", identifier,
+                "text", "Question " + i, "dataType", "text"));
+            this.createAnswer("/Submissions/sub/a" + i, identifier, "yes");
+        }
+        return submission;
+    }
+
+    /** Whether the submission answers the question named, as asked: through an operand of its own. */
+    private boolean isAnswered(final String question, final Content submission)
+    {
+        final String path = VERSION_PATH + "/operands/" + question;
+        final Resource existing = this.context.resourceResolver().getResource(path);
+        final ConditionOperand operand = existing == null ? this.createOperandAt(path, "form/details/" + question)
+            : existing.adaptTo(ConditionOperand.class);
+        return this.resolver.resolve(operand, submission).size() > 0;
+    }
+
+    private static String nameOf(final Object item)
+    {
+        return item instanceof final Question question ? question.getName() : "";
+    }
+
+    /** Whether the questions right before this one in its section, up to the given number, are all answered. */
+    private boolean arePreviousAnswered(final Question question, final int previous, final Content submission)
+    {
+        final List<String> names = question.getParent().getChildren(Content.class).stream()
+            .map(Content::getName)
+            .toList();
+        final int index = names.indexOf(question.getName());
+        return names.subList(Math.max(0, index - previous), index).stream()
+            .allMatch(name -> this.isAnswered(name, submission));
+    }
+
+    @Test
+    void checksEachQuestionOnceAlongAChainOfConditions()
+        throws RepositoryException
+    {
+        // Each question is asked when the two before it are answered, so without remembering, the checks double
+        final int count = 24;
+        final ConditionEvaluator evaluator = this.registerEvaluator();
+        final Content submission = this.createAnsweredQuestions(count);
+        final Map<String, Integer> checks = new HashMap<>();
+        Mockito.when(evaluator.applies(Mockito.argThat(Question.class::isInstance), Mockito.any()))
+            .thenAnswer(invocation -> {
+                final Question checked = invocation.getArgument(0);
+                checks.merge(checked.getName(), 1, Integer::sum);
+                return this.arePreviousAnswered(checked, 2, submission);
+            });
+
+        assertTrue(this.isAnswered("q" + (count - 1), submission));
+        assertEquals(count, checks.size());
+        assertTrue(checks.values().stream().allMatch(times -> times == 1), checks::toString);
+    }
+
+    @Test
+    void doesNotKeepWhatAQuestionDependingOnItsOwnAnswerDecided()
+        throws RepositoryException
+    {
+        // q0 is asked when q1 is answered, and q1 when q0 is not: checked from q1, q0 meets q1 again and is not asked
+        // there. Checked afresh from q0 within the same condition, q0 is asked.
+        final ConditionEvaluator evaluator = this.registerEvaluator();
+        final Content submission = this.createAnsweredQuestions(3);
+        final List<Boolean> q0Answered = new ArrayList<>();
+        Mockito.when(evaluator.applies(Mockito.argThat(Question.class::isInstance), Mockito.any()))
+            .thenAnswer(invocation -> {
+                final String checked = nameOf(invocation.getArgument(0));
+                if ("q0".equals(checked)) {
+                    return this.isAnswered("q1", submission);
+                }
+                if ("q1".equals(checked)) {
+                    return !this.isAnswered("q0", submission);
+                }
+                this.isAnswered("q1", submission);
+                q0Answered.add(this.isAnswered("q0", submission));
+                return true;
+            });
+
+        this.isAnswered("q2", submission);
+
+        assertEquals(List.of(true), q0Answered);
+    }
+
+    @Test
+    void forgetsWhatItWorkedOutOnceTheOutermostOperandIsResolved()
+        throws RepositoryException
+    {
+        final ConditionEvaluator evaluator = this.registerEvaluator();
+        final Content submission = this.createAskedQuestion();
+        final ConditionOperand operand = this.createOperand("form/details/q1");
+        assertEquals(1, this.resolver.resolve(operand, submission).size());
+
+        Mockito.when(evaluator.applies(Mockito.argThat(Question.class::isInstance), Mockito.any())).thenReturn(false);
 
         assertEquals(0, this.resolver.resolve(operand, submission).size());
     }
