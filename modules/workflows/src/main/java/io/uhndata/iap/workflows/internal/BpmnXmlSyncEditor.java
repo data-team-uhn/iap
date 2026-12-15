@@ -359,9 +359,10 @@ public class BpmnXmlSyncEditor extends DefaultEditor
      * authoritative. A version is synced at most once per commit, even when a commit changes both.</p>
      *
      * <p>The hash is stored after every parse, including one that throws, and removed only when the bytes cannot be
-     * read. What the parse read from the vocabulary is stored only when it runs to its end. Writing the same bytes
-     * again changes nothing Oak can see, so this editor does not run at all. A fix to the vocabulary therefore
-     * reaches a version only when its diagram or its revision next changes.</p>
+     * read. So is what the parse read from the vocabulary, which is nothing for a parse that throws. Writing the same
+     * bytes again changes nothing Oak can see, so this editor does not run at all. Nor does it run when only the
+     * vocabulary changes. {@link BpmnXmlReconciler} then removes the hash of each version affected and gives it a new
+     * revision.</p>
      *
      * @param data the diagram's {@code jcr:data}; absent, multi-valued or empty means there is nothing to parse
      */
