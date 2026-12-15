@@ -107,11 +107,11 @@ describe("ReadingBanner", () => {
     vi.stubGlobal("fetch", vi.fn(() => json(form(extraction))));
 
     const { rerender } = render(<ReadingBanner path={PATH} reloads={0} onChanged={vi.fn()} />);
-    expect(await screen.findByText(/^Step 3 of 4/)).toBeInTheDocument();
+    expect(await screen.findByText(/^Step 3 of 3/)).toBeInTheDocument();
     extraction = { status: "done", parsed: true };
     rerender(<ReadingBanner path={PATH} reloads={1} onChanged={vi.fn()} />);
 
-    expect(await screen.findByText("All 4 steps done.")).toBeInTheDocument();
+    expect(await screen.findByText("All 3 steps done.")).toBeInTheDocument();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
@@ -120,10 +120,10 @@ describe("ReadingBanner", () => {
     vi.stubGlobal("fetch", fetchMock);
 
     const { rerender } = render(<ReadingBanner path={PATH} reloads={0} onChanged={vi.fn()} />);
-    expect(await screen.findByText(/^Step 1 of 4/)).toBeInTheDocument();
+    expect(await screen.findByText(/^Step 1 of 3/)).toBeInTheDocument();
     rerender(<ReadingBanner path={PATH} taken reloads={0} onChanged={vi.fn()} />);
 
-    expect(await screen.findByText(/^Step 2 of 4/)).toBeInTheDocument();
+    expect(await screen.findByText(/^Step 2 of 3/)).toBeInTheDocument();
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
@@ -132,8 +132,8 @@ describe("ReadingBanner", () => {
 
     render(<ReadingBanner path={PATH} reloads={0} onChanged={vi.fn()} />);
 
-    expect(await screen.findByText("Step 3 of 4. Extraction, not started.")).toBeInTheDocument();
-    expect(screen.queryByText("All 4 steps done.")).not.toBeInTheDocument();
+    expect(await screen.findByText("Step 3 of 3. Extraction, not started.")).toBeInTheDocument();
+    expect(screen.queryByText("All 3 steps done.")).not.toBeInTheDocument();
   });
 
   it("reads again once a reading is done with something to say", async () => {
@@ -165,7 +165,7 @@ describe("ReadingBanner", () => {
     render(<ReadingBanner path={PATH} reloads={0} onChanged={vi.fn()} />);
 
     expect(await screen.findByText("Unable to identify the research proposal")).toBeInTheDocument();
-    expect(screen.getByText("All 4 steps done.")).toBeInTheDocument();
+    expect(screen.getByText("All 3 steps done.")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Read again" })).not.toBeInTheDocument();
   });
 

@@ -155,8 +155,7 @@ describe("describeWhyNotNext", () => {
   it.each([
     [ "parsing", "Wait until the documents have been checked." ],
     [ "digesting", "Wait until the documents have been checked." ],
-    [ "extraction", "Wait until the answers have been extracted." ],
-    [ "validation", "Wait until the answers have been validated." ],
+    [ "extraction", "Wait until the answers have been extracted and their citations checked." ],
   ] as const)("waits for what the progress bar shows at %s, on every step after the uploads", (phase, waiting) => {
     expect(describeWhyNotNext(form({ status: "running" }), CONFIRM_STEP, true, phase)).toBe(waiting);
     expect(describeWhyNotNext(form({ status: "running" }), COMPLETE_STEP, true, phase)).toBe(waiting);
@@ -164,7 +163,7 @@ describe("describeWhyNotNext", () => {
 
   it("waits for the answers on the last step before the progress bar shows the reading", () => {
     expect(describeWhyNotNext(form({ status: "done" }), COMPLETE_STEP, true))
-      .toBe("Wait until the answers have been extracted.");
+      .toBe("Wait until the answers have been extracted and their citations checked.");
   });
 
   it("stops nothing on the last step once nothing is read", () => {

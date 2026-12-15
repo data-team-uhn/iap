@@ -109,8 +109,7 @@ export function getStartingStep(form: SubmissionForm): number {
 const WAIT_FOR: Record<ReadingPhase, string> = {
   parsing: "Wait until the documents have been checked.",
   digesting: "Wait until the documents have been checked.",
-  extraction: "Wait until the answers have been extracted.",
-  validation: "Wait until the answers have been validated.",
+  extraction: "Wait until the answers have been extracted and their citations checked.",
 };
 
 // What stops the submitter from going on, or undefined when nothing does. On the last step, which has no

@@ -35,31 +35,9 @@ import {
 
 const STEPS = READING_PHASES.map(phase => PHASE_LABEL[phase]);
 
-// How often the step shown is worked out again while the model is asked, which reports nothing
-const PHASE_TICK_MILLISECONDS = 5000;
-
 function asForm(node: Record<string, unknown>): SubmissionForm {
   const requirements = Array.isArray(node.requirements) ? node.requirements as Requirement[] : [];
   return { ...node, requirements } as SubmissionForm;
-}
-
-// How long a job has been reading the forms, counted from when the page first saw it take the reading
-function useSinceReading(reading: boolean): number {
-  const [ elapsed, setElapsed ] = useState(0);
-  useEffect(() => {
-    if (!reading) {
-      return undefined;
-    }
-    const start = Date.now();
-    const tick = () => setElapsed(Date.now() - start);
-    const first = setTimeout(tick, 0);
-    const timer = setInterval(tick, PHASE_TICK_MILLISECONDS);
-    return () => {
-      clearTimeout(first);
-      clearInterval(timer);
-    };
-  }, [ reading ]);
-  return reading ? elapsed : 0;
 }
 
 // Where reading the uploaded documents stands, and what the submitter can do about it: read again once
@@ -92,9 +70,8 @@ function ReadingBanner({ path, taken = false, reloads, onPhase, onChanged }: {
   const extraction: ExtractionState | undefined = form?.extraction;
   const running = extraction?.status === "running";
   const claimed = running && (taken || extraction.reading === true);
-  const sinceReading = useSinceReading(claimed && extraction.step !== "checks");
   const progress = claimed ? { ...extraction, parsed: true, reading: true } : extraction;
-  const phase = running && progress ? getPhase(progress, sinceReading) : undefined;
+  const phase = running && progress ? getPhase(progress) : undefined;
   useEffect(() => {
     onPhase?.(phase);
   }, [ phase, onPhase ]);
@@ -136,7 +113,7 @@ function ReadingBanner({ path, taken = false, reloads, onPhase, onChanged }: {
       <Box sx={{ minWidth: 0 }}>
         <StepProgress
           steps={STEPS}
-          activeStep={getActiveStep(progress ?? extraction, sinceReading)}
+          activeStep={getActiveStep(progress ?? extraction)}
           waiting={isWaitingForNext(extraction)}
           error={failed ? message : undefined}
         />
