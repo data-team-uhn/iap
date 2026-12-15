@@ -16,11 +16,12 @@
  * limitations under the License.
  */
 
-import { createElement, useState } from "react";
+import { createElement, use, useState } from "react";
 
 import { Box, CircularProgress, Typography } from "@mui/material";
 
 import { getAnswerComponent } from "./answerComponents";
+import { AnswerNotesContext, SuggestionToConfirm } from "./AnswerNotes";
 import AnswerProvenance, { ConfirmAnswer } from "./AnswerProvenance";
 import { useAnswerComponents } from "./answers";
 import QuestionText from "./answers/QuestionText";
@@ -47,6 +48,8 @@ interface AnswerFieldProps {
 function AnswerField({ question, state, error, disabled, onAnswered, onRejectEvidence }: AnswerFieldProps) {
   const ready = useAnswerComponents();
   const { provenance } = question;
+  // Where the page lists them beside the form, the answer does not show its own note
+  const notes = use(AnswerNotesContext);
   // With nothing answered yet, the field starts out showing the suggestion. It stays a suggestion until
   // the submitter confirms or edits it: a reading never writes the answer itself.
   const shownFirst = provenance && isPrefilled(provenance, question.value) ? provenance.offered : question.value;
@@ -109,20 +112,36 @@ function AnswerField({ question, state, error, disabled, onAnswered, onRejectEvi
     setDraft(values);
     onAnswered(values);
   };
+  const toConfirm = notes && !disabled && status === "suggested"
+    ? <SuggestionToConfirm onConfirm={() => take(draft)} />
+    : undefined;
+  const selected = provenance !== undefined && notes?.selected === question.path;
 
   return (
     <Box
+      data-question={question.path}
       sx={{
         // The answer, then where its suggestion came from; one column on a phone
         display: "grid",
-        gridTemplateColumns: provenance
+        gridTemplateColumns: provenance && !notes
           ? { xs: "minmax(0, 1fr)", md: "minmax(0, 3fr) minmax(0, 2fr)" }
           : "minmax(0, 1fr)",
         columnGap: 2,
         rowGap: 1,
         alignItems: "start",
+        ...notes && {
+          borderRadius: 1,
+          outline: selected ? "2px solid" : "none",
+          outlineColor: "assistant.main",
+          outlineOffset: 8,
+        },
       }}
-      onFocusCapture={() => setFocused(true)}
+      onFocusCapture={() => {
+        setFocused(true);
+        if (provenance) {
+          notes?.onSelect(question.path);
+        }
+      }}
       onBlurCapture={() => setFocused(false)}
     >
       <Box sx={{ display: "flex", alignItems: "flex-start", gap: 1, minWidth: 0 }}>
@@ -137,8 +156,8 @@ function AnswerField({ question, state, error, disabled, onAnswered, onRejectEvi
             suggested: status === "suggested",
             corner: newer
               ? <NewerReadingSwitch question={question} values={newer} disabled={disabled} onAccept={take} />
-              : undefined,
-            aside: status
+              : toConfirm,
+            aside: status && !notes
               ? <ConfirmAnswer status={status} disabled={disabled} onConfirm={() => take(draft)} />
               : undefined,
           })}
@@ -146,7 +165,7 @@ function AnswerField({ question, state, error, disabled, onAnswered, onRejectEvi
         {/* Lined up with the input, under the question text */}
         <Box sx={{ pt: 4, minWidth: 16 }}><SaveStatus state={state} error={error} /></Box>
       </Box>
-      {provenance && status && (
+      {provenance && status && !notes && (
         <AnswerProvenance
           provenance={provenance}
           status={status}

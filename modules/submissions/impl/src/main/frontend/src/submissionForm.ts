@@ -208,9 +208,12 @@ export function describeBlock(extraction: ExtractionState | undefined): string |
   return extraction.message ?? "The uploaded document does not let this request go on.";
 }
 
-// An answer as the option labels it picked, so a reader sees words rather than stored values
+const YES_OR_NO: Partial<Record<string, string>> = { true: "Yes", false: "No" };
+
+// An answer as the option labels it picked, or as Yes and No, so a reader sees words rather than stored values
 export function describeValues(question: FormQuestion, values: string[]): string[] {
-  return values.map(value => question.options.find(option => option.value === value)?.label ?? value);
+  const words = question.dataType === "boolean" ? YES_OR_NO : {};
+  return values.map(value => question.options.find(option => option.value === value)?.label ?? words[value] ?? value);
 }
 
 // A label as a heading. A requirement's label is written to fit a sentence, such as "Please upload the

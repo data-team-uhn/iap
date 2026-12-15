@@ -177,6 +177,16 @@ describe("describeValues", () => {
 
     expect(describeValues(question, [ "drug", "other" ])).toEqual([ "A drug", "other" ]);
   });
+
+  it("reads a boolean as Yes or No, and the same words in a text as they are", () => {
+    const question = {
+      name: "blinded", type: QUESTION, path: "kind/blinded", text: "Blinded?", dataType: "boolean",
+      minAnswers: 0, maxAnswers: 1, options: [], value: [],
+    } as FormQuestion;
+
+    expect(describeValues(question, [ "true", "false" ])).toEqual([ "Yes", "No" ]);
+    expect(describeValues({ ...question, dataType: "text" }, [ "true" ])).toEqual([ "true" ]);
+  });
 });
 
 describe("the reading events", () => {
