@@ -115,6 +115,27 @@ describe("ReadingBanner", () => {
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
+  it("moves on when the page sees a job take the reading, without reading the form again", async () => {
+    const fetchMock = serving(form({ status: "running", parsed: false, reading: false, step: "checks" }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    const { rerender } = render(<ReadingBanner path={PATH} reloads={0} onChanged={vi.fn()} />);
+    expect(await screen.findByText(/^Step 1 of 4/)).toBeInTheDocument();
+    rerender(<ReadingBanner path={PATH} taken reloads={0} onChanged={vi.fn()} />);
+
+    expect(await screen.findByText(/^Step 2 of 4/)).toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("waits before extraction once the documents are only checked", async () => {
+    vi.stubGlobal("fetch", serving(form({ status: "done", parsed: true, step: "checks" })));
+
+    render(<ReadingBanner path={PATH} reloads={0} onChanged={vi.fn()} />);
+
+    expect(await screen.findByText("Step 3 of 4. Extraction, not started.")).toBeInTheDocument();
+    expect(screen.queryByText("All 4 steps done.")).not.toBeInTheDocument();
+  });
+
   it("reads again once a reading is done with something to say", async () => {
     const fetchMock = serving(form({ status: "done", parsed: true, message: "Some questions could not be read" }));
     vi.stubGlobal("fetch", fetchMock);

@@ -46,6 +46,9 @@ interface StepProgressProps {
   // Why the step underway stopped. It is drawn as failed, and the steps before it stay completed.
   // Ignored once every step is done.
   error?: string;
+  // Whether the step at `activeStep` has not started, such as when it waits for the user. It is then
+  // highlighted without the ring that says work is going on.
+  waiting?: boolean;
   // One layout, or one per breakpoint, which applies from that breakpoint up. Below the smallest
   // breakpoint given, the layout is `compact`. By default `compact`, and `horizontal` from `sm`.
   layout?: StepProgressLayout | Partial<Record<Breakpoint, StepProgressLayout>>;
@@ -61,6 +64,7 @@ interface StepsProps {
   steps: readonly string[];
   activeStep: number;
   error?: string;
+  waiting: boolean;
   // The step that just ended, while the next one arrives.
   ended?: number;
 }
@@ -152,6 +156,10 @@ function FailedIcon() {
   return <CancelIcon color="error" />;
 }
 
+function WaitingStepIcon(props: StepIconProps) {
+  return <IconSlot><StepIcon {...props} /></IconSlot>;
+}
+
 function StepProgressIcon({ active, completed, error, ...rest }: StepIconProps) {
   if (error) {
     return <IconSlot><FailedIcon /></IconSlot>;
@@ -180,7 +188,7 @@ function Failure({ label = "", message, labelHidden = false, variant = "body2" }
   );
 }
 
-function LinearSteps({ steps, activeStep, error, ended, orientation }: StepsProps & {
+function LinearSteps({ steps, activeStep, error, waiting, ended, orientation }: StepsProps & {
   orientation: "horizontal" | "vertical";
 }) {
   const getStepClass = (index: number) => {
@@ -205,7 +213,7 @@ function LinearSteps({ steps, activeStep, error, ended, orientation }: StepsProp
                 optional={failure !== undefined && orientation === "vertical"
                   ? <Failure label={label} message={failure} labelHidden variant="caption" />
                   : undefined}
-                slots={{ stepIcon: StepProgressIcon }}
+                slots={{ stepIcon: waiting && index === activeStep ? WaitingStepIcon : StepProgressIcon }}
               >
                 {label}
               </StepLabel>
@@ -240,7 +248,7 @@ function CompactLabel({ children }: { children: ReactNode }) {
   return <Typography variant="body2" noWrap sx={{ minWidth: 0 }}>{children}</Typography>;
 }
 
-function CompactSteps({ steps, activeStep, error, ended }: StepsProps) {
+function CompactSteps({ steps, activeStep, error, waiting, ended }: StepsProps) {
   const done = activeStep >= steps.length;
   let line: ReactNode;
   if (error !== undefined) {
@@ -264,7 +272,8 @@ function CompactSteps({ steps, activeStep, error, ended }: StepsProps) {
         {`${activeStep + 1}/${steps.length}`}
       </Typography>
     );
-    line = <CompactLine icon={<><Ring />{counter}</>}><CompactLabel>{steps[activeStep]}</CompactLabel></CompactLine>;
+    const icon = <>{waiting ? null : <Ring />}{counter}</>;
+    line = <CompactLine icon={icon}><CompactLabel>{steps[activeStep]}</CompactLabel></CompactLine>;
   }
   if (ended === undefined || done) {
     return line;
@@ -348,15 +357,20 @@ const rootSx = (accent: StepAccent) => (theme: Theme) => {
 
 // Work moving through named steps. The step underway has a faded ring around it. When a step ends, it
 // takes its check mark, a pulse runs along to the next one, and that one starts once the pulse lands.
-function StepProgress({ steps, activeStep, error, layout = DEFAULT_LAYOUT, accent = "secondary" }: StepProgressProps) {
+function StepProgress({
+  steps, activeStep, error, waiting = false, layout = DEFAULT_LAYOUT, accent = "secondary",
+}: StepProgressProps) {
   const resolved = useLayout(layout);
   const ended = useEndedStep(activeStep);
   const done = activeStep >= steps.length;
   const failure = done ? undefined : error;
-  const props = { steps, activeStep, error: failure, ended: failure === undefined ? ended : undefined };
+  const isWaiting = waiting && failure === undefined;
+  const props = {
+    steps, activeStep, error: failure, waiting: isWaiting, ended: failure === undefined ? ended : undefined,
+  };
   const status = done
     ? `All ${steps.length} steps done.`
-    : `Step ${activeStep + 1} of ${steps.length}. ${steps[activeStep] ?? ""}.`;
+    : `Step ${activeStep + 1} of ${steps.length}. ${steps[activeStep] ?? ""}${isWaiting ? ", not started" : ""}.`;
   return (
     <Box sx={rootSx(accent)}>
       <Box role="status" sx={visuallyHidden}>{status}</Box>

@@ -861,6 +861,22 @@ describe("SubmissionView", () => {
       expect(await screen.findByText("Some questions could not be read")).toBeInTheDocument();
     });
 
+    it("moves the progress bar on when a job takes the reading", async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      let taken = false;
+      const form = { ...ONE_QUESTION, readsDocuments: true,
+        extraction: { status: "running" as const, parsed: false, reading: false, step: "checks" as const } };
+      vi.stubGlobal("fetch", withATaskWaiting(
+        { form, submission: () => (taken ? { ...READING, extractionReadingClaimedBy: "job-1" } : READING) }));
+
+      renderAt("/Submissions/demo-1.edit");
+      expect(await screen.findByText(/^Step 1 of 4/)).toBeInTheDocument();
+      taken = true;
+      await act(() => vi.advanceTimersByTimeAsync(RECHECK_MILLISECONDS));
+
+      expect(await screen.findByText(/^Step 2 of 4/)).toBeInTheDocument();
+    });
+
     // The reading adds suggestions to the questions, so an answer saved meanwhile could clash with it
     it("hides the questions until the document has been read, then shows what it filled in", async () => {
       vi.useFakeTimers({ shouldAdvanceTime: true });

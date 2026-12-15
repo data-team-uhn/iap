@@ -16,9 +16,10 @@
  * limitations under the License.
  */
 
-// Which step of a reading to show. Parsing reports only that it ended. Digesting is the gap after
-// that, before a job takes the reading. Extraction and validation share the model call, which
-// reports nothing until the whole reading is done, so those two are walked on a clock.
+// Which step of a reading to show. Parsing reports only that it ended. Digesting is the model
+// checking the parsed documents. The submitter's Next then has the forms read: extraction and
+// validation share the model call, which reports nothing until it is done, so those two are walked
+// on a clock.
 
 export const READING_PHASES = [ "parsing", "digesting", "extraction", "validation" ] as const;
 
@@ -38,40 +39,49 @@ const EXTRACTION_WINDOW_MS = 45_000;
 export interface ReadingSignals {
   parsed?: boolean;
   reading?: boolean;
+  step?: "checks" | "answers";
 }
 
-// Which step is the current one. `sinceReadingMs` is how long the job has held the reading.
+interface ReadingOutcome extends ReadingSignals {
+  status: string;
+  retryable?: boolean;
+}
+
+// Which step is the current one. `sinceReadingMs` is how long the job has been reading the forms.
 export function getPhase(signals: ReadingSignals, sinceReadingMs: number): ReadingPhase {
   if (signals.parsed !== true) {
     return "parsing";
   }
-  if (signals.reading !== true) {
+  if (signals.step === "checks" || (signals.step === undefined && signals.reading !== true)) {
     return "digesting";
   }
   return sinceReadingMs < EXTRACTION_WINDOW_MS ? "extraction" : "validation";
 }
 
-// Which of the two steps that can actually fail is the one that did. A parse the daemon rejected
-// stops on parsing. Anything else stopped while the model was being asked, which is extraction.
-// Digesting and validation have no failure of their own.
-export function getFailedPhase(
-  extraction: { status: string; parsed?: boolean; retryable?: boolean },
-): ReadingPhase | undefined {
+// Which step a failed reading stopped on. A parse the daemon rejected stops on parsing. Anything else
+// stopped while the model was asked: about the documents, which is digesting, or for the answers,
+// which is extraction. Validation has no failure of its own.
+export function getFailedPhase(extraction: ReadingOutcome): ReadingPhase | undefined {
   if (extraction.status !== "failed") {
     return undefined;
   }
   if (extraction.retryable === true || extraction.parsed === false) {
     return "parsing";
   }
-  return "extraction";
+  return extraction.step === "checks" ? "digesting" : "extraction";
 }
 
-// The index of the step to show the bar at. A reading that is done is past the last step, so every
-// step shows as completed.
-export function getActiveStep(
-  extraction: ReadingSignals & { status: string; retryable?: boolean },
-  sinceReadingMs: number,
-): number {
+// Whether the documents were checked and nothing runs until the submitter asks for the answers
+export function isWaitingForNext(extraction: ReadingOutcome): boolean {
+  return extraction.status === "done" && extraction.step === "checks";
+}
+
+// The index of the step to show the bar at. Once the answers are read it is past the last step, so
+// every step shows as completed.
+export function getActiveStep(extraction: ReadingOutcome, sinceReadingMs: number): number {
+  if (isWaitingForNext(extraction)) {
+    return READING_PHASES.indexOf("extraction");
+  }
   if (extraction.status === "done") {
     return READING_PHASES.length;
   }
