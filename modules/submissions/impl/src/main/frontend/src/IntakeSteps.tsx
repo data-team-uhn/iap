@@ -25,15 +25,19 @@ import { useAuthenticatedFetch } from "@iap/frontend-commons/reLogin";
 import { COMPLETE_STEP, UPLOAD_STEP, describeStep, describeWhyNotNext } from "./intake";
 import { type SubmissionForm, runMainExtraction, sendDocuments } from "./submissionForm";
 
+import type { ReadingPhase } from "./readingProgress";
+
 // The steps of a request whose documents a model reads, around the requirements of the step shown.
 // Next on the uploads sends them to be read; Next on the confirmation reads the rest out of them.
 // Back only moves between the steps. No header names the steps: the reading banner above is the
 // one progress bar on the page.
-function IntakeSteps({ path, form, step, reading, onSent, onStep, onChanged, children }: {
+function IntakeSteps({ path, form, step, reading, phase, onSent, onStep, onChanged, children }: {
   path: string;
   form: SubmissionForm;
   step: number;
   reading: boolean;
+  // Where the progress bar shows the reading
+  phase?: ReadingPhase;
   // Settles once the page knows whether a reading started, so that the next step never shows what it hides
   onSent?: () => Promise<void>;
   onStep: (step: number) => void;
@@ -43,8 +47,8 @@ function IntakeSteps({ path, form, step, reading, onSent, onStep, onChanged, chi
   const doFetch = useAuthenticatedFetch();
   const [ busy, setBusy ] = useState(false);
   const [ error, setError ] = useState<string>();
-  const whyNotNext = describeWhyNotNext(form, step, reading);
-  // Beside the buttons: why Next is off, or what it does when the step shows nothing else
+  const whyNotNext = describeWhyNotNext(form, step, reading, phase);
+  // Beside the buttons: what to wait for or do first, or what Next does when the step shows nothing else
   const note = whyNotNext ?? describeStep(form, step, reading);
 
   const goOn = () => {
@@ -65,7 +69,7 @@ function IntakeSteps({ path, form, step, reading, onSent, onStep, onChanged, chi
       {children}
       {error && <Alert severity="error">{error}</Alert>}
       <Stack direction="row" spacing={2} sx={{ alignItems: "center", justifyContent: "flex-end" }}>
-        { step < COMPLETE_STEP && note && <Typography variant="description">{note}</Typography> }
+        { note && <Typography variant="description">{note}</Typography> }
         { step > UPLOAD_STEP && <Button disabled={busy} onClick={() => onStep(step - 1)}>Back</Button> }
         { step < COMPLETE_STEP && (
           <Button variant="contained" disabled={busy || whyNotNext !== undefined} onClick={goOn}>Next</Button>

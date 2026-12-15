@@ -24,7 +24,7 @@ import StepProgress from "@iap/frontend-commons/components/StepProgress";
 import { useAuthenticatedFetch } from "@iap/frontend-commons/reLogin";
 import { useNode } from "@iap/frontend-commons/useNode";
 
-import { PHASE_LABEL, READING_PHASES, getActiveStep, isWaitingForNext } from "./readingProgress";
+import { PHASE_LABEL, READING_PHASES, getActiveStep, getPhase, isWaitingForNext, type ReadingPhase } from "./readingProgress";
 import {
   type ExtractionState,
   type Requirement,
@@ -66,13 +66,15 @@ function useSinceReading(reading: boolean): number {
 // it ended. The bar stays once the reading is over, so the submitter sees that it finished, or that the
 // answers are still to be read once Next is clicked. Stop is the page's own button. Shown only for a
 // request whose schema reads its documents.
-function ReadingBanner({ path, taken = false, reloads, onChanged }: {
+function ReadingBanner({ path, taken = false, reloads, onPhase, onChanged }: {
   path: string;
   // Whether the page saw a job take the running reading, which happens only after the parse ended. The
   // form is not read again while a reading runs, so the bar learns it from here.
   taken?: boolean;
   // Changes whenever the page reads the request again, so this reads the form again with it
   reloads: number;
+  // Hears which step of a running reading the bar shows, and undefined while none runs
+  onPhase?: (phase: ReadingPhase | undefined) => void;
   onChanged: () => void;
 }) {
   const { value: form, reload } = useNode(path, "form", asForm);
@@ -91,6 +93,11 @@ function ReadingBanner({ path, taken = false, reloads, onChanged }: {
   const running = extraction?.status === "running";
   const claimed = running && (taken || extraction.reading === true);
   const sinceReading = useSinceReading(claimed && extraction.step !== "checks");
+  const progress = claimed ? { ...extraction, parsed: true, reading: true } : extraction;
+  const phase = running && progress ? getPhase(progress, sinceReading) : undefined;
+  useEffect(() => {
+    onPhase?.(phase);
+  }, [ phase, onPhase ]);
   useEffect(() => {
     // The parse's own reason names the daemon and its paths, so it goes to the console, not the page
     if (extraction?.detail) {
@@ -124,13 +131,12 @@ function ReadingBanner({ path, taken = false, reloads, onChanged }: {
     </Button>
   );
   const severity = failed ? "error" : "info";
-  const progress = claimed ? { ...extraction, parsed: true, reading: true } : extraction;
   return (
     <Stack spacing={1}>
       <Box sx={{ minWidth: 0 }}>
         <StepProgress
           steps={STEPS}
-          activeStep={getActiveStep(progress, sinceReading)}
+          activeStep={getActiveStep(progress ?? extraction, sinceReading)}
           waiting={isWaitingForNext(extraction)}
           error={failed ? message : undefined}
         />

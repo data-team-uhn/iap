@@ -152,6 +152,25 @@ describe("describeWhyNotNext", () => {
       .toBe("The documents have to be checked first.");
   });
 
+  it.each([
+    [ "parsing", "Wait until the documents have been checked." ],
+    [ "digesting", "Wait until the documents have been checked." ],
+    [ "extraction", "Wait until the answers have been extracted." ],
+    [ "validation", "Wait until the answers have been validated." ],
+  ] as const)("waits for what the progress bar shows at %s, on every step after the uploads", (phase, waiting) => {
+    expect(describeWhyNotNext(form({ status: "running" }), CONFIRM_STEP, true, phase)).toBe(waiting);
+    expect(describeWhyNotNext(form({ status: "running" }), COMPLETE_STEP, true, phase)).toBe(waiting);
+  });
+
+  it("waits for the answers on the last step before the progress bar shows the reading", () => {
+    expect(describeWhyNotNext(form({ status: "done" }), COMPLETE_STEP, true))
+      .toBe("Wait until the answers have been extracted.");
+  });
+
+  it("stops nothing on the last step once nothing is read", () => {
+    expect(describeWhyNotNext(form({ status: "failed", step: "answers" }), COMPLETE_STEP, false)).toBeUndefined();
+  });
+
   it("waits for the category to be confirmed", () => {
     expect(describeWhyNotNext(form({ status: "done" }, categoryForm(question("kind"))), CONFIRM_STEP, false))
       .toBe("Confirm the category to continue.");
