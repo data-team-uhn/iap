@@ -24,8 +24,9 @@ import NotificationsNoneOutlined from "@mui/icons-material/NotificationsNoneOutl
 import { Box, Button, Chip, CircularProgress, List, ListItemButton, ListSubheader, Typography } from "@mui/material";
 import { type SxProps, type Theme } from "@mui/material/styles";
 
+import { howLongAgo } from "@iap/frontend-commons/dates";
 
-import { DAYS, dayOf, howLongAgo, type Notification } from "./notificationsModel";
+import { DAYS, dayOf, type Notification } from "./notificationsModel";
 
 // How the bell's dropdown and the What's new panel show notifications, alike
 

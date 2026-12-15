@@ -284,6 +284,40 @@ describe("MySubmissionsWidget, as the extension sets it up", () => {
     window.localStorage.clear();
   });
 
+  it("tells how long ago a submission changed, with the date under the pointer", async () => {
+    const changed = new Date(Date.now() - 2 * 3_600_000).toISOString();
+    stubWidgetServer({ rows: [ { ...ROW, "jcr:lastModified": changed } ] });
+
+    render(<MySubmissionsWidget extension={{ ...EXTENSION, "ext:columns": [ "title", "updated" ] }} />,
+      { wrapper: inRouter });
+
+    expect((await screen.findByText("2 hours ago")).title).toContain(String(new Date(changed).getFullYear()));
+  });
+
+  it("opens a submission from its title, once", async () => {
+    stubWidgetServer({ rows: [ ROW ] });
+
+    render(<MySubmissionsWidget extension={EXTENSION} />, { wrapper: inRouter });
+    const title = await screen.findByRole("link", { name: "Test my drug" });
+    expect(title).toHaveAttribute("href", SUBMISSION_PATH);
+    await userEvent.click(title);
+
+    expect(probedPath()).toBe(SUBMISSION_PATH);
+  });
+
+  it("leaves out the list's toolbar when told to", async () => {
+    stubWidgetServer({ rows: [ ROW ] });
+
+    const { unmount } = render(<MySubmissionsWidget extension={EXTENSION} />, { wrapper: inRouter });
+    await screen.findByText("Test my drug");
+    expect(screen.getByRole("searchbox")).toBeInTheDocument();
+    unmount();
+
+    render(<MySubmissionsWidget extension={{ ...EXTENSION, "ext:hideToolbar": true }} />, { wrapper: inRouter });
+    await screen.findByText("Test my drug");
+    expect(screen.queryByRole("searchbox")).not.toBeInTheDocument();
+  });
+
   it("shows the columns it names, in their order", async () => {
     stubServer([ ROW ]);
 

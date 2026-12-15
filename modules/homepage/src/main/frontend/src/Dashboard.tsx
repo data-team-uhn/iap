@@ -16,11 +16,18 @@
  * limitations under the License.
  */
 
+import { Box } from "@mui/material";
+
 import WidgetDashboard from "@iap/frontend-commons/components/WidgetDashboard";
 
-// The landing page: a dashboard of the widgets on the `iap/dashboard/widget` extension point
+// The landing page: a dashboard of the widgets on the `iap/dashboard/widget` extension point, centered on a screen too
+// wide for its lists to read well across
 function Dashboard() {
-  return <WidgetDashboard point="DashboardWidget" />;
+  return (
+    <Box sx={{ maxWidth: 1360, mx: "auto" }}>
+      <WidgetDashboard point="DashboardWidget" />
+    </Box>
+  );
 }
 
 export default Dashboard;

@@ -22,6 +22,7 @@ import { Box, Toolbar } from "@mui/material";
 
 import { AppBarSlot, useIsAppBarCompact } from "@iap/frontend-commons/appBarSlot";
 import { ActionsMenu } from "@iap/frontend-commons/components/ActionsMenu";
+import { getAppBarColor } from "@iap/frontend-commons/surfaceColors";
 import { ExtensionList, type Extension } from "@iap/ui-extension/ExtensionList";
 import { loadExtensions } from "@iap/ui-extension/extensionManager";
 
@@ -31,9 +32,9 @@ import { loadExtensions } from "@iap/ui-extension/extensionManager";
 // entry without one is at the start, and an entry naming any other section is not shown. Within a
 // section, entries follow their `defaultOrder`. An entry that needs more room can grow itself.
 //
-// While the bar is compact, the end section keeps only the entries whose `ext:appBarPriority` is `high`. The others
-// are the lines of one hamburger menu, after the page's own actions. An entry reads `ActionsMenuContext` to render as a
-// line there.
+// While the bar is compact, the end section keeps only the entries whose `ext:appBarPriority` is `high`, and the start
+// section only those that do not say `normal`. The others are the lines of one hamburger menu, after the page's own
+// actions. An entry reads `ActionsMenuContext` to render as a line there.
 function AppBar() {
   const [ entries, setEntries ] = useState<Extension[]>([]);
   const compact = useIsAppBarCompact();
@@ -47,21 +48,27 @@ function AppBar() {
   const section = (name: string) =>
     entries.filter(entry => (entry["ext:appBarSection"] ?? "start") === name);
   const high = (entry: Extension) => entry["ext:appBarPriority"] === "high";
+  const normal = (entry: Extension) => entry["ext:appBarPriority"] === "normal";
+  const start = section("start");
+  const color = getAppBarColor();
 
   return (
     <Toolbar
       // The page's banner, which More details opens below
       component="header"
       variant="dense"
+      // On a colour of its own, which is dark, everything in the bar takes the dark scheme's colours
+      className={color && "dark"}
       sx={{
         // 4px, so that the logo and four buttons fit a 360px phone
         gap: 0.5,
-        bgcolor: "background.tinted",
-        // 48px high below `sm`, as a dense toolbar is, and 64px from `sm` up
-        minHeight: { sm: 64 },
+        bgcolor: color ?? "background.tinted",
+        color: "text.primary",
+        // 48px high below `sm`, as a dense toolbar is, and 64px from `sm` up, or 56px on a colour of its own
+        minHeight: { sm: color ? 56 : 64 },
       }}
     >
-      <ExtensionList extensions={section("start")} />
+      <ExtensionList extensions={compact ? start.filter(entry => !normal(entry)) : start} />
       { /* The spacers share the free space, so that the middle section is centered between the
            other two, and the end section is at the far edge */ }
       <Box sx={{ flexGrow: 1 }} />
@@ -85,7 +92,7 @@ function AppBar() {
                 },
               }}
             />
-            <ExtensionList extensions={section("end").filter(entry => !high(entry))} />
+            <ExtensionList extensions={[ ...start.filter(normal), ...section("end").filter(entry => !high(entry)) ]} />
           </ActionsMenu>
         </>
       ) : <ExtensionList extensions={section("end")} /> }

@@ -23,6 +23,7 @@ import { Link as RouterLink } from "react-router";
 import { useAppBarBackRequest } from "@iap/frontend-commons/appBarSlot";
 import { ActionIcon } from "@iap/frontend-commons/components/EventAction";
 import Logo from "@iap/frontend-commons/components/Logo";
+import { getAppBarColor } from "@iap/frontend-commons/surfaceColors";
 import { TOUCH_TARGET } from "@iap/frontend-commons/touchTarget";
 
 import { useCrumbs } from "./useCrumbs";
@@ -32,6 +33,7 @@ import { useCrumbs } from "./useCrumbs";
 function Branding() {
   const back = useAppBarBackRequest();
   const nearest = useCrumbs().at(-1);
+  const onDark = getAppBarColor() !== undefined;
 
   if (back) {
     return (
@@ -49,10 +51,11 @@ function Branding() {
       to="/"
       underline="none"
       color="inherit"
-      sx={{ ...TOUCH_TARGET, display: "flex", alignItems: "center" }}
+      sx={{ ...TOUCH_TARGET, display: "flex", alignItems: "center", marginInlineEnd: { md: 2.5 } }}
     >
       <Logo
         variant="compact"
+        onDark={onDark}
         sx={{
           display: { xs: "block", sm: "none" },
           blockSize: 32,
@@ -60,7 +63,7 @@ function Branding() {
           "&[data-variant='full']": { blockSize: 18 },
         }}
       />
-      <Logo sx={{ display: { xs: "none", sm: "block" }, blockSize: 32 }} />
+      <Logo onDark={onDark} sx={{ display: { xs: "none", sm: "block" }, blockSize: 32 }} />
     </Link>
   );
 }

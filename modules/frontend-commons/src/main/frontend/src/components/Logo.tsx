@@ -28,6 +28,8 @@ interface LogoProps {
   source?: "app" | "affiliation";
   // For the application's logo, its compact mark, such as for a phone's app bar
   variant?: "full" | "compact";
+  // Takes the dark scheme's image whatever the scheme, for a surface that is always dark
+  onDark?: boolean;
   // The image's size and placement
   sx?: SxProps<Theme>;
 }
@@ -39,10 +41,10 @@ interface LogoProps {
 //
 // The compact mark is `logoCompactLight` or `logoCompactDark`, or IAP's own beside IAP's own full logo. Without
 // one, the full logo stands in, and its `data-variant` attribute says so, for the caller to size it.
-export default function Logo({ source = "app", variant = "full", sx }: LogoProps) {
+export default function Logo({ source = "app", variant = "full", onDark = false, sx }: LogoProps) {
   const { mode, systemMode } = useColorScheme();
   const resolvedMode = (mode === "system" ? systemMode : mode) ?? "light";
-  const scheme = resolvedMode === "dark" ? "Dark" : "Light";
+  const scheme = onDark || resolvedMode === "dark" ? "Dark" : "Light";
   const meta = (name: string) => document.querySelector<HTMLMetaElement>(`meta[name="${name}"]`)?.content;
 
   const full = meta(`${source === "app" ? "logo" : "affiliationLogo"}${scheme}`);
