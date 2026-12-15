@@ -190,7 +190,7 @@ describe("PageLayout", () => {
     await waitFor(() => expect(screen.getAllByText("Top bar content").length).toBe(2));
   });
 
-  it("publishes the measured frame bar heights as CSS variables for the side rails", async () => {
+  it("publishes the measured heights of the frame bars and of the page's bottom as CSS variables", async () => {
     // jsdom has no layout. Every element is 48px high, and the observer never reports a change.
     vi.stubGlobal("ResizeObserver", class {
       observe() {}
@@ -203,6 +203,7 @@ describe("PageLayout", () => {
       mockPoints({
         FrameTop: [ext("Top bar")],
         FrameStart: [ext("Rail")],
+        PageBottom: [ext("Footer")],
       });
 
       const { container } = render(<PageLayout>main</PageLayout>);
@@ -210,6 +211,7 @@ describe("PageLayout", () => {
       await screen.findByText("Rail content");
       const shell = container.firstChild as HTMLElement;
       await waitFor(() => expect(shell.style.getPropertyValue("--iap-frame-top")).toBe("48px"));
+      expect(shell.style.getPropertyValue("--iap-page-bottom")).toBe("48px");
     } finally {
       vi.unstubAllGlobals();
       if (originalOffsetHeight) {
