@@ -79,7 +79,9 @@ A version keeps both representations of its graph: the `bpmn.xml` it was authore
 which the visual editor loads and saves, and the flow nodes it was parsed into, which
 the engine reads. `bpmnXmlParsedHash` records the source of the last parse, so a graph
 that has fallen behind its diagram can be spotted. A parse that throws keeps it, so the same
-bytes are not parsed again; only bytes that cannot be read remove it.
+bytes are not parsed again; only bytes that cannot be read remove it. `bpmnXmlElements` and
+`bpmnXmlVocabulary` record the kinds of elements that parse matched, and the vocabulary
+entries it consulted for them. A parse that throws removes both.
 Saving the same bytes again changes nothing in the repository, so it parses nothing: a
 fix to the vocabulary reaches a version only when its diagram next changes.
 

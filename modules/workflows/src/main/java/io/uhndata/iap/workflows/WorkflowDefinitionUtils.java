@@ -19,16 +19,13 @@ package io.uhndata.iap.workflows;
 
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.StringReader;
 import java.util.ArrayList;
 import java.util.Calendar;
-import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import java.util.stream.StreamSupport;
@@ -38,13 +35,6 @@ import javax.xml.XMLConstants;
 import javax.xml.parsers.DocumentBuilder;
 import javax.xml.parsers.DocumentBuilderFactory;
 import javax.xml.parsers.ParserConfigurationException;
-
-import jakarta.json.Json;
-import jakarta.json.JsonNumber;
-import jakarta.json.JsonObject;
-import jakarta.json.JsonReader;
-import jakarta.json.JsonString;
-import jakarta.json.JsonValue;
 
 import org.apache.commons.lang3.StringUtils;
 import org.apache.jackrabbit.oak.api.Type;
@@ -77,9 +67,7 @@ import io.uhndata.iap.utils.NodeTypeRegistry;
  * cannot take an element away from the next candidate.</p>
  *
  * <p>Several configured types may match the same XML element, such as a plain and a message start event, or two
- * service task handlers. The one used has the highest {@code priority} among those whose {@code xmlChildElement}
- * and {@code xmlExtensionElement} requirements the element satisfies. A tie goes to the entry whose node
- * name sorts first.</p>
+ * service task handlers. {@link FlowNodeTypeMatcher} picks the one used.</p>
  *
  * <p>A parameter is read from where it says it lives, IAP's markup or BPMN's own, and stored in the JCR type it
  * declares; see {@link ParameterTranslation}. The entry's {@code jcrProperties} are applied afterwards, so a value
@@ -165,7 +153,7 @@ public final class WorkflowDefinitionUtils
         Map.of(MESSAGE_EVENT_DEFINITION, Set.of(ID_ATTRIBUTE, MESSAGE_REF_ATTRIBUTE));
 
     /** The IAP attribute a generic service task names its handler in, and the detail naming that handler. */
-    private static final String HANDLER_ATTRIBUTE = "handler";
+    static final String HANDLER_ATTRIBUTE = "handler";
 
     /** The detail naming the id a broken reference points at. */
     private static final String REFERENCE_DETAIL = "references";
@@ -213,17 +201,11 @@ public final class WorkflowDefinitionUtils
 
     private static final String LABEL_PROPERTY = "label";
 
-    private static final String XML_ELEMENT_PROPERTY = "xmlElement";
-
     private static final String ELEMENT_ID_PROPERTY = "elementId";
 
     private static final String FLOW_NODE_TYPE_PROPERTY = "flowNodeType";
 
     private static final String JCR_PRIMARY_TYPE = "jcr:primaryType";
-
-    private static final String FLOW_NODE_TYPE_NODETYPE = "wf:FlowNodeType";
-
-    private static final String WORKFLOW_TYPES_ROOT_NAME = "WorkflowTypes";
 
     /** The characters JCR reserves, and therefore forbids in a node name. */
     private static final String INVALID_NAME_CHARACTERS = "/:[]|*";
@@ -315,13 +297,14 @@ public final class WorkflowDefinitionUtils
      *            node's type autocreates
      * @param author the user id to record as {@code jcr:createdBy} on newly created flow nodes/sequence flows
      * @param workflowVersionPath the path of {@code workflowVersion}, for diagnostic messages only
-     * @return what the parse complained about, which is empty when the diagram was stored as drawn
+     * @return what the parse complained about, and what it read from the vocabulary. A diagram holding no process
+     *         reads nothing.
      * @throws ParserConfigurationException if a compliant XML parser could not be created
      * @throws SAXException if the BPMN XML is not well-formed
      * @throws IOException if the BPMN XML could not be read
      */
     @NotNull
-    public static ParseProblems parse(@NotNull final InputStream bpmnXml, @NotNull final NodeBuilder workflowVersion,
+    public static ParseResult parse(@NotNull final InputStream bpmnXml, @NotNull final NodeBuilder workflowVersion,
         @NotNull final NodeState root, @NotNull final NodeTypeRegistry nodeTypes, @NotNull final String author,
         @NotNull final String workflowVersionPath)
         throws ParserConfigurationException, SAXException, IOException
@@ -329,13 +312,12 @@ public final class WorkflowDefinitionUtils
         final ParseProblems problems = new ParseProblems(workflowVersionPath);
         final Element process = getProcessElement(bpmnXml, problems);
         if (process == null) {
-            return problems;
+            return new ParseResult(problems.lines(), List.of(), List.of());
         }
         clear(workflowVersion, nodeTypes);
         final ParseContext context =
             new ParseContext(workflowVersion, root, nodeTypes, problems, author, messageNames(process));
-        final Map<String, List<FlowNodeTypeInfo>> flowNodeTypes =
-            loadFlowNodeTypes(root, nodeTypes);
+        final ParseVocabulary vocabulary = new ParseVocabulary(root, nodeTypes);
         final Map<String, Element> elementsById = new LinkedHashMap<>();
         final List<Element> sequenceFlows = new ArrayList<>();
         final List<Element> boundaryEvents = new ArrayList<>();
@@ -358,20 +340,20 @@ public final class WorkflowDefinitionUtils
                 boundaryEvents.add(element);
                 continue;
             }
-            createFlowNode(element, localName, id, flowNodeTypes, context);
+            createFlowNode(element, id, vocabulary, context);
         }
 
         // Both of these are stored relative to a node named by one of their attributes, so they can only be placed
         // once every node that may be named is in the tree.
         for (final Element boundaryEvent : boundaryEvents) {
-            createBoundaryEvent(boundaryEvent, flowNodeTypes, context);
+            createBoundaryEvent(boundaryEvent, vocabulary, context);
         }
         for (final Element sequenceFlow : sequenceFlows) {
-            createSequenceFlow(sequenceFlow, elementsById, flowNodeTypes, context);
+            createSequenceFlow(sequenceFlow, elementsById, vocabulary, context);
         }
         // Last, so that nothing the diagram wrote is overwritten by a default
         context.fillDefaults();
-        return problems;
+        return vocabulary.result(problems);
     }
 
     /**
@@ -465,47 +447,6 @@ public final class WorkflowDefinitionUtils
     }
 
     /**
-     * Loads all configured {@code wf:FlowNodeType} nodes under {@code workflowTypesRoot}, grouped by the element
-     * they match. That is their {@code xmlElement} property's local name, any namespace prefix stripped. Each
-     * group is ordered from highest to lowest {@code priority}, so that the most specific match can be picked first,
-     * and by entry name within one priority. {@code /WorkflowTypes} is not orderable, so without a tie-break two
-     * equally specific entries would be tried in whatever order the repository happens to iterate its children.
-     */
-    private static Map<String, List<FlowNodeTypeInfo>> loadFlowNodeTypes(final NodeState root,
-        final NodeTypeRegistry nodeTypes)
-    {
-        final Map<String, List<FlowNodeTypeInfo>> result = new LinkedHashMap<>();
-        collectFlowNodeTypes(WORKFLOW_TYPES_ROOT_NAME, root.getChildNode(WORKFLOW_TYPES_ROOT_NAME), root, nodeTypes,
-            result);
-        for (final List<FlowNodeTypeInfo> candidates : result.values()) {
-            candidates.sort(Comparator.comparingLong(FlowNodeTypeInfo::priority).reversed()
-                .thenComparing(FlowNodeTypeInfo::name));
-        }
-        return result;
-    }
-
-    /**
-     * Collects the entries in a subtree. An entry is recognized by its node type rather than by carrying an
-     * {@code xmlElement}, which a parameter or any other unstructured child may carry too. Everything under an
-     * entry is part of it, so the walk does not descend into one.
-     */
-    private static void collectFlowNodeTypes(final String name, final NodeState node, final NodeState root,
-        final NodeTypeRegistry nodeTypes, final Map<String, List<FlowNodeTypeInfo>> result)
-    {
-        final String xmlElement = node.getString(XML_ELEMENT_PROPERTY);
-        if (nodeTypes.isOrExtends(node.getName(JCR_PRIMARY_TYPE), FLOW_NODE_TYPE_NODETYPE)) {
-            if (xmlElement != null) {
-                result.computeIfAbsent(localName(xmlElement), k -> new ArrayList<>())
-                    .add(FlowNodeTypeInfo.from(name, node, root, nodeTypes));
-            }
-            return;
-        }
-        for (final String child : node.getChildNodeNames()) {
-            collectFlowNodeTypes(child, node.getChildNode(child), root, nodeTypes, result);
-        }
-    }
-
-    /**
      * The local part of a possibly prefixed XML name. Vocabulary entries name elements the way a document writes
      * them, prefix and all.
      *
@@ -518,15 +459,14 @@ public final class WorkflowDefinitionUtils
         return colon < 0 ? qualifiedName : qualifiedName.substring(colon + 1);
     }
 
-    private static void createFlowNode(final Element element, final String localName, final String id,
-        final Map<String, List<FlowNodeTypeInfo>> flowNodeTypes, final ParseContext context)
+    private static void createFlowNode(final Element element, final String id, final ParseVocabulary vocabulary,
+        final ParseContext context)
     {
-        final FlowNodeTypeInfo flowNodeType =
-            matchFlowNodeType(element, localName, flowNodeTypes.get(localName), context);
+        final FlowNodeTypeInfo flowNodeType = matchFlowNodeType(element, vocabulary, context);
         if (flowNodeType == null) {
             return;
         }
-        reportHandlerByAttribute(element, flowNodeType, flowNodeTypes.get(localName), context);
+        reportHandlerByAttribute(element, vocabulary, context);
         final NodeBuilder node = createNode(context.workflowVersion(), id, flowNodeType.jcrNodeType(), context);
         if (node == null) {
             return;
@@ -539,14 +479,13 @@ public final class WorkflowDefinitionUtils
      * Only that entry reads and checks the handler's parameters, and it matches the handler's element, not the
      * attribute, so the handler would run unconfigured.
      */
-    private static void reportHandlerByAttribute(final Element element, final FlowNodeTypeInfo matched,
-        final List<FlowNodeTypeInfo> candidates, final ParseContext context)
+    private static void reportHandlerByAttribute(final Element element, final ParseVocabulary vocabulary,
+        final ParseContext context)
     {
-        final String handler = element.getAttributeNS(IAP_NS, HANDLER_ATTRIBUTE);
-        if (matched.xmlExtensionElement() != null || handler.isEmpty()
-            || candidates.stream().noneMatch(candidate -> handler.equals(candidate.xmlExtensionElement()))) {
+        if (vocabulary.match(element).namedByHandler().isEmpty()) {
             return;
         }
+        final String handler = element.getAttributeNS(IAP_NS, HANDLER_ATTRIBUTE);
         final String id = element.getAttribute(ID_ATTRIBUTE);
         LOGGER.warn("BPMN element {} in {} names the {} handler by attribute instead of by its element", id,
             context.path(), handler);
@@ -562,7 +501,7 @@ public final class WorkflowDefinitionUtils
         final FlowNodeTypeInfo flowNodeType, final ParseContext context)
     {
         applyParameters(flowNodeType, element, node, context);
-        applyJcrProperties(flowNodeType, node, context);
+        FixedProperties.apply(flowNodeType, node, context.problems());
         applyEventDefinitions(element, node, context);
         applyExtensionNodes(element, node, context);
         applyIdentity(node, element, id, flowNodeType);
@@ -869,8 +808,8 @@ public final class WorkflowDefinitionUtils
      * event whose {@code attachedToRef} is missing or names a node that was not created is dropped rather than
      * silently demoted to the other kind.
      */
-    private static void createBoundaryEvent(final Element element,
-        final Map<String, List<FlowNodeTypeInfo>> flowNodeTypes, final ParseContext context)
+    private static void createBoundaryEvent(final Element element, final ParseVocabulary vocabulary,
+        final ParseContext context)
     {
         final String id = element.getAttribute(ID_ATTRIBUTE);
         final String attachedToRef = element.getAttribute(ATTACHED_TO_REF_ATTRIBUTE);
@@ -891,9 +830,7 @@ public final class WorkflowDefinitionUtils
                     .with(ELEMENT_DETAIL, id).with("attachedTo", attachedToRef));
             return;
         }
-        final FlowNodeTypeInfo flowNodeType =
-            matchFlowNodeType(element, BOUNDARY_EVENT_ELEMENT, flowNodeTypes.get(BOUNDARY_EVENT_ELEMENT),
-                context);
+        final FlowNodeTypeInfo flowNodeType = matchFlowNodeType(element, vocabulary, context);
         if (flowNodeType == null) {
             return;
         }
@@ -963,43 +900,33 @@ public final class WorkflowDefinitionUtils
     }
 
     /**
-     * Picks the most specific {@code wf:FlowNodeType} matching the given element out of the candidates that match its
-     * {@code xmlElement}. These are already sorted from highest to lowest priority, and by name within one. A candidate
-     * with an {@code xmlChildElement} only matches when the element has a direct BPMN child of that name. One with an
-     * {@code xmlExtensionElement} only matches when its {@code extensionElements} holds that IAP element. That
-     * tells one service task handler from another. A candidate requiring neither always matches, so a task naming no
-     * handler element falls back on the generic entry. A matching candidate that could not produce a valid
-     * node is reported and passed over for the next one, so one half-authored vocabulary entry cannot break every save.
+     * Finds the vocabulary entry an element matches. A matching entry that could not produce a valid node is reported
+     * and passed over for the next one, so one half-authored vocabulary entry cannot break every save.
+     *
+     * @return the entry, or {@code null} when none matches, which is reported
      */
-    private static FlowNodeTypeInfo matchFlowNodeType(final Element element, final String localName,
-        final List<FlowNodeTypeInfo> candidates, final ParseContext context)
+    private static FlowNodeTypeInfo matchFlowNodeType(final Element element, final ParseVocabulary vocabulary,
+        final ParseContext context)
     {
         final String id = element.getAttribute(ID_ATTRIBUTE);
-        final Set<String> childNames =
-            childElements(element, BPMN_NS).map(Element::getLocalName).collect(Collectors.toSet());
-        final Set<String> extensionNames = iapExtensionNames(element);
-        for (final FlowNodeTypeInfo candidate : candidates == null ? List.<FlowNodeTypeInfo>of() : candidates) {
-            if (candidate.xmlChildElement() != null && !childNames.contains(candidate.xmlChildElement())
-                || candidate.xmlExtensionElement() != null
-                    && !extensionNames.contains(candidate.xmlExtensionElement())) {
-                continue;
-            }
-            if (StringUtils.isBlank(candidate.jcrNodeType()) || StringUtils.isBlank(candidate.identifier())) {
-                LOGGER.warn("FlowNodeType {} matching BPMN element {} in {} declares no jcrNodeType or is not"
-                    + " referenceable, passing it over", candidate.name(), id, context.path());
-                // The vocabulary is at fault here, not the diagram, and nothing else validates it
-                context.problems().reportDefect("FlowNodeType declares no jcrNodeType",
-                    context.problems().context().with("bpmnElement", localName).with(ELEMENT_DETAIL, id)
-                        .with(FLOW_NODE_TYPE_DETAIL, candidate.name()));
-                continue;
-            }
-            return candidate;
+        final String localName = element.getLocalName();
+        final FlowNodeTypeMatcher.Match match = vocabulary.match(element);
+        for (final FlowNodeTypeCandidate candidate : match.passedOver()) {
+            LOGGER.warn("FlowNodeType {} matching BPMN element {} in {} declares no jcrNodeType or is not"
+                + " referenceable, passing it over", candidate.name(), id, context.path());
+            // The vocabulary is at fault here, not the diagram, and nothing else validates it
+            context.problems().reportDefect("FlowNodeType declares no jcrNodeType",
+                context.problems().context().with("bpmnElement", localName).with(ELEMENT_DETAIL, id)
+                    .with(FLOW_NODE_TYPE_DETAIL, candidate.name()));
         }
-        LOGGER.warn("No FlowNodeType configured for BPMN element <{}> (id={}) in {}, skipping", localName, id,
-            context.path());
-        context.problems().reportDefect("no FlowNodeType configured for a BPMN element",
-            context.problems().context().with("bpmnElement", localName).with(ELEMENT_DETAIL, id));
-        return null;
+        if (match.winner() == null) {
+            LOGGER.warn("No FlowNodeType configured for BPMN element <{}> (id={}) in {}, skipping", localName, id,
+                context.path());
+            context.problems().reportDefect("no FlowNodeType configured for a BPMN element",
+                context.problems().context().with("bpmnElement", localName).with(ELEMENT_DETAIL, id));
+            return null;
+        }
+        return vocabulary.entry(match.winner());
     }
 
     /**
@@ -1029,69 +956,6 @@ public final class WorkflowDefinitionUtils
         return childElement(element, EXTENSION_ELEMENTS);
     }
 
-    /** The local names of the IAP elements in an element's {@code extensionElements}. */
-    private static Set<String> iapExtensionNames(final Element element)
-    {
-        final Element extensions = extensions(element);
-        return extensions == null ? Set.of()
-            : childElements(extensions, IAP_NS).map(Element::getLocalName).collect(Collectors.toSet());
-    }
-
-    /**
-     * Sets the fixed property values configured in the FlowNodeType's {@code jcrProperties}, a JSON object as
-     * {@code workflowTypes.cnd} declares it and as {@code FlowNodeType.getJcrProperties()} reads it. The JSON types
-     * carry over: a boolean stays a boolean, an integral number a long, and a quoted value stays a string even when
-     * it looks numeric.
-     */
-    private static void applyJcrProperties(final FlowNodeTypeInfo flowNodeType, final NodeBuilder node,
-        final ParseContext context)
-    {
-        final String declared = flowNodeType.jcrProperties();
-        if (StringUtils.isBlank(declared)) {
-            return;
-        }
-        final JsonObject properties;
-        try (JsonReader reader = Json.createReader(new StringReader(declared))) {
-            properties = reader.readObject();
-        } catch (final RuntimeException e) {
-            // A malformed vocabulary entry must not take the parse, or the commit, down with it
-            LOGGER.warn("FlowNodeType {} in {} declares jcrProperties that are not a JSON object, ignoring them",
-                flowNodeType.name(), context.path());
-            context.problems().reportDefect("FlowNodeType declares jcrProperties that are not a JSON object",
-                context.problems().context()
-                    .with(FLOW_NODE_TYPE_DETAIL, flowNodeType.name()));
-            return;
-        }
-        properties.forEach((name, value) -> setJsonProperty(node, name, value, context));
-    }
-
-    private static void setJsonProperty(final NodeBuilder node, final String name, final JsonValue value,
-        final ParseContext context)
-    {
-        switch (value.getValueType()) {
-            case TRUE -> node.setProperty(name, true);
-            case FALSE -> node.setProperty(name, false);
-            case NUMBER -> setNumberProperty(node, name, (JsonNumber) value);
-            case STRING -> node.setProperty(name, ((JsonString) value).getString());
-            default -> {
-                LOGGER.warn("Ignoring jcrProperties entry {}, {} values are not supported", name,
-                    value.getValueType());
-                context.problems().reportDefect("jcrProperties entry holds an unsupported value type",
-                    context.problems().context()
-                        .with("property", name).with("valueType", value.getValueType()));
-            }
-        }
-    }
-
-    private static void setNumberProperty(final NodeBuilder node, final String name, final JsonNumber value)
-    {
-        if (value.isIntegral()) {
-            node.setProperty(name, value.longValue());
-        } else {
-            node.setProperty(name, value.doubleValue());
-        }
-    }
-
     /**
      * Applies the typed {@code wf:Parameter} children of the matched vocabulary entry, each read from wherever it
      * says a diagram writes it; see {@link ParameterTranslation}.
@@ -1103,7 +967,7 @@ public final class WorkflowDefinitionUtils
     }
 
     private static void createSequenceFlow(final Element element, final Map<String, Element> elementsById,
-        final Map<String, List<FlowNodeTypeInfo>> flowNodeTypes, final ParseContext context)
+        final ParseVocabulary vocabulary, final ParseContext context)
     {
         final String id = element.getAttribute(ID_ATTRIBUTE);
         final String sourceRef = element.getAttribute(SOURCE_REF_ATTRIBUTE);
@@ -1142,11 +1006,10 @@ public final class WorkflowDefinitionUtils
         }
         // An arc is stored the same way whichever entry it matches, so an entry only adds to it. The engine would
         // lose its way through a graph where one did more.
-        final FlowNodeTypeInfo flowType =
-            matchFlowNodeType(element, SEQUENCE_FLOW_ELEMENT, flowNodeTypes.get(SEQUENCE_FLOW_ELEMENT), context);
+        final FlowNodeTypeInfo flowType = matchFlowNodeType(element, vocabulary, context);
         if (flowType != null) {
             applyParameters(flowType, element, flow, context);
-            applyJcrProperties(flowType, flow, context);
+            FixedProperties.apply(flowType, flow, context.problems());
         }
         flow.setProperty(ELEMENT_ID_PROPERTY, id);
         flow.setProperty(TARGET_REF_PROPERTY, targetRef);

@@ -67,6 +67,10 @@ class BpmnXmlSyncEditorTest
 
     private static final String HASH_PROPERTY = "bpmnXmlParsedHash";
 
+    private static final String ELEMENTS_PROPERTY = "bpmnXmlElements";
+
+    private static final String VOCABULARY_PROPERTY = "bpmnXmlVocabulary";
+
     private static final String PARSE_PROBLEMS = "parseProblems";
 
     private static final String TAGS = "tags";
@@ -1118,6 +1122,8 @@ class BpmnXmlSyncEditorTest
         final NodeState version = version(result);
 
         assertEquals(sha256("<not-well-formed"), version.getProperty(HASH_PROPERTY).getValue(Type.STRING));
+        assertEquals(List.of(), version.getProperty(ELEMENTS_PROPERTY).getValue(Type.STRINGS));
+        assertEquals(List.of(), version.getProperty(VOCABULARY_PROPERTY).getValue(Type.STRINGS));
         assertTrue(version.getChildNode(START_1).exists());
         assertTrue(version.getChildNode(TASK_1).exists());
         assertTrue(version.getChildNode(END_1).exists());
@@ -1274,6 +1280,8 @@ class BpmnXmlSyncEditorTest
         final NodeState version = version(result);
 
         assertFalse(version.hasProperty(HASH_PROPERTY));
+        assertFalse(version.hasProperty(ELEMENTS_PROPERTY));
+        assertFalse(version.hasProperty(VOCABULARY_PROPERTY));
         assertFalse(version.getChildNode(BPMN_XML).exists());
         assertFalse(version.getChildNode(START_1).exists());
         assertFalse(version.getChildNode(TASK_1).exists());
@@ -1393,6 +1401,25 @@ class BpmnXmlSyncEditorTest
     {
         assertEquals(sha256(GUARDED_BY_EXPRESSION_XML),
             firstSave(GUARDED_BY_EXPRESSION_XML).getProperty(HASH_PROPERTY).getValue(Type.STRING));
+    }
+
+    @Test
+    void storesWhatTheParseReadFromTheVocabulary() throws Exception
+    {
+        final NodeState version = firstSave(REPARSED_XML);
+
+        assertEquals(List.of("startEvent|child:|ext:|handler:"), strings(version, ELEMENTS_PROPERTY));
+        assertEquals(List.of("StartEvent@" + VocabularyFixture.id("StartEvent") + "@"),
+            strings(version, VOCABULARY_PROPERTY));
+    }
+
+    @Test
+    void storesEmptyListsForADiagramWithNoProcess() throws Exception
+    {
+        final NodeState version = firstSave(DEFS_OPEN + DEFS_CLOSE);
+
+        assertEquals(List.of(), strings(version, ELEMENTS_PROPERTY));
+        assertEquals(List.of(), strings(version, VOCABULARY_PROPERTY));
     }
 
     @Test
@@ -1936,6 +1963,11 @@ class BpmnXmlSyncEditorTest
             assertFalse(untouched.hasProperty(HASH_PROPERTY));
             assertFalse(untouched.getChildNode(START_1).exists());
         }
+    }
+
+    private static List<String> strings(final NodeState version, final String name)
+    {
+        return StreamSupport.stream(version.getProperty(name).getValue(Type.STRINGS).spliterator(), false).toList();
     }
 
     /**

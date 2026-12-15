@@ -37,23 +37,18 @@ import io.uhndata.iap.workflows.models.Parameter;
  * One {@code wf:FlowNodeType} vocabulary entry: what a BPMN element must look like to match it, and the node the
  * element is stored as.
  *
- * @param name the entry's node name, which breaks the tie between two entries of equal priority
+ * @param candidate what a BPMN element must look like to match the entry. Every parameter located in an extension
+ *            element is read from the one it names.
  * @param identifier the entry's {@code jcr:uuid}, which the stored node points back at
  * @param jcrNodeType the node type a matching element is stored as
- * @param xmlChildElement the local name of a BPMN child element a matching element must carry, or {@code null} if
- *            the entry requires none
- * @param xmlExtensionElement the local name of the IAP extension element a matching element must carry, and the
- *            element every parameter located in an extension element is read from, or {@code null} if the entry
- *            names none
  * @param jcrProperties the fixed properties to set on the stored node, as the JSON object text the entry declares,
  *            or {@code null} when it declares none
- * @param priority how specific this entry is; the highest matching entry wins
  * @param parameters the values a node of this type carries beyond the ones every flow node has
  * @version $Id$
  * @since 0.1.0
  */
-record FlowNodeTypeInfo(String name, String identifier, String jcrNodeType, String xmlChildElement,
-    String xmlExtensionElement, String jcrProperties, long priority, Parameters parameters)
+record FlowNodeTypeInfo(FlowNodeTypeCandidate candidate, String identifier, String jcrNodeType, String jcrProperties,
+    Parameters parameters)
 {
     private static final String SLING_RESOURCE_TYPE_PROPERTY = "sling:resourceType";
 
@@ -62,12 +57,6 @@ record FlowNodeTypeInfo(String name, String identifier, String jcrNodeType, Stri
     private static final String JCR_NODE_TYPE_PROPERTY = "jcrNodeType";
 
     private static final String JCR_PROPERTIES_PROPERTY = "jcrProperties";
-
-    private static final String XML_CHILD_ELEMENT_PROPERTY = "xmlChildElement";
-
-    private static final String XML_EXTENSION_ELEMENT_PROPERTY = "xmlExtensionElement";
-
-    private static final String PRIORITY_PROPERTY = "priority";
 
     /**
      * What an entry declares about the values a node of its kind takes.
@@ -132,6 +121,36 @@ record FlowNodeTypeInfo(String name, String identifier, String jcrNodeType, Stri
     }
 
     /**
+     * The entry's node name.
+     *
+     * @return its name, e.g. {@code StartEvent}
+     */
+    String name()
+    {
+        return this.candidate.name();
+    }
+
+    /**
+     * The BPMN child element a matching element must carry.
+     *
+     * @return its local name, or {@code null} if the entry requires none
+     */
+    String xmlChildElement()
+    {
+        return this.candidate.xmlChildElement();
+    }
+
+    /**
+     * The IAP extension element a matching element must carry.
+     *
+     * @return its local name, or {@code null} if the entry requires none
+     */
+    String xmlExtensionElement()
+    {
+        return this.candidate.xmlExtensionElement();
+    }
+
+    /**
      * Whether one of this entry's parameters is read from the flow node's own IAP attributes rather than from its
      * extension element. An entry naming no extension element reads every parameter written in IAP markup from the
      * flow node itself.
@@ -141,31 +160,27 @@ record FlowNodeTypeInfo(String name, String identifier, String jcrNodeType, Stri
      */
     boolean readsFromElement(final ParameterInfo parameter)
     {
-        return parameter.location() == XmlLocation.ATTRIBUTE || this.xmlExtensionElement == null;
+        return parameter.location() == XmlLocation.ATTRIBUTE || xmlExtensionElement() == null;
     }
 
     /**
      * Reads one vocabulary entry.
      *
-     * @param name the entry's node name
+     * @param candidate the part of the entry that elements are matched against
      * @param node the {@code wf:FlowNodeType} node to read
      * @param root the committed repository root, which a reference parameter's values are looked up in
      * @param nodeTypes the committed node types, which recognize a parameter or an option by its node type, subtypes
      *            included, and say whether each parameter can be stored
      * @return the entry as the parser sees it
      */
-    static FlowNodeTypeInfo from(final String name, final NodeState node, final NodeState root,
-        final NodeTypeRegistry nodeTypes)
+    static FlowNodeTypeInfo from(final FlowNodeTypeCandidate candidate, final NodeState node,
+        final NodeState root, final NodeTypeRegistry nodeTypes)
     {
-        final String childElement = node.getString(XML_CHILD_ELEMENT_PROPERTY);
-        final String extensionElement = node.getString(XML_EXTENSION_ELEMENT_PROPERTY);
         final String jcrNodeType = node.getString(JCR_NODE_TYPE_PROPERTY);
         final Declarations declarations = new Declarations(root, nodeTypes, new StorageRefusals(nodeTypes));
         final List<ParameterInfo> parameters = declarations.read(node, "", jcrNodeType);
-        return new FlowNodeTypeInfo(name, node.getString(JCR_UUID_PROPERTY), jcrNodeType,
-            childElement == null ? null : WorkflowDefinitionUtils.localName(childElement),
-            extensionElement == null ? null : WorkflowDefinitionUtils.localName(extensionElement),
-            node.getString(JCR_PROPERTIES_PROPERTY), node.getLong(PRIORITY_PROPERTY),
+        return new FlowNodeTypeInfo(candidate, node.getString(JCR_UUID_PROPERTY), jcrNodeType,
+            node.getString(JCR_PROPERTIES_PROPERTY),
             new Parameters(parameters, declarations.unread(node, ""), declarations.misplaced(node, "")));
     }
 
