@@ -16,7 +16,7 @@
  * limitations under the License.
  */
 
-import { useLocation } from "react-router";
+import { Navigate, useLocation } from "react-router";
 
 import LoadError from "@iap/frontend-commons/components/LoadError";
 import LoadingOverlay from "@iap/frontend-commons/components/LoadingOverlay";
@@ -57,6 +57,10 @@ function LoadedWorkspace({ path }: { path: string }) {
         }}
       />
     );
+  }
+  // The page's address also matches the folder of all submissions, which the dashboard lists
+  if (page.submission?.["sling:resourceType"] === "sub/Submissions") {
+    return <Navigate to="/" replace />;
   }
   if (!page.submission || !fields.form || !componentsReady) {
     return <LoadingOverlay open />;

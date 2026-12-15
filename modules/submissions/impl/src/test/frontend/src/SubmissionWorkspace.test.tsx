@@ -25,6 +25,7 @@ import type { PdfViewerProps } from "@iap/documents-pdf-viewer/PdfViewer";
 import { appTheme } from "@iap/frontend-commons/appTheme";
 import { NoticeProvider } from "@iap/frontend-commons/components/NoticeSnackbar";
 import { jsonResponse, stubFetch } from "@iap/frontend-commons/fetch.fixture";
+import { LocationProbe, probedPath } from "@iap/frontend-commons/location.fixture";
 import { loadAnswerComponents } from "@iap/submissions/answers";
 // Registers the text answer component, which a browser would fetch as an asset of its own
 import "@iap/submissions/answers/TextAnswer";
@@ -212,6 +213,17 @@ describe("SubmissionWorkspace", () => {
     open();
 
     expect(await screen.findByText("This submission could not be read")).toBeInTheDocument();
+  });
+
+  it("goes to the dashboard from the folder of all submissions", async () => {
+    stubFetch(() => jsonResponse({ "@path": "/Submissions", "sling:resourceType": "sub/Submissions" }));
+
+    render(
+      <MemoryRouter initialEntries={[ "/Submissions" ]}><SubmissionWorkspace /><LocationProbe /></MemoryRouter>,
+      { wrapper: NoticeProvider }
+    );
+
+    await waitFor(() => expect(probedPath()).toBe("/"));
   });
 
   it("says so when the request asks nothing", async () => {
