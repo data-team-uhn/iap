@@ -1131,8 +1131,9 @@ class ParameterTranslationTest
         entry.setProperty(CHILD_ORDER, List.of("third", "gone", "second"), Type.NAMES);
         offering.setProperty(CHILD_ORDER, List.of("z", "y"), Type.NAMES);
 
-        final List<ParameterInfo> declared = FlowNodeTypeInfo.from("Ordered", entry.getNodeState(),
-            root.getNodeState(), NodeTypesFixture.nodeTypesOf(root.getNodeState())).parameters().declared();
+        final List<ParameterInfo> declared = FlowNodeTypeInfo.from(
+            FlowNodeTypeCandidate.of("Ordered", entry::getString, 0), entry.getNodeState(), root.getNodeState(),
+            NodeTypesFixture.nodeTypesOf(root.getNodeState())).parameters().declared();
 
         assertEquals(List.of("third", "second", "first"),
             declared.stream().map(ParameterInfo::name).toList());
