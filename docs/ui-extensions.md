@@ -82,6 +82,12 @@ can have a parameter, such as `:id`, or end in a splat, as `/Submissions/*` does
 breadcrumb trail matches ancestors against the same patterns, except those with a
 splat. Use `?lazy` so that a view loads only when it is first shown.
 
+A submission's page comes in two kinds. The default view draws
+`iap-submissions.SubmissionView.js`, the whole submission on one page. A project can
+have `iap-submissions.SubmissionWorkspace.js` instead, which takes the submitter
+through one part at a time, with the AI's notes beside it. It contributes a view of its
+own for `/Submissions/*` that lists `/Extensions/Views/Submission` in `ext:replaces`.
+
 **A pattern does not make its URLs resolvable on the server.** Every view URL must be
 backed by a resource. Navigating inside the application works regardless, but a
 refresh or a deep link asks Sling for the whole URL, and an unresolvable path is a 404

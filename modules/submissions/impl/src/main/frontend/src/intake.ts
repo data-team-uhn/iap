@@ -71,7 +71,8 @@ export function getMissingDocuments(form: SubmissionForm): DocumentRequirement[]
     .filter(document => document.required && document.attached.length === 0);
 }
 
-function getQuestions(items: FormItem[]): FormQuestion[] {
+// Every question among the items given, those in their sections included
+export function getQuestions(items: FormItem[]): FormQuestion[] {
   return items.flatMap(item => isQuestion(item) ? [ item ] : getQuestions(item.items));
 }
 
