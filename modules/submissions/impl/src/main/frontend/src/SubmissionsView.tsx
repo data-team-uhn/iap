@@ -24,7 +24,7 @@ import EntityDataGrid from "@iap/frontend-commons/entityGrid/EntityDataGrid";
 import type { EntityGridColumn } from "@iap/frontend-commons/entityGrid/registry";
 import { usePersona } from "@iap/ui-extension/personas";
 
-import { APPROVALS_COLUMN, SUBMISSION_TYPE, SUBMITTED_BY_COLUMN } from "./submissionGrid";
+import { APPROVALS_COLUMN, MY_SUBMISSIONS, SUBMISSION_TYPE, SUBMITTED, SUBMITTED_BY_COLUMN } from "./submissionGrid";
 import { getText, getTexts, type WidgetExtension } from "./widgetExtension";
 
 // The columns the page adds to the grid's own, by the names the extension calls them
@@ -38,20 +38,21 @@ const ADDED_COLUMNS: Record<string, EntityGridColumn | undefined> = {
 const HEIGHT = "max(400px, calc(100dvh - var(--iap-frame-top, 0px) - var(--iap-frame-bottom, 0px)"
   + " - var(--iap-page-bottom, 0px) - 106px))";
 
-// The page of every submission the person may read, searched, filtered and sorted. The server leaves out the rest, so
-// each persona sees its own. The extension may set:
+// The page of submissions, searched, filtered and sorted: every one the person may read, unless the extension tells
+// the personas apart. The extension may set:
 // - `ext:name`: the heading, "Submissions" if absent.
 // - `ext:columns`: the columns shown, in their order: the grid's own (`title`, `schemaVersion`, `tags`, `jcr:created`,
 //   `jcr:lastModified`) and `approvals`, which always shows, and `submittedBy`. All but `submittedBy` if absent.
-// - `ext:submittedByPersonas`: the personas shown `submittedBy`, such as those who see more than their own
-//   submissions. Every persona if absent.
+// - `ext:overseerPersonas`: the personas who follow everybody's submissions, shown every one but the drafts. The
+//   others are shown only their own, without `submittedBy`. The dashboard lists them the same way.
 function SubmissionsView({ extension }: { extension?: WidgetExtension }) {
   const persona = usePersona();
-  const { shownColumns, extraColumns } = useMemo(() => {
+  const { filters, shownColumns, extraColumns } = useMemo(() => {
     const named = getTexts(extension, "ext:columns");
-    const hidesSubmitter = getTexts(extension, "ext:submittedByPersonas")?.includes(persona) === false;
-    const shown = named?.filter(name => name !== "submittedBy" || !hidesSubmitter);
+    const oversees = getTexts(extension, "ext:overseerPersonas")?.includes(persona);
+    const shown = named?.filter(name => name !== "submittedBy" || oversees !== false);
     return {
+      filters: oversees === undefined ? undefined : oversees ? SUBMITTED : MY_SUBMISSIONS,
       shownColumns: shown?.map(name => ADDED_COLUMNS[name]?.field ?? name),
       extraColumns: shown?.includes("submittedBy") ? [ APPROVALS_COLUMN, SUBMITTED_BY_COLUMN ] : [ APPROVALS_COLUMN ],
     };
@@ -61,6 +62,7 @@ function SubmissionsView({ extension }: { extension?: WidgetExtension }) {
       <Typography variant="pageTitle">{getText(extension, "ext:name") ?? "Submissions"}</Typography>
       <EntityDataGrid
         entityType={SUBMISSION_TYPE}
+        filters={filters}
         shownColumns={shownColumns}
         extraColumns={extraColumns}
         height={HEIGHT}
