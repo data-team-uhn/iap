@@ -18,12 +18,16 @@
 package io.uhndata.iap.workflows;
 
 import java.util.Collections;
+import java.util.List;
 import java.util.Set;
 import java.util.SortedSet;
 import java.util.TreeSet;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
+import org.apache.commons.lang3.StringUtils;
 import org.jetbrains.annotations.NotNull;
 import org.w3c.dom.Element;
 
@@ -44,6 +48,9 @@ public record ElementSignature(@NotNull String element, @NotNull SortedSet<Strin
     /** The BPMN children that never tell one kind of element from another. */
     private static final Set<String> COMMON_CHILDREN =
         Set.of("documentation", "incoming", "outgoing", WorkflowDefinitionUtils.EXTENSION_ELEMENTS);
+
+    private static final Pattern LINE_PATTERN =
+        Pattern.compile("([^|]+)\\|child:([^|]*)\\|ext:([^|]*)\\|handler:(.*)", Pattern.DOTALL);
 
     /**
      * Keeps read-only copies of the names.
@@ -74,6 +81,28 @@ public record ElementSignature(@NotNull String element, @NotNull SortedSet<Strin
             names(extensions == null ? Stream.empty()
                 : WorkflowDefinitionUtils.childElements(extensions, WorkflowDefinitionUtils.IAP_NS)),
             element.getAttributeNS(WorkflowDefinitionUtils.IAP_NS, WorkflowDefinitionUtils.HANDLER_ATTRIBUTE));
+    }
+
+    /**
+     * Reads a signature back from the line {@link #toString()} wrote.
+     *
+     * @param line the line stored on a version, e.g. {@code serviceTask|child:|ext:addTag|handler:}
+     * @return the signature
+     * @throws IllegalArgumentException if the line is not in that format
+     */
+    @NotNull
+    public static ElementSignature parse(@NotNull final String line)
+    {
+        final Matcher parts = LINE_PATTERN.matcher(line);
+        if (!parts.matches()) {
+            throw new IllegalArgumentException("Not an element signature: " + line);
+        }
+        return new ElementSignature(parts.group(1), listed(parts.group(2)), listed(parts.group(3)), parts.group(4));
+    }
+
+    private static SortedSet<String> listed(final String names)
+    {
+        return new TreeSet<>(List.of(StringUtils.split(names, ',')));
     }
 
     private static SortedSet<String> names(final Stream<Element> elements)
