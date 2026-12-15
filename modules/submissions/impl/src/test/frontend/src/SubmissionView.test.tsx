@@ -459,6 +459,20 @@ describe("SubmissionView", () => {
     expect(fetchMock.mock.calls.map(call => call[0])).toContain("/Submissions/demo-1.deep.json");
   });
 
+  it("goes to the dashboard from the folder of all submissions", async () => {
+    stubFetch(tagAware({ "@path": "/Submissions", "sling:resourceType": "sub/Submissions" }));
+
+    render(
+      <MemoryRouter initialEntries={["/Submissions"]}>
+        <SubmissionView />
+        <LocationProbe />
+      </MemoryRouter>,
+      { wrapper: NoticeProvider }
+    );
+
+    await waitFor(() => expect(probedPath()).toBe("/"));
+  });
+
   it("reports inaccessible submissions", async () => {
     stubFetch(() => new Response(null, { status: 404 }));
 

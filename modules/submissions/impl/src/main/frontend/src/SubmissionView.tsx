@@ -33,7 +33,7 @@ import {
   ToggleButtonGroup,
   Typography
 } from "@mui/material";
-import { Link as RouterLink, useLocation, useNavigate } from "react-router";
+import { Link as RouterLink, Navigate, useLocation, useNavigate } from "react-router";
 
 import LoadError from "@iap/frontend-commons/components/LoadError";
 import LoadingOverlay from "@iap/frontend-commons/components/LoadingOverlay";
@@ -397,6 +397,10 @@ function SubmissionView() {
         <Alert severity="error">{error ?? "This submission cannot be displayed"}</Alert>
       </Stack>
     );
+  }
+  // The page's address also matches the folder of all submissions, which the dashboard lists
+  if (submission["sling:resourceType"] === "sub/Submissions") {
+    return <Navigate to="/" replace />;
   }
 
   const schemaVersion = isNode(submission.schemaVersion) ? submission.schemaVersion : undefined;

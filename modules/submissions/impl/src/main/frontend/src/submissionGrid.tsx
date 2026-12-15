@@ -148,7 +148,8 @@ export const APPROVALS_COLUMN: EntityGridColumn = {
   headerName: "Approvals",
   cellClassName: MUTED_CELL,
   flex: 1,
-  minWidth: 110,
+  // As wide as "Dept. head approved"
+  minWidth: 168,
   sortable: false,
   filterable: false,
   cardSlot: "row",
