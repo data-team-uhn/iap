@@ -27,8 +27,10 @@ import { getText, getTexts, type WidgetExtension } from "./widgetExtension";
 
 const EXTRA_COLUMNS = [ APPROVALS_COLUMN ];
 
-// What the window leaves between the page's frame bars, less the heading and the space around the page
-const HEIGHT = "max(400px, calc(100dvh - var(--iap-frame-top, 0px) - var(--iap-frame-bottom, 0px) - 106px))";
+// What the window leaves between the page's frame bars and above its footer, less the heading and the space around
+// the page
+const HEIGHT = "max(400px, calc(100dvh - var(--iap-frame-top, 0px) - var(--iap-frame-bottom, 0px)"
+  + " - var(--iap-page-bottom, 0px) - 106px))";
 
 // The page of every submission the person may read, searched, filtered and sorted. The server leaves out the rest, so
 // each persona sees its own. The extension may set:
