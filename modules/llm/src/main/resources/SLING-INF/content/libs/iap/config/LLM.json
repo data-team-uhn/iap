@@ -57,5 +57,19 @@
       "temperature": 0.0,
       "developer": "deepseek"
     }
+  },
+  "prompter-azure": {
+    "jcr:primaryType": "llm:Provider",
+    "label": "Prompter (Azure)",
+    "api": "openai",
+    "endpoint": "https://prompter.uhndata.io/api/proxy/v1",
+    "apiKeyEnvVar": "PROMPTER_API_KEY",
+    "timeoutSeconds": 600,
+    "Azure_DeepSeek-V4.1-Flash-1017": {
+      "jcr:primaryType": "llm:Model",
+      "contextLimitTokens": 1048576,
+      "temperature": 0.0,
+      "developer": "deepseek"
+    }
   }
 }

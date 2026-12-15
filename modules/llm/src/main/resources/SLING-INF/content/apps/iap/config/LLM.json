@@ -1,5 +1,5 @@
 {
   "jcr:primaryType": "llm:Configuration",
-  "activeProvider": "prompter",
-  "activeModel": "DeepSeek-V4-Flash-0731"
+  "activeProvider": "prompter-azure",
+  "activeModel": "Azure_DeepSeek-V4.1-Flash-1017"
 }
