@@ -190,11 +190,13 @@ function EntityDataGrid(props: EntityDataGridProps) {
   const setPage = useCallback((index: number) => setPaginationModel(current => ({ ...current, page: index })), []);
   const page = useEntityPage({
     config: local ? undefined : config, homepage, page: paginationModel.page,
-    pageSize: useSettledPageSize(paginationModel.pageSize, fitsHeight), setPage,
+    pageSize: useSettledPageSize(paginationModel.pageSize, fitsHeight, paginationModel.page === 0), setPage,
     sortBy: sortedColumn && serverProperty(sortedColumn), descending: sortModel[0]?.sort === "desc",
     filters, childFilter, columnFilters, fullText, refreshToken,
   });
-  const rows = givenRows ?? page.rows;
+  // A list that became shorter may hold more rows than fit
+  const read = fitsHeight ? page.rows.slice(0, paginationModel.pageSize) : page.rows;
+  const rows = givenRows ?? read;
   const { rowCount, approximate, error, retry } = page;
 
   const gridColumns = useMemo(() => withElementCellsCentred(withCompactDates(withServerFilterOperators(

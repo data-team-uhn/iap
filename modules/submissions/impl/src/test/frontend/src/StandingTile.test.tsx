@@ -34,6 +34,12 @@ describe("StandingTile", () => {
     expect(tile).toHaveAttribute("aria-pressed", "true");
   });
 
+  it("holds its place with a dash until its count is known", () => {
+    render(<StandingTile label="In review" chosen={false} onChoose={vi.fn()} warning />);
+
+    expect(screen.getByRole("button", { name: "– In review" })).toBeInTheDocument();
+  });
+
   it("is tinted while a standing waiting on the person counts any", () => {
     const tile = (count: number, warning: boolean) => {
       const { unmount } = render(<StandingTile label="Waiting on you" count={count} chosen={false} onChoose={vi.fn()}
