@@ -87,14 +87,14 @@ describe("WhatsNewWidget", () => {
 
   it("says what happened apart from what it happened to, with its kind of news, under its day", async () => {
     serves([ row("study-a", false, { headline: "The REB approved your study", subjectTitle: "Study A",
-      tone: "positive" }), row("study-b", true, { "jcr:created": "2020-01-01T00:00:00.000Z" }) ]);
+      tone: "positive" }), row("study-b", true, { "jcr:created": "2020-01-15T12:00:00.000Z" }) ]);
 
     render(<WhatsNewWidget extension={{ "ext:name": "What's new", "ext:subtitle": "What happened lately" }} />);
 
     expect(await screen.findByText("The REB approved your study")).toBeInTheDocument();
     expect(screen.getByText("Study A")).toBeInTheDocument();
     expect(screen.getByText("Today")).toBeInTheDocument();
-    expect(screen.getByText("Earlier")).toBeInTheDocument();
+    expect(screen.getByText("Jan 15, 2020")).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "What's new" })).toBeInTheDocument();
     // Without a headline, the message names the study itself
     expect(screen.getByText("The REB approved study-b")).toBeInTheDocument();

@@ -19,6 +19,7 @@
 // What a stored notification is, where they live, and how to read one out of a listing row. The
 // requests are in useNotifications.
 
+import { formatDay, formatTime, howLongAgo } from "@iap/frontend-commons/dates";
 import { type EntityRow } from "@iap/frontend-commons/entityGrid/pagination";
 
 /** Where the stored notifications live. */
@@ -77,31 +78,59 @@ export function markReadUrl(notification: Notification): string {
   return `${notification.path}.markRead.json`;
 }
 
-/** The days a feed groups its notifications under, newest first. */
-export const DAYS = [ "Today", "Yesterday", "Earlier this week", "Earlier" ] as const;
-export type Day = typeof DAYS[number];
+/** What a feed groups the notifications whose time cannot be read under. */
+const EARLIER = "Earlier";
+
+// When the reader's calendar day began
+function getMidnight(now: number): number {
+  const midnight = new Date(now);
+  return midnight.setHours(0, 0, 0, 0);
+}
 
 /**
- * The day a notification came on, as a feed groups them: today, yesterday, earlier in the last seven days, or
- * earlier still, by the reader's calendar.
+ * The day a notification came on, as a feed heads it, by the reader's calendar: today, yesterday, or its date, such
+ * as "Dec 3".
  *
  * @param created when it was stored, as an ISO 8601 date and time
  * @param now the moment it is read at
  * @returns the day's heading; a time that cannot be read counts as earlier
  */
-export function dayOf(created: string | undefined, now: number): Day {
+export function dayOf(created: string | undefined, now: number): string {
   const at = created ? Date.parse(created) : NaN;
   if (Number.isNaN(at)) {
-    return "Earlier";
+    return EARLIER;
   }
-  const midnight = new Date(now);
-  midnight.setHours(0, 0, 0, 0);
-  const day = 24 * 3_600_000;
-  if (at >= midnight.getTime()) {
+  const midnight = getMidnight(now);
+  if (at >= midnight) {
     return "Today";
   }
-  if (at >= midnight.getTime() - day) {
-    return "Yesterday";
-  }
-  return at >= midnight.getTime() - 6 * day ? "Earlier this week" : "Earlier";
+  return at >= midnight - 24 * 3_600_000 ? "Yesterday" : formatDay(at, now);
+}
+
+/**
+ * When in its day a notification came, under the heading `dayOf` gives it: how long ago if today, or else the time.
+ *
+ * @param created when it was stored, as an ISO 8601 date and time
+ * @param now the moment it is read at
+ * @returns such as "2 hours ago" or "4:12 PM"; empty for a time that cannot be read
+ */
+export function timeOf(created: string | undefined, now: number): string {
+  const at = created ? Date.parse(created) : NaN;
+  return Number.isNaN(at) || at >= getMidnight(now) ? howLongAgo(created, now) : formatTime(at);
+}
+
+/**
+ * Groups notifications under the day they came on.
+ *
+ * @param notifications the notifications, newest first
+ * @param now the moment they are read at
+ * @returns each day's heading, newest first, with its notifications in the order given
+ */
+export function groupByDay(notifications: Notification[], now: number): [string, Notification[]][] {
+  const days = new Map<string, Notification[]>();
+  notifications.forEach(one => {
+    const day = dayOf(one.created, now);
+    days.set(day, [ ...days.get(day) ?? [], one ]);
+  });
+  return [ ...days ];
 }

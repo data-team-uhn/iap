@@ -16,7 +16,7 @@
  * limitations under the License.
  */
 
-import { formatDate, howLongAgo } from "@iap/frontend-commons/dates";
+import { formatDate, formatDay, formatTime, howLongAgo } from "@iap/frontend-commons/dates";
 
 describe("formatDate", () => {
   it("writes a date the way the reader's locale does", () => {
@@ -58,5 +58,19 @@ describe("howLongAgo", () => {
   it("says nothing of a time it cannot read", () => {
     expect(howLongAgo(undefined, now)).toBe("");
     expect(howLongAgo("not a date", now)).toBe("");
+  });
+});
+
+describe("formatDay and formatTime", () => {
+  const at = new Date(2026, 11, 3, 16, 12).getTime();
+
+  it("gives the day, with the year only when it is another one", () => {
+    expect(formatDay(at, new Date(2026, 11, 9).getTime())).toBe("Dec 3");
+    expect(formatDay(at, new Date(2027, 0, 1).getTime())).toBe("Dec 3, 2026");
+  });
+
+  it("gives the time of day", () => {
+    // Some versions of the ICU data put a narrow space before PM
+    expect(formatTime(at)).toMatch(/^4:12\sPM$/);
   });
 });
