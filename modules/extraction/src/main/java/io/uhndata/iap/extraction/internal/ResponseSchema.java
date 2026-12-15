@@ -36,6 +36,10 @@ import jakarta.json.JsonObjectBuilder;
  * <p>Bounds and patterns stay out of the schema, because strict structured output rejects {@code minimum},
  * {@code maximum} and {@code pattern}. The question block says them in words instead.</p>
  *
+ * <p>Providers differ in what else they take, so the schema keeps to what the strictest one, Azure, accepts: every
+ * object lists all its properties as required and allows no others, every array says what its items are, and a list
+ * of types holds only simple types. An array that may be {@code null} is therefore an {@code anyOf}.</p>
+ *
  * @version $Id$
  * @since 0.1.0
  */
@@ -127,7 +131,6 @@ final class ResponseSchema
     private static JsonObject buildValueSchema(final ExtractionField field)
     {
         if (field.answer().multiple()) {
-            // Azure takes only simple types in a list of types, so "a list or null" is spelled as two schemas
             return Json.createObjectBuilder()
                 .add("anyOf", Json.createArrayBuilder()
                     .add(Json.createObjectBuilder().add(TYPE_KEY, ARRAY_TYPE)
