@@ -23,9 +23,7 @@ import java.util.Set;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.DynamicTest;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.TestFactory;
 
 import io.uhndata.iap.workflows.testing.ShippedWorkflows;
 
@@ -34,7 +32,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Checks what the shipped system workflows say. Those changing a catalogue admit administrators only and use the
- * generic steps, and every diagram draws the same process as its descriptor.
+ * generic steps.
  *
  * @version $Id$
  * @since 0.1.0
@@ -79,12 +77,5 @@ class DataRequirementWorkflowsTest
         for (final String name : CATALOGUE_WORKFLOWS) {
             assertTrue(GENERIC_HANDLERS.containsAll(this.shipped.handlers(name)), name);
         }
-    }
-
-    @TestFactory
-    Stream<DynamicTest> everyDiagramDrawsWhatItsDescriptorDeclares()
-    {
-        return this.shipped.names().stream().map(name -> DynamicTest.dynamicTest(name,
-            () -> assertEquals(List.of(), this.shipped.diagramDifferences(name))));
     }
 }

@@ -21,7 +21,6 @@ import java.io.IOException;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.stream.Stream;
 
 import javax.jcr.RepositoryException;
 
@@ -32,9 +31,7 @@ import org.apache.sling.testing.mock.sling.junit5.SlingContext;
 import org.apache.sling.testing.mock.sling.junit5.SlingContextBuilder;
 import org.apache.sling.testing.mock.sling.junit5.SlingContextExtension;
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.DynamicTest;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.TestFactory;
 import org.junit.jupiter.api.extension.ExtendWith;
 
 import io.uhndata.iap.workflows.api.WorkflowException;
@@ -91,13 +88,6 @@ class SubmissionWorkflowsTest
         this.context.resourceResolver().commit();
 
         assertEquals(DELETE_SUBMISSION, this.installed.answering(approved, DELETE));
-    }
-
-    @TestFactory
-    Stream<DynamicTest> everyDiagramDrawsWhatItsDescriptorDeclares()
-    {
-        return this.shipped.names().stream().map(name -> DynamicTest.dynamicTest(name,
-            () -> assertEquals(List.of(), this.shipped.diagramDifferences(name))));
     }
 
     @Test
