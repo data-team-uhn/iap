@@ -16,7 +16,7 @@
  * limitations under the License.
  */
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import EditIcon from "@mui/icons-material/Edit";
 import StopIcon from "@mui/icons-material/Stop";
@@ -39,13 +39,8 @@ import LoadError from "@iap/frontend-commons/components/LoadError";
 import LoadingOverlay from "@iap/frontend-commons/components/LoadingOverlay";
 import Panel from "@iap/frontend-commons/components/Panel";
 import { formatDate } from "@iap/frontend-commons/dates";
-import { useAuthenticatedFetch } from "@iap/frontend-commons/reLogin";
-import { describeRequestFailure, readJson, RequestError } from "@iap/frontend-commons/requestFailure";
 import { type SerializedNode, childrenOfType, isNode } from "@iap/frontend-commons/serializedNode";
-import { readNode, useNode } from "@iap/frontend-commons/useNode";
-import { useWorkQueue } from "@iap/frontend-commons/useWorkQueue";
-import { sendEvent } from "@iap/frontend-commons/workflowEvents";
-import { carriesTag } from "@iap/tags/carriesTag";
+import { useNode } from "@iap/frontend-commons/useNode";
 import TagChip from "@iap/tags/TagChip";
 
 import ApprovalState from "./ApprovalState";
@@ -57,18 +52,16 @@ import {
   type SubmissionForm,
   describeNothingAttached,
   isApprovalRequirement,
-  isBeingRead,
   isDocumentRequirement,
   toFileUrl,
   toTitle,
 } from "./submissionForm";
 import { schemaLabel } from "./submissionGrid";
+import SubmissionReviews from "./SubmissionReviews";
 import SubmissionTasks from "./SubmissionTasks";
+import { getEditorAddress, parseAddress, useSubmission, whyNotReady } from "./useSubmission";
 
 import type { ReadingPhase } from "./readingProgress";
-
-// The extension that asks for the editor rather than the read-only page
-const EDIT = ".edit";
 
 function formatValue(value: unknown): string {
   if (Array.isArray(value)) {
@@ -292,70 +285,9 @@ function DocumentsAndApprovals({ path, documents, reloads }: {
   );
 }
 
-// The reviews added to the submission, each with its threaded comments.
-function Reviews({ reviews }: { reviews: SerializedNode[] }) {
-  return (
-    <Stack spacing={2} divider={<Divider />}>
-      {reviews.map((review, index) => {
-        const requirement = isNode(review.requirement) ? review.requirement : undefined;
-        const comments = childrenOfType(review, "sub/Comment");
-        return (
-          <Box key={"review-" + index}>
-            <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
-              <Typography variant="subtitle2">{String(review.reviewer)}</Typography>
-              {requirement ? <Typography variant="description">on {String(requirement.label)}</Typography> : null}
-              <TagChip tags={review.tags} category="review" />
-            </Stack>
-            <Stack spacing={1} sx={{ mt: 1 }}>
-              {comments.map((comment, commentIndex) => (
-                <Box key={"comment-" + commentIndex} sx={{ pl: 2, borderInlineStart: 2, borderColor: "divider" }}>
-                  <Typography>
-                    <b>{String(comment.author)}</b>: {String(comment.text)}
-                    {comment.resolved ? " ✓" : ""}
-                  </Typography>
-                  {childrenOfType(comment, "sub/Reply").map((reply, replyIndex) => (
-                    <Typography key={"reply-" + replyIndex} sx={{ pl: 2 }}>
-                      <b>{String(reply.author)}</b>: {String(reply.text)}
-                    </Typography>
-                  ))}
-                </Box>
-              ))}
-            </Stack>
-          </Box>
-        );
-      })}
-    </Stack>
-  );
-}
-
-// The system tag on a part of a submission that still lacks something. It is aggregated, so the
-// submission carries it while any of its parts does.
-const INCOMPLETE_TAG = "incomplete";
-
-const INCOMPLETE_REASON = "Answer everything this request asks for first.";
-
-const READING_REASON = "Wait until the document has been read.";
-
-
-// How often to fetch the submission again while a document is being read, to see when the reading ends
-const READING_RECHECK_MILLISECONDS = 3000;
-
-// Whether a document is being read for answers. The next step waits until the reading ends.
-function isReading(submission: SerializedNode | undefined): boolean {
-  return isBeingRead(submission?.extractionStatus);
-}
-
-// Why the submission is not ready for its next step, or nothing when it is
 // Whether a reading of the documents was ever asked for, so there is something to say about it
 function isReadingAsked(submission: SerializedNode | undefined): boolean {
   return typeof submission?.extractionStatus === "string";
-}
-
-function whyNotReady(submission: SerializedNode | undefined): string | undefined {
-  if (isReading(submission)) {
-    return READING_REASON;
-  }
-  return carriesTag(submission, INCOMPLETE_TAG) ? INCOMPLETE_REASON : undefined;
 }
 
 // The page of one submission: read-only, or the editor at `<path>.edit`. The read-only page groups
@@ -365,143 +297,13 @@ function whyNotReady(submission: SerializedNode | undefined): string | undefined
 function SubmissionView() {
   const location = useLocation();
   const navigate = useNavigate();
-  // The page URL is the submission's repository path, with an optional `.html`. A trailing `.edit`
-  // asks for the editor, and the server serves the same page for it.
-  const address = location.pathname.replace(/\.html$/, "");
-  const editing = address.endsWith(EDIT);
-  const path = editing ? address.slice(0, -EDIT.length) : address;
-  const [submission, setSubmission] = useState<SerializedNode>();
-  const [error, setError] = useState<string>();
-  // The page is loading until the read of the current path settles, one way or the other
-  const [loadedPath, setLoadedPath] = useState<string>();
-  const loading = loadedPath !== path;
-  const fetchUtil = useAuthenticatedFetch();
-  // The saves of the submission and the steps that complete it. Each is sent once the ones before it
-  // have settled, so a step never overtakes the save of the answer just given.
-  const queue = useWorkQueue();
-  // The path of the submission on screen; undefined once the page is gone. A step completed after the
-  // reader moved on must not bring them back.
-  const shownPath = useRef<string | undefined>(path);
-  useEffect(() => {
-    shownPath.current = path;
-    return () => {
-      shownPath.current = undefined;
-    };
-  }, [path]);
-  // Bumped when something on the page changes the submission, so that the read below runs again for
-  // the same path
-  const [reloads, setReloads] = useState(0);
-  const readAgain = useCallback(() => setReloads(current => current + 1), []);
-
-  // Reads the submission again, since the saves before the step may change what it still lacks.
-  // Rejects with the reason when the submission is not ready for its next step.
-  const checkReady = useCallback(() => fetchUtil(`${path}.json`)
-    .then(response => {
-      if (!response.ok) {
-        throw new RequestError(response.status);
-      }
-      return readJson<SerializedNode>(response);
-    })
-    .then(fresh => {
-      const reason = whyNotReady(fresh);
-      if (reason !== undefined) {
-        throw new Error(reason);
-      }
-    }), [ fetchUtil, path ]);
-
-  // Read in both modes. Whether the waiting step can be taken depends on what the request still lacks,
-  // which changes while it is filled in.
-  useEffect(() => {
-    let cancelled = false;
-    fetchUtil(`${path}.deep.json`)
-      .then(response => {
-        if (!response.ok) {
-          throw new RequestError(response.status);
-        }
-        return readJson<SerializedNode>(response);
-      })
-      .then(json => {
-        if (!cancelled) {
-          setSubmission(json);
-          setError(undefined);
-        }
-      })
-      .catch((e: unknown) => {
-        if (!cancelled) {
-          setError(describeRequestFailure(e));
-        }
-      })
-      .finally(() => {
-        if (!cancelled) {
-          setLoadedPath(path);
-        }
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [path, fetchUtil, reloads]);
-
-  // The server does not tell the page when a reading ends, so ask until it has. Only the submission's own
-  // node is read while waiting, without its references, and the whole submission once, when the reading is
-  // over. Each check waits for the one before, so a slow server never gets two at once.
-  const reading = isReading(submission);
-  // Whether those checks saw a job take the reading, for the progress bar
-  const [taken, setTaken] = useState(false);
-  // The step that bar shows, for the form to say what it waits for
+  const { path, editing } = parseAddress(location.pathname);
+  const {
+    submission, loading, error, reading, taken, stopFailure, reloads, queue, readAgain, checkReady, checkReading,
+    stopReading, isShown,
+  } = useSubmission(path);
+  // The step the progress bar shows, for the form to say what it waits for
   const [phase, setPhase] = useState<ReadingPhase>();
-  useEffect(() => {
-    if (!reading) {
-      return undefined;
-    }
-    let cancelled = false;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const checkLater = () => {
-      timer = setTimeout(() => {
-        void readNode(fetchUtil, path, "0")
-          .then(node => {
-            if (cancelled) {
-              return;
-            }
-            if (isReading(node)) {
-              setTaken(typeof node.extractionReadingClaimedBy === "string");
-              checkLater();
-            } else {
-              readAgain();
-            }
-          })
-          // A failed check is tried again later
-          .catch(() => {
-            if (!cancelled) {
-              checkLater();
-            }
-          });
-      }, READING_RECHECK_MILLISECONDS);
-    };
-    checkLater();
-    return () => {
-      cancelled = true;
-      clearTimeout(timer);
-      setTaken(false);
-    };
-  }, [reading, path, fetchUtil, readAgain]);
-
-  // Reads whether a document is being read, right after one was sent: the whole submission takes longer to
-  // read. A failure is left to that read, which follows.
-  const checkReading = useCallback(() => readNode(fetchUtil, path, "0")
-    .then(node => {
-      if (shownPath.current === path) {
-        setSubmission(current => current && { ...current, extractionStatus: node.extractionStatus });
-      }
-    })
-    .catch(() => undefined), [ fetchUtil, path ]);
-
-  // Stopping is the one thing the reader can do while a document is read. A refusal says why.
-  const [stopFailure, setStopFailure] = useState<string>();
-  const stopReading = useCallback(() => {
-    setStopFailure(undefined);
-    void sendEvent(fetchUtil, path, "stopProcessing")
-      .then(readAgain, (e: unknown) => setStopFailure(describeRequestFailure(e)));
-  }, [fetchUtil, path, readAgain]);
 
   // The way back, Stop, the steps the request is waiting for, and the switch between the two modes. It is
   // shown in every state of the page. Loading and failure are where somebody most needs a way out. While a
@@ -520,7 +322,7 @@ function SubmissionView() {
           checkReady={checkReady}
           blocked={reading}
           onCompleted={() => {
-            if (shownPath.current !== path) {
+            if (!isShown()) {
               return;
             }
             // Back to the read-only page, read again
@@ -538,7 +340,7 @@ function SubmissionView() {
             if (next) {
               // Read again, so that leaving the editor shows what it changed
               readAgain();
-              void navigate(next === "edit" ? `${path}${EDIT}` : path);
+              void navigate(next === "edit" ? getEditorAddress(path) : path);
             }
           }}
           aria-label="How to show this submission"
@@ -632,7 +434,7 @@ function SubmissionView() {
       <DocumentsAndApprovals path={path} documents={documents} reloads={reloads} />
       <Panel title="Reviews">
         {reviews.length > 0
-          ? <Reviews reviews={reviews} />
+          ? <SubmissionReviews reviews={reviews} />
           : <Typography variant="placeholder">No reviews yet</Typography>}
       </Panel>
     </Stack>
