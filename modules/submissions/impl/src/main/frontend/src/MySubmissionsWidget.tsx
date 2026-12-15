@@ -160,7 +160,8 @@ function MySubmissionsWidget({ extension }: MySubmissionsWidgetProps) {
 
   useEffect(() => {
     let current = true;
-    const count = (tag?: string) => fetchEntityPage(doFetch, { homepage: SUBMISSIONS_HOMEPAGE, limit: 1,
+    // No rows, for the server to count them all: with rows to return, it stops counting after 100 pages of them
+    const count = (tag?: string) => fetchEntityPage(doFetch, { homepage: SUBMISSIONS_HOMEPAGE, limit: 0,
       filters: filtersFor(tag) }).then(page => page.totalrows);
     void Promise.all([
       count().then(found => current && setTotal(found)).catch(() => undefined),
