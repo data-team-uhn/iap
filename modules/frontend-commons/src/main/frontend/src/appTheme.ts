@@ -27,7 +27,7 @@ import {
   type PaletteColorOptions,
 } from '@mui/material/styles';
 
-import { getPageColor } from "./surfaceColors";
+import { getPageColor, getSuccessColor, getWarningColor } from "./surfaceColors";
 
 // Adds the data grid's colours to the palette's type
 import type {} from "@mui/x-data-grid/themeAugmentation";
@@ -39,6 +39,19 @@ import type {} from "@mui/x-data-grid/themeAugmentation";
 const primaryColor = document.querySelector<HTMLMetaElement>('meta[name="primaryColor"]')?.content || "#192958";
 // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing
 const secondaryColor = document.querySelector<HTMLMetaElement>('meta[name="secondaryColor"]')?.content || "#A3213F";
+
+// The deployment's colours for what waits on the person and what went well. They are dark enough to write with, so
+// `dark`, which text uses, is the same. One it does not configure is left to MUI.
+const warningColor = getWarningColor();
+const successColor = getSuccessColor();
+const STATUS_LIGHT = {
+  ...warningColor && { warning: { main: warningColor, dark: warningColor } },
+  ...successColor && { success: { main: successColor, dark: successColor } },
+};
+const STATUS_DARK = {
+  ...warningColor && { warning: { main: lighten(warningColor, 0.5), dark: lighten(warningColor, 0.4) } },
+  ...successColor && { success: { main: lighten(successColor, 0.5), dark: lighten(successColor, 0.4) } },
+};
 
 // The sizes of the page shell's frame regions, kept in the theme with the rest of the styling. Each
 // region has its own settings, so the start rail can stay on narrower screens than the end rail.
@@ -310,6 +323,7 @@ const appTheme = createTheme({
       palette: {
         primary: { main: primaryColor },
         secondary: { main: secondaryColor },
+        ...STATUS_LIGHT,
         DataGrid: { headerBg: GRID_HEADER_SURFACE },
         // Shifted toward orange, so that errors do not read as the red brand secondary
         error: { main: "#C8471E" },
@@ -339,6 +353,7 @@ const appTheme = createTheme({
         // The brand colours are tuned for light surfaces, and are lightened to stay legible on dark ones
         primary: { main: lighten(primaryColor, 0.6) },
         secondary: { main: lighten(secondaryColor, 0.35) },
+        ...STATUS_DARK,
         DataGrid: { headerBg: GRID_HEADER_SURFACE },
         // A lighter red, legible on dark surfaces
         error: { main: "#EE5F55" },

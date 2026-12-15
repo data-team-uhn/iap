@@ -18,23 +18,21 @@
 
 import { useEffect, useState } from "react";
 
-import CheckCircleOutlined from "@mui/icons-material/CheckCircleOutlined";
-import MarkEmailUnreadOutlined from "@mui/icons-material/MarkEmailUnreadOutlined";
-import NotificationsNoneOutlined from "@mui/icons-material/NotificationsNoneOutlined";
+import Check from "@mui/icons-material/Check";
+import Reply from "@mui/icons-material/Reply";
+import VisibilityOutlined from "@mui/icons-material/VisibilityOutlined";
 import { Box, Button, Chip, CircularProgress, List, ListItemButton, ListSubheader, Typography } from "@mui/material";
 import { type SxProps, type Theme } from "@mui/material/styles";
 
-import { howLongAgo } from "@iap/frontend-commons/dates";
-
-import { DAYS, dayOf, type Notification } from "./notificationsModel";
+import { groupByDay, timeOf, type Notification } from "./notificationsModel";
 
 // How the bell's dropdown and the What's new panel show notifications, alike
 
 // What each kind of news looks like: good news, something waiting on the reader, or plain news
 const TONES = {
-  positive: { Icon: CheckCircleOutlined, colour: "success" },
-  attention: { Icon: MarkEmailUnreadOutlined, colour: "warning" },
-  plain: { Icon: NotificationsNoneOutlined, colour: "primary" },
+  positive: { Icon: Check, colour: "success" },
+  attention: { Icon: Reply, colour: "warning" },
+  plain: { Icon: VisibilityOutlined, colour: "primary" },
 } as const;
 
 // Notifications newest first, grouped by day, each leading to what it is about
@@ -51,23 +49,20 @@ export function NotificationFeed({ notifications, onOpen, sx }: {
   }, []);
   return (
     <List disablePadding sx={sx}>
-      {DAYS.map(day => {
-        const ofDay = notifications.filter(one => dayOf(one.created, now) === day);
-        return ofDay.length > 0 && (
-          <Box component="li" key={day}>
-            <Box component="ul" sx={{ p: 0 }}>
-              <ListSubheader disableSticky sx={{ px: 1, lineHeight: 2.5, bgcolor: "transparent",
-                typography: "subheading" }}>
-                {day}
-              </ListSubheader>
-              {ofDay.map(notification => (
-                <Entry key={notification.path} notification={notification} now={now}
-                  onOpen={() => onOpen(notification)} />
-              ))}
-            </Box>
+      {groupByDay(notifications, now).map(([ day, ofDay ]) => (
+        <Box component="li" key={day}>
+          <Box component="ul" sx={{ p: 0 }}>
+            <ListSubheader disableSticky sx={{ px: 1, lineHeight: 2.5, bgcolor: "transparent",
+              typography: "subheading" }}>
+              {day}
+            </ListSubheader>
+            {ofDay.map(notification => (
+              <Entry key={notification.path} notification={notification} now={now}
+                onOpen={() => onOpen(notification)} />
+            ))}
           </Box>
-        );
-      })}
+        </Box>
+      ))}
     </List>
   );
 }
@@ -80,7 +75,7 @@ export function MarkAllRead({ notifications, unreadCount, readThese }: {
 }) {
   const [ marking, setMarking ] = useState(false);
   return (
-    <Button size="small" disabled={marking || unreadCount === 0} sx={{ flexShrink: 0, whiteSpace: "nowrap" }}
+    <Button variant="text" size="small" disabled={marking || unreadCount === 0} sx={{ flexShrink: 0, whiteSpace: "nowrap" }}
       startIcon={marking ? <CircularProgress size={14} color="inherit" /> : undefined}
       onClick={() => {
         setMarking(true);
@@ -125,7 +120,7 @@ function Entry({ notification, now, onOpen }: { notification: Notification; now:
           </Typography>
         )}
         <Typography variant="caption" sx={{ color: "text.secondary" }}>
-          {howLongAgo(notification.created, now)}
+          {timeOf(notification.created, now)}
         </Typography>
       </Box>
       {!notification.read && (

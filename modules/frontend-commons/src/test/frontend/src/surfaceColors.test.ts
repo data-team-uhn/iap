@@ -16,7 +16,7 @@
  * limitations under the License.
  */
 
-import { getAppBarColor, getPageColor } from "@iap/frontend-commons/surfaceColors";
+import { getAppBarColor, getPageColor, getSuccessColor, getWarningColor } from "@iap/frontend-commons/surfaceColors";
 
 describe("surface colours", () => {
   afterEach(() => document.head.querySelectorAll("meta").forEach(meta => meta.remove()));
@@ -31,9 +31,13 @@ describe("surface colours", () => {
   it("reads each colour the deployment configures", () => {
     configure("appBarColor", "#192958");
     configure("pageColor", "#f4f5f7");
+    configure("warningColor", "#8a5410");
+    configure("successColor", "#1d6a3a");
 
     expect(getAppBarColor()).toBe("#192958");
     expect(getPageColor()).toBe("#f4f5f7");
+    expect(getWarningColor()).toBe("#8a5410");
+    expect(getSuccessColor()).toBe("#1d6a3a");
   });
 
   it("gives none where the deployment configures none, or an empty one", () => {
@@ -41,5 +45,7 @@ describe("surface colours", () => {
 
     expect(getAppBarColor()).toBeUndefined();
     expect(getPageColor()).toBeUndefined();
+    expect(getWarningColor()).toBeUndefined();
+    expect(getSuccessColor()).toBeUndefined();
   });
 });

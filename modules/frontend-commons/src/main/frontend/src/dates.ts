@@ -24,7 +24,7 @@ export function formatDate(value: unknown): string {
 }
 
 // How long before `now` a moment was: "just now", "5 minutes ago", "3 hours ago", "yesterday", "4 days ago", or else
-// its day, such as "Dec 4", with the year when it is another one. The value is an ISO 8601 string, and one that is not a date gives an empty string.
+// its day, as formatDay words it. The value is an ISO 8601 string, and one that is not a date gives an empty string.
 export function howLongAgo(value: string | undefined, now: number): string {
   const at = value ? Date.parse(value) : NaN;
   if (Number.isNaN(at)) {
@@ -45,7 +45,16 @@ export function howLongAgo(value: string | undefined, now: number): string {
   if (days < 7) {
     return words.format(-days, "day");
   }
+  return formatDay(at, now);
+}
+
+// The day of a moment, such as "Dec 4", with the year when it is not the one of `now`. Both are in milliseconds.
+export function formatDay(at: number, now: number): string {
   const day = new Date(at);
   return day.toLocaleDateString("en", { month: "short", day: "numeric",
     year: day.getFullYear() === new Date(now).getFullYear() ? undefined : "numeric" });
 }
+
+// The time of day of a moment, such as "4:12 PM", for where its day is said already
+export const formatTime = (at: number): string =>
+  new Date(at).toLocaleTimeString("en", { hour: "numeric", minute: "2-digit" });

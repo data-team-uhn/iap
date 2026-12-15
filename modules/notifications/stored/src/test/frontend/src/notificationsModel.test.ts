@@ -16,7 +16,7 @@
  * limitations under the License.
  */
 
-import { dayOf, markReadUrl, parseNotification } from "@iap/stored-notifications/notificationsModel";
+import { dayOf, groupByDay, markReadUrl, parseNotification, timeOf } from "@iap/stored-notifications/notificationsModel";
 
 describe("parseNotification", () => {
   it("reads what a row says", () => {
@@ -82,12 +82,33 @@ describe("dayOf", () => {
     expect(dayOf(at(9, 0), now)).toBe("Today");
     expect(dayOf(at(8, 23), now)).toBe("Yesterday");
     expect(dayOf(at(8, 0), now)).toBe("Yesterday");
-    expect(dayOf(at(4, 9), now)).toBe("Earlier this week");
-    expect(dayOf(at(2, 9), now)).toBe("Earlier");
+    expect(dayOf(at(7, 23), now)).toBe("Dec 7");
+    expect(dayOf("2020-06-15T12:00:00.000Z", now)).toBe("Jun 15, 2020");
   });
 
   it("counts a time it cannot read as earlier", () => {
     expect(dayOf(undefined, now)).toBe("Earlier");
     expect(dayOf("not a date", now)).toBe("Earlier");
+  });
+});
+
+describe("timeOf", () => {
+  const now = new Date(2026, 11, 9, 12, 0).getTime();
+
+  it("says how long ago it was today, and the time on another day", () => {
+    expect(timeOf(new Date(2026, 11, 9, 9, 0).toISOString(), now)).toBe("3 hours ago");
+    expect(timeOf(new Date(2026, 11, 8, 23, 30).toISOString(), now)).toMatch(/^11:30\sPM$/);
+    expect(timeOf("not a date", now)).toBe("");
+  });
+});
+
+describe("groupByDay", () => {
+  it("keeps the days and what came on each in the order given", () => {
+    const now = new Date(2026, 11, 9, 12, 0).getTime();
+    const at = (path: string, day: number) => ({ path, message: path, read: true,
+      created: new Date(2026, 11, day, 9, 0).toISOString() });
+    const [ a, b, c, d ] = [ at("a", 9), at("b", 9), at("c", 8), at("d", 3) ];
+
+    expect(groupByDay([ a, b, c, d ], now)).toEqual([ [ "Today", [ a, b ] ], [ "Yesterday", [ c ] ], [ "Dec 3", [ d ] ] ]);
   });
 });

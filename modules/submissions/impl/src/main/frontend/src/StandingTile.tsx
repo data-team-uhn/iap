@@ -34,7 +34,7 @@ export default function StandingTile({ label, count, chosen, onChoose, detail, d
   return (
     <ButtonBase aria-pressed={chosen} onClick={onChoose}
       sx={theme => ({ display: "flex", flexDirection: "column", alignItems: "flex-start", justifyContent: "flex-start",
-        p: dense ? 1 : 1.5, borderRadius: 1,
+        p: dense ? 1 : 1.5, borderRadius: 1.5,
         border: 1, textAlign: "start",
         borderColor: chosen ? "primary.main" : tinted ? theme.alpha(theme.palette.warning.main, 0.4) : "divider",
         bgcolor: chosen ? theme.alpha(theme.palette.primary.main, 0.08)

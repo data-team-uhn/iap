@@ -34,7 +34,16 @@ import {
 // test to the default.
 afterEach(() => {
   Reflect.deleteProperty(window, STORE_KEY);
+  document.head.querySelectorAll("meta[name='personas']").forEach(meta => meta.remove());
 });
+
+// Has the deployment name the personas it has a use for
+const deploy = (personas: string) => {
+  const meta = document.createElement("meta");
+  meta.name = "personas";
+  meta.content = personas;
+  document.head.append(meta);
+};
 
 describe("the persona catalogue", () => {
   it("starts with the least permissive persona, which is what the default depends on", () => {
@@ -43,8 +52,8 @@ describe("the persona catalogue", () => {
     expect(PERSONAS).toContain("administrator");
   });
 
-  it("offers every persona that needs no principal, and navigator to none until the principals are known", () => {
-    expect(availablePersonas()).toEqual([ "submitter", "reviewer", "administrator" ]);
+  it("offers only the personas that need no principal until the principals are known", () => {
+    expect(availablePersonas()).toEqual([ "submitter", "reviewer" ]);
   });
 
   it("offers navigator to the holders of iap-navigators alone", () => {
@@ -52,7 +61,29 @@ describe("the persona catalogue", () => {
     expect(availablePersonas()).not.toContain("navigator");
 
     setHeldPrincipals([ "everyone", "iap-navigators" ]);
-    expect(availablePersonas()).toEqual([ "submitter", "reviewer", "navigator", "administrator" ]);
+    expect(availablePersonas()).toEqual([ "submitter", "reviewer", "navigator" ]);
+  });
+
+  it.each([ "iap-administrators", "admin" ])("offers administrator to a holder of %s", principal => {
+    setHeldPrincipals([ "everyone", principal ]);
+
+    expect(availablePersonas()).toEqual([ "submitter", "reviewer", "administrator" ]);
+  });
+
+  it("offers only the personas the deployment has a use for, still to their holders alone", () => {
+    deploy("submitter  navigator administrator");
+    expect(availablePersonas()).toEqual([ "submitter" ]);
+
+    setHeldPrincipals([ "iap-navigators", "iap-administrators" ]);
+    expect(availablePersonas()).toEqual([ "submitter", "navigator", "administrator" ]);
+  });
+
+  it("always offers the least permissive persona, and every one when the deployment names none", () => {
+    deploy("reviewer");
+    expect(availablePersonas()).toEqual([ "submitter", "reviewer" ]);
+
+    document.head.querySelector<HTMLMetaElement>("meta[name='personas']")!.content = " ";
+    expect(availablePersonas()).toEqual([ "submitter", "reviewer" ]);
   });
 
   it("follows the personas available as the principals become known", () => {
@@ -123,7 +154,7 @@ describe("the active persona", () => {
     expect(changes).toBe(1);
 
     unsubscribe();
-    setActivePersona("administrator");
+    setActivePersona("submitter");
     expect(changes).toBe(1);
   });
 
@@ -139,12 +170,12 @@ describe("the active persona", () => {
   });
 
   it("is shared with a separately loaded copy of this module", async () => {
-    setActivePersona("administrator");
+    setActivePersona("reviewer");
 
     // A fresh instance of the module, standing in for another bundle's copy
     vi.resetModules();
     const reloaded = await import("@iap/ui-extension/personas");
 
-    expect(reloaded.getActivePersona()).toBe("administrator");
+    expect(reloaded.getActivePersona()).toBe("reviewer");
   });
 });

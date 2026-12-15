@@ -40,10 +40,15 @@ import NewSubmissionButton from "./NewSubmissionButton";
 import StandingTile from "./StandingTile";
 import SubmissionActions from "./SubmissionActions";
 import { APPROVALS_COLUMN, SUBMISSION_TYPE, submissionTitle } from "./submissionGrid";
+import { announceSubmissionsChange } from "./submissionsChange";
+import { getText, getTexts, type WidgetExtension } from "./widgetExtension";
 
 // The submissions the current user raised. The server resolves `@me`. `createdBy` is the person the
 // engine acted for, while `jcr:createdBy` names the engine's service user.
 const MY_SUBMISSIONS: PropertyFilter[] = [{ name: "createdBy", value: "@me" }];
+
+// Every submission submitted, wherever it stands since. A draft keeps its tag until it is.
+const SUBMITTED: PropertyFilter[] = [{ name: "tags", value: "draft", comparator: "<>" }];
 
 interface Standing {
   tag: string;
@@ -87,32 +92,15 @@ const FIRST_TOUR_STEPS: TourStep[] = [
   ...TOUR_STEPS.slice(-3),
 ];
 
-// One dashboard widget extension, as the dashboard hands it to the widget it renders.
-type WidgetExtension = Record<string, unknown>;
-
-function text(extension: WidgetExtension | undefined, key: string): string | undefined {
-  const value = extension?.[key];
-  return typeof value === "string" && value ? value : undefined;
-}
-
-// A multi-valued property, which a node holding a single value serves as a string
-function texts(extension: WidgetExtension | undefined, key: string): string[] | undefined {
-  const value = extension?.[key];
-  if (typeof value === "string") {
-    return [ value ];
-  }
-  return Array.isArray(value) ? value.filter((one): one is string => typeof one === "string") : undefined;
-}
-
 // The standings the extension names, labelled in the same order, and waiting as it says; this widget's own if it
 // names none
 function standingsOf(extension: WidgetExtension | undefined): Standing[] {
-  const tags = texts(extension, "ext:standingTags");
+  const tags = getTexts(extension, "ext:standingTags");
   if (!tags) {
     return STANDINGS;
   }
-  const labels = texts(extension, "ext:standingLabels") ?? [];
-  const waiting = texts(extension, "ext:standingsWaiting") ?? [];
+  const labels = getTexts(extension, "ext:standingLabels") ?? [];
+  const waiting = getTexts(extension, "ext:standingsWaiting") ?? [];
   return tags.map((tag, index) => ({ tag, label: labels[index] ?? tag, waiting: waiting.includes(tag) }));
 }
 
@@ -130,26 +118,25 @@ interface MySubmissionsWidgetProps {
 // draws its own header, with the action for raising a submission on the title's line. The title and subtitle come
 // from the extension, which sets `ext:widgetHideHeader`. The extension may also set:
 // - `ext:scope`: `mine`, the submissions the current user raised, which is the default; or `submitted`, every
-//   submission that stands where one of the standings says, which leaves out the drafts by not naming them. Only
-//   the user's own come with the action for raising one, and with the dashboard's guided tour, started again from
-//   the app bar.
+//   submission but the drafts, those in none of the standings too. Only the user's own come with the action for
+//   raising one, and with the dashboard's guided tour, started again from the app bar.
 // - `ext:standingTags`, `ext:standingLabels` and `ext:standingsWaiting`: the lifecycle tags counted, what each is
 //   called, and those tinted while they count any, as waiting on the user.
 // - `ext:schema`: the schema version every submission raised here follows, for an instance with one kind of
 //   submission.
-// - `ext:columns`: the columns shown, by field: the grid's own (`title`, `schemaVersion`, `tags`, `jcr:created`,
-//   `jcr:lastModified`), then this widget's (`approvals`, `updated`, `submittedBy`, `actions`). Every one but
+// - `ext:columns`: the columns shown, in their order: the grid's own (`title`, `schemaVersion`, `tags`, `jcr:created`,
+//   `jcr:lastModified`) and this widget's (`approvals`, `updated`, `submittedBy`, `actions`). Every one but
 //   `updated` and `submittedBy` if absent.
 // - `ext:hideToolbar`: leaves out the list's search box, filters and column choice.
 // - `ext:emptyTitle` and `ext:emptyText`: a heading and a paragraph shown in place of the standings and the list
-//   while there is nothing to list; the list's own empty message if absent. With `ext:startName`, the user's own
+//   while there is nothing to list, and nothing until that is known; the list's own empty message if absent. With `ext:startName`, the user's own
 //   also come with a Start button, named for screen readers by it, raising the first, and a hint beside it,
 //   `ext:startHint`. With `ext:readMoreURL`, a link to read more about the process follows. Everybody's are greeted
 //   in the middle of the widget instead, under an icon, there being nothing to start.
 function MySubmissionsWidget({ extension }: MySubmissionsWidgetProps) {
-  const mine = text(extension, "ext:scope") !== "submitted";
+  const mine = getText(extension, "ext:scope") !== "submitted";
   const standings = useMemo(() => standingsOf(extension), [ extension ]);
-  const schemaVersion = text(extension, "ext:schema");
+  const schemaVersion = getText(extension, "ext:schema");
   // Bumped to have the grid read the listing again, after a deletion or a creation it cannot see
   const [ refreshToken, setRefreshToken ] = useState(0);
   const navigate = useNavigate();
@@ -169,13 +156,13 @@ function MySubmissionsWidget({ extension }: MySubmissionsWidgetProps) {
   const [ counted, setCounted ] = useState(false);
   const tour = useTour("dashboard");
 
-  // What the list holds in a standing, or in all of them: the user's own, or every one standing where a standing says
+  // What the list holds in a standing, or whatever the standing: the user's own, or every one submitted
   const standingKey = standings.map(one => one.tag).join(" ");
   const filtersFor = useMemo(() => (tag?: string): PropertyFilter[] => [
     ...mine ? MY_SUBMISSIONS : [],
-    ...tag ? [{ name: "tags", value: tag }]
-      : mine ? [] : standingKey.split(" ").map(one => ({ name: "tags", value: one, group: "standing" })),
-  ], [ mine, standingKey ]);
+    // No draft stands where a standing of those submitted says
+    ...tag ? [{ name: "tags", value: tag }] : mine ? [] : SUBMITTED,
+  ], [ mine ]);
 
   useEffect(() => {
     let current = true;
@@ -194,9 +181,10 @@ function MySubmissionsWidget({ extension }: MySubmissionsWidgetProps) {
   }, [ doFetch, refreshToken, filtersFor, standingKey ]);
   const filters = useMemo(() => filtersFor(standing), [ filtersFor, standing ]);
 
-  const extraColumns = useMemo(() => {
+  // The columns this widget adds to the grid's own, and the order of them all, as the extension names them
+  const { extraColumns, shownColumns } = useMemo(() => {
     const updated = getEntityTypeConfig(SUBMISSION_TYPE)?.columns.find(column => column.field === "jcr:lastModified");
-    const available: Record<string, EntityGridColumn> = {
+    const available: Record<string, EntityGridColumn | undefined> = {
       approvals: APPROVALS_COLUMN,
       // The grid's own last modification, after the approvals, under a shorter name and told from now, with the full
       // date under the pointer
@@ -227,23 +215,25 @@ function MySubmissionsWidget({ extension }: MySubmissionsWidgetProps) {
           <SubmissionActions
             path={params.row["@path"] as string | undefined}
             title={submissionTitle(params.row)}
-            onDeleted={() => setRefreshToken(current => current + 1)}
+            onDeleted={() => {
+              setRefreshToken(current => current + 1);
+              announceSubmissionsChange();
+            }}
           />
         ),
       },
     };
-    const named = texts(extension, "ext:columns") ?? [ "approvals", "actions" ];
-    return named.flatMap(name => available[name] ?? []);
-  }, [ extension ]);
-  // The grid's own columns among those named, all of them if none are
-  const shownColumns = useMemo(() => {
-    const named = texts(extension, "ext:columns");
-    return named?.filter(name => ![ "approvals", "updated", "submittedBy", "actions" ].includes(name));
+    const named = getTexts(extension, "ext:columns");
+    return {
+      extraColumns: (named ?? [ "approvals", "actions" ]).flatMap(name => available[name] ?? []),
+      shownColumns: named?.map(name => available[name]?.field ?? name),
+    };
   }, [ extension ]);
 
   // The grid reads the listing again whether or not there is a submission to open
   const created = (path: string) => {
     setRefreshToken(current => current + 1);
+    announceSubmissionsChange();
     if (path) {
       // Straight into the editor: a request that was just raised has nothing in it yet, and the only
       // thing anybody opens it for is to start filling it in.
@@ -251,11 +241,15 @@ function MySubmissionsWidget({ extension }: MySubmissionsWidgetProps) {
     }
   };
 
-  const emptyTitle = text(extension, "ext:emptyTitle");
-  const startName = text(extension, "ext:startName");
+  const emptyTitle = getText(extension, "ext:emptyTitle");
+  const startName = getText(extension, "ext:startName");
   const empty = total === 0 && emptyTitle !== undefined;
+  // Whether to greet the person is not known yet. Without this, a first visit would flash an empty list.
+  const undecided = emptyTitle !== undefined && total === undefined && !counted;
   let content: ReactNode;
-  if (empty && !mine) {
+  if (undecided) {
+    content = null;
+  } else if (empty && !mine) {
     content = (
       <Stack spacing={1.5} sx={{ flex: 1, alignItems: "center", justifyContent: "center", px: 2, py: 6,
         textAlign: "center" }}>
@@ -263,13 +257,13 @@ function MySubmissionsWidget({ extension }: MySubmissionsWidgetProps) {
         <Typography variant="h6" component="p" sx={{ color: "text.primary", fontWeight: "fontWeightMedium" }}>
           {emptyTitle}
         </Typography>
-        { text(extension, "ext:emptyText") && (
-          <Typography variant="description" sx={{ maxWidth: "30rem" }}>{text(extension, "ext:emptyText")}</Typography>
+        { getText(extension, "ext:emptyText") && (
+          <Typography variant="description" sx={{ maxWidth: "30rem" }}>{getText(extension, "ext:emptyText")}</Typography>
         ) }
       </Stack>
     );
   } else if (empty) {
-    const readMore = text(extension, "ext:readMoreURL");
+    const readMore = getText(extension, "ext:readMoreURL");
     content = (
       // Paper with a little of the page's gray in it, set apart from the widget without leaving it
       <Stack spacing={2.5} sx={theme => ({ p: 4, border: 1, borderStyle: "dashed", borderColor: "divider", borderRadius: 2,
@@ -279,8 +273,8 @@ function MySubmissionsWidget({ extension }: MySubmissionsWidgetProps) {
           <Typography variant="h5" component="p" sx={{ color: "primary.main", fontWeight: "fontWeightMedium" }}>
             {emptyTitle}
           </Typography>
-          { text(extension, "ext:emptyText") && (
-            <Typography variant="body1">{text(extension, "ext:emptyText")}</Typography>
+          { getText(extension, "ext:emptyText") && (
+            <Typography variant="body1">{getText(extension, "ext:emptyText")}</Typography>
           ) }
         </Stack>
         { startName && (
@@ -288,8 +282,8 @@ function MySubmissionsWidget({ extension }: MySubmissionsWidgetProps) {
             <Box data-tour="start">
               <NewSubmissionButton onCreated={created} schemaVersion={schemaVersion} start name={startName} />
             </Box>
-            { text(extension, "ext:startHint") && (
-              <Typography variant="body2" sx={{ color: "text.secondary" }}>{text(extension, "ext:startHint")}</Typography>
+            { getText(extension, "ext:startHint") && (
+              <Typography variant="body2" sx={{ color: "text.secondary" }}>{getText(extension, "ext:startHint")}</Typography>
             ) }
           </Stack>
         ) }
@@ -341,15 +335,15 @@ function MySubmissionsWidget({ extension }: MySubmissionsWidgetProps) {
       <Box sx={{ display: "flex", alignItems: "flex-start", gap: 2 }}>
         <Box sx={{ flexGrow: 1, minWidth: 0 }}>
           {/* Only when there is one, since a screen reader announces an empty heading */}
-          { text(extension, "ext:name") && (
-            <Typography variant="h6">{text(extension, "ext:name")}</Typography>
+          { getText(extension, "ext:name") && (
+            <Typography variant="h6">{getText(extension, "ext:name")}</Typography>
           ) }
-          { text(extension, "ext:subtitle") && (
-            <Typography variant="description">{text(extension, "ext:subtitle")}</Typography>
+          { getText(extension, "ext:subtitle") && (
+            <Typography variant="description">{getText(extension, "ext:subtitle")}</Typography>
           ) }
         </Box>
         {/* Not beside the Start button of an empty list, which raises the same */}
-        { mine && !(empty && startName) && (
+        { mine && !undecided && !(empty && startName) && (
           <Box data-tour="new-submission" sx={{ flexShrink: 0 }}>
             <NewSubmissionButton onCreated={created} schemaVersion={schemaVersion} />
           </Box>

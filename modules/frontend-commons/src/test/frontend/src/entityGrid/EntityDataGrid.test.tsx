@@ -269,6 +269,21 @@ describe("EntityDataGrid", () => {
       .toEqual([ "Status", "Title", "Extra" ]);
   });
 
+  it("puts an added column it names in its place, instead of the type's own of the same field", async () => {
+    mockPage([ { "@path": "/GridEntities/one", "title": "One", "status": "open" } ]);
+
+    render(
+      <EntityDataGrid entityType={TEST_TYPE} disableVirtualization shownColumns={[ "__extra__", "title", "status" ]}
+        extraColumns={[ { field: "__last__", headerName: "Last" }, { field: "status", headerName: "State" },
+          { field: "__extra__", headerName: "Extra" } ]} />,
+      { wrapper: MemoryRouter }
+    );
+
+    await screen.findByText("One");
+    expect(screen.getAllByRole("columnheader").map(header => header.textContent))
+      .toEqual([ "Extra", "Title", "State", "Last" ]);
+  });
+
   afterEach(() => {
     vi.unstubAllGlobals();
     window.localStorage.clear();

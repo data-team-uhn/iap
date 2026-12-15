@@ -37,20 +37,31 @@ const PERSONA_LABELS: Record<Persona, string> = {
   administrator: "Administrator",
 };
 
-// The principal, such as a group, that a persona is offered only to the holders of. A navigator follows every study
-// submitted, which is a job the institution gives some people, not a hat anybody may put on. A persona not named here
-// is offered to everyone.
-const PERSONA_PRINCIPALS: Record<Persona, string> = {
-  navigator: "iap-navigators",
+// The principals, such as groups, that a persona is offered only to the holders of, any one being enough. A navigator
+// follows every study submitted, and an administrator runs the instance: jobs the institution gives some people, not
+// hats anybody may put on. A persona not named here is offered to everyone.
+const PERSONA_PRINCIPALS: Record<Persona, readonly string[]> = {
+  navigator: [ "iap-navigators" ],
+  // The built-in account belongs to no group
+  administrator: [ "iap-administrators", "admin" ],
 };
 
-// The personas the current user may choose between, in the order of PERSONAS: every one that needs no principal,
-// and those whose principal the user holds. Until the user's principals are known, none that needs one. The rest of
-// the module asks this rather than reading PERSONAS, so a rule limiting the choice belongs here.
+// The personas the deployment has a use for: those named, separated by spaces, by `personas` in
+// /libs/iap/conf/Personas, which reaches the page as a `<meta>` tag; all of them if it names none. The least
+// permissive one always is, so that everybody has one to act as.
+const getDeployedPersonas = (): Persona[] => {
+  const named = document.querySelector<HTMLMetaElement>('meta[name="personas"]')?.content.trim().split(/\s+/) ?? [];
+  return PERSONAS.filter((persona, index) => index === 0 || named.join("") === "" || named.includes(persona));
+};
+
+// The personas the current user may choose between, in the order of PERSONAS: of those the deployment has a use for,
+// every one that needs no principal, and those the user holds a principal of. Until the user's principals are known,
+// none that needs one. The rest of the module asks this rather than reading PERSONAS, so a rule limiting the choice
+// belongs here.
 const availablePersonas = (): Persona[] => {
   const held = store().principals ?? [];
-  return PERSONAS.filter(persona => !Object.hasOwn(PERSONA_PRINCIPALS, persona)
-    || held.includes(PERSONA_PRINCIPALS[persona]));
+  return getDeployedPersonas().filter(persona => !Object.hasOwn(PERSONA_PRINCIPALS, persona)
+    || PERSONA_PRINCIPALS[persona].some(principal => held.includes(principal)));
 };
 
 // The name the UI shows for a persona, or the persona itself if it has no label. `Object.hasOwn` keeps

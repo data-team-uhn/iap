@@ -36,7 +36,9 @@ import { getPageColor } from "../surfaceColors";
 const WidgetSurface = styled(Paper, {
   shouldForwardProp: prop => prop !== "emphasis" && prop !== "borderless",
 })<{ emphasis?: boolean; borderless?: boolean }>(({ theme, emphasis, borderless }) => ({
-  padding: theme.spacing(2),
+  padding: theme.spacing(2.5),
+  // Rounder than what is inside it
+  borderRadius: 8,
   // Fills its grid cell, so widgets sharing a row are the same height
   height: "100%",
   // The fill sets a widget apart from the page, so it needs no border, unless the deployment has its own page colour,

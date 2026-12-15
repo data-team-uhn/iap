@@ -16,12 +16,13 @@
  * limitations under the License.
  */
 
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { WidgetHiddenContext } from "@iap/frontend-commons/components/Widget";
 import { jsonResponse, stubFetch, type StubbedRequest } from "@iap/frontend-commons/fetch.fixture";
 import IntroBannerWidget from "@iap/submissions/IntroBannerWidget";
+import { announceSubmissionsChange } from "@iap/submissions/submissionsChange";
 
 const LINE = "Get institutional authorization for a research study in one place.";
 const EXTENSION = { "ext:text": LINE, "ext:readMoreURL": "/about" };
@@ -91,6 +92,21 @@ describe("IntroBannerWidget", () => {
     await new Promise(resolve => { setTimeout(resolve, 20); });
     expect(screen.queryByText(LINE)).not.toBeInTheDocument();
     expect(setHidden).not.toHaveBeenCalledWith(false);
+  });
+
+  it("goes once the last submission is deleted, and comes once the first is raised", async () => {
+    stubServer();
+    const setHidden = renderBanner();
+    expect(await screen.findByText(LINE)).toBeInTheDocument();
+
+    stubServer({ started: 0 });
+    act(announceSubmissionsChange);
+    await waitFor(() => expect(screen.queryByText(LINE)).not.toBeInTheDocument());
+    expect(setHidden).toHaveBeenLastCalledWith(true);
+
+    stubServer();
+    act(announceSubmissionsChange);
+    expect(await screen.findByText(LINE)).toBeInTheDocument();
   });
 
   it("starts the dashboard's guided tour", async () => {

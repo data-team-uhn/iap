@@ -57,4 +57,14 @@ describe("SubmissionsView", () => {
 
     expect(screen.getByRole("heading", { level: 1, name: "Studies" })).toBeInTheDocument();
   });
+
+  it("shows the columns the extension names, in their order", async () => {
+    stubFetch({}, tagAware(PAGE));
+
+    renderView({ "ext:columns": [ "title", "approvals", "tags" ] });
+
+    await screen.findByRole("link", { name: "Test my drug" });
+    expect(screen.getAllByRole("columnheader").map(header => header.textContent))
+      .toEqual([ "Title", "Approvals", "Status" ]);
+  });
 });

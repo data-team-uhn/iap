@@ -239,32 +239,36 @@ function PageLayout({ children }: PageLayoutProps) {
     SHELL_POINTS.forEach(point => void loadRegion(point));
   }, []);
 
-  // The heights of the two frame bars, which the side rails span the screen between. The shell
-  // gives them to the rails as CSS variables.
+  // The heights of the two frame bars, which the side rails span the screen between, and of what follows the main
+  // content, such as the footer. The shell gives them as CSS variables to the rails, and to content that fills what
+  // they leave of the screen.
   const frameTopRef = useRef<HTMLDivElement>(null);
   const frameBottomRef = useRef<HTMLDivElement>(null);
-  const [ frameInsets, setFrameInsets ] = useState({ top: 0, bottom: 0 });
+  const pageBottomRef = useRef<HTMLDivElement>(null);
+  const [ frameInsets, setFrameInsets ] = useState({ top: 0, bottom: 0, pageBottom: 0 });
 
-  // Measures the bars again when the loaded extensions change, and whenever a bar changes size,
+  // Measures them again when the loaded extensions change, and whenever one changes size,
   // such as when it is hidden or its content wraps
   useEffect(() => {
-    // Without a ResizeObserver, as in jsdom, the bars count as 0px high
+    // Without a ResizeObserver, as in jsdom, they count as 0px high
     if (typeof ResizeObserver === "undefined") {
       return;
     }
     const measure = () => setFrameInsets({
       top: frameTopRef.current?.offsetHeight ?? 0,
       bottom: frameBottomRef.current?.offsetHeight ?? 0,
+      pageBottom: pageBottomRef.current?.offsetHeight ?? 0,
     });
     measure();
     const observer = new ResizeObserver(measure);
-    [ frameTopRef.current, frameBottomRef.current ].forEach(bar => bar && observer.observe(bar));
+    [ frameTopRef, frameBottomRef, pageBottomRef ].forEach(({ current }) => current && observer.observe(current));
     return () => observer.disconnect();
-  }, [ regions ]);
+  }, [ regions, workspace ]);
 
   const shellVariables = {
     "--iap-frame-top": `${frameInsets.top}px`,
     "--iap-frame-bottom": `${frameInsets.bottom}px`,
+    "--iap-page-bottom": `${frameInsets.pageBottom}px`,
     // The padding around the main content, 3 spacing units. What lines up with the content's
     // edges uses it too, such as the breadcrumb trail.
     "--iap-content-gutter": "24px",
@@ -294,7 +298,7 @@ function PageLayout({ children }: PageLayoutProps) {
           >
             {children}
           </Box>
-          { !workspace && <ExtensionList extensions={region("PageBottom")} /> }
+          { !workspace && <Box ref={pageBottomRef}><ExtensionList extensions={region("PageBottom")} /></Box> }
         </Box>
         <SideRail extensions={region("FrameEnd")} edge="end" />
       </Box>

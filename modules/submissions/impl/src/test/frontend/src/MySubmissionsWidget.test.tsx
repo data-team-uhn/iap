@@ -16,7 +16,7 @@
  * limitations under the License.
  */
 
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 
@@ -261,7 +261,7 @@ describe("MySubmissionsWidget, as the extension sets it up", () => {
     "ext:scope": "submitted",
     "ext:standingTags": [ "submitted", "in-review", "changes-requested", "approved" ],
     "ext:standingLabels": [ "New", "In review", "Changes requested", "Approved" ],
-    "ext:columns": [ "title", "tags", "submittedBy", "approvals", "updated" ],
+    "ext:columns": [ "title", "submittedBy", "tags", "approvals", "updated" ],
     "ext:emptyTitle": "No studies have been submitted yet",
     "ext:emptyText": "Studies show up here as soon as a research team submits one.",
   };
@@ -358,6 +358,28 @@ describe("MySubmissionsWidget, as the extension sets it up", () => {
       expect(fetchMock).toHaveBeenCalledWith("/Submissions.create.json", expect.anything());
     });
 
+  it("shows neither the list nor the greeting until it knows which, then the list if it cannot", async () => {
+    let answer: (response: Response) => void = () => undefined;
+    const counting = new Promise<Response>(resolve => {
+      answer = resolve;
+    });
+    stubFetch(request => (request.url.startsWith("/Schemas") ? jsonResponse(SCHEMAS) : undefined),
+      request => (request.url.startsWith("/Submissions.paginate.json") && !isListing(request.url) ? counting
+        : undefined), tagAware(page([])));
+
+    render(<MySubmissionsWidget extension={FRONT_DOOR} />, { wrapper: inRouter });
+    await act(() => new Promise<void>(resolve => { setTimeout(resolve, 20); }));
+
+    expect(screen.getByRole("heading", { name: "Submissions" })).toBeInTheDocument();
+    expect(screen.queryByRole("grid")).not.toBeInTheDocument();
+    expect(screen.queryByText("Get an authorization moving")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /New submission/ })).not.toBeInTheDocument();
+
+    answer(jsonResponse({}, 500));
+    expect(await screen.findByRole("grid")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /New submission/ })).toBeInTheDocument();
+  });
+
   it("tours an empty list from its Start button, when asked to", async () => {
     stubServer([]);
     // jsdom lays nothing out and scrolls nothing, and the tour points only at what shows, scrolled into view
@@ -384,7 +406,7 @@ describe("MySubmissionsWidget, as the extension sets it up", () => {
     render(<MySubmissionsWidget extension={STUDIES} />, { wrapper: inRouter });
 
     expect(await screen.findByText("jdoe")).toBeInTheDocument();
-    expect(headers()).toEqual([ "Title", "Status", "Submitted by", "Approvals", "Updated" ]);
+    expect(headers()).toEqual([ "Title", "Submitted by", "Status", "Approvals", "Updated" ]);
     expect(screen.getByRole("button", { name: /^\d+ New$/ })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Changes requested/ })).toBeInTheDocument();
     // Neither raising a study nor touring the user's own submissions
@@ -392,10 +414,10 @@ describe("MySubmissionsWidget, as the extension sets it up", () => {
     expect(screen.queryByRole("button", { name: "Take the tour of this screen" })).not.toBeInTheDocument();
 
     const listing = asked(fetchMock.mock.calls.map(([ url ]) => url).find(isListing)!);
-    expect(listing.getAll("fieldName")).toEqual([ "tags", "tags", "tags", "tags" ]);
-    expect(listing.getAll("fieldValue")).toEqual(STUDIES["ext:standingTags"]);
-    // ORed as one group, which the grid keeps apart from its own
-    expect(new Set(listing.getAll("fieldGroup")).size).toBe(1);
+    // Those in none of the standings too, such as one refused
+    expect(listing.getAll("fieldName")).toEqual([ "tags" ]);
+    expect(listing.getAll("fieldComparator")).toEqual([ "<>" ]);
+    expect(listing.getAll("fieldValue")).toEqual([ "draft" ]);
     // A standing's count asks for its tag alone, which no draft carries
     const counts = fetchMock.mock.calls.map(([ url ]) => asked(url)).filter(one => one.get("limit") === "1");
     expect(counts.some(one => one.getAll("fieldValue").join() === "submitted")).toBe(true);
