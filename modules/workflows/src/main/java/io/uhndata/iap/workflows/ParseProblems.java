@@ -135,7 +135,19 @@ public final class ParseProblems
         return List.copyOf(this.lines);
     }
 
-    private static String line(final String problem, final ErrorContext details)
+    /**
+     * Whether any of a version's stored problems is a defect in the vocabulary, which installing or fixing an entry
+     * may cure.
+     *
+     * @param lines the problems as {@link #lines()} gave them, e.g. from the version's {@code parseProblems}
+     * @return {@code false} also when there are none
+     */
+    public static boolean blameTheVocabulary(@NotNull final List<String> lines)
+    {
+        return lines.stream().anyMatch(line -> line.endsWith(". " + CONTACT_ADMINISTRATOR_MESSAGE));
+    }
+
+        private static String line(final String problem, final ErrorContext details)
     {
         final Map<String, String> named = details.getDetails();
         final List<String> parts = Stream.concat(
