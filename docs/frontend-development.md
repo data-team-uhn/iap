@@ -329,6 +329,9 @@ deployment's brand colours reach a component only through the theme. What it add
 - `background.default` is a gray canvas and `background.paper` the surfaces standing
   out against it, in both colour schemes. A deployment can replace the light scheme's gray
   with `pageColor` on `/libs/iap/conf/ThemeColor`, and dashboard widgets then have a border.
+- `warning` and `success` are MUI's, unless the deployment sets `warningColor` or
+  `successColor` on the same node. Pick a colour dark enough to write with; the dark
+  scheme lightens it.
 - `background.tinted` for surfaces that carry the brand quietly, such as the frame bars
   and emphasised widgets. `background.tintedStrong` has more of the primary colour, for
   a tinted surface that stands out, such as one under the pointer.

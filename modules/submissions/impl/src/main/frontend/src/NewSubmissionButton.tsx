@@ -70,13 +70,13 @@ function NewSubmissionButton({ onCreated, schemaVersion, start = false, name }: 
     <>
       { start
         ? (
-          <Button variant="contained" endIcon={<ArrowForwardIcon />} disabled={creating} onClick={raise}
+          <Button variant="contained" size="large" endIcon={<ArrowForwardIcon />} disabled={creating} onClick={raise}
             aria-label={name}>
             Start
           </Button>
         )
         : (
-          <Button variant="contained" startIcon={<AddIcon />} disabled={creating} onClick={raise}>
+          <Button variant="contained" size="medium" startIcon={<AddIcon />} disabled={creating} onClick={raise}>
             New submission
           </Button>
         ) }
