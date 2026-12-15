@@ -1471,10 +1471,10 @@ each completed on its own.
   imported with no duration, so it never fires.
 - **Shipped system workflows still carry hand-written flow nodes.** Each one ships a
   `bpmn.xml` beside them and is `bpmnAuthoritative`, so the parse of its diagram
-  replaces them once installed. `ShippedDefinitionParityTest` proves in Surefire that
-  the parse reproduces them exactly, for this module's own definitions. The
-  `systemWorkflowParity.story.spec.ts` Playwright story proves it against a running
-  instance for every definition under `/SystemWorkflows`.
+  replaces them once installed. The `systemWorkflowParity.story.spec.ts` Playwright
+  story proves the parse reproduces them exactly, for every definition under
+  `/SystemWorkflows`. Surefire tests read the shipped workflows as parsed from their
+  diagrams, through `ShippedWorkflows`.
 - **Widening `performers` on a workflow-authoring definition needs an ACL to match.**
   The only read granted under `/Workflows` is the homepage node itself, so a
   non-administrator named as a performer of `saveWorkflow` or `activateWorkflowVersion`

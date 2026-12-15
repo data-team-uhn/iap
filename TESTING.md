@@ -127,7 +127,7 @@ Stand-ins needed by more than one module live beside the code they stand in for,
 | `RecordingTaskContext` | `iap-workflows` | The context a service task handler runs in, recording what the handler leaves behind |
 | `WorkflowPlugins.ENGINE` | `iap-workflows` | The real workflow engine and its services, for a `JCR_OAK` context |
 | `WorkflowPlugins.MOCK_ENGINE` | `iap-workflows` | A Mockito mock of the engine, ranked above any other |
-| `ShippedWorkflows` | `iap-workflows` | A module's shipped system workflows: what each declares, and how its diagram differs |
+| `ShippedWorkflows` | `iap-workflows` | A module's shipped system workflows, each version's flow nodes parsed from its diagram |
 | `InstalledWorkflows` | `iap-workflows` | Those workflows installed in a `JCR_OAK` context, asking the real engine which takes an event |
 
 A test jar is built only when the tests run, so a module asks for it in its `tests`

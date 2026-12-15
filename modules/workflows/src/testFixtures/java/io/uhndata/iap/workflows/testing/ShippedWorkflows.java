@@ -44,6 +44,7 @@ import javax.jcr.RepositoryException;
 
 import jakarta.json.Json;
 import jakarta.json.JsonObject;
+import jakarta.json.JsonObjectBuilder;
 import jakarta.json.JsonReader;
 import jakarta.json.JsonString;
 import jakarta.json.JsonValue;
@@ -52,13 +53,13 @@ import org.apache.sling.testing.mock.sling.context.SlingContextImpl;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * The system workflows a module ships, read from its {@code SLING-INF/content}: each definition's descriptor, the
- * diagrams beside it, and the vocabulary both are written in. The vocabulary is every entry the modules on the test
+ * The system workflows a module ships, read from its {@code SLING-INF/content}. Each version's flow nodes are parsed
+ * from the diagram beside it, as the repository derives them. The vocabulary is every entry the modules on the test
  * classpath ship, since the platform installs them all, and a definition may use a step another module adds.
  *
  * <p>A module's tests use it through the {@code iap-workflows} test jar, in the module's {@code tests} profile. The
- * descriptors answer questions about what a definition says, {@link #diagramDifferences} checks that each diagram
- * says the same, and {@link #installIn} puts them in front of the real engine to ask which one takes an event.</p>
+ * definitions answer questions about what a workflow does, and {@link #installIn} puts them in front of the real
+ * engine to ask which one takes an event. A diagram that does not parse cleanly fails {@link #of}.</p>
  *
  * @version $Id$
  * @since 0.1.0
@@ -90,6 +91,12 @@ public final class ShippedWorkflows
 
     private static final String ACTIVITY = "wf:Activity";
 
+    private static final String VERSION = "wf:WorkflowVersion";
+
+    private static final String DIAGRAM = "bpmn.xml";
+
+    private static final String BPMN_AUTHORITATIVE_PROPERTY = "bpmnAuthoritative";
+
     private final Path definitionsFolder;
 
     private final SortedMap<String, JsonObject> definitions;
@@ -109,13 +116,21 @@ public final class ShippedWorkflows
      *
      * @param shipper a class of the module, whose class path holds its content
      * @return what the module ships
-     * @throws IOException if a descriptor cannot be read
+     * @throws IOException if a descriptor or a diagram cannot be read
+     * @throws IllegalStateException if a diagram does not parse cleanly
      */
     @NotNull
     public static ShippedWorkflows of(@NotNull final Class<?> shipper) throws IOException
     {
         final Path folder = definitionsFolderOf(shipper);
-        return new ShippedWorkflows(folder, descriptorsIn(folder), vocabularyOnClasspath());
+        final SortedMap<String, JsonObject> vocabulary = vocabularyOnClasspath();
+        final DiagramParser parser = new DiagramParser(vocabulary);
+        final SortedMap<String, JsonObject> definitions = new TreeMap<>();
+        for (final Map.Entry<String, JsonObject> descriptor : descriptorsIn(folder).entrySet()) {
+            definitions.put(descriptor.getKey(),
+                withParsedVersions(descriptor.getValue(), folder.resolve(descriptor.getKey()), parser));
+        }
+        return new ShippedWorkflows(folder, definitions, vocabulary);
     }
 
     /**
@@ -171,7 +186,7 @@ public final class ShippedWorkflows
      * The service tasks of a definition's first version.
      *
      * @param name the definition's name
-     * @return the activities, in the order the descriptor declares them
+     * @return the activities
      */
     @NotNull
     public List<JsonObject> activities(@NotNull final String name)
@@ -193,20 +208,6 @@ public final class ShippedWorkflows
     public Set<String> handlers(@NotNull final String name)
     {
         return activities(name).stream().map(activity -> activity.getString("handler")).collect(Collectors.toSet());
-    }
-
-    /**
-     * Parses each version's diagram the way the repository does, and says every way the result differs from the
-     * nodes the descriptor declares. What the parse itself reported counts as a difference too.
-     *
-     * @param name the definition's name
-     * @return the differences, one per line of a report; empty when the diagrams say what the descriptor says
-     * @throws IOException if a diagram cannot be read
-     */
-    @NotNull
-    public List<String> diagramDifferences(@NotNull final String name) throws IOException
-    {
-        return new DiagramParity(this.vocabulary).differences(definition(name), this.definitionsFolder.resolve(name));
     }
 
     /**
@@ -250,6 +251,35 @@ public final class ShippedWorkflows
     {
         return StreamSupport.stream(type.spliterator(), false).map(Path::toString)
             .collect(Collectors.joining("/", "/" + RESOURCE_TYPES + "/", ""));
+    }
+
+    /**
+     * A definition as the repository holds it once installed. An authoritative version keeps its own properties and
+     * takes the flow nodes its diagram parses to, in place of any its descriptor declares. A version that sets
+     * {@code bpmnAuthoritative} to false stays as its descriptor declares it.
+     */
+    private static JsonObject withParsedVersions(final JsonObject definition, final Path versions,
+        final DiagramParser parser) throws IOException
+    {
+        final JsonObjectBuilder result = Json.createObjectBuilder();
+        for (final Map.Entry<String, JsonValue> entry : definition.entrySet()) {
+            if (entry.getValue() instanceof final JsonObject version
+                && VERSION.equals(version.getString(PRIMARY_TYPE, null))
+                && version.getBoolean(BPMN_AUTHORITATIVE_PROPERTY, true)) {
+                final JsonObjectBuilder parsed = Json.createObjectBuilder();
+                version.forEach((name, value) -> {
+                    if (value.getValueType() != JsonValue.ValueType.OBJECT) {
+                        parsed.add(name, value);
+                    }
+                });
+                final Path diagram = versions.resolve(entry.getKey()).resolve(DIAGRAM);
+                parser.flowNodes(diagram, entry.getKey()).forEach(parsed::add);
+                result.add(entry.getKey(), parsed);
+            } else {
+                result.add(entry.getKey(), entry.getValue());
+            }
+        }
+        return result.build();
     }
 
     private JsonObject definition(final String name)
