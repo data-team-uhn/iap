@@ -22,6 +22,8 @@ import NotificationsNoneIcon from "@mui/icons-material/NotificationsNone";
 import { Badge, IconButton, ListItemText, Menu, MenuItem, Tooltip } from "@mui/material";
 import { useNavigate } from "react-router";
 
+import { TOUCH_TARGET } from "@iap/frontend-commons/touchTarget";
+
 import { type Notification, SHOWN } from "./notificationsModel";
 import { useNotifications } from "./useNotifications";
 
@@ -52,6 +54,7 @@ function Notifications() {
           aria-label="Notifications"
           onClick={event => open(event.currentTarget)}
           size="small"
+          sx={TOUCH_TARGET}
         >
           { /* MUI hides the badge at 0, and shows 99+ above 99 */ }
           <Badge badgeContent={unreadCount} max={99} color="secondary">

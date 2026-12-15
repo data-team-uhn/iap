@@ -16,8 +16,11 @@
  * limitations under the License.
  */
 
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 
+import { AppBarTools, STORE_KEY } from "@iap/frontend-commons/appBarSlot";
+import { ActionIcon } from "@iap/frontend-commons/components/EventAction";
+import { stubPhone } from "@iap/frontend-commons/phone.fixture";
 import AppBar from "@iap/homepage/AppBar";
 import { loadExtensions } from "@iap/ui-extension/extensionManager";
 
@@ -26,6 +29,11 @@ vi.mock("@iap/ui-extension/extensionManager", () => ({
 }));
 
 const mockedLoadExtensions = vi.mocked(loadExtensions);
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  Reflect.deleteProperty(window, STORE_KEY);
+});
 
 // An app bar entry as loadExtensions gives it, whose component shows "<name> content"
 const entry = (name: string, props: Record<string, unknown> = {}) => ({
@@ -71,6 +79,14 @@ describe("AppBar", () => {
     expectBefore(await screen.findByText("Unplaced content"), screen.getByText("End control content"));
   });
 
+  it("is the page's banner", async () => {
+    mockedLoadExtensions.mockResolvedValue([ entry("Brand") ]);
+
+    render(<AppBar />);
+
+    expect(screen.getByRole("banner")).toContainElement(await screen.findByText("Brand content"));
+  });
+
   it("renders an empty bar when nothing is registered", async () => {
     mockedLoadExtensions.mockResolvedValue([]);
 
@@ -91,5 +107,56 @@ describe("AppBar", () => {
     });
     expect(container.querySelector(".MuiToolbar-root")).not.toBeNull();
     errorSpy.mockRestore();
+  });
+
+  it("keeps every end entry in the row on a wide screen, high priority or not", async () => {
+    stubPhone(false);
+    mockedLoadExtensions.mockResolvedValue([
+      entry("Theme", { "ext:appBarSection": "end" }),
+      entry("Bell", { "ext:appBarSection": "end", "ext:appBarPriority": "high" }),
+    ]);
+
+    render(<AppBar />);
+
+    expectBefore(await screen.findByText("Theme content"), screen.getByText("Bell content"));
+    expect(screen.queryByRole("button", { name: "More" })).not.toBeInTheDocument();
+  });
+
+  it("moves the end entries without high priority into the ⋮ menu below md", async () => {
+    stubPhone(true);
+    mockedLoadExtensions.mockResolvedValue([
+      entry("Brand", { "ext:appBarSection": "start" }),
+      entry("Theme", {
+        "ext:appBarSection": "end",
+        "ext:render": () => <ActionIcon label="Theme" icon={null} onClick={vi.fn()} />,
+      }),
+      entry("Bell", { "ext:appBarSection": "end", "ext:appBarPriority": "high" }),
+    ]);
+
+    render(<AppBar />);
+
+    expect(await screen.findByText("Bell content")).toBeVisible();
+    expect(screen.getByText("Brand content")).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Theme" })).not.toBeInTheDocument();
+    fireEvent.click(await screen.findByRole("button", { name: "More" }));
+    expect(within(screen.getByRole("menu")).getByRole("menuitem", { name: "Theme" })).toBeVisible();
+  });
+
+  it("lists the page's actions first in the ⋮ menu below md", async () => {
+    stubPhone(true);
+    mockedLoadExtensions.mockResolvedValue([
+      entry("Theme", { "ext:appBarSection": "end" }),
+    ]);
+
+    render(
+      <>
+        <AppBar />
+        <AppBarTools><ActionIcon label="Publish" icon={null} onClick={vi.fn()} /></AppBarTools>
+      </>
+    );
+
+    fireEvent.click(await screen.findByRole("button", { name: "More" }));
+    const menu = screen.getByRole("menu");
+    expectBefore(within(menu).getByRole("menuitem", { name: "Publish" }), within(menu).getByText("Theme content"));
   });
 });

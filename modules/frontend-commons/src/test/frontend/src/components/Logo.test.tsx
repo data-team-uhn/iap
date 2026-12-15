@@ -30,9 +30,13 @@ describe("Logo", () => {
     document.head.querySelectorAll("meta").forEach(meta => meta.remove());
   });
 
-  const renderLogo = (source?: "app" | "affiliation", mode: "light" | "dark" = "light") => render(
+  const renderLogo = (
+    source?: "app" | "affiliation",
+    mode: "light" | "dark" = "light",
+    variant?: "full" | "compact",
+  ) => render(
     <ThemeProvider theme={appTheme} defaultMode={mode}>
-      <Logo source={source} />
+      <Logo source={source} variant={variant} />
     </ThemeProvider>
   );
 
@@ -99,5 +103,44 @@ describe("Logo", () => {
     // An empty alt makes the image presentational, so it is queried directly rather than by role
     expect(container.querySelector("img")).toHaveAttribute("src", "/affiliation.light.png");
     expect(container.querySelector("img")).toHaveAttribute("alt", "");
+  });
+
+  it("renders the compact mark for the active colour scheme", () => {
+    seedMetas({ title: "IAP", logoDark: "/logo.dark.png", logoCompactDark: "/mark.dark.svg" });
+
+    renderLogo("app", "dark", "compact");
+
+    const img = screen.getByRole("img", { name: "IAP" });
+    expect(img).toHaveAttribute("src", "/mark.dark.svg");
+    expect(img).toHaveAttribute("data-variant", "compact");
+  });
+
+  it("stands the full logo in for a compact mark the deployment does not configure", () => {
+    seedMetas({ title: "IAP", logoLight: "/logo.light.png" });
+
+    renderLogo("app", "light", "compact");
+
+    const img = screen.getByRole("img", { name: "IAP" });
+    expect(img).toHaveAttribute("src", "/logo.light.png");
+    expect(img).toHaveAttribute("data-variant", "full");
+  });
+
+  it("renders IAP's own compact mark beside IAP's own full logo", () => {
+    seedMetas({ title: "IAP", logoDark: "/libs/iap/resources/media/default/logo-dark.svg" });
+
+    renderLogo("app", "dark", "compact");
+
+    const img = screen.getByRole("img", { name: "IAP" });
+    expect(img).toHaveAttribute("src", "/libs/iap/resources/media/default/logo-compact-dark.svg");
+    expect(img).toHaveAttribute("data-variant", "compact");
+  });
+
+  it("has no compact mark for the institution's logo", () => {
+    seedMetas({ affiliationLogoLight: "/affiliation.light.png", affiliationName: "Some Hospital",
+      logoCompactLight: "/mark.light.svg" });
+
+    renderLogo("affiliation", "light", "compact");
+
+    expect(screen.getByRole("img", { name: "Some Hospital" })).toHaveAttribute("src", "/affiliation.light.png");
   });
 });

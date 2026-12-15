@@ -4,5 +4,6 @@
   "ext:name": "Notifications",
   "ext:renderURL": "asset:iap-stored-notifications.Notifications.js",
   "ext:appBarSection": "end",
+  "ext:appBarPriority": "high",
   "defaultOrder": 20
 }
