@@ -24,7 +24,6 @@ import javax.jcr.Node;
 import javax.jcr.RepositoryException;
 import javax.jcr.Session;
 
-import org.apache.sling.api.resource.ModifiableValueMap;
 import org.apache.sling.api.resource.Resource;
 import org.apache.sling.api.resource.ResourceResolver;
 import org.apache.sling.testing.mock.sling.junit5.SlingContext;
@@ -108,252 +107,60 @@ class AnswerTest
     @Test
     void toleratesMissingOptionalProperties()
     {
-        final Resource resource = this.context.create().resource("/Submissions/submission/bare",
-            SLING_RESOURCE_TYPE, Answer.RESOURCE_TYPE);
-        final Answer answer = resource.adaptTo(Answer.class);
+        final Answer answer = createAnswer("bare");
 
-        assertNotNull(answer);
         assertNull(answer.getQuestion());
         assertNull(answer.getValue());
         assertTrue(answer.getExtractions().isEmpty());
-        assertNull(answer.getLatestExtraction());
-    }
-
-    // Only the newest run is shown, even when an older run was surer
-    @Test
-    void showsTheNewestRunWhateverTheOlderRunsSaid()
-    {
-        final Resource resource = this.context.create().resource("/Submissions/submission/newest",
-            SLING_RESOURCE_TYPE, Answer.RESOURCE_TYPE);
-        this.context.create().resource("/Submissions/submission/newest/extraction0", Map.of(
-            SLING_RESOURCE_TYPE, Extraction.RESOURCE_TYPE, "extractedValues", "40", "confidence", 0.4));
-        this.context.create().resource("/Submissions/submission/newest/extraction1", Map.of(
-            SLING_RESOURCE_TYPE, Extraction.RESOURCE_TYPE, "extractedValues", "42", "confidence", 0.9));
-        this.context.create().resource("/Submissions/submission/newest/extraction2", Map.of(
-            SLING_RESOURCE_TYPE, Extraction.RESOURCE_TYPE, "extractedValues", "44", "confidence", 0.6));
-        final Answer answer = resource.adaptTo(Answer.class);
-
-        assertEquals(List.of("44"), answer.getLatestExtraction().getExtractedValues());
-        assertEquals(List.of("44"), answer.getSuggestedValues());
     }
 
     @Test
-    void suggestsNothingWhenTheNewestRunFoundNothing()
+    void listsItsRunsInTheOrderTheyRan()
     {
-        final Resource resource = this.context.create().resource("/Submissions/submission/emptied",
-            SLING_RESOURCE_TYPE, Answer.RESOURCE_TYPE);
-        this.context.create().resource("/Submissions/submission/emptied/extraction0", Map.of(
-            SLING_RESOURCE_TYPE, Extraction.RESOURCE_TYPE, "extractedValues", "42", "confidence", 0.9));
-        this.context.create().resource("/Submissions/submission/emptied/extraction1", Map.of(
-            SLING_RESOURCE_TYPE, Extraction.RESOURCE_TYPE, "confidence", 0.3));
+        final Answer answer = createAnswer("participants");
+        addRun(answer, "run0", "40");
+        addRun(answer, "run1", "42");
+        this.context.create().resource(answer.getPath() + "/upload", SLING_RESOURCE_TYPE, "nt:file");
 
-        assertEquals(List.of(), resource.adaptTo(Answer.class).getSuggestedValues());
+        final List<Extraction> runs = readAnswer(answer).getExtractions();
+
+        assertEquals(List.of(List.of("40"), List.of("42")), runs.stream().map(Extraction::getExtractedValues).toList());
     }
 
     @Test
-    void listsExtractionRunsInTheOrderTheyRan()
+    void keepsAModelsReadingOutOfTheValue()
     {
-        final Resource resource = this.context.create().resource("/Submissions/submission/participants",
-            SLING_RESOURCE_TYPE, Answer.RESOURCE_TYPE);
-        this.context.create().resource("/Submissions/submission/participants/extraction0", Map.of(
-            SLING_RESOURCE_TYPE, Extraction.RESOURCE_TYPE, "extractedValues", "40"));
-        this.context.create().resource("/Submissions/submission/participants/extraction1", Map.of(
-            SLING_RESOURCE_TYPE, Extraction.RESOURCE_TYPE, "extractedValues", "42"));
-        // An answer may hold other children too, and those are not extractions
-        this.context.create().resource("/Submissions/submission/participants/upload",
-            SLING_RESOURCE_TYPE, "nt:file");
-        final Answer answer = resource.adaptTo(Answer.class);
+        final Answer answer = createAnswer("participants");
+        addRun(answer, "run0", "42");
 
-        final List<Extraction> extractions = answer.getExtractions();
-
-        assertEquals(2, extractions.size());
-        assertEquals(List.of("40"), extractions.get(0).getExtractedValues());
-        // The newest run is the last, and it is the one a submitter is shown
-        assertEquals(List.of("42"), answer.getLatestExtraction().getExtractedValues());
+        assertNull(readAnswer(answer).getValue());
     }
 
     @Test
-    void keepsAnUnapprovedExtractionOutOfTheValue()
+    void givesTheSubmittersValuesWithoutTheBlankOnes()
     {
-        final Resource resource = this.context.create().resource("/Submissions/submission/participants",
-            SLING_RESOURCE_TYPE, Answer.RESOURCE_TYPE);
-        this.context.create().resource("/Submissions/submission/participants/extraction0", Map.of(
-            SLING_RESOURCE_TYPE, Extraction.RESOURCE_TYPE, "extractedValues", "42"));
-        final Answer answer = resource.adaptTo(Answer.class);
+        final Answer answer = createAnswer("sites", "Sunnybrook", "  ", "St Michael's");
 
-        // The submitter has not accepted it, so the answer is still unanswered
-        assertNull(answer.getValue());
-        assertEquals(List.of("42"), answer.getLatestExtraction().getExtractedValues());
-        assertNull(answer.getLatestExtraction().getEditDistance());
-    }
-
-    // A step that routes on a reading before anyone checks it sees the suggestion; a value the submitter saves wins
-    @Test
-    void standsForTheSuggestionUntilTheSubmitterGivesAValue()
-    {
-        final Answer unanswered = createAnswer("decision", "yes");
-        assertEquals(List.of("yes"), unanswered.getValueOrSuggestion());
-
-        setValue(unanswered, "   ");
-        assertEquals(List.of("yes"), readAnswer(unanswered).getValueOrSuggestion(), "a blank value gives nothing");
-
-        setValue(unanswered, "no");
-        assertEquals(List.of("no"), readAnswer(unanswered).getValueOrSuggestion());
-    }
-
-    // Saved one each, so a value holding a comma stays one value
-    @Test
-    void suggestsTheValuesARunSavedAsTheyAre()
-    {
-        final Answer answer = createAnswer("participatingSites", "Sunnybrook Health Sciences Centre, Toronto",
-            "St Michael's");
-
-        assertEquals(List.of("Sunnybrook Health Sciences Centre, Toronto", "St Michael's"),
-            answer.getSuggestedValues());
+        assertEquals(List.of("Sunnybrook", "St Michael's"), answer.getGivenValues());
     }
 
     @Test
-    void suggestsNothingWhenNoModelAnsweredAndWhenItNamedNoValue()
+    void givesNothingWithoutAValue()
     {
-        final Resource bare = this.context.create().resource("/Submissions/submission/unsuggested",
-            SLING_RESOURCE_TYPE, Answer.RESOURCE_TYPE);
-        assertEquals(List.of(), bare.adaptTo(Answer.class).getSuggestedValues());
-
-        assertEquals(List.of(), createAnswer("valueless").getSuggestedValues());
+        assertEquals(List.of(), createAnswer("unanswered").getGivenValues());
     }
 
-    // With no answer yet, the newest run is the suggestion, whatever the runs before it said
-    @Test
-    void offersTheNewestSuggestionWhenThereIsNoAnswer()
+    private Answer createAnswer(final String name, final String... values)
     {
-        final Answer answer = createAnswer("duration", "24 months");
-        addRun(answer, "24 months");
-
-        assertEquals(List.of("24 months"), readAnswer(answer).getOfferedSuggestion());
+        final Map<String, Object> properties = values.length == 0 ? Map.of(SLING_RESOURCE_TYPE, Answer.RESOURCE_TYPE)
+            : Map.of(SLING_RESOURCE_TYPE, Answer.RESOURCE_TYPE, "value", values);
+        return this.context.create().resource("/Submissions/submission/" + name, properties).adaptTo(Answer.class);
     }
 
-    // A newer document says something new: the answer stays, and the new suggestion is shown beside it
-    @Test
-    void offersANewSuggestionThatDiffersFromTheAnswerAndTheRunBefore()
+    private void addRun(final Answer answer, final String name, final String... values)
     {
-        final Answer answer = createAnswer("duration", "24 months");
-        setValue(answer, "36 months");
-        addRun(answer, "30 months");
-
-        final Answer read = readAnswer(answer);
-        assertEquals(List.of("30 months"), read.getOfferedSuggestion());
-        assertEquals(List.of("36 months"), read.getValueOrSuggestion(), "the answer itself is kept");
-    }
-
-    // A suggestion the answer already holds offers nothing to choose
-    @Test
-    void offersNothingWhenTheNewSuggestionIsTheAnswer()
-    {
-        final Answer answer = createAnswer("duration", "24 months");
-        setValue(answer, " 36 Months ");
-        addRun(answer, "36 months");
-
-        assertEquals(List.of(), readAnswer(answer).getOfferedSuggestion());
-    }
-
-    // The submitter saw that suggestion before and kept their own answer, so it is not offered again
-    @Test
-    void offersNothingWhenTheNewSuggestionRepeatsTheRunBefore()
-    {
-        final Answer answer = createAnswer("duration", "24 months");
-        setValue(answer, "36 months");
-        addRun(answer, "24 months");
-
-        assertEquals(List.of(), readAnswer(answer).getOfferedSuggestion());
-    }
-
-    // Several values say the same thing in any order
-    @Test
-    void comparesSeveralValuesAsASet()
-    {
-        final Answer answer = createAnswer("sites", "Sunnybrook", "St Michael's");
-        setValue(answer, "St Michael's", "Sunnybrook");
-
-        assertEquals(List.of(), readAnswer(answer).getOfferedSuggestion(), "the only run, equal to the answer");
-        addRun(answer, "St Michael's", "Mount Sinai");
-        assertEquals(List.of("St Michael's", "Mount Sinai"), readAnswer(answer).getOfferedSuggestion());
-    }
-
-    // A first run with a value already saved has no run before it, so only the answer is compared
-    @Test
-    void offersTheOnlyRunWhenItDiffersFromTheAnswer()
-    {
-        final Answer answer = createAnswer("duration", "24 months");
-        setValue(answer, "36 months");
-
-        assertEquals(List.of("24 months"), readAnswer(answer).getOfferedSuggestion());
-    }
-
-    // A run before that found nothing has nothing to repeat; one that finds nothing has nothing to offer
-    @Test
-    void comparesWithARunBeforeThatFoundNothingAndOffersNothingFoundAsNothing()
-    {
-        final Answer answer = createAnswer("duration");
-        setValue(answer, "36 months");
-        addRun(answer, "30 months");
-        assertEquals(List.of("30 months"), readAnswer(answer).getOfferedSuggestion());
-
-        addRun(answer);
-        assertEquals(List.of(), readAnswer(answer).getOfferedSuggestion());
-    }
-
-    // A run that repeats the one before is hidden, so the first of the two is the one the form showed
-    @Test
-    void showsTheFirstOfARepeatedRun()
-    {
-        final Answer answer = createAnswer("duration", "24 months");
-        addRun(answer, "24 months");
-
-        assertEquals("extraction0", readAnswer(answer).getShownExtraction().getName());
-
-        addRun(answer, "30 months");
-        assertEquals("extraction2", readAnswer(answer).getShownExtraction().getName());
-    }
-
-    @Test
-    void showsNoRunForAnAnswerNeverRead()
-    {
-        assertNull(this.context.create().resource("/Submissions/submission/unread",
-            Map.of(SLING_RESOURCE_TYPE, Answer.RESOURCE_TYPE)).adaptTo(Answer.class).getShownExtraction());
-    }
-
-    private void setValue(final Answer answer, final String... values)
-    {
-        this.context.resourceResolver().getResource(answer.getPath()).adaptTo(ModifiableValueMap.class)
-            .put("value", values);
-    }
-
-    /** Adds a newer run under an answer, with the given suggested values, or none. */
-    private void addRun(final Answer answer, final String... suggested)
-    {
-        final int runs = readAnswer(answer).getExtractions().size();
-        this.context.create().resource(answer.getPath() + "/extraction" + runs, createRun(suggested));
-    }
-
-    private static Map<String, Object> createRun(final String... suggested)
-    {
-        return suggested.length == 0 ? Map.of(SLING_RESOURCE_TYPE, Extraction.RESOURCE_TYPE, "confidence", 0.9)
-            : Map.of(SLING_RESOURCE_TYPE, Extraction.RESOURCE_TYPE, "extractedValues", suggested, "confidence", 0.9);
-    }
-
-    /**
-     * Creates an answer with one extraction run under it.
-     *
-     * @param name what to call the answer
-     * @param suggested the values the model answered, none for a run that named nothing
-     * @return the answer
-     */
-    private Answer createAnswer(final String name, final String... suggested)
-    {
-        final Resource resource = this.context.create().resource("/Submissions/submission/" + name,
-            SLING_RESOURCE_TYPE, Answer.RESOURCE_TYPE);
-        this.context.create().resource("/Submissions/submission/" + name + "/extraction0", createRun(suggested));
-        return resource.adaptTo(Answer.class);
+        this.context.create().resource(answer.getPath() + "/" + name, Map.of(SLING_RESOURCE_TYPE,
+            Extraction.RESOURCE_TYPE, Extraction.EXTRACTED_VALUES_PROPERTY, values));
     }
 
     /** Adapts the answer again, since a model keeps the values it had when it was adapted. */

@@ -45,6 +45,30 @@ public class Extraction extends EntityPart
     /** The {@code sling:resourceType} of a {@code sub:Extraction} node. */
     public static final String RESOURCE_TYPE = "sub/Extraction";
 
+    /** The property holding the document revisions the run read, see {@link #getSources}. */
+    public static final String SOURCES_PROPERTY = "sources";
+
+    /** The property holding the values the model read, see {@link #getExtractedValues}. */
+    public static final String EXTRACTED_VALUES_PROPERTY = "extractedValues";
+
+    /** The property holding the confidence the model gave, see {@link #getModelConfidence}. */
+    public static final String MODEL_CONFIDENCE_PROPERTY = "modelConfidence";
+
+    /** The property holding the confidence thresholds compare with, see {@link #getConfidence}. */
+    public static final String CONFIDENCE_PROPERTY = "confidence";
+
+    /** The property holding the model's explanation, see {@link #getReasoning}. */
+    public static final String REASONING_PROPERTY = "reasoning";
+
+    /** The property holding the submitter's verdict on the evidence, see {@link #isEvidenceRejected}. */
+    public static final String EVIDENCE_REJECTED_PROPERTY = "evidenceRejected";
+
+    /** The property holding the edit distance, see {@link #getEditDistance}. */
+    public static final String EDIT_DISTANCE_PROPERTY = "editDistance";
+
+    /** The property holding the distance as a percentage, see {@link #getPercentageDistance}. */
+    public static final String PERCENTAGE_DISTANCE_PROPERTY = "percentageDistance";
+
     /** The property naming the model asked for, see {@link #getModel}. */
     public static final String MODEL_PROPERTY = "model";
 
@@ -128,8 +152,21 @@ public class Extraction extends EntityPart
     }
 
     /**
+     * Whether every document revision this run read is still its document's newest one. A run that names no
+     * revision, or one that no longer resolves, is not fresh.
+     *
+     * @return {@code true} if the run read the documents as the submission holds them now
+     */
+    public boolean isFresh()
+    {
+        final List<DocumentVersion> read = this.getSources();
+        return !read.isEmpty() && read.size() == this.sources.length
+            && read.stream().allMatch(DocumentVersion::isCurrent);
+    }
+
+    /**
      * The values the model read out of the documents: one for a question taking one value, one per item for a
-     * list. The run holds option values, not labels: the extraction matches them before it saves the run.
+     * list.
      *
      * @return the values, empty if this run found nothing
      */
@@ -151,8 +188,7 @@ public class Extraction extends EntityPart
     }
 
     /**
-     * How sure to be of the extracted values: the model's confidence, lowered for the quotes that were not found in
-     * the documents. This is the one shown, and the one thresholds compare with.
+     * How sure to be of the extracted values: the confidence a threshold compares with.
      *
      * @return a value from 0 to 1; {@code null} if the model reported none
      */
@@ -185,10 +221,10 @@ public class Extraction extends EntityPart
     }
 
     /**
-     * How far the submitter's own value ended up from the extracted answer, as a raw edit distance. Written when
-     * the request is sent, against the answer as it was sent.
+     * How far the values the submitter sent ended up from this run's values: the edit distance between the two,
+     * each sorted and joined.
      *
-     * @return the edit distance; {@code null} until the request is sent with a value measured against this run
+     * @return the edit distance; {@code null} until measured
      */
     @Nullable
     public Long getEditDistance()
@@ -197,10 +233,10 @@ public class Extraction extends EntityPart
     }
 
     /**
-     * How far the submitter's own value ended up from the extracted answer, as a percentage of the extracted
-     * answer's length.
+     * The {@link #getEditDistance() edit distance}, as a percentage of the length of this run's values, sorted and
+     * joined.
      *
-     * @return the percentage; {@code null} until the request is sent with a value measured against this run
+     * @return the percentage; {@code null} until measured
      */
     @Nullable
     public Double getPercentageDistance()
@@ -276,7 +312,7 @@ public class Extraction extends EntityPart
     }
 
     /**
-     * The context backing the extracted answer.
+     * The quotes the model cited for its values.
      *
      * @return the quotes; empty if the run cited nothing
      */
@@ -287,11 +323,10 @@ public class Extraction extends EntityPart
     }
 
     /**
-     * Whether the answer sent was measured against this run, which happens once, when the request is sent. A draft
-     * the submitter edited is not measured yet. A distance of zero means the extracted answer was accepted as it
-     * stood. Anything higher means it was edited or replaced.
+     * Whether the values the submitter sent were measured against this run. A distance of zero means they were
+     * this run's values as they stood; anything higher means they were edited or replaced.
      *
-     * @return {@code true} once the answer sent was measured against this run
+     * @return {@code true} once measured
      */
     public boolean isActedOn()
     {
