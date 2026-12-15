@@ -17,7 +17,11 @@
  */
 package io.uhndata.iap.schemas.models;
 
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import org.apache.sling.api.resource.Resource;
 import org.apache.sling.models.annotations.DefaultInjectionStrategy;
@@ -42,6 +46,9 @@ public class SchemaVersion extends Entity
 {
     /** The {@code sling:resourceType} of a {@code sch:SchemaVersion} node. */
     public static final String RESOURCE_TYPE = "sch/SchemaVersion";
+
+    /** The child holding what a submission against this version derives from its own content. */
+    public static final String SUBMISSION_FIELDS_NODE = "submissionFields";
 
     @ValueMapValue
     private String version;
@@ -142,6 +149,41 @@ public class SchemaVersion extends Entity
     }
 
     /**
+     * Every question of this version's forms, those in sections included.
+     *
+     * @return the questions, form by form in stored order; empty if there are none
+     */
+    @NotNull
+    public List<Question> getQuestions()
+    {
+        return this.getFormRequirements().stream()
+            .flatMap(form -> Stream.concat(form.getQuestions().stream(), questionsIn(form.getSections())))
+            .collect(Collectors.toList());
+    }
+
+    /**
+     * What a submission against this version derives from its own content: each field it fills in, such as
+     * {@code title}, with the Velocity template that makes it.
+     *
+     * @return the templates by field name, in stored order; empty if the version declares none
+     */
+    @NotNull
+    public Map<String, String> getSubmissionFields()
+    {
+        final Map<String, String> templates = new LinkedHashMap<>();
+        final Resource fields = this.resource.getChild(SUBMISSION_FIELDS_NODE);
+        if (fields != null) {
+            // A namespaced property, such as jcr:primaryType, is the node's own and names no field
+            fields.getValueMap().forEach((name, value) -> {
+                if (!name.contains(":") && value instanceof final String template) {
+                    templates.put(name, template);
+                }
+            });
+        }
+        return templates;
+    }
+
+    /**
      * One approval requirement of this version, by name. A workflow step names the approval it handles this way,
      * so one workflow serves every version that asks for it.
      *
@@ -155,5 +197,11 @@ public class SchemaVersion extends Entity
             .filter(requirement -> name.equals(requirement.getName()))
             .findFirst()
             .orElse(null);
+    }
+
+    private static Stream<Question> questionsIn(final List<Section> sections)
+    {
+        return sections.stream()
+            .flatMap(section -> Stream.concat(section.getQuestions().stream(), questionsIn(section.getSections())));
     }
 }

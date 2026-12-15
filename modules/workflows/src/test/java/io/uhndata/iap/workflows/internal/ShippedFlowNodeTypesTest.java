@@ -65,7 +65,7 @@ class ShippedFlowNodeTypesTest
     {
         assertAll(Stream.of("AddTag", "RemoveTag", "AddLink", "CopyContent", "ReplaceContent", "UpdateContent",
             "SaveProperties", "StartWorkflow", "CreateWorkflowVersion", "RetireActiveVersions", "SaveWorkflowDiagram",
-            "AssignSerialNumber")
+            "AssignSerialNumber", "GrantRead")
             .map(type -> (Executable) () -> assertEquals("attribute",
                 readEntry(type).getJsonObject("subject").getString("xmlLocation"), type)));
     }

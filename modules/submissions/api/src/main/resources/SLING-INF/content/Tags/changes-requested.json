@@ -5,6 +5,8 @@
   "category": ["lifecycle", "review"],
   "system": true,
   "color": "#8a5410",
+  // The one lifecycle chip drawn filled, being the one that asks something of the author
+  "variant": "filled",
   "icon": "ReplyOutlined",
   "order": 50
 }

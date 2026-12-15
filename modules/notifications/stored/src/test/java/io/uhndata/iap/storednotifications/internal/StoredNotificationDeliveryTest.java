@@ -128,6 +128,34 @@ class StoredNotificationDeliveryTest
     }
 
     @Test
+    void storesTheHeadlineTheSubjectsTitleAndTheToneForAListNamingTheSubjectApart()
+    {
+        this.context.create().resource(TEMPLATE, "uiMessage", "Your request “${subjectTitle}” was ${event}",
+            "uiHeadline", "${event} your request", "uiTone", "positive", "uiBy", "HR");
+
+        assertTrue(this.delivery.deliver(this.notification(TEMPLATE), this.requester));
+
+        final Resource stored = this.storedNotification();
+        assertEquals("approved your request", stored.getValueMap().get("headline", String.class));
+        assertEquals("HR", stored.getValueMap().get("by", String.class));
+        assertEquals("A long weekend", stored.getValueMap().get("subjectTitle", String.class));
+        assertEquals("positive", stored.getValueMap().get("tone", String.class));
+    }
+
+    @Test
+    void leavesOutWhatTheTemplateDoesNotSay()
+    {
+        this.context.create().resource(TEMPLATE, "uiMessage", "It happened", "uiHeadline", " ");
+
+        assertTrue(this.delivery.deliver(this.notification(TEMPLATE), this.requester));
+
+        final Resource stored = this.storedNotification();
+        assertFalse(stored.getValueMap().containsKey("headline"));
+        assertFalse(stored.getValueMap().containsKey("tone"));
+        assertFalse(stored.getValueMap().containsKey("by"));
+    }
+
+    @Test
     void grantsTheRecipientTheirOwnFolder()
     {
         this.context.create().resource(TEMPLATE, "uiMessage", "It happened");

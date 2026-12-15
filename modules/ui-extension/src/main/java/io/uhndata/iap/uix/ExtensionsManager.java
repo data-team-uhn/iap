@@ -18,8 +18,10 @@
 package io.uhndata.iap.uix;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 import javax.jcr.NodeIterator;
@@ -148,7 +150,8 @@ public class ExtensionsManager implements Use
     }
 
     /**
-     * The extensions of the point that {@code ext:defaultDisabled} does not disable, as a JSON array.
+     * The extensions of the point that {@code ext:defaultDisabled} does not disable, and no other enabled extension
+     * replaces, as a JSON array.
      *
      * @return a JSON array with one object per extension; empty if none is enabled
      */
@@ -159,15 +162,23 @@ public class ExtensionsManager implements Use
     }
 
     /**
-     * The extensions of the point that {@code ext:defaultDisabled} does not disable.
+     * The extensions of the point that {@code ext:defaultDisabled} does not disable, and no other enabled extension
+     * replaces. An extension names the paths of those it stands in for in {@code ext:replaces}, such as a derivative
+     * project's widget in place of the platform's own, which the platform's content keeps.
      *
      * @return the extension resources; empty if none is enabled
      */
     @NotNull
     public List<Resource> listEnabled()
     {
-        return this.matchingExtensions.stream()
+        final List<Resource> enabled = this.matchingExtensions.stream()
             .filter(extension -> !extension.getValueMap().get("ext:defaultDisabled", false))
+            .collect(Collectors.toList());
+        final Set<String> replaced = enabled.stream()
+            .flatMap(extension -> Arrays.stream(extension.getValueMap().get("ext:replaces", new String[0])))
+            .collect(Collectors.toSet());
+        return enabled.stream()
+            .filter(extension -> !replaced.contains(extension.getPath()))
             .collect(Collectors.toList());
     }
 

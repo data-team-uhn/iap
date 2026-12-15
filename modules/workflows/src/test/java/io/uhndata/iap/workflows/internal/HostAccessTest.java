@@ -127,6 +127,15 @@ class HostAccessTest
     }
 
     @Test
+    void grantsReadToThePeopleAnActivityNames() throws Exception
+    {
+        this.context.getService(HostAccess.class).grantRead(resolver(list(), "iap-navigators"), host(),
+            List.of("iap-navigators", "a-group-this-deployment-lacks"));
+
+        assertEquals(List.of("iap-navigators"), this.granted);
+    }
+
+    @Test
     void asksTheRepositoryForAListWhenTheResourceHasNoneYet() throws Exception
     {
         final AccessControlList acl = list();

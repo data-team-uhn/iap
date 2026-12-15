@@ -3,7 +3,7 @@
 **Module:** `modules/workflows` · **Bundle:** `iap-workflows` · **API:**
 `io.uhndata.iap.workflows.api` (`WorkflowEngine`, `WorkflowEvent`, `WorkflowResult`) ·
 **SPI:** `io.uhndata.iap.workflows.spi` (`ServiceTaskHandler`, `WorkflowTaskContext`,
-`ExecutionHost`, `Payloads`, `AbstractPropertiesHandler`) · **Models:**
+`ExecutionHost`, `Payloads`, `AbstractPropertiesHandler`, `EntityRefresher`) · **Models:**
 `io.uhndata.iap.workflows.models`
 
 A workflow is the process a piece of content is put through: who has to look at a
@@ -639,6 +639,7 @@ the execution has created, once it has created something, and on the target othe
 | `startWorkflow` | `workflowFrom`, `replaceActive` | Starts the content workflow a chain of references leads to, and runs it to its first wait; with `replaceActive`, after cancelling any instance of it still active on the host |
 | `addTag` | `tag`, `replaceExisting` | Places the tag; with `replaceExisting`, in place of the host's own tags sharing any of its categories |
 | `removeTag` | `tag` | Removes the tag |
+| `grantRead` | `principals` | Lets the users and groups named, or special names such as `@creator`, read the host from then on; a name the deployment lacks is passed over |
 | `checkValid` | — | Refuses the event with every problem the applicable `ValidityCheck`s report |
 | `updateContent` | `fields` | Applies the event's `patch` to the listed fields |
 | `createContent` | `types`, `nameFrom`, `namePattern`, `nameHint` | Creates content of the event's `type` in the target |
@@ -843,7 +844,8 @@ The console registers a single view, `/admin/workflows/*`, whose page works out 
 URL addresses and names its breadcrumbs with `usePageCrumbs`: a trail reads
 `Administration / Workflows / Time off requests`. A workflow's page is headed by its
 title and whether it runs; a version's by its label after its workflow's title, its
-lifecycle and its description.
+lifecycle and its description. A version's page is a [workspace page](ui-extensions.md#page-shell), with its
+heading and buttons in the app bar, and a back arrow to the workflow in place of the breadcrumb trail.
 
 **The read-only view is a different bpmn-js class**, a `NavigatedViewer` rather than a
 `Modeler`: it pans and zooms with no palette, context pad or editing behaviour.
@@ -1156,6 +1158,41 @@ asks for. The base checks the whole request before writing anything, removes a p
 sent empty unless it is mandatory, and stores a reference as a `REFERENCE`.
 `saveProperties` works this way.
 
+### Keeping what an entity derives up to date
+
+Some values an entity holds are made from its own content, such as a submission's title
+made from its answers. An `EntityRefresher` keeps one true: it names a resource type,
+and the engine calls it on every entity of that type a delivery changed, after the
+delivery's steps and before its commit, through the engine's session.
+
+```java
+@Component(service = EntityRefresher.class)
+public class SubmissionFields implements EntityRefresher
+{
+    @Override
+    public String getEntityType()
+    {
+        return "sub/Submission";
+    }
+
+    @Override
+    public void refresh(final Resource entity) throws PersistenceException
+    {
+        // Read what the entity holds, and write what it derives from it
+    }
+}
+```
+
+| | |
+|---|---|
+| Which entities | The nearest entity at or above each resource the delivery changed, each once |
+| What it writes | Commits with the delivery |
+| A refresher that throws | Fails the delivery; one that can fail for a reason the delivery is not about records the problem and carries on |
+
+Every content change goes through the engine, so a value kept this way is never stale,
+whoever made the change. A refresher derives values and decides nothing: a rule about
+what a process may do belongs in its workflow.
+
 ### Message events tell people what happened
 
 ```json
@@ -1359,6 +1396,9 @@ definitions, but reading cannot be, since no engine can run a workflow per query
 the engine writes an ACL granting read to the person the instance runs for and to the
 performers of every node a token waits on, user tasks and catching events alike. It is
 derived from `performers`, so the two cannot disagree.
+Somebody who only follows the host, and should see it from a given point of the process
+on, is admitted there by a `grantRead` service task, such as the people who follow what
+was submitted, who are not to see the drafts.
 
 ### More than one branch at once
 

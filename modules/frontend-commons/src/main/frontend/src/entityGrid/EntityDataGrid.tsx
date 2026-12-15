@@ -87,6 +87,9 @@ interface EntityDataGridProps {
   pageSizeOptions?: number[];
   // The height of the grid; 400 pixels if absent. The grid fills its container's width.
   height?: number | string;
+  // Fits as many rows on a page as the grid's height holds, instead of offering page sizes; for a grid filling a
+  // height it is given, rather than growing to its rows
+  autoPageSize?: boolean;
   // What the grid says when there are no entities to list
   emptyMessage?: string;
   // What the grid says when a search or a filter matches nothing
@@ -95,6 +98,9 @@ interface EntityDataGridProps {
   searchLabel?: string;
   // Renders every row instead of only the visible ones, for a test environment with no layout
   disableVirtualization?: boolean;
+  // The fields of the type's own columns to show, in this order, such as a dashboard widget's few; all of them, in
+  // the type's order, if absent. The added columns always show.
+  shownColumns?: string[];
   // Columns added after the type's own, such as the actions on each row. They are not sortable or
   // filterable unless the column says so. A click inside one does not open the entity.
   extraColumns?: EntityGridColumn[];
@@ -128,11 +134,13 @@ function EntityDataGrid(props: EntityDataGridProps) {
     childFilter,
     pageSize = 5,
     pageSizeOptions = [5, 10, 25],
+    autoPageSize = false,
     height = 400,
     emptyMessage = "Nothing to show",
     noResultsMessage = "No results found",
     searchLabel = "Search",
     disableVirtualization = false,
+    shownColumns,
     extraColumns = NO_EXTRA_COLUMNS,
     leadingColumns = NO_EXTRA_COLUMNS,
     refreshToken = 0,
@@ -141,11 +149,16 @@ function EntityDataGrid(props: EntityDataGridProps) {
   const config = getEntityTypeConfig(entityType);
   // The type's own columns, then the added ones. An added column usually shows no property, so it
   // is not sortable or filterable unless it says so. Clicks inside it do not open the entity.
+  // A field shown that the type has no column for is passed over.
+  const shownKey = shownColumns?.join("\n");
   const columns = useMemo(() => {
     const added = (column: EntityGridColumn) => withRowControls({ sortable: false, filterable: false, ...column });
-    return extraColumns.length === 0 && leadingColumns.length === 0 ? config?.columns ?? []
-      : [ ...leadingColumns.map(added), ...config?.columns ?? [], ...extraColumns.map(added) ];
-  }, [ config?.columns, extraColumns, leadingColumns ]);
+    const own = config?.columns ?? [];
+    const shown = shownKey === undefined ? own : shownKey.split("\n")
+      .flatMap(field => own.filter(column => column.field === field));
+    return extraColumns.length === 0 && leadingColumns.length === 0 ? shown
+      : [ ...leadingColumns.map(added), ...shown, ...extraColumns.map(added) ];
+  }, [ config?.columns, shownKey, extraColumns, leadingColumns ]);
   const navigate = useNavigate();
   const theme = useTheme();
   // On a narrow screen the grid uses the Pro list mode: one card per row instead of columns, and a
@@ -279,6 +292,8 @@ function EntityDataGrid(props: EntityDataGridProps) {
         paginationModel={paginationModel}
         onPaginationModelChange={setPaginationModel}
         pageSizeOptions={pageSizeOptions}
+        // Cards are as tall as their content, so how many fit cannot be told ahead
+        autoPageSize={autoPageSize && !compactList}
         sortingMode={local ? "client" : "server"}
         sortModel={gridSortModel}
         onSortModelChange={model =>

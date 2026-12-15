@@ -16,14 +16,16 @@
  * limitations under the License.
  */
 
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 
 import { ThemeProvider } from "@mui/material/styles";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 
 import { appTheme } from "@iap/frontend-commons/appTheme";
+import { useWidgetHidden } from "@iap/frontend-commons/components/Widget";
 import WidgetDashboard from "@iap/frontend-commons/components/WidgetDashboard";
+import { FakeResizeObserver } from "@iap/frontend-commons/resizeObserver.fixture";
 import { loadExtensions } from "@iap/ui-extension/extensionManager";
 import { STORE_KEY, setActivePersona } from "@iap/ui-extension/personas";
 
@@ -160,6 +162,125 @@ describe("WidgetDashboard", () => {
     // width. So the test checks the cell instead: it must be allowed to get narrower than its content.
     const cell = (await screen.findByText("Table content")).closest(".MuiPaper-root")!.parentElement!;
     expect(getComputedStyle(cell).minWidth).toBe("0px");
+  });
+
+  it("hides a widget's place, frame included, while the widget asks, and shows it again", async () => {
+    let hide: (hidden: boolean) => void = () => undefined;
+    function Shy() {
+      const [ hidden, setHidden ] = useState(true);
+      hide = setHidden;
+      useWidgetHidden(hidden);
+      return <div>Shy content</div>;
+    }
+    mockedLoadExtensions.mockResolvedValue([ { ...widget("Shy", 0), "ext:render": Shy }, widget("Plain", 1) ]);
+
+    render(<MemoryRouter><WidgetDashboard point="TestWidgets" /></MemoryRouter>);
+
+    expect(await screen.findByText("Plain content")).toBeVisible();
+    expect(screen.getByText("Shy content")).not.toBeVisible();
+    act(() => hide(false));
+    expect(screen.getByText("Shy content")).toBeVisible();
+  });
+
+  describe("with a widget filling the window", () => {
+    beforeEach(() => {
+      vi.stubGlobal("ResizeObserver", FakeResizeObserver);
+    });
+
+    afterEach(() => {
+      vi.unstubAllGlobals();
+      vi.restoreAllMocks();
+      FakeResizeObserver.latest = undefined;
+    });
+
+    // Laid out, as jsdom does not: the filling widgets start `lead` pixels below the grid's top
+    const layOut = (lead: () => number) => vi.spyOn(Element.prototype, "getBoundingClientRect")
+      .mockImplementation(function (this: Element) {
+        return new DOMRect(0, this.hasAttribute("data-widget-fill") ? lead() : 0, 100, 100);
+      });
+
+    it("leaves room for the rows above it, and follows them as they change", async () => {
+      let lead = 120;
+      layOut(() => lead);
+      mockedLoadExtensions.mockResolvedValue([
+        { ...widget("Introduction", 0), "ext:widgetWidth": "full" },
+        { ...widget("Long list", 1), "ext:widgetWidth": "wide", "ext:widgetFill": true },
+      ]);
+
+      render(<MemoryRouter><WidgetDashboard point="TestWidgets" /></MemoryRouter>);
+
+      const cell = (await screen.findByText("Long list content")).closest("[data-widget-fill]")!;
+      const grid = cell.parentElement!;
+      expect(grid.style.getPropertyValue("--iap-dashboard-lead")).toBe("120px");
+
+      lead = 0;
+      act(() => FakeResizeObserver.latest?.resize(100));
+      expect(grid.style.getPropertyValue("--iap-dashboard-lead")).toBe("0px");
+    });
+
+    it("leaves no room in a grid where no widget fills", async () => {
+      layOut(() => 120);
+      mockedLoadExtensions.mockResolvedValue([ widget("Plain", 0) ]);
+
+      render(<MemoryRouter><WidgetDashboard point="TestWidgets" /></MemoryRouter>);
+
+      const cell = (await screen.findByText("Plain content")).closest(".MuiPaper-root")!.parentElement!;
+      expect(cell.parentElement!.style.getPropertyValue("--iap-dashboard-lead")).toBe("");
+      expect(FakeResizeObserver.latest).toBeUndefined();
+    });
+  });
+
+  describe("with a side panel widget", () => {
+    // A screen at least `lg` wide, or narrower
+    const stubScreen = (wide: boolean) => vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: wide && query.includes("min-width"), media: query, onchange: null,
+      addEventListener: () => undefined, removeEventListener: () => undefined, dispatchEvent: () => false,
+    }));
+    const aside = (name: string, order: number) => ({ ...widget(name, order), "ext:widgetSidePanel": true });
+    // jsdom keeps the tab hidden, whatever the stubbed screen, so it is found by its label
+    const pullTab = (name: string) => screen.getByLabelText(name);
+
+    afterEach(() => {
+      vi.unstubAllGlobals();
+    });
+
+    it("keeps it beside the others on a wide screen", async () => {
+      stubScreen(true);
+      mockedLoadExtensions.mockResolvedValue([ widget("List", 0), aside("News", 1) ]);
+
+      render(<WidgetDashboard point="TestWidgets" />);
+
+      expect(await screen.findByText("List content")).toBeInTheDocument();
+      expect(screen.getByText("News content")).toBeInTheDocument();
+    });
+
+    it("hides it behind a pull tab on a narrow screen, which opens it in a drawer", async () => {
+      stubScreen(false);
+      mockedLoadExtensions.mockResolvedValue([ widget("List", 0), aside("News", 1) ]);
+
+      render(<WidgetDashboard point="TestWidgets" />);
+
+      expect(await screen.findByText("List content")).toBeInTheDocument();
+      expect(screen.queryByText("News content")).not.toBeInTheDocument();
+
+      fireEvent.click(pullTab("Open News"));
+      expect(screen.getByText("News content").closest(".MuiDrawer-root")).not.toBeNull();
+
+      fireEvent.keyDown(screen.getByText("News content"), { key: "Escape" });
+      await waitFor(() => expect(screen.queryByText("News content")).not.toBeInTheDocument());
+    });
+
+    it("opens several from one pull tab", async () => {
+      stubScreen(false);
+      mockedLoadExtensions.mockResolvedValue([ widget("List", 0), aside("News", 1), aside("Tips", 2) ]);
+
+      render(<WidgetDashboard point="TestWidgets" />);
+      await screen.findByText("List content");
+      fireEvent.click(pullTab("Open the side panel"));
+
+      expect(screen.getByText("News content")).toBeInTheDocument();
+      expect(screen.getByText("Tips content")).toBeInTheDocument();
+    });
   });
 
   it("renders a widget that declares no name", async () => {

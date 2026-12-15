@@ -68,9 +68,14 @@ export class WorkflowConsolePage {
     await this.editorReady();
   }
 
-  /** The editor's heading, which names the version open in it after the workflow it belongs to. */
-  editorHeading(workflow: string, version: string): Locator {
-    return this.page.getByRole('heading', { name: `${workflow} Version ${version}` });
+  /** The editor's heading, which is the workflow's title. */
+  editorHeading(workflow: string): Locator {
+    return this.page.getByRole('heading', { name: workflow, level: 1 });
+  }
+
+  /** The version open in the editor, which the application bar shows beside the workflow's title. */
+  editorVersion(version: string): Locator {
+    return this.page.getByRole('banner').getByText(`Version ${version}`);
   }
 
   /**

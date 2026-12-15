@@ -98,8 +98,20 @@
   // to provide
   + * (sch:Requirement)
 
+  // What a submission against this version derives from its own content, such
+  // as its title made from its answers
+  + submissionFields (sch:SubmissionFields) = sch:SubmissionFields
+
   // Allow any other children for extensibility
   + * (nt:base) = nt:unstructured
+
+//-----------------------------------------------------------------------------
+// The fields a submission derives from its own content: each property names a
+// field of the submission, such as title, and holds the Velocity template that
+// makes it, such as "$submission.serialNumber" or "$answers.absenceType". The
+// submission fills them in whenever its content changes.
+[sch:SubmissionFields]
+  - * (STRING)
 
 //-----------------------------------------------------------------------------
 // The base of every part of a schema version: its requirements and the items

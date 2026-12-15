@@ -100,6 +100,22 @@ public class HostAccess
     }
 
     /**
+     * Grants read access on a host resource to the people an activity names, such as a group that should see what was
+     * submitted once it is, without having seen its drafts. Special names such as {@code @creator} are answered
+     * against the host, and a name this deployment does not have is passed over, as for performers.
+     *
+     * @param resolver the engine's own session
+     * @param host the resource to grant on
+     * @param names the users, groups or special names to admit
+     * @throws PersistenceException when the access control list cannot be written
+     */
+    public void grantRead(final ResourceResolver resolver, final Resource host, final List<String> names)
+        throws PersistenceException
+    {
+        grant(resolver, host.getPath(), new LinkedHashSet<>(this.performers.resolve(names, host)));
+    }
+
+    /**
      * Adds a read entry for each named principal to the resource's access control list.
      *
      * @param resolver the engine's own session

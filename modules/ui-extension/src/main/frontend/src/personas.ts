@@ -27,19 +27,31 @@ import { useSyncExternalStore } from "react";
 type Persona = string;
 
 // The personas, least permissive first. The active persona defaults to the first one available.
-const PERSONAS: readonly Persona[] = [ "submitter", "reviewer", "administrator" ];
+const PERSONAS: readonly Persona[] = [ "submitter", "reviewer", "navigator", "administrator" ];
 
 // The name the UI shows for each persona
 const PERSONA_LABELS: Record<Persona, string> = {
   submitter: "Submitter",
   reviewer: "Reviewer",
+  navigator: "Navigator",
   administrator: "Administrator",
 };
 
-// The personas the current user may choose between, in the order of PERSONAS. Every user may choose
-// every persona. The rest of the module asks this rather than reading PERSONAS, so a rule limiting the
-// choice belongs here.
-const availablePersonas = (): Persona[] => [ ...PERSONAS ];
+// The principal, such as a group, that a persona is offered only to the holders of. A navigator follows every study
+// submitted, which is a job the institution gives some people, not a hat anybody may put on. A persona not named here
+// is offered to everyone.
+const PERSONA_PRINCIPALS: Record<Persona, string> = {
+  navigator: "iap-navigators",
+};
+
+// The personas the current user may choose between, in the order of PERSONAS: every one that needs no principal,
+// and those whose principal the user holds. Until the user's principals are known, none that needs one. The rest of
+// the module asks this rather than reading PERSONAS, so a rule limiting the choice belongs here.
+const availablePersonas = (): Persona[] => {
+  const held = store().principals ?? [];
+  return PERSONAS.filter(persona => !Object.hasOwn(PERSONA_PRINCIPALS, persona)
+    || held.includes(PERSONA_PRINCIPALS[persona]));
+};
 
 // The name the UI shows for a persona, or the persona itself if it has no label. `Object.hasOwn` keeps
 // an inherited member, such as `constructor`, from answering for a persona.
@@ -52,9 +64,10 @@ const personaLabel = (persona: Persona): string =>
 // components that read it are in different bundles, and each bundle may have its own copy of this
 // module. Every copy reads and writes the same object on `window`.
 
-// What the store holds
+// What the store holds: the persona chosen, and the principals the user holds, once known
 interface PersonaStore {
   active?: Persona;
+  principals?: string[];
 }
 
 // The property of `window` that holds the store, and the event that announces a change. STORE_KEY is
@@ -87,7 +100,14 @@ const setActivePersona = (persona: Persona): void => {
   window.dispatchEvent(new CustomEvent(CHANGE_EVENT));
 };
 
-// Calls `onChange` whenever the active persona changes, until the function returned is called
+// Tells the store which principals, such as groups, the current user holds, which decides the personas they are
+// offered, and tells every subscriber
+const setHeldPrincipals = (principals: string[]): void => {
+  store().principals = [ ...principals ];
+  window.dispatchEvent(new CustomEvent(CHANGE_EVENT));
+};
+
+// Calls `onChange` whenever the active persona or the personas available change, until the function returned is called
 const subscribeToPersona = (onChange: () => void): (() => void) => {
   window.addEventListener(CHANGE_EVENT, onChange);
   return () => window.removeEventListener(CHANGE_EVENT, onChange);
@@ -96,6 +116,15 @@ const subscribeToPersona = (onChange: () => void): (() => void) => {
 // The active persona, rendering the component again whenever it changes
 const usePersona = (): Persona => useSyncExternalStore(subscribeToPersona, getActivePersona);
 
+// The personas available, as one string that stays the same while they do, so that a snapshot compares equal
+const availableKey = (): string => availablePersonas().join(" ");
+
+// The personas available, rendering the component again whenever they change
+const useAvailablePersonas = (): Persona[] => {
+  const key = useSyncExternalStore(subscribeToPersona, availableKey);
+  return key.split(" ");
+};
+
 export {
   PERSONAS,
   STORE_KEY,
@@ -103,7 +132,9 @@ export {
   getActivePersona,
   personaLabel,
   setActivePersona,
+  setHeldPrincipals,
   subscribeToPersona,
+  useAvailablePersonas,
   usePersona,
   type Persona,
 };

@@ -17,6 +17,7 @@
  */
 package io.uhndata.iap.submissions.models;
 
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -56,7 +57,11 @@ class AnswerTest
 {
     private static final String SLING_RESOURCE_TYPE = "sling:resourceType";
 
+    private static final String QUESTION_ID = "0b6f3c1e-1d2b-4a7e-8c3f-abcdef012345";
+
     private final SlingContext context = new SlingContext();
+
+    private int answers;
 
     @BeforeEach
     void setUp()
@@ -103,6 +108,34 @@ class AnswerTest
 
         assertEquals("Does this involve human subjects?", answer.getQuestion().getText());
         assertArrayEquals(new String[]{ "yes" }, answer.getValue());
+    }
+
+    @Test
+    void readsEachPickedOptionByItsLabelAndAnyOtherValueAsStored() throws RepositoryException
+    {
+        askedAt("/Schemas/schema/1.0/kind");
+        this.context.create().resource("/Schemas/schema/1.0/kind/sick", Map.of(
+            "sling:resourceType", AnswerOption.RESOURCE_TYPE, "value", "sick", "label", "Sick leave"));
+
+        assertEquals("Sick leave, a day out", answering(new String[]{ "sick", "a day out" }).getDisplayValue());
+    }
+
+    @Test
+    void readsNothingForAnAnswerWithoutAValue() throws RepositoryException
+    {
+        askedAt("/Schemas/schema/1.0/kind");
+
+        assertNull(answering(new String[0]).getDisplayValue());
+        assertNull(answering(null).getDisplayValue());
+    }
+
+    @Test
+    void readsNothingForAnAnswerWhoseQuestionIsGone()
+    {
+        final Resource resource = this.context.create().resource("/Submissions/submission/answer", Map.of(
+            "sling:resourceType", Answer.RESOURCE_TYPE, "value", new String[]{ "sick" }));
+
+        assertNull(resource.adaptTo(Answer.class).getDisplayValue());
     }
 
     @Test
@@ -360,5 +393,28 @@ class AnswerTest
     private Answer readAnswer(final Answer answer)
     {
         return this.context.resourceResolver().getResource(answer.getPath()).adaptTo(Answer.class);
+    }
+
+    /** Puts a question at a path, which an answer's question reference resolves to. */
+    private void askedAt(final String path) throws RepositoryException
+    {
+        this.context.create().resource(path, "sling:resourceType", Question.RESOURCE_TYPE);
+        final Node question = Mockito.mock(Node.class);
+        Mockito.when(question.getPath()).thenReturn(path);
+        final Session session = Mockito.mock(Session.class);
+        Mockito.when(session.getNodeByIdentifier(QUESTION_ID)).thenReturn(question);
+        this.context.registerAdapter(ResourceResolver.class, Session.class, session);
+    }
+
+    /** An answer to the question {@link #askedAt} placed, holding the given values. */
+    private Answer answering(final String[] values)
+    {
+        final Map<String, Object> properties = new HashMap<>(Map.of(
+            "sling:resourceType", Answer.RESOURCE_TYPE, "question", QUESTION_ID));
+        if (values != null) {
+            properties.put("value", values);
+        }
+        return this.context.create().resource("/Submissions/submission/answer" + this.answers++, properties)
+            .adaptTo(Answer.class);
     }
 }

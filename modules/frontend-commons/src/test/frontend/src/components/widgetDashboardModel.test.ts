@@ -22,6 +22,7 @@ import {
   isRenderableWidget,
   isWidgetGroup,
   OTHER_LABEL,
+  splitSidePanel,
 } from "@iap/frontend-commons/components/widgetDashboardModel";
 
 // A widget as the dashboard receives it, optionally filed under a group.
@@ -211,17 +212,44 @@ describe("groupWidgets", () => {
 });
 
 describe("gridColumns", () => {
-  it("collapses the grid to the number of widgets when there are fewer than the columns", () => {
-    expect(gridColumns(1)).toEqual({ sm: 1, lg: 1 });
-    expect(gridColumns(2)).toEqual({ sm: 2, lg: 2 });
+  it("collapses the grid to the columns the widgets span when they span fewer than there are", () => {
+    expect(gridColumns([ 1 ])).toEqual({ sm: 1, lg: 1 });
+    expect(gridColumns([ 1, 1 ])).toEqual({ sm: 2, lg: 2 });
   });
 
-  it("uses the full responsive spread from three widgets on", () => {
-    expect(gridColumns(3)).toEqual({ sm: 2, lg: 3 });
-    expect(gridColumns(4)).toEqual({ sm: 2, lg: 3 });
+  it("uses the full responsive spread once the widgets span three columns", () => {
+    expect(gridColumns([ 1, 1, 1 ])).toEqual({ sm: 2, lg: 3 });
+    expect(gridColumns([ 1, 1, 1, 1 ])).toEqual({ sm: 2, lg: 3 });
+    expect(gridColumns([ 3 ])).toEqual({ sm: 2, lg: 3 });
+  });
+
+  it("gives a wide widget beside a normal one two thirds of the row", () => {
+    expect(gridColumns([ 2, 1 ])).toEqual({ sm: 2, lg: 3 });
   });
 
   it("never asks for zero columns", () => {
-    expect(gridColumns(0)).toEqual({ sm: 1, lg: 1 });
+    expect(gridColumns([])).toEqual({ sm: 1, lg: 1 });
+  });
+});
+
+describe("splitSidePanel", () => {
+  const aside = (name: string, groupName?: string) => ({ ...widget(name, groupName), "ext:widgetSidePanel": true });
+
+  it("takes the side panel widgets out of their runs, and drops a run left empty", () => {
+    const { slots, sidePanel } = splitSidePanel(groupWidgets(
+      [ widget("List", "A"), aside("News", "A"), aside("Tips", "B") ],
+      [ group("A", "First"), group("B", "Second") ],
+      everyone
+    ));
+
+    expect(outline(slots)).toEqual([ [ "First", [ "List" ] ] ]);
+    expect(sidePanel.map(w => w["ext:name"])).toEqual([ "News", "Tips" ]);
+  });
+
+  it("keeps the side panel widgets in place when there is nothing else", () => {
+    const { slots, sidePanel } = splitSidePanel(groupWidgets([ aside("News") ], [], everyone));
+
+    expect(outline(slots)).toEqual([ [ null, [ "News" ] ] ]);
+    expect(sidePanel).toEqual([]);
   });
 });

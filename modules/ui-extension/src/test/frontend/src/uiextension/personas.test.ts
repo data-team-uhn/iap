@@ -16,6 +16,8 @@
  * limitations under the License.
  */
 
+import { act, renderHook } from "@testing-library/react";
+
 import {
   PERSONAS,
   STORE_KEY,
@@ -23,7 +25,9 @@ import {
   getActivePersona,
   personaLabel,
   setActivePersona,
+  setHeldPrincipals,
   subscribeToPersona,
+  useAvailablePersonas,
 } from "@iap/ui-extension/personas";
 
 // The store is on `window`, so it outlives each test. Deleting it by the exported key returns the next
@@ -39,8 +43,25 @@ describe("the persona catalogue", () => {
     expect(PERSONAS).toContain("administrator");
   });
 
-  it("offers every persona for now, since roles do not exist yet", () => {
-    expect(availablePersonas()).toEqual([ ...PERSONAS ]);
+  it("offers every persona that needs no principal, and navigator to none until the principals are known", () => {
+    expect(availablePersonas()).toEqual([ "submitter", "reviewer", "administrator" ]);
+  });
+
+  it("offers navigator to the holders of iap-navigators alone", () => {
+    setHeldPrincipals([ "everyone", "researchers" ]);
+    expect(availablePersonas()).not.toContain("navigator");
+
+    setHeldPrincipals([ "everyone", "iap-navigators" ]);
+    expect(availablePersonas()).toEqual([ "submitter", "reviewer", "navigator", "administrator" ]);
+  });
+
+  it("follows the personas available as the principals become known", () => {
+    const { result } = renderHook(() => useAvailablePersonas());
+    expect(result.current).not.toContain("navigator");
+
+    act(() => setHeldPrincipals([ "iap-navigators" ]));
+
+    expect(result.current).toContain("navigator");
   });
 
   it("hands out a copy, so a caller cannot corrupt the catalogue", () => {
@@ -53,6 +74,7 @@ describe("the persona catalogue", () => {
   it("labels the personas for display, falling back to the raw value", () => {
     expect(personaLabel("submitter")).toBe("Submitter");
     expect(personaLabel("reviewer")).toBe("Reviewer");
+    expect(personaLabel("navigator")).toBe("Navigator");
     expect(personaLabel("administrator")).toBe("Administrator");
     expect(personaLabel("something-else")).toBe("something-else");
   });
@@ -75,6 +97,16 @@ describe("the active persona", () => {
     setActivePersona("intruder");
 
     expect(getActivePersona()).toBe("reviewer");
+  });
+
+  it("falls back to the default once the user turns out not to hold the persona chosen", () => {
+    setHeldPrincipals([ "iap-navigators" ]);
+    setActivePersona("navigator");
+    expect(getActivePersona()).toBe("navigator");
+
+    setHeldPrincipals([]);
+
+    expect(getActivePersona()).toBe("submitter");
   });
 
   it("falls back to the default if the stored persona is no longer available", () => {

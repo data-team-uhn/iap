@@ -1,0 +1,25 @@
+{
+  "jcr:primaryType": "wf:ActivityType",
+  "label": "Grant Read",
+  "category": ["Service Task", "Access"],
+  "description": "Lets the users and groups named read the item this workflow is about from then on, such as the people who follow what was submitted.",
+  "priority": 10,
+  "xmlElement": "bpmn:serviceTask",
+  "xmlExtensionElement": "grantRead",
+  "jcrNodeType": "wf:Activity",
+  "jcrProperties": "{\"handler\": \"grantRead\"}",
+  "principals": {
+    "jcr:primaryType": "wf:Parameter",
+    "label": "Readers",
+    "dataType": "principal",
+    "description": "The users and groups admitted, such as \"iap-navigators\", or a special name such as \"@creator\".",
+    "minValues": 1,
+    "maxValues": 0
+  },
+  "subject": {
+    "jcr:primaryType": "wf:Parameter",
+    "label": "Subject",
+    "description": "Which resource the handler works on: \"created\" for what the execution created, if anything, or else the event's target (the default); \"target\" for the event's target even after a creation.",
+    "xmlLocation": "attribute"
+  }
+}

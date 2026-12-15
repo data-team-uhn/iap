@@ -107,6 +107,30 @@ class ExtensionsManagerTest
     }
 
     @Test
+    void leavesOutTheExtensionsAnotherEnabledOneReplaces() throws RepositoryException
+    {
+        extension("platform", VIEW_POINT, 1);
+        extension("other", VIEW_POINT, 2);
+        extension("derived", VIEW_POINT, 3).setProperty("ext:replaces", new String[] { "/Extensions/platform" });
+
+        final ExtensionsManager manager = managerFor(VIEW_POINT);
+
+        assertEquals(List.of("/Extensions/other", "/Extensions/derived"), paths(manager.listEnabled()));
+        assertEquals(3, manager.listAll().size());
+    }
+
+    @Test
+    void keepsAnExtensionThatOnlyADisabledOneReplaces() throws RepositoryException
+    {
+        extension("platform", VIEW_POINT, 1);
+        final Node derived = extension("derived", VIEW_POINT, 2);
+        derived.setProperty("ext:replaces", new String[] { "/Extensions/platform" });
+        derived.setProperty("ext:defaultDisabled", true);
+
+        assertEquals(List.of("/Extensions/platform"), paths(managerFor(VIEW_POINT).listEnabled()));
+    }
+
+    @Test
     void servesTheExtensionsAsJson() throws RepositoryException
     {
         this.context.registerAdapter(Resource.class, JsonObject.class,
