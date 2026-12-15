@@ -17,6 +17,8 @@
  */
 package io.uhndata.iap.workflows.internal;
 
+import java.io.IOException;
+import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
@@ -26,6 +28,7 @@ import java.util.stream.StreamSupport;
 import javax.jcr.RepositoryException;
 
 import org.apache.commons.codec.digest.DigestUtils;
+import org.apache.jackrabbit.oak.api.Blob;
 import org.apache.jackrabbit.oak.api.CommitFailedException;
 import org.apache.jackrabbit.oak.api.PropertyState;
 import org.apache.jackrabbit.oak.api.Type;
@@ -73,6 +76,10 @@ class BpmnXmlSyncEditorTest
     private static final String AUTHORITATIVE = "bpmnAuthoritative";
 
     private static final String HANDLER = "handler";
+
+    private static final String REVISION = "revision";
+
+    private static final String BARE_FLOW_NODE = "bareFlowNode";
 
     private static final String IAP_NS = "https://iap.uhndata.io/bpmn";
 
@@ -874,6 +881,16 @@ class BpmnXmlSyncEditorTest
         return nodeTypes;
     }
 
+    /** The bytes of a blob the store has lost. */
+    private static final class UnreadableStream extends InputStream
+    {
+        @Override
+        public int read() throws IOException
+        {
+            throw new IOException("gone");
+        }
+    }
+
     private static String sha256(final String input)
     {
         return DigestUtils.sha256Hex(input.getBytes(StandardCharsets.UTF_8));
@@ -898,6 +915,87 @@ class BpmnXmlSyncEditorTest
     private NodeState firstSave(final String xml) throws CommitFailedException
     {
         return firstSave(base(), xml);
+    }
+
+    private NodeState bumpRevision(final NodeState before) throws CommitFailedException
+    {
+        final NodeBuilder after = before.builder();
+        version(after).setProperty(REVISION, UUID.randomUUID().toString());
+        return version(process(before, after));
+    }
+
+    @Test
+    void aRevisionBumpParsesADiagramSavedBeforeTheEditorRan() throws Exception
+    {
+        final NodeState version = bumpRevision(withBpmnXml(START_EVENT_XML).getNodeState());
+
+        assertEquals(sha256(START_EVENT_XML), version.getProperty(HASH_PROPERTY).getValue(Type.STRING));
+        assertTrue(version.getChildNode(START_1).exists());
+    }
+
+    @Test
+    void aRevisionBumpLeavesACurrentParseAlone() throws Exception
+    {
+        final NodeBuilder synced = process(EmptyNodeState.EMPTY_NODE, withBpmnXml(START_EVENT_XML)).builder();
+        // A reparse would clear this
+        version(synced).child(BARE_FLOW_NODE).setProperty(PRIMARY_TYPE, "wf:FlowNode", Type.NAME);
+
+        final NodeState version = bumpRevision(synced.getNodeState());
+
+        assertTrue(version.getChildNode(BARE_FLOW_NODE).exists());
+        assertTrue(version.getChildNode(START_1).exists());
+    }
+
+    @Test
+    void aRevisionBumpLeavesANonAuthoritativeVersionAlone() throws Exception
+    {
+        final NodeBuilder root = withBpmnXml(START_EVENT_XML);
+        version(root).removeProperty(AUTHORITATIVE);
+
+        final NodeState version = bumpRevision(root.getNodeState());
+
+        assertFalse(version.hasProperty(HASH_PROPERTY));
+        assertFalse(version.getChildNode(START_1).exists());
+    }
+
+    @Test
+    void aRevisionBumpWithNoDiagramToReadDoesNothing() throws Exception
+    {
+        for (final NodeBuilder root : List.of(base(), withBpmnXml(""))) {
+            final NodeState version = bumpRevision(root.getNodeState());
+
+            assertFalse(version.hasProperty(HASH_PROPERTY));
+            assertFalse(version.hasProperty(PARSE_PROBLEMS));
+        }
+    }
+
+    @Test
+    void newBytesAndARevisionBumpInOneCommitParseTheNewBytes() throws Exception
+    {
+        final NodeState synced = process(EmptyNodeState.EMPTY_NODE, withBpmnXml(START_EVENT_XML));
+        final NodeBuilder after = synced.builder();
+        setBpmnXml(after, REPARSED_XML);
+        version(after).setProperty(REVISION, "r1");
+
+        final NodeState version = version(process(synced, after));
+
+        assertEquals(sha256(REPARSED_XML), version.getProperty(HASH_PROPERTY).getValue(Type.STRING));
+        assertTrue(version.getChildNode(ONLY_START).exists());
+        assertFalse(version.getChildNode(START_1).exists());
+    }
+
+    @Test
+    void newBytesAndARevisionBumpInOneCommitParseOnce() throws Exception
+    {
+        // A failed parse leaves no hash, so only the once-per-commit claim stops the second trigger reparsing
+        final NodeState synced = process(EmptyNodeState.EMPTY_NODE, withBpmnXml(START_EVENT_XML));
+        final NodeBuilder after = synced.builder();
+        setBpmnXml(after, "<not-well-formed");
+        version(after).setProperty(REVISION, "r1");
+
+        process(synced, after);
+
+        Mockito.verify(this.errors, Mockito.times(1)).logError(Mockito.any(), Mockito.any());
     }
 
     @Test
@@ -1014,7 +1112,7 @@ class BpmnXmlSyncEditorTest
     }
 
     @Test
-    void malformedBpmnXmlLeavesPreviousFlowNodesAndRemovesTheHash() throws Exception
+    void malformedBpmnXmlLeavesPreviousFlowNodesAndStoresItsHash() throws Exception
     {
         final NodeState synced = process(EmptyNodeState.EMPTY_NODE, withBpmnXml(START_EVENT_XML));
 
@@ -1024,7 +1122,7 @@ class BpmnXmlSyncEditorTest
         final NodeState result = process(synced, after);
         final NodeState version = version(result);
 
-        assertFalse(version.hasProperty(HASH_PROPERTY), "saving the previous diagram again parses it again");
+        assertEquals(sha256("<not-well-formed"), version.getProperty(HASH_PROPERTY).getValue(Type.STRING));
         assertTrue(version.getChildNode(START_1).exists());
         assertTrue(version.getChildNode(TASK_1).exists());
         assertTrue(version.getChildNode(END_1).exists());
@@ -1039,6 +1137,34 @@ class BpmnXmlSyncEditorTest
         final NodeState result = new EditorHook(new BpmnXmlSyncEditorProvider(unreadable))
             .processCommit(EmptyNodeState.EMPTY_NODE, withBpmnXml(START_EVENT_XML).getNodeState(), CommitInfo.EMPTY);
         final NodeState version = version(result);
+
+        assertEquals(sha256(START_EVENT_XML), version.getProperty(HASH_PROPERTY).getValue(Type.STRING));
+        assertTrue(version.hasProperty(PARSE_PROBLEMS));
+    }
+
+    @Test
+    void aRevisionBumpLeavesADiagramThatFailedToParseAlone() throws Exception
+    {
+        final NodeState failed = process(EmptyNodeState.EMPTY_NODE, withBpmnXml("<not-well-formed"));
+        final NodeBuilder after = failed.builder();
+        version(after).removeProperty(PARSE_PROBLEMS);
+
+        final NodeState version = bumpRevision(process(failed, after));
+
+        assertFalse(version.hasProperty(PARSE_PROBLEMS), "the diagram was parsed again");
+    }
+
+    @Test
+    void bytesThatCannotBeReadLeaveNoHash() throws Exception
+    {
+        final Blob blob = Mockito.mock(Blob.class);
+        Mockito.when(blob.length()).thenReturn(1L);
+        Mockito.when(blob.getNewStream()).thenAnswer(call -> new UnreadableStream());
+        final NodeBuilder root = base();
+        version(root).setProperty(HASH_PROPERTY, "stale");
+        bpmnContent(root).setProperty(JCR_DATA, blob, Type.BINARY);
+
+        final NodeState version = version(process(EmptyNodeState.EMPTY_NODE, root));
 
         assertFalse(version.hasProperty(HASH_PROPERTY));
         assertTrue(version.hasProperty(PARSE_PROBLEMS));
@@ -1061,7 +1187,7 @@ class BpmnXmlSyncEditorTest
             + START_EVENT_XML.substring(START_EVENT_XML.indexOf("<bpmn:definitions")));
 
         final NodeState version = version(process(synced, after));
-        assertFalse(version.hasProperty(HASH_PROPERTY));
+        assertTrue(version.hasProperty(PARSE_PROBLEMS));
         assertTrue(version.getChildNode(START_1).exists());
     }
 
