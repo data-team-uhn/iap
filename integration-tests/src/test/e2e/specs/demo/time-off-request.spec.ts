@@ -20,6 +20,7 @@
 import { expect, test } from '@playwright/test';
 
 import { adminAuth, signInAs } from '../../support/auth';
+import { expectSystemWorkflowsParsed } from '../../support/systemWorkflows';
 import { APPROVER, REQUESTER } from '../../support/timeOffDemo';
 
 /**
@@ -29,6 +30,11 @@ import { APPROVER, REQUESTER } from '../../support/timeOffDemo';
  * the stories beside them raise and decide requests, and prove that the pieces fit together.
  */
 test.describe('the time off request demo', () => {
+  // Its system workflows use the vocabulary it ships itself
+  test('parses its system workflows from their diagrams', async ({ request }) => {
+    await expectSystemWorkflowsParsed(request);
+  });
+
   test('installs the request schema', async ({ request }) => {
     const response = await request.get('/Schemas/timeOffRequest/v1.json', {
       headers: adminAuth,

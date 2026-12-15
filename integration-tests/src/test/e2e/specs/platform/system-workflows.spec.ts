@@ -19,6 +19,7 @@
 import { expect, test } from '@playwright/test';
 
 import { basicAuth, type Credentials } from '../../support/auth';
+import { expectSystemWorkflowsParsed } from '../../support/systemWorkflows';
 import { ensureUser } from '../../support/users';
 
 /**
@@ -61,5 +62,9 @@ test.describe('the system workflows', () => {
     expect(diagram.status()).toBe(200);
     expect(diagram.headers()['content-type']).toContain('application/xml');
     expect(await diagram.text()).toContain('<bpmn:callActivity id="addVersion"');
+  });
+
+  test('are each parsed from the diagram they ship', async ({ request }) => {
+    await expectSystemWorkflowsParsed(request);
   });
 });
