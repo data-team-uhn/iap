@@ -105,7 +105,8 @@ interface EntityDataGridProps {
   // Renders every row instead of only the visible ones, for a test environment with no layout
   disableVirtualization?: boolean;
   // The fields of the type's own columns to show, in this order, such as a dashboard widget's few; all of them, in
-  // the type's order, if absent. The added columns always show.
+  // the type's order, if absent. An added column named here takes its place in that order, instead of the type's own
+  // of the same field. The other added columns follow.
   shownColumns?: string[];
   // Columns added after the type's own, such as the actions on each row. They are not sortable or
   // filterable unless the column says so. A click inside one does not open the entity.
@@ -155,17 +156,17 @@ function EntityDataGrid(props: EntityDataGridProps) {
     rows: givenRows,
   } = props;
   const config = getEntityTypeConfig(entityType);
-  // The type's own columns, then the added ones. An added column usually shows no property, so it
+  // The type's own columns, then the added ones not named among them. An added column usually shows no property, so it
   // is not sortable or filterable unless it says so. Clicks inside it do not open the entity.
   // A field shown that the type has no column for is passed over.
   const shownKey = shownColumns?.join("\n");
   const columns = useMemo(() => {
     const added = (column: EntityGridColumn) => withRowControls({ sortable: false, filterable: false, ...column });
     const own = config?.columns ?? [];
+    const extra = extraColumns.map(added);
     const shown = shownKey === undefined ? own : shownKey.split("\n")
-      .flatMap(field => own.filter(column => column.field === field));
-    return extraColumns.length === 0 && leadingColumns.length === 0 ? shown
-      : [ ...leadingColumns.map(added), ...shown, ...extraColumns.map(added) ];
+      .flatMap(field => [ ...extra, ...own ].find(column => column.field === field) ?? []);
+    return [ ...leadingColumns.map(added), ...shown, ...extra.filter(column => !shown.includes(column)) ];
   }, [ config?.columns, shownKey, extraColumns, leadingColumns ]);
   const navigate = useNavigate();
   const theme = useTheme();

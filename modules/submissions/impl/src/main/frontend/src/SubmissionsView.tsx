@@ -16,11 +16,14 @@
  * limitations under the License.
  */
 
+import { useMemo } from "react";
+
 import { Stack, Typography } from "@mui/material";
 
 import EntityDataGrid from "@iap/frontend-commons/entityGrid/EntityDataGrid";
 
 import { APPROVALS_COLUMN, SUBMISSION_TYPE } from "./submissionGrid";
+import { getText, getTexts, type WidgetExtension } from "./widgetExtension";
 
 const EXTRA_COLUMNS = [ APPROVALS_COLUMN ];
 
@@ -28,14 +31,19 @@ const EXTRA_COLUMNS = [ APPROVALS_COLUMN ];
 const HEIGHT = "max(400px, calc(100dvh - var(--iap-frame-top, 0px) - var(--iap-frame-bottom, 0px) - 106px))";
 
 // The page of every submission the person may read, searched, filtered and sorted. The server leaves out the rest, so
-// each persona sees its own. The extension's `ext:name` is the heading, "Submissions" if absent.
-function SubmissionsView({ extension }: { extension?: Record<string, unknown> }) {
-  const name = extension?.["ext:name"];
+// each persona sees its own. The extension may set:
+// - `ext:name`: the heading, "Submissions" if absent.
+// - `ext:columns`: the columns shown, in their order: the grid's own (`title`, `schemaVersion`, `tags`, `jcr:created`,
+//   `jcr:lastModified`) and `approvals`, which always shows. All of them if absent.
+function SubmissionsView({ extension }: { extension?: WidgetExtension }) {
+  const shownColumns = useMemo(() => getTexts(extension, "ext:columns")
+    ?.map(name => name === "approvals" ? APPROVALS_COLUMN.field : name), [ extension ]);
   return (
     <Stack spacing={2}>
-      <Typography variant="pageTitle">{typeof name === "string" && name ? name : "Submissions"}</Typography>
+      <Typography variant="pageTitle">{getText(extension, "ext:name") ?? "Submissions"}</Typography>
       <EntityDataGrid
         entityType={SUBMISSION_TYPE}
+        shownColumns={shownColumns}
         extraColumns={EXTRA_COLUMNS}
         height={HEIGHT}
         autoPageSize
