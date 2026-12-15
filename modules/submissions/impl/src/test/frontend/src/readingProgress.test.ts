@@ -21,26 +21,24 @@ import { getActiveStep, getFailedPhase, getPhase, isWaitingForNext } from "@iap/
 
 describe("getPhase", () => {
   it("stays on parsing until the daemon has answered", () => {
-    expect(getPhase({ parsed: false, reading: false }, 0)).toBe("parsing");
-    expect(getPhase({}, 60_000)).toBe("parsing");
+    expect(getPhase({ parsed: false, reading: false })).toBe("parsing");
+    expect(getPhase({})).toBe("parsing");
   });
 
   it("moves to digesting once the parse has ended and nobody has taken the reading", () => {
-    expect(getPhase({ parsed: true, reading: false }, 0)).toBe("digesting");
+    expect(getPhase({ parsed: true, reading: false })).toBe("digesting");
   });
 
   it("stays on digesting while a job checks the documents", () => {
-    expect(getPhase({ parsed: true, reading: true, step: "checks" }, 60_000)).toBe("digesting");
+    expect(getPhase({ parsed: true, reading: true, step: "checks" })).toBe("digesting");
   });
 
   it("does not go back to digesting while the job that reads the forms is still queued", () => {
-    expect(getPhase({ parsed: true, reading: false, step: "answers" }, 0)).toBe("extraction");
+    expect(getPhase({ parsed: true, reading: false, step: "answers" })).toBe("extraction");
   });
 
-  it("spends a while extracting, then checks, after a job has the reading", () => {
-    expect(getPhase({ parsed: true, reading: true }, 0)).toBe("extraction");
-    expect(getPhase({ parsed: true, reading: true }, 44_000)).toBe("extraction");
-    expect(getPhase({ parsed: true, reading: true }, 45_000)).toBe("validation");
+  it("is on extraction after a job has the reading", () => {
+    expect(getPhase({ parsed: true, reading: true })).toBe("extraction");
   });
 });
 
@@ -66,21 +64,21 @@ describe("getFailedPhase", () => {
 
 describe("getActiveStep", () => {
   it("follows the phase while the reading is going", () => {
-    expect(getActiveStep({ status: "running", parsed: true }, 0)).toBe(1);
+    expect(getActiveStep({ status: "running", parsed: true })).toBe(1);
   });
 
   it("stays on the step that failed", () => {
-    expect(getActiveStep({ status: "failed", parsed: true }, 0)).toBe(2);
+    expect(getActiveStep({ status: "failed", parsed: true })).toBe(2);
   });
 
   it("is past the last step once the answers are read", () => {
-    expect(getActiveStep({ status: "done", parsed: true }, 0)).toBe(4);
-    expect(getActiveStep({ status: "done", parsed: true, step: "answers" }, 0)).toBe(4);
+    expect(getActiveStep({ status: "done", parsed: true })).toBe(3);
+    expect(getActiveStep({ status: "done", parsed: true, step: "answers" })).toBe(3);
   });
 
   it("waits before extraction once the documents are only checked", () => {
     const checked = { status: "done", parsed: true, step: "checks" } as const;
-    expect(getActiveStep(checked, 0)).toBe(2);
+    expect(getActiveStep(checked)).toBe(2);
     expect(isWaitingForNext(checked)).toBe(true);
     expect(isWaitingForNext({ ...checked, step: "answers" })).toBe(false);
     expect(isWaitingForNext({ ...checked, status: "running" })).toBe(false);

@@ -870,11 +870,11 @@ describe("SubmissionView", () => {
         { form, submission: () => (taken ? { ...READING, extractionReadingClaimedBy: "job-1" } : READING) }));
 
       renderAt("/Submissions/demo-1.edit");
-      expect(await screen.findByText(/^Step 1 of 4/)).toBeInTheDocument();
+      expect(await screen.findByText(/^Step 1 of 3/)).toBeInTheDocument();
       taken = true;
       await act(() => vi.advanceTimersByTimeAsync(RECHECK_MILLISECONDS));
 
-      expect(await screen.findByText(/^Step 2 of 4/)).toBeInTheDocument();
+      expect(await screen.findByText(/^Step 2 of 3/)).toBeInTheDocument();
     });
 
     // On the check step, which would say the documents are being checked if the bar did not say otherwise
@@ -885,8 +885,8 @@ describe("SubmissionView", () => {
 
       renderAt("/Submissions/demo-1.edit");
 
-      expect(await screen.findByText("Wait until the answers have been extracted.")).toBeInTheDocument();
-      expect(screen.getByText(/^Step 3 of 4/)).toBeInTheDocument();
+      expect(await screen.findByText("Wait until the answers have been extracted and their citations checked.")).toBeInTheDocument();
+      expect(screen.getByText(/^Step 3 of 3/)).toBeInTheDocument();
     });
 
     // The reading adds suggestions to the questions, so an answer saved meanwhile could clash with it
@@ -935,7 +935,7 @@ describe("SubmissionView", () => {
       await settle();
       watcher.disconnect();
       expect(flashed).toBe(false);
-      expect(screen.getByText("Wait until the answers have been extracted.")).toBeInTheDocument();
+      expect(screen.getByText("Wait until the answers have been extracted and their citations checked.")).toBeInTheDocument();
     });
 
     it("goes on to the next step when it cannot tell whether a reading started", async () => {
