@@ -45,16 +45,17 @@ describe("PersonaSwitcher", () => {
     expect(screen.getByText("Acting as")).toBeInTheDocument();
     expect(screen.getByRole("menuitemradio", { name: "Submitter", checked: true })).toBeInTheDocument();
     expect(screen.getByRole("menuitemradio", { name: "Reviewer", checked: false })).toBeInTheDocument();
-    expect(screen.getByRole("menuitemradio", { name: "Administrator", checked: false })).toBeInTheDocument();
     expect(screen.queryByRole("menuitemradio", { name: "Navigator" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("menuitemradio", { name: "Administrator" })).not.toBeInTheDocument();
   });
 
-  it("offers navigator once the user turns out to be one", () => {
+  it("offers navigator and administrator once the user turns out to be one", () => {
     renderInMenu();
 
-    act(() => setHeldPrincipals([ "iap-navigators" ]));
+    act(() => setHeldPrincipals([ "iap-navigators", "iap-administrators" ]));
 
     expect(screen.getByRole("menuitemradio", { name: "Navigator", checked: false })).toBeInTheDocument();
+    expect(screen.getByRole("menuitemradio", { name: "Administrator", checked: false })).toBeInTheDocument();
   });
 
   it("puts on the chosen hat, and says so", () => {

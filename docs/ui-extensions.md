@@ -337,8 +337,8 @@ they cannot read, and gets no crumb for it.
 
 ## Personas
 
-A user acts as one persona at a time, chosen in the user menu: submitter, reviewer or
-administrator. `ext:personas` names the personas an extension is for, and **naming none
+A user acts as one persona at a time, chosen in the user menu: submitter, reviewer,
+navigator or administrator. `ext:personas` names the personas an extension is for, and **naming none
 means all**. An extension that names no persona is therefore shown to a persona added
 later. Prefer naming none over naming every persona but one, or the extension is hidden
 from the next persona added.
@@ -350,8 +350,16 @@ only thing preventing its action.
 `personas.ts` exports `PERSONAS`, `availablePersonas`, `getActivePersona`,
 `setActivePersona`, `personaLabel`, `usePersona` and `subscribeToPersona`.
 `extensionManager` exports the `visibleInPersona` test, beside `getExtensions` and
-`loadExtensions`. `availablePersonas()` decides which personas a user may choose, and
-it offers every persona to every user.
+`loadExtensions`. `availablePersonas()` decides which personas a user may choose:
+
+| Persona | Offered to |
+|---|---|
+| submitter, reviewer | everybody |
+| navigator | the members of `iap-navigators` |
+| administrator | the members of `iap-administrators`, and the built-in `admin` account |
+
+A deployment with no use for some of them names the others, separated by spaces, in
+`personas` on `/libs/iap/conf/Personas`. Submitter is always offered.
 
 ## Adding an extension
 
