@@ -18,6 +18,7 @@
 
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 
+import DescriptionOutlinedIcon from "@mui/icons-material/DescriptionOutlined";
 import { Box, Button, Link, Stack, Typography } from "@mui/material";
 import { useNavigate } from "react-router";
 
@@ -26,17 +27,18 @@ import {
   GuidedTour, TOUR_AGAIN, TourButton, useTour, type TourStep,
 } from "@iap/frontend-commons/components/GuidedTour";
 import { useWidgetFill } from "@iap/frontend-commons/components/Widget";
+import { howLongAgo } from "@iap/frontend-commons/dates";
 import EntityDataGrid from "@iap/frontend-commons/entityGrid/EntityDataGrid";
-import { fetchEntityPage, type PropertyFilter } from "@iap/frontend-commons/entityGrid/pagination";
+import { fetchEntityPage, type EntityRow, type PropertyFilter } from "@iap/frontend-commons/entityGrid/pagination";
 import { getEntityTypeConfig, type EntityGridColumn } from "@iap/frontend-commons/entityGrid/registry";
 import { useAuthenticatedFetch } from "@iap/frontend-commons/reLogin";
 import { useStoredSetting } from "@iap/frontend-commons/useStoredSetting";
-import TagChip from "@iap/tags/TagChip";
+import { capitalize } from "@iap/frontend-commons/words";
 
 import NewSubmissionButton from "./NewSubmissionButton";
 import StandingTile from "./StandingTile";
 import SubmissionActions from "./SubmissionActions";
-import { SUBMISSION_TYPE, submissionTitle } from "./submissionGrid";
+import { APPROVALS_COLUMN, SUBMISSION_TYPE, submissionTitle } from "./submissionGrid";
 
 // The submissions the current user raised. The server resolves `@me`. `createdBy` is the person the
 // engine acted for, while `jcr:createdBy` names the engine's service user.
@@ -113,6 +115,12 @@ function standingsOf(extension: WidgetExtension | undefined): Standing[] {
   return tags.map((tag, index) => ({ tag, label: labels[index] ?? tag, waiting: waiting.includes(tag) }));
 }
 
+// How long ago a submission was last changed, such as "2 hours ago"
+const updatedAgo = (row: EntityRow): string => {
+  const changed = row["jcr:lastModified"];
+  return capitalize(howLongAgo(typeof changed === "string" ? changed : undefined, Date.now()));
+};
+
 interface MySubmissionsWidgetProps {
   extension?: WidgetExtension;
 }
@@ -131,10 +139,12 @@ interface MySubmissionsWidgetProps {
 // - `ext:columns`: the columns shown, by field: the grid's own (`title`, `schemaVersion`, `tags`, `jcr:created`,
 //   `jcr:lastModified`), then this widget's (`approvals`, `updated`, `submittedBy`, `actions`). Every one but
 //   `updated` and `submittedBy` if absent.
+// - `ext:hideToolbar`: leaves out the list's search box, filters and column choice.
 // - `ext:emptyTitle` and `ext:emptyText`: a heading and a paragraph shown in place of the standings and the list
 //   while there is nothing to list; the list's own empty message if absent. With `ext:startName`, the user's own
 //   also come with a Start button, named for screen readers by it, raising the first, and a hint beside it,
-//   `ext:startHint`. With `ext:readMoreURL`, a link to read more about the process follows.
+//   `ext:startHint`. With `ext:readMoreURL`, a link to read more about the process follows. Everybody's are greeted
+//   in the middle of the widget instead, under an icon, there being nothing to start.
 function MySubmissionsWidget({ extension }: MySubmissionsWidgetProps) {
   const mine = text(extension, "ext:scope") !== "submitted";
   const standings = useMemo(() => standingsOf(extension), [ extension ]);
@@ -186,24 +196,14 @@ function MySubmissionsWidget({ extension }: MySubmissionsWidgetProps) {
   const extraColumns = useMemo(() => {
     const updated = getEntityTypeConfig(SUBMISSION_TYPE)?.columns.find(column => column.field === "jcr:lastModified");
     const available: Record<string, EntityGridColumn> = {
-      approvals: {
-        // What each reviewer group has approved so far, or, consulting, finished reviewing
-        field: "__approvals__",
-        headerName: "Approvals",
-        flex: 1,
-        minWidth: 180,
-        sortable: false,
-        filterable: false,
-        cardSlot: "row",
+      approvals: APPROVALS_COLUMN,
+      // The grid's own last modification, after the approvals, under a shorter name and told from now, with the full
+      // date under the pointer
+      ...updated && { updated: { ...updated, headerName: "Updated", sortable: true, width: 130,
         renderCell: params => (
-          <Stack direction="row" sx={{ alignItems: "center", height: "100%" }}>
-            <TagChip tags={params.row.tags} category="approval" />
-          </Stack>
+          <span title={params.formattedValue as string}>{updatedAgo(params.row)}</span>
         ),
-        cardValue: row => <TagChip tags={row.tags} category="approval" />,
-      },
-      // The grid's own last modification, after the approvals and under a shorter name
-      ...updated && { updated: { ...updated, headerName: "Updated", sortable: true } },
+        cardValue: updatedAgo } },
       submittedBy: {
         field: "createdBy",
         headerName: "Submitted by",
@@ -251,7 +251,20 @@ function MySubmissionsWidget({ extension }: MySubmissionsWidgetProps) {
   const startName = text(extension, "ext:startName");
   const empty = total === 0 && emptyTitle !== undefined;
   let content: ReactNode;
-  if (empty) {
+  if (empty && !mine) {
+    content = (
+      <Stack spacing={1.5} sx={{ flex: 1, alignItems: "center", justifyContent: "center", px: 2, py: 6,
+        textAlign: "center" }}>
+        <DescriptionOutlinedIcon aria-hidden sx={{ fontSize: 44, color: "text.disabled" }} />
+        <Typography variant="h6" component="p" sx={{ color: "text.primary", fontWeight: "fontWeightMedium" }}>
+          {emptyTitle}
+        </Typography>
+        { text(extension, "ext:emptyText") && (
+          <Typography variant="description" sx={{ maxWidth: "30rem" }}>{text(extension, "ext:emptyText")}</Typography>
+        ) }
+      </Stack>
+    );
+  } else if (empty) {
     const readMore = text(extension, "ext:readMoreURL");
     content = (
       // Paper with a little of the page's gray in it, set apart from the widget without leaving it
@@ -259,14 +272,14 @@ function MySubmissionsWidget({ extension }: MySubmissionsWidgetProps) {
         bgcolor: `color-mix(in srgb, ${theme.vars?.palette.background.default ?? theme.palette.background.default} 25%, `
           + `${theme.vars?.palette.background.paper ?? theme.palette.background.paper})` })}>
         <Stack spacing={1} sx={{ maxWidth: "40rem" }}>
-          <Typography variant="h5" component="p" sx={{ color: "primary.main", fontWeight: "fontWeightBold" }}>
+          <Typography variant="h5" component="p" sx={{ color: "primary.main", fontWeight: "fontWeightMedium" }}>
             {emptyTitle}
           </Typography>
           { text(extension, "ext:emptyText") && (
             <Typography variant="body1">{text(extension, "ext:emptyText")}</Typography>
           ) }
         </Stack>
-        { mine && startName && (
+        { startName && (
           <Stack direction="row" spacing={2} sx={{ alignItems: "center", flexWrap: "wrap" }}>
             <Box data-tour="start">
               <NewSubmissionButton onCreated={created} schemaVersion={schemaVersion} start name={startName} />
@@ -276,16 +289,14 @@ function MySubmissionsWidget({ extension }: MySubmissionsWidgetProps) {
             ) }
           </Stack>
         ) }
-        { (readMore ?? mine) && (
-          <Stack direction="row" spacing={1} sx={{ alignItems: "center", flexWrap: "wrap" }}>
-            { readMore && (
-              <Link href={readMore} variant="body2" sx={{ fontWeight: "fontWeightMedium", pr: 1 }}>
-                Read more about the process
-              </Link>
-            ) }
-            { mine && <Button variant="outlined" size="small" onClick={tour.start}>Take the tour</Button> }
-          </Stack>
-        ) }
+        <Stack direction="row" spacing={1} sx={{ alignItems: "center", flexWrap: "wrap" }}>
+          { readMore && (
+            <Link href={readMore} variant="body2" sx={{ fontWeight: "fontWeightMedium", pr: 1 }}>
+              Read more about the process
+            </Link>
+          ) }
+          <Button variant="outlined" size="small" onClick={tour.start}>Take the tour</Button>
+        </Stack>
       </Stack>
     );
   } else {
@@ -293,7 +304,7 @@ function MySubmissionsWidget({ extension }: MySubmissionsWidgetProps) {
       <>
         {Object.keys(counts).length > 0 && (
           <Box data-tour="standings" role="group" aria-label="Where the submissions stand" sx={{ display: "grid",
-            gap: 1, gridTemplateColumns: { xs: "repeat(2, minmax(0, 1fr))",
+            gap: 1.5, gridTemplateColumns: { xs: "repeat(2, minmax(0, 1fr))",
               sm: `repeat(${standings.length}, minmax(0, 1fr))` } }}>
             {standings.map(one => (
               <StandingTile key={one.tag} label={one.label} count={counts[one.tag] ?? 0} chosen={standing === one.tag}
@@ -308,6 +319,7 @@ function MySubmissionsWidget({ extension }: MySubmissionsWidgetProps) {
             shownColumns={shownColumns}
             extraColumns={extraColumns}
             refreshToken={refreshToken}
+            hideToolbar={extension?.["ext:hideToolbar"] === true}
             emptyMessage="No submissions"
             noResultsMessage="No matching submissions"
             height={filling ? "100%" : undefined}

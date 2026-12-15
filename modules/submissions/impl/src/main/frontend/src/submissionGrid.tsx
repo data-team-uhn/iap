@@ -16,6 +16,9 @@
  * limitations under the License.
  */
 
+import { Link, Stack } from "@mui/material";
+import { Link as RouterLink } from "react-router";
+
 import { dateValue, dayOf } from "@iap/frontend-commons/entityGrid/columns";
 import { type EntityGridColumn, registerEntityType } from "@iap/frontend-commons/entityGrid/registry";
 import { type SerializedNode, isNode, textOf } from "@iap/frontend-commons/serializedNode";
@@ -63,6 +66,21 @@ const SUBMISSION_COLUMNS: EntityGridColumn[] = [
     minWidth: 160,
     cardSlot: "title",
     valueGetter: (_title, row) => submissionTitle(row),
+    renderCell: params => (
+      <Link
+        component={RouterLink}
+        to={String(params.row["@path"])}
+        underline="hover"
+        // The grid moves the focus through its cells
+        tabIndex={params.tabIndex}
+        // The row opens the submission too, and would open it twice
+        onClick={event => event.stopPropagation()}
+        sx={{ fontWeight: "fontWeightMedium", overflow: "hidden", textOverflow: "ellipsis",
+          "&:hover": { color: "secondary.main" } }}
+      >
+        {submissionTitle(params.row)}
+      </Link>
+    ),
     cardValue: row => submissionTitle(row),
   },
   {
@@ -109,6 +127,25 @@ const SUBMISSION_COLUMNS: EntityGridColumn[] = [
     cardValue: row => dayOf(row["jcr:lastModified"]),
   },
 ];
+
+// What each reviewer group has approved so far, or, consulting, finished reviewing; a dash for a submission none of
+// them has. A grid adds it where it tells its reader something.
+export const APPROVALS_COLUMN: EntityGridColumn = {
+  field: "__approvals__",
+  headerName: "Approvals",
+  flex: 1,
+  minWidth: 180,
+  sortable: false,
+  filterable: false,
+  cardSlot: "row",
+  renderCell: params => (
+    <Stack direction="row" sx={{ alignItems: "center", height: "100%",
+      "&:empty::after": { content: '"—"', color: "text.secondary" } }}>
+      <TagChip tags={params.row.tags} category="approval" />
+    </Stack>
+  ),
+  cardValue: row => <TagChip tags={row.tags} category="approval" />,
+};
 
 // Registered on import, so that a module importing anything from this file can draw an
 // EntityDataGrid of submissions.

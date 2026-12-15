@@ -40,7 +40,8 @@ export default function StandingTile({ label, count, chosen, onChoose, detail, d
         bgcolor: chosen ? theme.alpha(theme.palette.primary.main, 0.08)
           : tinted ? theme.alpha(theme.palette.warning.main, 0.07) : "background.paper",
         "&:hover": { bgcolor: theme.alpha(theme.palette.primary.main, chosen ? 0.12 : 0.04) } })}>
-      <Typography variant={dense ? "h6" : "h5"} component="span" sx={{ fontWeight: "fontWeightBold", lineHeight: 1.2 }}>
+      <Typography variant={dense ? "h6" : "h5"} component="span"
+        sx={{ color: "text.primary", fontWeight: "fontWeightBold", lineHeight: 1.2 }}>
         {count}
       </Typography>
       <Typography variant={dense ? "caption" : "body2"} component="span"

@@ -96,6 +96,8 @@ interface EntityDataGridProps {
   noResultsMessage?: string;
   // The accessible name of the search box, which says what list it searches; "Search" if absent
   searchLabel?: string;
+  // Leaves out the toolbar, with the search box and the column and filter panels, for a short list
+  hideToolbar?: boolean;
   // Renders every row instead of only the visible ones, for a test environment with no layout
   disableVirtualization?: boolean;
   // The fields of the type's own columns to show, in this order, such as a dashboard widget's few; all of them, in
@@ -139,6 +141,7 @@ function EntityDataGrid(props: EntityDataGridProps) {
     emptyMessage = "Nothing to show",
     noResultsMessage = "No results found",
     searchLabel = "Search",
+    hideToolbar = false,
     disableVirtualization = false,
     shownColumns,
     extraColumns = NO_EXTRA_COLUMNS,
@@ -335,7 +338,7 @@ function EntityDataGrid(props: EntityDataGridProps) {
         }}
         columnVisibilityModel={columnVisibilityModel}
         onColumnVisibilityModelChange={changeColumnVisibility}
-        showToolbar
+        showToolbar={!hideToolbar}
         disableRowSelectionOnClick
         onRowClick={openRow && (params => openRow(params.row as EntityRow))}
         localeText={{

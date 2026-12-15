@@ -1,0 +1,50 @@
+/*
+ * Copyright 2026 DATA @ UHN. See the NOTICE file
+ * distributed with this work for additional information
+ * regarding copyright ownership.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+import { Stack, Typography } from "@mui/material";
+
+import EntityDataGrid from "@iap/frontend-commons/entityGrid/EntityDataGrid";
+
+import { APPROVALS_COLUMN, SUBMISSION_TYPE } from "./submissionGrid";
+
+const EXTRA_COLUMNS = [ APPROVALS_COLUMN ];
+
+// What the window leaves between the page's frame bars, less the heading and the space around the page
+const HEIGHT = "max(400px, calc(100dvh - var(--iap-frame-top, 0px) - var(--iap-frame-bottom, 0px) - 106px))";
+
+// The page of every submission the person may read, searched, filtered and sorted. The server leaves out the rest, so
+// each persona sees its own. The extension's `ext:name` is the heading, "Submissions" if absent.
+function SubmissionsView({ extension }: { extension?: Record<string, unknown> }) {
+  const name = extension?.["ext:name"];
+  return (
+    <Stack spacing={2}>
+      <Typography variant="pageTitle">{typeof name === "string" && name ? name : "Submissions"}</Typography>
+      <EntityDataGrid
+        entityType={SUBMISSION_TYPE}
+        extraColumns={EXTRA_COLUMNS}
+        height={HEIGHT}
+        autoPageSize
+        searchLabel="Search submissions"
+        emptyMessage="No submissions"
+        noResultsMessage="No matching submissions"
+      />
+    </Stack>
+  );
+}
+
+export default SubmissionsView;
