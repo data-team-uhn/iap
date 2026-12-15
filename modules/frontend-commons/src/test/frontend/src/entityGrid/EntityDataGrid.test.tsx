@@ -1328,6 +1328,14 @@ describe("EntityDataGrid", () => {
       expect(await screen.findByText(/1–5 of 20/)).toBeInTheDocument();
     });
 
+    it("keeps the footer's place until the rows come, so that it does not take the last one's", async () => {
+      vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>(() => undefined)));
+
+      render(<EntityDataGrid entityType={TEST_TYPE} frameRows disableVirtualization />, { wrapper: MemoryRouter });
+
+      expect(await screen.findByRole("button", { name: /next page/i })).toBeInTheDocument();
+    });
+
     it("keeps the footer while the total is only a lower bound", async () => {
       stubPage({ totalrows: 5, totalIsApproximate: true });
 
