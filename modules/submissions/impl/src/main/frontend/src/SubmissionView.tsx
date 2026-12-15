@@ -65,6 +65,8 @@ import {
 import { schemaLabel } from "./submissionGrid";
 import SubmissionTasks from "./SubmissionTasks";
 
+import type { ReadingPhase } from "./readingProgress";
+
 // The extension that asks for the editor rather than the read-only page
 const EDIT = ".edit";
 
@@ -445,6 +447,8 @@ function SubmissionView() {
   const reading = isReading(submission);
   // Whether those checks saw a job take the reading, for the progress bar
   const [taken, setTaken] = useState(false);
+  // The step that bar shows, for the form to say what it waits for
+  const [phase, setPhase] = useState<ReadingPhase>();
   useEffect(() => {
     if (!reading) {
       return undefined;
@@ -561,7 +565,7 @@ function SubmissionView() {
   );
 
   const readingBanner = isReadingAsked(submission) && (
-    <ReadingBanner path={path} taken={taken} reloads={reloads} onChanged={readAgain} />
+    <ReadingBanner path={path} taken={taken} reloads={reloads} onPhase={setPhase} onChanged={readAgain} />
   );
 
   if (editing) {
@@ -571,8 +575,8 @@ function SubmissionView() {
         {readingBanner}
         {/* Keyed by path, so that another submission gets a new editor rather than showing the
             previous one's answers until its form arrives */}
-        <SubmissionEditor key={path} path={path} queue={queue} reading={reading} onSent={checkReading}
-          onChanged={readAgain} />
+        <SubmissionEditor key={path} path={path} queue={queue} reading={reading} phase={phase}
+          onSent={checkReading} onChanged={readAgain} />
       </Stack>
     );
   }

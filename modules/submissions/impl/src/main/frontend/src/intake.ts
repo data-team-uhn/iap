@@ -30,6 +30,8 @@ import {
   isRequired,
 } from "./submissionForm";
 
+import type { ReadingPhase } from "./readingProgress";
+
 // The steps of a request whose documents a model reads: upload them, confirm what the model decided
 // about them, then complete the rest, which by then is read from them.
 export const UPLOAD_STEP = 0;
@@ -104,8 +106,18 @@ export function getStartingStep(form: SubmissionForm): number {
   return read ? COMPLETE_STEP : CONFIRM_STEP;
 }
 
-// What stops the submitter from going on to the next step, or undefined when nothing does
-export function describeWhyNotNext(form: SubmissionForm, step: number, reading: boolean): string | undefined {
+const WAIT_FOR: Record<ReadingPhase, string> = {
+  parsing: "Wait until the documents have been checked.",
+  digesting: "Wait until the documents have been checked.",
+  extraction: "Wait until the answers have been extracted.",
+  validation: "Wait until the answers have been validated.",
+};
+
+// What stops the submitter from going on, or undefined when nothing does. On the last step, which has no
+// next one, only a reading does. `phase` is where the progress bar shows that reading; until it does, the
+// step tells what is being read.
+export function describeWhyNotNext(form: SubmissionForm, step: number, reading: boolean,
+  phase: ReadingPhase = step === COMPLETE_STEP ? "extraction" : "digesting"): string | undefined {
   if (step === UPLOAD_STEP) {
     const missing = getMissingDocuments(form);
     return missing.length > 0
@@ -113,7 +125,10 @@ export function describeWhyNotNext(form: SubmissionForm, step: number, reading: 
       : undefined;
   }
   if (reading) {
-    return "Wait until the documents have been checked.";
+    return WAIT_FOR[phase];
+  }
+  if (step === COMPLETE_STEP) {
+    return undefined;
   }
   const block = describeBlock(form.extraction);
   if (block !== undefined) {

@@ -46,6 +46,8 @@ import {
   toTitle,
 } from "./submissionForm";
 
+import type { ReadingPhase } from "./readingProgress";
+
 registerBuiltinRequirementComponents();
 
 const CANNOT_COMPLETE_HERE = (
@@ -83,12 +85,15 @@ function RequirementBody(props: RequirementComponentProps) {
 // `onChanged` hears that a save or an attachment went through, so that the page can read the
 // submission again. `reading` says a document is being read for answers. Until the reading ends, the
 // forms are hidden and every other requirement is turned off: the reading is adding suggestions to the
-// questions, and an answer saved at the same time could clash with it. `onSent` hears that the documents
-// were sent to be read, and settles once `reading` says whether they are, before the next step shows.
-function SubmissionEditor({ path, queue, reading = false, onSent, onChanged }: {
+// questions, and an answer saved at the same time could clash with it. `phase` is where the page's
+// progress bar shows that reading, for the steps to say what they wait for. `onSent` hears that the
+// documents were sent to be read, and settles once `reading` says whether they are, before the next step
+// shows.
+function SubmissionEditor({ path, queue, reading = false, phase, onSent, onChanged }: {
   path: string;
   queue: WorkQueue;
   reading?: boolean;
+  phase?: ReadingPhase;
   onSent?: () => Promise<void>;
   onChanged?: () => void;
 }) {
@@ -230,6 +235,7 @@ function SubmissionEditor({ path, queue, reading = false, onSent, onChanged }: {
             form={form}
             step={shownStep}
             reading={awaitingReading}
+            phase={phase}
             onSent={onSent}
             onStep={setStep}
             onChanged={changed}

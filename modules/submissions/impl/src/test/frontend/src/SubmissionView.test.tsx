@@ -877,6 +877,18 @@ describe("SubmissionView", () => {
       expect(await screen.findByText(/^Step 2 of 4/)).toBeInTheDocument();
     });
 
+    // On the check step, which would say the documents are being checked if the bar did not say otherwise
+    it("says beside the buttons what the progress bar shows the reading is at", async () => {
+      const form = { ...ONE_QUESTION, readsDocuments: true,
+        extraction: { status: "running" as const, parsed: true, reading: true, step: "answers" as const } };
+      vi.stubGlobal("fetch", withATaskWaiting({ form, submission: () => READING }));
+
+      renderAt("/Submissions/demo-1.edit");
+
+      expect(await screen.findByText("Wait until the answers have been extracted.")).toBeInTheDocument();
+      expect(screen.getByText(/^Step 3 of 4/)).toBeInTheDocument();
+    });
+
     // The reading adds suggestions to the questions, so an answer saved meanwhile could clash with it
     it("hides the questions until the document has been read, then shows what it filled in", async () => {
       vi.useFakeTimers({ shouldAdvanceTime: true });
@@ -923,6 +935,7 @@ describe("SubmissionView", () => {
       await settle();
       watcher.disconnect();
       expect(flashed).toBe(false);
+      expect(screen.getByText("Wait until the answers have been extracted.")).toBeInTheDocument();
     });
 
     it("goes on to the next step when it cannot tell whether a reading started", async () => {
