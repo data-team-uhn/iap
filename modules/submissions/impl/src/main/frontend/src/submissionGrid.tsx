@@ -151,6 +151,17 @@ export const APPROVALS_COLUMN: EntityGridColumn = {
   cardValue: row => <ApprovalList tags={row.tags} />,
 };
 
+// Who raised the submission. A grid adds it where its reader sees more than their own.
+export const SUBMITTED_BY_COLUMN: EntityGridColumn = {
+  field: "createdBy",
+  headerName: "Submitted by",
+  cellClassName: MUTED_CELL,
+  flex: 1,
+  minWidth: 140,
+  sortable: true,
+  cardSlot: "caption",
+};
+
 // Registered on import, so that a module importing anything from this file can draw an
 // EntityDataGrid of submissions.
 registerEntityType(SUBMISSION_TYPE, {

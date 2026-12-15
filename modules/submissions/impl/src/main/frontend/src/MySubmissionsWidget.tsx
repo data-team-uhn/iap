@@ -29,7 +29,6 @@ import {
 import { useWidgetFill } from "@iap/frontend-commons/components/Widget";
 import { howLongAgo } from "@iap/frontend-commons/dates";
 import EntityDataGrid from "@iap/frontend-commons/entityGrid/EntityDataGrid";
-import { MUTED_CELL } from "@iap/frontend-commons/entityGrid/gridStyle";
 import { fetchEntityPage, type EntityRow, type PropertyFilter } from "@iap/frontend-commons/entityGrid/pagination";
 import { getEntityTypeConfig, type EntityGridColumn } from "@iap/frontend-commons/entityGrid/registry";
 import { useAuthenticatedFetch } from "@iap/frontend-commons/reLogin";
@@ -39,7 +38,7 @@ import { capitalize } from "@iap/frontend-commons/words";
 import NewSubmissionButton from "./NewSubmissionButton";
 import StandingTile from "./StandingTile";
 import SubmissionActions from "./SubmissionActions";
-import { APPROVALS_COLUMN, SUBMISSION_TYPE, submissionTitle } from "./submissionGrid";
+import { APPROVALS_COLUMN, SUBMISSION_TYPE, SUBMITTED_BY_COLUMN, submissionTitle } from "./submissionGrid";
 import { announceSubmissionsChange } from "./submissionsChange";
 import { getText, getTexts, type WidgetExtension } from "./widgetExtension";
 
@@ -193,15 +192,7 @@ function MySubmissionsWidget({ extension }: MySubmissionsWidgetProps) {
           <span title={params.formattedValue as string}>{updatedAgo(params.row)}</span>
         ),
         cardValue: updatedAgo } },
-      submittedBy: {
-        field: "createdBy",
-        headerName: "Submitted by",
-        cellClassName: MUTED_CELL,
-        flex: 1,
-        minWidth: 140,
-        sortable: true,
-        cardSlot: "caption",
-      },
+      submittedBy: SUBMITTED_BY_COLUMN,
       actions: {
         field: "__actions__",
         headerName: "Actions",

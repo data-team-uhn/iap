@@ -17,13 +17,14 @@
  */
 
 import { ThemeProvider } from "@mui/material/styles";
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 
 import { appTheme } from "@iap/frontend-commons/appTheme";
 import { stubFetch } from "@iap/frontend-commons/fetch.fixture";
 import SubmissionsView from "@iap/submissions/SubmissionsView";
 import { tagAware } from "@iap/tags/tagDefinitions.fixture";
+import { setActivePersona, setHeldPrincipals } from "@iap/ui-extension/personas";
 
 const PAGE = { rows: [ { "@path": "/Submissions/ab/one", "@name": "one", "title": "Test my drug" } ],
   offset: 0, limit: 5, returnedrows: 1, totalrows: 1, totalIsApproximate: false };
@@ -66,5 +67,29 @@ describe("SubmissionsView", () => {
     await screen.findByRole("link", { name: "Test my drug" });
     expect(screen.getAllByRole("columnheader").map(header => header.textContent))
       .toEqual([ "Title", "Approvals", "Status" ]);
+  });
+
+  it("shows who submitted each to every persona, unless the extension names those it is for", async () => {
+    stubFetch({}, tagAware(PAGE));
+
+    renderView({ "ext:columns": [ "title", "submittedBy" ] });
+
+    expect(await screen.findByRole("columnheader", { name: "Submitted by" })).toBeInTheDocument();
+  });
+
+  it("shows who submitted each only to the personas it is for, also once the persona changes", async () => {
+    stubFetch({}, tagAware(PAGE));
+    setHeldPrincipals([ "iap-administrators" ]);
+
+    renderView({ "ext:columns": [ "title", "submittedBy", "tags", "approvals" ],
+      "ext:submittedByPersonas": [ "navigator", "administrator" ] });
+
+    await screen.findByRole("link", { name: "Test my drug" });
+    const headers = () => screen.getAllByRole("columnheader").map(header => header.textContent);
+    expect(headers()).toEqual([ "Title", "Status", "Approvals" ]);
+    act(() => setActivePersona("administrator"));
+    expect(headers()).toEqual([ "Title", "Submitted by", "Status", "Approvals" ]);
+    act(() => setActivePersona("submitter"));
+    expect(headers()).toEqual([ "Title", "Status", "Approvals" ]);
   });
 });
