@@ -275,7 +275,9 @@ function EntityDataGrid(props: EntityDataGridProps) {
   // Cards are as tall as their content, so where they end cannot be told ahead
   const framed = frameRows && !compactList;
   const total = local ? rows.length : rowCount;
-  const onePage = !approximate && paginationModel.page === 0 && total <= paginationModel.pageSize;
+  // Not known before the first rows come. The footer keeps its place until then, or it would take that of the last row.
+  const unread = !local && page.loading && total === 0;
+  const onePage = !unread && !approximate && paginationModel.page === 0 && total <= paginationModel.pageSize;
 
   return (
     <Box
