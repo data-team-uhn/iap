@@ -323,7 +323,8 @@ Groups are flat: no group nests inside another.
 
 A `pageTop` extension (homepage module) linking the current URL's **ancestor** pages.
 Each ancestor that a view's `ext:targetURL` matches is a link, labelled with that
-view's `ext:name`. A target with a splat matches none. The root is not a crumb, since
+view's `ext:name`. A target with a splat matches none, and
+`ext:hideCrumb` on a view leaves it out. The root is not a crumb, since
 the logo links there, and nor is the current page, whose title is its heading. A
 top-level page therefore has no crumbs of its own.
 

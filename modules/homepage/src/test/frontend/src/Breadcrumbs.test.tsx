@@ -76,6 +76,17 @@ describe("Breadcrumbs", () => {
     expect(screen.queryByText("Submission categories")).not.toBeInTheDocument();
   });
 
+  it("leaves out a page that asks for no crumb", async () => {
+    mockedGetRoutes.mockResolvedValue([
+      ...views,
+      { "ext:name": "Submissions", "ext:targetURL": "/Submissions", "ext:hideCrumb": true },
+    ]);
+    const { container } = renderAt("/Submissions/ab/one");
+
+    await waitFor(() => expect(mockedGetRoutes).toHaveBeenCalled());
+    expect(container).toBeEmptyDOMElement();
+  });
+
   it("follows the ancestors with the crumbs the page adds, for as long as it is shown", async () => {
     function VersionPage() {
       usePageCrumbs([ { path: "/admin/schemas/study", label: "Clinical study" } ]);
