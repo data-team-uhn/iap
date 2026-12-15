@@ -481,6 +481,16 @@ function SubmissionView() {
     };
   }, [reading, path, fetchUtil, readAgain]);
 
+  // Reads whether a document is being read, right after one was sent: the whole submission takes longer to
+  // read. A failure is left to that read, which follows.
+  const checkReading = useCallback(() => readNode(fetchUtil, path, "0")
+    .then(node => {
+      if (shownPath.current === path) {
+        setSubmission(current => current && { ...current, extractionStatus: node.extractionStatus });
+      }
+    })
+    .catch(() => undefined), [ fetchUtil, path ]);
+
   // Stopping is the one thing the reader can do while a document is read. A refusal says why.
   const [stopFailure, setStopFailure] = useState<string>();
   const stopReading = useCallback(() => {
@@ -561,7 +571,8 @@ function SubmissionView() {
         {readingBanner}
         {/* Keyed by path, so that another submission gets a new editor rather than showing the
             previous one's answers until its form arrives */}
-        <SubmissionEditor key={path} path={path} queue={queue} reading={reading} onChanged={readAgain} />
+        <SubmissionEditor key={path} path={path} queue={queue} reading={reading} onSent={checkReading}
+          onChanged={readAgain} />
       </Stack>
     );
   }

@@ -884,6 +884,24 @@ describe("SubmissionEditor in steps", () => {
     expect(await screen.findByText("Kind of study")).toBeInTheDocument();
   });
 
+  it("brings the questions back only with what the reading filled in", async () => {
+    const reread = Promise.withResolvers<undefined>();
+    let over = false;
+    const read = form({ requirements: [ details([ duration() ]) ] });
+    stubFetch(() => (over ? reread.promise.then(() => jsonResponse(read)) : jsonResponse(read)));
+    const queue = aQueue();
+
+    const { rerender } = render(<SubmissionEditor path={PATH} queue={queue} reading />);
+    expect(await screen.findByRole("heading", { name: read.title })).toBeInTheDocument();
+    over = true;
+    rerender(<SubmissionEditor path={PATH} queue={queue} />);
+    await settle();
+    expect(screen.queryByLabelText(/several days/)).not.toBeInTheDocument();
+    reread.resolve(undefined);
+
+    expect(await screen.findByLabelText(/several days/)).toBeInTheDocument();
+  });
+
   it("waits for the category before reading the rest", async () => {
     vi.stubGlobal("fetch", serving(stepped({ extraction: { status: "done" } })));
 

@@ -897,6 +897,46 @@ describe("SubmissionView", () => {
       expect(screen.getByRole("button", { name: SEND_LABEL })).toBeEnabled();
     });
 
+    it("never shows the questions between Next and the reading it starts", async () => {
+      await loadAnswerComponents();
+      const slowRead = Promise.withResolvers<undefined>();
+      const isSent = () => fetchMock.mock.calls.some(([ url ]) => url.endsWith(".runMainExtraction.json"));
+      const fetchMock = withATaskWaiting({
+        form: { ...ONE_QUESTION, readsDocuments: true, extraction: { status: "done" } },
+        submission: () => (isSent() ? READING : DEEP_SUBMISSION),
+        // The whole submission is still on its way when the next step shows
+        deepRead: () => (isSent() ? slowRead.promise : Promise.resolve()),
+      });
+      vi.stubGlobal("fetch", fetchMock);
+      let flashed = false;
+      const watcher = new MutationObserver(() => {
+        flashed ||= screen.queryByText("Request details") !== null;
+      });
+
+      renderAt("/Submissions/demo-1.edit");
+      const next = await screen.findByRole("button", { name: "Next" });
+      watcher.observe(document.body, { childList: true, subtree: true });
+      await userEvent.click(next);
+
+      await waitFor(() => expect(screen.getByRole("button", { name: "Stop reading" })).toBeEnabled());
+      await waitFor(() => expect(screen.queryByRole("button", { name: "Next" })).not.toBeInTheDocument());
+      await settle();
+      watcher.disconnect();
+      expect(flashed).toBe(false);
+    });
+
+    it("goes on to the next step when it cannot tell whether a reading started", async () => {
+      await loadAnswerComponents();
+      const form = { ...ONE_QUESTION, readsDocuments: true, extraction: { status: "done" as const } };
+      stubFetch(request => (request.url.endsWith(".0.json") ? jsonResponse({}, 503) : undefined),
+        pageOf(DEEP_SUBMISSION, form));
+
+      renderAt("/Submissions/demo-1.edit");
+      await userEvent.click(await screen.findByRole("button", { name: "Next" }));
+
+      expect(await screen.findByLabelText(/Why\?/)).toBeInTheDocument();
+    });
+
     // The whole submission, with its schema, is too heavy to read every few seconds
     it("checks only the submission's own node while the document is read", async () => {
       vi.useFakeTimers({ shouldAdvanceTime: true });

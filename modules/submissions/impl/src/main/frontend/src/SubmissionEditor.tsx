@@ -83,11 +83,13 @@ function RequirementBody(props: RequirementComponentProps) {
 // `onChanged` hears that a save or an attachment went through, so that the page can read the
 // submission again. `reading` says a document is being read for answers. Until the reading ends, the
 // forms are hidden and every other requirement is turned off: the reading is adding suggestions to the
-// questions, and an answer saved at the same time could clash with it.
-function SubmissionEditor({ path, queue, reading = false, onChanged }: {
+// questions, and an answer saved at the same time could clash with it. `onSent` hears that the documents
+// were sent to be read, and settles once `reading` says whether they are, before the next step shows.
+function SubmissionEditor({ path, queue, reading = false, onSent, onChanged }: {
   path: string;
   queue: WorkQueue;
   reading?: boolean;
+  onSent?: () => Promise<void>;
   onChanged?: () => void;
 }) {
   const [ form, setForm ] = useState<SubmissionForm>();
@@ -162,16 +164,21 @@ function SubmissionEditor({ path, queue, reading = false, onChanged }: {
     queue.afterQueued(() => reload(token)).catch((e: unknown) => setError(messageOf(e)));
   }, [ queue, reload, onChanged ]);
 
-  // Load the form again when a reading ends, to show what the reading added
-  const wasReading = useRef(reading);
+  // Whether the forms wait for a reading: until it ended and the form was loaded again, so that they come
+  // back with what the reading added
+  const [ awaitingReading, setAwaitingReading ] = useState(reading);
+  if (reading && !awaitingReading) {
+    setAwaitingReading(true);
+  }
   useEffect(() => {
-    if (wasReading.current && !reading) {
+    if (awaitingReading && !reading) {
       const token = latestFormRead.current + 1;
       latestFormRead.current = token;
-      reload(token).catch((e: unknown) => setError(messageOf(e)));
+      reload(token)
+        .catch((e: unknown) => setError(messageOf(e)))
+        .finally(() => setAwaitingReading(false));
     }
-    wasReading.current = reading;
-  }, [ reading, reload ]);
+  }, [ awaitingReading, reading, reload ]);
 
   if (error) {
     return <Alert severity="error">{error}</Alert>;
@@ -185,7 +192,7 @@ function SubmissionEditor({ path, queue, reading = false, onChanged }: {
   const shownStep = step ?? getStartingStep(form);
   const panels = form.requirements
     .filter(requirement => !inSteps || getStep(requirement) === shownStep)
-    .filter(requirement => !reading || !isFormRequirement(requirement))
+    .filter(requirement => !awaitingReading || !isFormRequirement(requirement))
     .map(requirement => (
       <Panel
         key={requirement.name}
@@ -218,7 +225,15 @@ function SubmissionEditor({ path, queue, reading = false, onChanged }: {
       ) }
       { inSteps
         ? (
-          <IntakeSteps path={path} form={form} step={shownStep} reading={reading} onStep={setStep} onChanged={changed}>
+          <IntakeSteps
+            path={path}
+            form={form}
+            step={shownStep}
+            reading={awaitingReading}
+            onSent={onSent}
+            onStep={setStep}
+            onChanged={changed}
+          >
             {panels}
           </IntakeSteps>
         )
