@@ -172,6 +172,16 @@ class ReadingRequestsTest
             "or the job would turn itself away");
     }
 
+    @Test
+    void recordsWhetherTheReadingChecksTheDocumentsOrReadsTheForms() throws Exception
+    {
+        this.requests.queue(createTask(), DecisionJobConsumer.JOB_TOPIC);
+        assertEquals("checks", this.submission.getValueMap().get(ExtractionStatus.STEP_PROPERTY, String.class));
+
+        this.requests.queue(createTask(), MainExtractionJobConsumer.JOB_TOPIC);
+        assertEquals("answers", this.submission.getValueMap().get(ExtractionStatus.STEP_PROPERTY, String.class));
+    }
+
     // The step has committed by then, so the engine records the failure against it
     @Test
     void failsAfterTheCommitWhenTheReadingCannotBeQueued() throws Exception

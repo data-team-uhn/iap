@@ -110,7 +110,7 @@ public class ParseDocumentsHandler implements ServiceTaskHandler
             }
         }
         if (queued > 0) {
-            ExtractionStatus.startReading(target);
+            ExtractionStatus.startReading(target, ExtractionStatus.STEP_CHECKS);
             LOGGER.info("Reading started: submission={} parsesQueued={}", target.getPath(), queued);
         }
     }

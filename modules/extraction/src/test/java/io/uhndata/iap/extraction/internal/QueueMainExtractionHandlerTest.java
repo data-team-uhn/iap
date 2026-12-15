@@ -178,6 +178,8 @@ class QueueMainExtractionHandlerTest
 
         Mockito.verifyNoInteractions(this.jobManager);
         assertEquals(ExtractionStatus.STATUS_DONE, this.submission.getValueMap().get(ExtractionStatus.STATUS_PROPERTY));
+        assertEquals(ExtractionStatus.STEP_ANSWERS, this.submission.getValueMap().get(ExtractionStatus.STEP_PROPERTY),
+            "or the page would keep waiting for the forms to be read");
         assertFalse(this.submission.getValueMap().containsKey(ExtractionStatus.MESSAGE_PROPERTY));
     }
 

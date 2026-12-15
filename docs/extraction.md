@@ -137,8 +137,8 @@ What it does, in order:
 6. If it sent at least one upload, the submission gets `extractionStatus=running` and
    loses `extractionMessage`. The claim
    (`extractionReadingClaimedBy`) is removed too, since a
-   new document means a new reading, and `extractionReadingId` gets a new id
-   (`ReadingRequests.startReading`).
+   new document means a new reading, `extractionReadingId` gets a new id, and
+   `extractionStep` becomes `checks` (`ExtractionStatus.startReading`).
 
 Staging and queueing happen inside the walk, before it commits. `queue` commits the job
 node in a session of its own, so the Sling job can see it. This means an outcome can
@@ -1118,6 +1118,7 @@ On `sub:Submission`:
 | `extractionStatus` | String | See "Statuses" |
 | `extractionMessage` | String | A short message for the person looking at it |
 | `extractionReadingId` | String | A new id each time a reading starts: a parse is sent, or Next or Read again queues a job. Each job carries the id it was queued with (`readingId`), so a job still waiting from an earlier reading drops itself instead of claiming, ending or giving up this one. |
+| `extractionStep` | String | Which half of the intake the last reading was for: `checks`, from sending the documents until they are checked, or `answers`, once Next or Read again has the forms read. Both halves end as `done`, so this is how a page tells documents only checked from forms already read. |
 | `extractionReadingClaimedBy` | String | The claim: the Sling job id of the job that has taken this reading. Two jobs that race write different ids, so the second commit is refused. A job that Sling runs again after a restart keeps its id, and finds the claim is still its own. Removed when a reading ends, gives up or is stopped, and when a new one starts: new documents sent, Next or Read again. |
 
 On `sub:File`:
