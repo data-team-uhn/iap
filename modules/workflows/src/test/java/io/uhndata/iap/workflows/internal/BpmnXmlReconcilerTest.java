@@ -20,6 +20,7 @@ package io.uhndata.iap.workflows.internal;
 import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Calendar;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -79,21 +80,24 @@ class BpmnXmlReconcilerTest
 
     private static final String HASH = "bpmnXmlParsedHash";
 
-    private static final String INVALID = "invalid";
+    private static final String LAST_MODIFIED = "jcr:lastModified";
 
     private static final String FROZEN = "/Workflows/frozen/v1";
 
     private static final String EDITABLE = "/Workflows/editable/v1";
 
-    private static final String TAGS = "tags";
+    private static final String ELEMENTS = "bpmnXmlElements";
 
-    private static final String PROBLEMS = "parseProblems";
+    private static final String VOCABULARY = "bpmnXmlVocabulary";
 
-    private static final String VOCABULARY_PROBLEM =
-        "no FlowNodeType configured for a BPMN element (task1, bpmnElement=serviceTask)."
-            + " Please contact an administrator";
+    /** A version with one task, which the {@code AddTag} entry matches. */
+    private static final String TAGGING = "/Workflows/tagging/v1";
 
-    private static final String UNREADABLE_PROBLEM = "the process could not be read (exception=SAXParseException)";
+    /** A version with one start event, which no entry matches. */
+    private static final String UNMATCHED = "/Workflows/unmatched/v1";
+
+    /** A version with one end event, whose only entry names no node type to store it as. */
+    private static final String DEFECTIVE = "/Workflows/defective/v1";
 
     private final SlingContext context = new SlingContext(ResourceResolverType.JCR_OAK);
 
@@ -105,6 +109,12 @@ class BpmnXmlReconcilerTest
 
     private Session session;
 
+    private Node addTag;
+
+    private Node setState;
+
+    private Node unusable;
+
     @BeforeEach
     void setUp() throws RepositoryException
     {
@@ -113,6 +123,11 @@ class BpmnXmlReconcilerTest
         root.addNode("Workflows", "wf:WorkflowsHomepage");
         root.addNode("SystemWorkflows", "wf:SystemWorkflowsHomepage");
         root.addNode("Elsewhere", "nt:unstructured").setProperty("childNodeType", "x:Other");
+        root.addNode("WorkflowTypes", "wf:WorkflowTypesHomepage");
+        this.addTag = entry("AddTag", "bpmn:serviceTask", "iap:addTag", 10);
+        this.setState = entry("SetState", "bpmn:serviceTask", "iap:setState", 10);
+        this.unusable = entry("EndEvent", "bpmn:endEvent", null, 0);
+        this.unusable.setProperty("jcrNodeType", "");
         this.session.save();
         this.context.registerService(ResourceResolverFactory.class,
             TestResolverFactory.serving(this.context.resourceResolver()), Constants.SERVICE_RANKING,
@@ -176,25 +191,90 @@ class BpmnXmlReconcilerTest
     }
 
     @Test
-    void retriesTheVersionsWhoseProblemsBlameTheVocabulary() throws Exception
+    void reparsesAVersionThatDoesNotSayWhatItsParseRead() throws Exception
     {
-        version("/Workflows/invalid/v1", DIAGRAM, CURRENT).setProperty(TAGS, new String[] { "active", INVALID });
-        withProblem(version("/Workflows/invalid/v1"), VOCABULARY_PROBLEM);
-        // Reloaded initial content replaced its tags
-        withProblem(version("/SystemWorkflows/retagged/v1", DIAGRAM, CURRENT), VOCABULARY_PROBLEM).setProperty(TAGS,
-            new String[] { "active" });
-        withProblem(version("/Workflows/malformed/v1", DIAGRAM, CURRENT), UNREADABLE_PROBLEM).setProperty(TAGS,
-            INVALID);
-        version("/Workflows/taggedOnly/v1", DIAGRAM, CURRENT).setProperty(TAGS, INVALID);
-        version("/Workflows/active/v1", DIAGRAM, CURRENT).setProperty(TAGS, new String[] { "active" });
+        version("/Workflows/noElements/v1", DIAGRAM, CURRENT).setProperty(ELEMENTS, (String[]) null);
+        version("/Workflows/noVocabulary/v1", DIAGRAM, CURRENT).setProperty(VOCABULARY, (String[]) null);
+        version("/Workflows/otherFormat/v1", DIAGRAM, CURRENT).setProperty(ELEMENTS, new String[] { "serviceTask" });
         this.session.save();
 
         activate();
 
-        assertEquals(Set.of("/Workflows/invalid/v1", "/SystemWorkflows/retagged/v1"), revised());
-        assertNull(this.context.resourceResolver().getResource("/Workflows/invalid/v1").getValueMap().get(HASH));
-        assertEquals(CURRENT,
-            this.context.resourceResolver().getResource("/Workflows/active/v1").getValueMap().get(HASH));
+        assertEquals(Set.of("/Workflows/noElements/v1", "/Workflows/noVocabulary/v1", "/Workflows/otherFormat/v1"),
+            revised());
+    }
+
+    @Test
+    void asksAgainForAVersionTheEditorDidNotReparse() throws Exception
+    {
+        version("/Workflows/asked/v1", DIAGRAM, CURRENT).setProperty(HASH, (String) null);
+        this.session.save();
+
+        activate();
+
+        assertEquals(Set.of("/Workflows/asked/v1"), revised());
+    }
+
+    @Test
+    void leavesAVersionAloneWhenAnEntryItDoesNotUseChanges() throws Exception
+    {
+        assertReparsedAfter(Set.of(), () -> touch(this.setState));
+    }
+
+    @Test
+    void reparsesTheVersionsThatUseAChangedEntry() throws Exception
+    {
+        assertReparsedAfter(Set.of(TAGGING), () -> touch(this.addTag));
+    }
+
+    @Test
+    void dropsTheHashOfAVersionWhoseEntryChanged() throws Exception
+    {
+        assertReparsedAfter(Set.of(TAGGING), () -> touch(this.addTag));
+
+        assertNull(hashOf(TAGGING));
+        assertEquals(CURRENT, hashOf(UNMATCHED));
+    }
+
+    @Test
+    void reparsesTheVersionsThatUseARemovedEntry() throws Exception
+    {
+        assertReparsedAfter(Set.of(TAGGING), () -> this.addTag.remove());
+    }
+
+    @Test
+    void reparsesAVersionWhoseElementANewEntryMatchesBetter() throws Exception
+    {
+        assertReparsedAfter(Set.of(TAGGING), () -> entry("AddTagBetter", "bpmn:serviceTask", "iap:addTag", 20));
+    }
+
+    @Test
+    void leavesAVersionAloneWhenANewEntryMatchesItsElementWorse() throws Exception
+    {
+        assertReparsedAfter(Set.of(), () -> entry("ServiceTask", "bpmn:serviceTask", null, 0));
+    }
+
+    @Test
+    void reparsesAVersionWhoseMissingEntryArrives() throws Exception
+    {
+        assertReparsedAfter(Set.of(UNMATCHED), () -> entry("Timer", "bpmn:startEvent", null, 0));
+    }
+
+    @Test
+    void reparsesAVersionWhoseDefectiveEntryIsFixed() throws Exception
+    {
+        assertReparsedAfter(Set.of(DEFECTIVE), () -> {
+            this.unusable.setProperty("jcrNodeType", "wf:EndEvent");
+            touch(this.unusable);
+        });
+    }
+
+    @Test
+    void doesNotRetryAVersionInvalidThroughItsDiagram() throws Exception
+    {
+        version("/Workflows/invalid/v1", DIAGRAM, CURRENT).setProperty("tags", new String[] { "invalid" });
+
+        assertReparsedAfter(Set.of(), () -> touch(this.setState));
     }
 
     @Test
@@ -402,6 +482,75 @@ class BpmnXmlReconcilerTest
         assertEquals(Set.of(), revised());
     }
 
+    /** A change to the vocabulary. */
+    @FunctionalInterface
+    private interface VocabularyChange
+    {
+        void apply() throws RepositoryException;
+    }
+
+    /**
+     * Checks which versions a vocabulary change has reparsed, out of one per case and any the test added.
+     *
+     * @param expected the paths of the versions reparsed
+     * @param change what happens to the vocabulary once the reconciler is active
+     */
+    private void assertReparsedAfter(final Set<String> expected, final VocabularyChange change)
+        throws RepositoryException
+    {
+        parsed(TAGGING, "serviceTask|child:|ext:addTag|handler:", this.addTag);
+        parsed(UNMATCHED, "startEvent|child:|ext:|handler:");
+        parsed(DEFECTIVE, "endEvent|child:|ext:|handler:", this.unusable);
+        this.session.save();
+        final BpmnXmlReconciler reconciler = activate();
+        assertEquals(Set.of(), revised());
+
+        change.apply();
+        this.session.save();
+        reconciler.onChange(List.of());
+        scheduledScan().run();
+
+        assertEquals(expected, revised());
+    }
+
+    /** Creates a version whose last parse matched one element and consulted the given entries. */
+    private void parsed(final String path, final String element, final Node... consulted) throws RepositoryException
+    {
+        final List<String> fingerprints = new ArrayList<>();
+        for (final Node entry : consulted) {
+            fingerprints.add(entry.getName() + "@" + entry.getIdentifier() + "@"
+                + entry.getProperty(LAST_MODIFIED).getString());
+        }
+        final Node version = version(path, DIAGRAM, CURRENT);
+        version.setProperty(ELEMENTS, new String[] { element });
+        version.setProperty(VOCABULARY, fingerprints.toArray(String[]::new));
+    }
+
+    private Node entry(final String name, final String xmlElement, final String extensionElement, final long priority)
+        throws RepositoryException
+    {
+        final Node entry = this.session.getNode("/WorkflowTypes").addNode(name, "wf:ActivityType");
+        entry.setProperty("label", name);
+        entry.setProperty("priority", priority);
+        entry.setProperty("xmlElement", xmlElement);
+        entry.setProperty("xmlExtensionElement", extensionElement);
+        entry.setProperty("jcrNodeType", "wf:Activity");
+        return entry;
+    }
+
+    /** Stamps an entry as changed later than it was, which the platform's own editor does on every change. */
+    private static void touch(final Node entry) throws RepositoryException
+    {
+        final Calendar modified = entry.getProperty(LAST_MODIFIED).getDate();
+        modified.add(Calendar.MINUTE, 1);
+        entry.setProperty(LAST_MODIFIED, modified);
+    }
+
+    private String hashOf(final String path)
+    {
+        return this.context.resourceResolver().getResource(path).getValueMap().get(HASH, String.class);
+    }
+
     /** Registers the reconciler once the editor's provider is there, as the framework would. */
     private BpmnXmlReconciler activate()
     {
@@ -411,7 +560,7 @@ class BpmnXmlReconcilerTest
     }
 
     /**
-     * Creates a version, and the definition and folders above it.
+     * Creates a version whose diagram has no elements to match, and the definition and folders above it.
      *
      * @param path where, the last two segments naming the definition and the version
      * @param diagram the bytes of its {@code bpmn.xml}; {@code null} for none
@@ -434,6 +583,8 @@ class BpmnXmlReconcilerTest
         }
         if (hash != null) {
             version.setProperty(HASH, hash);
+            version.setProperty(ELEMENTS, new String[0]);
+            version.setProperty(VOCABULARY, new String[0]);
         }
         this.versions.add(path);
         return version;
@@ -455,17 +606,6 @@ class BpmnXmlReconcilerTest
             ++length;
         }
         return length;
-    }
-
-    private Node version(final String path) throws RepositoryException
-    {
-        return this.session.getNode(path);
-    }
-
-    private static Node withProblem(final Node version, final String problem) throws RepositoryException
-    {
-        version.setProperty(PROBLEMS, new String[] { problem });
-        return version;
     }
 
     /** The scan most recently scheduled. */

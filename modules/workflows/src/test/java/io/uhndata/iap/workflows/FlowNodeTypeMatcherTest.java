@@ -26,6 +26,7 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -147,6 +148,23 @@ class FlowNodeTypeMatcherTest
     {
         assertEquals("serviceTask|child:a,b|ext:c,d|handler:x|y",
             task(List.of("b", "a"), List.of("d", "c"), "x|y").toString());
+    }
+
+    @Test
+    void readsASignatureBackFromItsLine()
+    {
+        final ElementSignature everything =
+            task(List.of("timerEventDefinition", "script"), List.of(ADD_TAG, "setState"), "odd|handler:\nname");
+        final ElementSignature nothing = task(List.of(), List.of(), "");
+
+        assertEquals(everything, ElementSignature.parse(everything.toString()));
+        assertEquals(nothing, ElementSignature.parse(nothing.toString()));
+    }
+
+    @Test
+    void refusesALineThatIsNoSignature()
+    {
+        assertThrows(IllegalArgumentException.class, () -> ElementSignature.parse("serviceTask|ext:addTag"));
     }
 
     private static FlowNodeTypeCandidate read(final String path, final Map<String, String> properties)
