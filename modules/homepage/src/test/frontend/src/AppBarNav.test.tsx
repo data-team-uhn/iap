@@ -64,6 +64,14 @@ describe("AppBarNav", () => {
     expect(mockedLoadExtensions).toHaveBeenCalledWith("AppBarNav");
   });
 
+  it("renders nothing without links", async () => {
+    mockedLoadExtensions.mockResolvedValue([]);
+    const { container } = renderNav();
+    await vi.waitFor(() => expect(mockedLoadExtensions).toHaveBeenCalled());
+
+    expect(container).toBeEmptyDOMElement();
+  });
+
   it("renders nothing while a page hides it", async () => {
     const { container } = render(
       <MemoryRouter><AppBarNav /><HidingPage /></MemoryRouter>

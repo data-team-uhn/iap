@@ -135,7 +135,7 @@ bell, and the user menu with the persona choice. No entry uses `middle`.
 The navigation is the entry at `defaultOrder` 15, between the logo and the page heading. Its links are
 extensions on a point of their own, `iap/appBar/nav` (node `AppBarNav`), and the module that owns a page ships its
 link. `ext:name` is the link's label, `ext:targetURL` its path, `defaultOrder` its place and `ext:personas` who sees
-it. The default links are Dashboard (`/`) and Submissions (`/Submissions`). The active link has
+it. No link ships by default, and the entry shows nothing until a module adds one. The active link has
 `aria-current="page"`: the one whose path is the current page's or a parent of it, with `/` matching only itself. A
 page that needs the room calls `useAppBarNavHidden()` while it is shown, as the workflow editor does, and
 `useIsAppBarNavShown()` tells the entry whether to render.
