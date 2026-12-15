@@ -616,7 +616,7 @@ class BpmnXmlSyncEditorTest
     void leavesAloneAVersionWhoseDiagramDoesNotOwnItsFlowNodes() throws Exception
     {
         final NodeBuilder root = base();
-        version(root).removeProperty(AUTHORITATIVE);
+        version(root).setProperty(AUTHORITATIVE, false);
         final NodeBuilder authored = version(root).child(TASK_1);
         authored.setProperty(PRIMARY_TYPE, "wf:Activity", Type.NAME);
         authored.setProperty(HANDLER, "checkBudget");
@@ -631,23 +631,22 @@ class BpmnXmlSyncEditorTest
     }
 
     @Test
-    void treatsASilentVersionAsNotOwnedByItsDiagram() throws Exception
+    void treatsASilentVersionAsOwnedByItsDiagram() throws Exception
     {
         final NodeBuilder root = base();
-        version(root).removeProperty(AUTHORITATIVE);
 
         final NodeState after = firstSave(root, DEFS_OPEN + PROCESS_OPEN
             + "    <bpmn:startEvent id=\"" + START_1 + "\" />\n"
             + PROCESS_CLOSE + DEFS_CLOSE);
 
-        assertFalse(after.getChildNode(START_1).exists(), "nothing should have been derived");
+        assertTrue(after.getChildNode(START_1).exists());
     }
 
     @Test
     void keepsTheFlowNodesOfANonAuthoritativeVersionWhenItsDiagramGoesAway() throws Exception
     {
         final NodeBuilder root = base();
-        version(root).removeProperty(AUTHORITATIVE);
+        version(root).setProperty(AUTHORITATIVE, false);
         setBpmnXml(root, DEFS_OPEN + PROCESS_OPEN
             + "    <bpmn:startEvent id=\"" + START_1 + "\" />\n" + PROCESS_CLOSE + DEFS_CLOSE);
         final NodeBuilder authored = version(root).child(TASK_1);
@@ -730,10 +729,6 @@ class BpmnXmlSyncEditorTest
         final NodeBuilder version = version(root);
         version.setProperty(PRIMARY_TYPE, "wf:WorkflowVersion", Type.NAME);
         version.setProperty("version", VERSION_NAME);
-        // Every test below is about a version whose diagram owns its flow nodes, which is the only case this editor
-        // acts on. The other case — a version whose nodes were written by hand, which its diagram need not fully
-        // describe — has tests of its own.
-        version.setProperty(AUTHORITATIVE, true);
 
         return root;
     }
@@ -950,7 +945,7 @@ class BpmnXmlSyncEditorTest
     void aRevisionBumpLeavesANonAuthoritativeVersionAlone() throws Exception
     {
         final NodeBuilder root = withBpmnXml(START_EVENT_XML);
-        version(root).removeProperty(AUTHORITATIVE);
+        version(root).setProperty(AUTHORITATIVE, false);
 
         final NodeState version = bumpRevision(root.getNodeState());
 
@@ -1903,7 +1898,6 @@ class BpmnXmlSyncEditorTest
         final NodeBuilder after = before.builder();
         final NodeBuilder version = descend(after, "SystemWorkflows", DEFINITION_NAME, VERSION_NAME);
         version.setProperty(PRIMARY_TYPE, "wf:WorkflowVersion", Type.NAME);
-        version.setProperty(AUTHORITATIVE, true);
         final NodeBuilder content = version.child(BPMN_XML).child(JCR_CONTENT);
         version.getChildNode(BPMN_XML).setProperty(PRIMARY_TYPE, "nt:file", Type.NAME);
         content.setProperty(PRIMARY_TYPE, "nt:resource", Type.NAME);
@@ -1928,7 +1922,6 @@ class BpmnXmlSyncEditorTest
         for (final String tree : List.of("Submissions", "Unlabelled")) {
             final NodeBuilder version = descend(after, tree, DEFINITION_NAME, VERSION_NAME);
             version.setProperty(PRIMARY_TYPE, "wf:WorkflowVersion", Type.NAME);
-            version.setProperty(AUTHORITATIVE, true);
             final NodeBuilder content = version.child(BPMN_XML).child(JCR_CONTENT);
             version.getChildNode(BPMN_XML).setProperty(PRIMARY_TYPE, "nt:file", Type.NAME);
             content.setProperty(PRIMARY_TYPE, "nt:resource", Type.NAME);
