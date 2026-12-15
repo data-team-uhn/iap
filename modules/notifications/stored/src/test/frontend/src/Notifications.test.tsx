@@ -19,6 +19,7 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 
 import Notifications from "@iap/stored-notifications/Notifications";
+import WhatsNewWidget from "@iap/stored-notifications/WhatsNewWidget";
 
 const navigate = vi.fn();
 
@@ -128,6 +129,18 @@ describe("Notifications", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Mark all as read" }));
 
     expect(screen.queryAllByLabelText("Not read yet")).toHaveLength(0);
+    badgeHidden();
+    await waitFor(() => expect(screen.getByRole("button", { name: "Mark all as read" })).toBeDisabled());
+    badgeHidden();
+  });
+
+  it("agrees with the What's new widget on what is read", async () => {
+    servesNotifications([row("one", false), row("two", false)]);
+    render(<><Notifications /><WhatsNewWidget /></>);
+    expect(await screen.findByText("2")).toBeInTheDocument();
+
+    fireEvent.click(await screen.findByRole("button", { name: "Mark all as read" }));
+
     badgeHidden();
     await waitFor(() => expect(screen.getByRole("button", { name: "Mark all as read" })).toBeDisabled());
     badgeHidden();
