@@ -9,7 +9,7 @@ gather.
 |---|---|---|
 | Chat webhook | `modules/slack-notifications` | Scheduled posts to a webhook, assembled from producers |
 | Email | `modules/email-notifications` | Emails built from templates kept in the repository |
-| In the application | `modules/notifications/stored` | Notifications kept for their recipients, shown under a bell in the app bar |
+| In the application | `modules/notifications/stored` | Notifications kept for their recipients, shown under a bell in the app bar and in a dashboard widget |
 
 More channels are expected. A channel is an ordinary module: it decides what triggers a
 delivery, what a message looks like in its medium, and how the platform's content
@@ -388,6 +388,9 @@ day, and marks none of them read. Selecting an entry marks it read and leads to 
 is about, and **Mark all as read** marks every listed one. The listing asks for the
 caller's own notifications by name. Access control does not apply to an administrator,
 whose bell would otherwise list, and mark read, everybody's notifications.
+
+**The "What's new" dashboard widget lists the same notifications**, for the submitter
+persona. One marked read in the widget or under the bell is at once read in both.
 
 **The bell's asking does not keep a session alive.** It is a background request, marked
 with the `X-IAP-Background` header, so a page left open lets the session end (see
