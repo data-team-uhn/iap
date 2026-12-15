@@ -84,7 +84,7 @@ interface ViewerBodyProps {
   placeButton: ReactNode;
   // Whether the document spans the full width of a phone screen, past the dialog's padding.
   edgeToEdge: boolean;
-  onClose: () => void;
+  onClose: (() => void) | undefined;
 }
 
 // The viewer's contents. A single passage is on a card above the document. Several are listed beside it, or

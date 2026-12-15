@@ -44,7 +44,7 @@ export default function ViewerPlacement({ container, width = "lg", titleId, onCl
   width?: Breakpoint;
   // The id of the viewer's title, which names the dialog.
   titleId: string;
-  onClose: () => void;
+  onClose: (() => void) | undefined;
   children: (placed: { placeButton: ReactNode; inDialog: boolean }) => ReactNode;
 }) {
   const [poppedOut, setPoppedOut] = useState(false);
@@ -103,12 +103,12 @@ export default function ViewerPlacement({ container, width = "lg", titleId, onCl
 }
 
 // The viewer's top row: its title, then the button moving it between its place and the dialog, if it has
-// one, and the Close button.
+// one, and the Close button, if it can be closed.
 export function ViewerTitle({ titleId, title, placeButton, onClose }: {
   titleId: string;
   title: string;
   placeButton: ReactNode;
-  onClose: () => void;
+  onClose: (() => void) | undefined;
 }) {
   return (
     <Box sx={{ display: "flex", alignItems: "center" }}>
@@ -116,7 +116,7 @@ export function ViewerTitle({ titleId, title, placeButton, onClose }: {
         {title}
       </Typography>
       {placeButton}
-      <ActionIcon label="Close" icon={<CloseIcon />} size="medium" edge="end" onClick={onClose} />
+      {onClose && <ActionIcon label="Close" icon={<CloseIcon />} size="medium" edge="end" onClick={onClose} />}
     </Box>
   );
 }

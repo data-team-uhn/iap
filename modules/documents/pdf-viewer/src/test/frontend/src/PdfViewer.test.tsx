@@ -885,6 +885,15 @@ describe("PdfViewer", () => {
       await waitFor(() => expect(screen.getByRole("button", { name: "Pop out" })).toHaveFocus());
     });
 
+    it("has no Close button when nothing can close it", () => {
+      const place = createPlace();
+
+      render(withTheme(<PdfViewer url={URL} marks={[]} container={place} />));
+
+      expect(screen.getByRole("button", { name: "Pop out" })).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Close" })).not.toBeInTheDocument();
+    });
+
     it("closes on Escape once its container is gone, even popped out", async () => {
       const place = createPlace();
       const { onClose, rerender } = show({ container: place });

@@ -77,7 +77,9 @@ export interface PdfViewerProps {
   // height of its own. Without a container, the viewer opens in a dialog. While it is null, as a ref is
   // before React attaches it, the viewer shows nothing.
   container?: HTMLElement | null;
-  onClose: () => void;
+  // Called when the person closes the viewer. Without it there is no Close button, for a viewer that is a
+  // fixed part of its page.
+  onClose?: () => void;
 }
 
 // Opens a PDF, finds the passages given in it, and marks them. A passage that cannot be found does not

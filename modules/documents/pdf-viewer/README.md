@@ -33,7 +33,7 @@ version of the same document, it also shows what changed.
 | `title` | The viewer's title. The PDF's file name by default |
 | `compareWith`, `label` | An older version to compare with, and this version's label ([Comparing](#comparing-two-versions)) |
 | `container` | An element to fill instead of opening in a dialog |
-| `onClose` | Called when the person closes the viewer |
+| `onClose` | Called when the person closes the viewer. Without it, there is no Close button |
 
 The viewer opens in a dialog. Given a `container`, it fills that element instead and can
 pop out into a dialog and back, keeping the page, zoom, marks and search. **The element
