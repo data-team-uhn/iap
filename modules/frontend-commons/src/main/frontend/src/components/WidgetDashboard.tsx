@@ -139,7 +139,8 @@ function WidgetCell({ span, smColumns, lgColumns, fill, children }: WidgetCellPr
         minWidth: 0,
         gridColumn: {
           xs: "span 1",
-          sm: `span ${Math.min(span, smColumns)}`,
+          // A list as tall as its content reads better across the row than beside an empty half
+          sm: `span ${fill ? smColumns : Math.min(span, smColumns)}`,
           lg: `span ${Math.min(span, lgColumns)}`,
         },
         ...fill ? { height: { lg: FILL_HEIGHT } } : {},

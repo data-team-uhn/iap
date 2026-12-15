@@ -241,7 +241,7 @@ Tiled on the landing page's dashboard in a responsive grid, each framed with a t
 `ext:widgetHideHeader`, `ext:widgetFill`, `ext:widgetSidePanel`, and `ext:actionLabel`.
 `ext:widgetFill` makes a widget, on a wide screen, as tall as the window leaves it below
 the rows above it, but at least 400px, its content scrolling inside; the widgets beside
-it are as tall.
+it are as tall. Between a phone and a wide screen it takes the whole row.
 `ext:widgetSidePanel` hides a widget behind a pull tab at the side of a screen narrower
 than `lg`, as the frame's rails do, instead of moving it below the others. A widget with
 nothing to show hides its place, frame included, with `useWidgetHidden`.

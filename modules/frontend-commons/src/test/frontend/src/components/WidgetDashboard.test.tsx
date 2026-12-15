@@ -219,6 +219,26 @@ describe("WidgetDashboard", () => {
       expect(grid.style.getPropertyValue("--iap-dashboard-lead")).toBe("0px");
     });
 
+    it("takes the whole row on a screen too narrow to fill", async () => {
+      mockedLoadExtensions.mockResolvedValue([
+        { ...widget("Long list", 0), "ext:widgetWidth": "normal", "ext:widgetFill": true },
+        widget("Plain", 1),
+      ]);
+
+      render(<MemoryRouter><WidgetDashboard point="TestWidgets" /></MemoryRouter>);
+
+      // jsdom ignores rules that depend on the screen width, so the test reads the rule itself
+      const getSmallScreenRule = (cell: Element) => {
+        const name = [ ...cell.classList ].find(each => each.startsWith("css-"));
+        const styles = [ ...document.querySelectorAll("style") ].map(each => each.textContent).join("");
+        return new RegExp(`min-width:600px\\)\\s*\\{\\.${name}\\{([^}]*)\\}`).exec(styles)?.[1];
+      };
+      const list = (await screen.findByText("Long list content")).closest("[data-widget-fill]")!;
+      const plain = screen.getByText("Plain content").closest(".MuiPaper-root")!.parentElement!;
+      expect(getSmallScreenRule(list)).toContain("span 2");
+      expect(getSmallScreenRule(plain)).toContain("span 1");
+    });
+
     it("leaves no room in a grid where no widget fills", async () => {
       layOut(() => 120);
       mockedLoadExtensions.mockResolvedValue([ widget("Plain", 0) ]);
