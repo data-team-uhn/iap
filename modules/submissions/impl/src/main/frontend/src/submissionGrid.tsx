@@ -21,6 +21,7 @@ import { Link as RouterLink } from "react-router";
 
 import { dateValue, dayOf } from "@iap/frontend-commons/entityGrid/columns";
 import { MUTED_CELL } from "@iap/frontend-commons/entityGrid/gridStyle";
+import type { PropertyFilter } from "@iap/frontend-commons/entityGrid/pagination";
 import { type EntityGridColumn, registerEntityType } from "@iap/frontend-commons/entityGrid/registry";
 import { type SerializedNode, isNode, textOf } from "@iap/frontend-commons/serializedNode";
 import TagChip from "@iap/tags/TagChip";
@@ -30,6 +31,13 @@ import ApprovalList from "./ApprovalList";
 
 // The resource type of a submission, under which the submission grid is registered
 export const SUBMISSION_TYPE = "sub/Submission";
+
+// The submissions the current user raised. The server resolves `@me`. `createdBy` is the person the
+// engine acted for, while `jcr:createdBy` names the engine's service user.
+export const MY_SUBMISSIONS: PropertyFilter[] = [{ name: "createdBy", value: "@me" }];
+
+// Every submission submitted, wherever it stands since. A draft keeps its tag until it is.
+export const SUBMITTED: PropertyFilter[] = [{ name: "tags", value: "draft", comparator: "<>" }];
 
 // The text of the "Schema" cell, such as "Time off request v1": the title of the submission's `schema`,
 // then the version's label. A schema served without a title is named by its node name instead. Empty

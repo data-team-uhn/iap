@@ -38,16 +38,11 @@ import { capitalize } from "@iap/frontend-commons/words";
 import NewSubmissionButton from "./NewSubmissionButton";
 import StandingTile from "./StandingTile";
 import SubmissionActions from "./SubmissionActions";
-import { APPROVALS_COLUMN, SUBMISSION_TYPE, SUBMITTED_BY_COLUMN, submissionTitle } from "./submissionGrid";
+import {
+  APPROVALS_COLUMN, MY_SUBMISSIONS, SUBMISSION_TYPE, SUBMITTED, SUBMITTED_BY_COLUMN, submissionTitle,
+} from "./submissionGrid";
 import { announceSubmissionsChange } from "./submissionsChange";
 import { getText, getTexts, type WidgetExtension } from "./widgetExtension";
-
-// The submissions the current user raised. The server resolves `@me`. `createdBy` is the person the
-// engine acted for, while `jcr:createdBy` names the engine's service user.
-const MY_SUBMISSIONS: PropertyFilter[] = [{ name: "createdBy", value: "@me" }];
-
-// Every submission submitted, wherever it stands since. A draft keeps its tag until it is.
-const SUBMITTED: PropertyFilter[] = [{ name: "tags", value: "draft", comparator: "<>" }];
 
 interface Standing {
   tag: string;

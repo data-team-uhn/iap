@@ -17,7 +17,7 @@
  */
 
 import { ThemeProvider } from "@mui/material/styles";
-import { act, render, screen } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 
 import { appTheme } from "@iap/frontend-commons/appTheme";
@@ -69,7 +69,7 @@ describe("SubmissionsView", () => {
       .toEqual([ "Title", "Approvals", "Status" ]);
   });
 
-  it("shows who submitted each to every persona, unless the extension names those it is for", async () => {
+  it("shows who submitted each to every persona, unless the extension tells them apart", async () => {
     stubFetch({}, tagAware(PAGE));
 
     renderView({ "ext:columns": [ "title", "submittedBy" ] });
@@ -77,19 +77,28 @@ describe("SubmissionsView", () => {
     expect(await screen.findByRole("columnheader", { name: "Submitted by" })).toBeInTheDocument();
   });
 
-  it("shows who submitted each only to the personas it is for, also once the persona changes", async () => {
-    stubFetch({}, tagAware(PAGE));
+  it("lists a person's own, or every one submitted with who did, as the persona changes", async () => {
+    const fetchMock = stubFetch({}, tagAware(PAGE));
     setHeldPrincipals([ "iap-administrators" ]);
+    const headers = () => screen.getAllByRole("columnheader").map(header => header.textContent);
+    // What the latest listing asked of the server, such as "createdBy = @me"
+    const asked = () => {
+      const listing = fetchMock.mock.calls.map(([ url ]) => url).filter(url => url.includes("/Submissions.paginate")).at(-1);
+      const query = new URL(listing ?? "", "http://localhost").searchParams;
+      return [ "fieldName", "fieldComparator", "fieldValue" ].map(name => query.get(name)).join(" ");
+    };
 
     renderView({ "ext:columns": [ "title", "submittedBy", "tags", "approvals" ],
-      "ext:submittedByPersonas": [ "navigator", "administrator" ] });
+      "ext:overseerPersonas": [ "navigator", "administrator" ] });
 
     await screen.findByRole("link", { name: "Test my drug" });
-    const headers = () => screen.getAllByRole("columnheader").map(header => header.textContent);
+    expect(asked()).toBe("createdBy = @me");
     expect(headers()).toEqual([ "Title", "Status", "Approvals" ]);
     act(() => setActivePersona("administrator"));
+    await waitFor(() => expect(asked()).toBe("tags <> draft"));
     expect(headers()).toEqual([ "Title", "Submitted by", "Status", "Approvals" ]);
     act(() => setActivePersona("submitter"));
+    await waitFor(() => expect(asked()).toBe("createdBy = @me"));
     expect(headers()).toEqual([ "Title", "Status", "Approvals" ]);
   });
 });
