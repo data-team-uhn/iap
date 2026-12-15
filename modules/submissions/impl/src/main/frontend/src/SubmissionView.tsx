@@ -443,6 +443,8 @@ function SubmissionView() {
   // node is read while waiting, without its references, and the whole submission once, when the reading is
   // over. Each check waits for the one before, so a slow server never gets two at once.
   const reading = isReading(submission);
+  // Whether those checks saw a job take the reading, for the progress bar
+  const [taken, setTaken] = useState(false);
   useEffect(() => {
     if (!reading) {
       return undefined;
@@ -457,6 +459,7 @@ function SubmissionView() {
               return;
             }
             if (isReading(node)) {
+              setTaken(typeof node.extractionReadingClaimedBy === "string");
               checkLater();
             } else {
               readAgain();
@@ -474,6 +477,7 @@ function SubmissionView() {
     return () => {
       cancelled = true;
       clearTimeout(timer);
+      setTaken(false);
     };
   }, [reading, path, fetchUtil, readAgain]);
 
@@ -546,11 +550,15 @@ function SubmissionView() {
     </>
   );
 
+  const readingBanner = isReadingAsked(submission) && (
+    <ReadingBanner path={path} taken={taken} reloads={reloads} onChanged={readAgain} />
+  );
+
   if (editing) {
     return (
       <Stack spacing={2}>
         {header}
-        {isReadingAsked(submission) && <ReadingBanner path={path} reloads={reloads} onChanged={readAgain} />}
+        {readingBanner}
         {/* Keyed by path, so that another submission gets a new editor rather than showing the
             previous one's answers until its form arrives */}
         <SubmissionEditor key={path} path={path} queue={queue} reading={reading} onChanged={readAgain} />
@@ -583,7 +591,7 @@ function SubmissionView() {
   return (
     <Stack spacing={2}>
       {header}
-      {isReadingAsked(submission) && <ReadingBanner path={path} reloads={reloads} onChanged={readAgain} />}
+      {readingBanner}
       <Box>
         <Stack direction="row" spacing={2} sx={{ alignItems: "center" }}>
           <Typography variant="h4">{String(submission.title ?? submission["@name"])}</Typography>

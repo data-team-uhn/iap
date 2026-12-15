@@ -42,6 +42,7 @@ import com.sun.net.httpserver.HttpServer;
 import dev.langchain4j.data.message.AiMessage;
 import dev.langchain4j.model.chat.response.ChatResponse;
 import dev.langchain4j.model.chat.response.ChatResponseMetadata;
+import io.uhndata.iap.llm.EmptyReplyException;
 import io.uhndata.iap.llm.LLMConfigurationService;
 import io.uhndata.iap.llm.LLMMessage;
 import io.uhndata.iap.llm.LLMReply;
@@ -430,7 +431,7 @@ class OpenAIClientTest
     {
         this.emptyContent = true;
 
-        final IOException failure = assertThrows(IOException.class, () -> say(client()));
+        final EmptyReplyException failure = assertThrows(EmptyReplyException.class, () -> say(client()));
 
         assertTrue(failure.getMessage().contains("empty answer"));
     }

@@ -86,6 +86,10 @@
   // job queued for an earlier reading cannot take over a later one
   - extractionReadingId (STRING)
 
+  // Which half of the intake the last reading was for: checks, when the
+  // documents are checked, or answers, when the forms are read from them
+  - extractionStep (STRING)
+
   // Allow any other properties for extensibility
   - * (UNDEFINED)
   - * (UNDEFINED) multiple

@@ -24,7 +24,7 @@ import StepProgress from "@iap/frontend-commons/components/StepProgress";
 import { useAuthenticatedFetch } from "@iap/frontend-commons/reLogin";
 import { useNode } from "@iap/frontend-commons/useNode";
 
-import { PHASE_LABEL, READING_PHASES, getActiveStep } from "./readingProgress";
+import { PHASE_LABEL, READING_PHASES, getActiveStep, isWaitingForNext } from "./readingProgress";
 import {
   type ExtractionState,
   type Requirement,
@@ -43,7 +43,7 @@ function asForm(node: Record<string, unknown>): SubmissionForm {
   return { ...node, requirements } as SubmissionForm;
 }
 
-// How long a reading job has held the reading, counted from when the page first saw it take it
+// How long a job has been reading the forms, counted from when the page first saw it take the reading
 function useSinceReading(reading: boolean): number {
   const [ elapsed, setElapsed ] = useState(0);
   useEffect(() => {
@@ -63,10 +63,14 @@ function useSinceReading(reading: boolean): number {
 }
 
 // Where reading the uploaded documents stands, and what the submitter can do about it: read again once
-// it ended. The bar stays once the reading is over, so the submitter sees that it finished. Stop is the
-// page's own button. Shown only for a request whose schema reads its documents.
-function ReadingBanner({ path, reloads, onChanged }: {
+// it ended. The bar stays once the reading is over, so the submitter sees that it finished, or that the
+// answers are still to be read once Next is clicked. Stop is the page's own button. Shown only for a
+// request whose schema reads its documents.
+function ReadingBanner({ path, taken = false, reloads, onChanged }: {
   path: string;
+  // Whether the page saw a job take the running reading, which happens only after the parse ended. The
+  // form is not read again while a reading runs, so the bar learns it from here.
+  taken?: boolean;
   // Changes whenever the page reads the request again, so this reads the form again with it
   reloads: number;
   onChanged: () => void;
@@ -85,7 +89,8 @@ function ReadingBanner({ path, reloads, onChanged }: {
 
   const extraction: ExtractionState | undefined = form?.extraction;
   const running = extraction?.status === "running";
-  const sinceReading = useSinceReading(running && extraction.reading === true);
+  const claimed = running && (taken || extraction.reading === true);
+  const sinceReading = useSinceReading(claimed && extraction.step !== "checks");
   useEffect(() => {
     // The parse's own reason names the daemon and its paths, so it goes to the console, not the page
     if (extraction?.detail) {
@@ -119,12 +124,14 @@ function ReadingBanner({ path, reloads, onChanged }: {
     </Button>
   );
   const severity = failed ? "error" : "info";
+  const progress = claimed ? { ...extraction, parsed: true, reading: true } : extraction;
   return (
     <Stack spacing={1}>
       <Box sx={{ minWidth: 0 }}>
         <StepProgress
           steps={STEPS}
-          activeStep={getActiveStep(extraction, sinceReading)}
+          activeStep={getActiveStep(progress, sinceReading)}
+          waiting={isWaitingForNext(extraction)}
           error={failed ? message : undefined}
         />
       </Box>

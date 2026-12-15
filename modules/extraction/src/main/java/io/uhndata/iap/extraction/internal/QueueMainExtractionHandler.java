@@ -67,8 +67,7 @@ public class QueueMainExtractionHandler implements ServiceTaskHandler
         this.requests.checkMayRead(target, submission, context.getActor());
         this.requests.checkDecisionsMade(submission);
         if (this.requests.checkFormsToRead(submission).isEmpty()) {
-            // Clears the message the checks left, which asked for the category just confirmed
-            ExtractionStatus.recordStatus(target, ExtractionStatus.STATUS_DONE, null);
+            ExtractionStatus.skipAnswers(target);
             LOGGER.info("Nothing left to read: submission={}", target.getPath());
             return;
         }

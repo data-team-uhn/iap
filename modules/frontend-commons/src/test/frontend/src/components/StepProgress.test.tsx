@@ -29,6 +29,7 @@ const STEPS = [ "Collect", "Review", "Save" ];
 interface Props {
   activeStep?: number;
   error?: string;
+  waiting?: boolean;
   layout?: ComponentProps<typeof StepProgress>["layout"];
   accent?: ComponentProps<typeof StepProgress>["accent"];
 }
@@ -40,6 +41,7 @@ const tree = (props: Props) => (
       steps={STEPS}
       activeStep={props.activeStep ?? 0}
       error={props.error}
+      waiting={props.waiting}
       layout={"layout" in props ? props.layout : "horizontal"}
       accent={props.accent}
     />
@@ -82,6 +84,15 @@ describe("StepProgress", () => {
       expect(screen.getByText("Save")).toBeInTheDocument();
       expect(getRing()).toBeInTheDocument();
       expect(screen.getByRole("status")).toHaveTextContent("Step 2 of 3. Review.");
+    });
+
+    it("wears no ring on a step that has not started", () => {
+      renderSteps({ activeStep: 1, waiting: true, layout });
+
+      expect(screen.getByText("Collect")).toHaveClass("Mui-completed");
+      expect(screen.getByText("Review")).toHaveClass("Mui-active");
+      expect(getRing()).not.toBeInTheDocument();
+      expect(screen.getByRole("status")).toHaveTextContent("Step 2 of 3. Review, not started.");
     });
 
     it("drops the ring once every step is done", () => {
@@ -154,6 +165,13 @@ describe("StepProgress", () => {
       expect(screen.queryByText("Collect")).not.toBeInTheDocument();
       expect(screen.queryByText("Save")).not.toBeInTheDocument();
       expect(getRing()).toBeInTheDocument();
+    });
+
+    it("wears no ring on a step that has not started", () => {
+      renderSteps({ activeStep: 1, waiting: true, layout: "compact" });
+
+      expect(screen.getByText("Review")).toBeInTheDocument();
+      expect(getRing()).not.toBeInTheDocument();
     });
 
     it("keeps the last step, checked, once every step is done", () => {

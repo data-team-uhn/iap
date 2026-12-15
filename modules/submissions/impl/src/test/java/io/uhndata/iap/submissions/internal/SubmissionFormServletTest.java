@@ -800,6 +800,7 @@ class SubmissionFormServletTest
         modify(SUBMISSION_PATH, "extractionStatus", "failed");
         modify(SUBMISSION_PATH, "extractionMessage", "The document could not be read. Please try again");
         modify(SUBMISSION_PATH, "extractionReadingClaimedBy", "job-1");
+        modify(SUBMISSION_PATH, "extractionStep", "checks");
         parsed("d1", "failed", "The daemon is down");
         this.context.create().resource(VERSION_PATH + "/is_note", Map.of(
             TYPE, ValidationRequirement.RESOURCE_TYPE, SUPER_TYPE, REQUIREMENT, LABEL, "Is it a note?",
@@ -815,6 +816,7 @@ class SubmissionFormServletTest
         assertEquals("The document could not be read. Please try again", reading.getString("message"));
         assertTrue(reading.getBoolean("retryable"));
         assertEquals("The daemon is down", reading.getString("detail"));
+        assertEquals("checks", reading.getString("step"));
         assertTrue(reading.getBoolean("parsed"));
         assertTrue(reading.getBoolean("reading"));
         assertTrue(reading.getBoolean("blocked"));
@@ -842,6 +844,7 @@ class SubmissionFormServletTest
         assertTrue(reading.getBoolean("retryable"));
         assertFalse(reading.containsKey("detail"));
         assertFalse(reading.containsKey("message"));
+        assertFalse(reading.containsKey("step"));
         assertFalse(reading.getBoolean("reading"));
         assertFalse(reading.getBoolean("blocked"));
     }

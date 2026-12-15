@@ -137,6 +137,8 @@ public class ReadingRequests
      */
     void queue(final WorkflowTaskContext context, final String topic) throws PersistenceException
     {
-        this.readingQueue.queueAfterCommit(context, topic, ExtractionStatus.startReading(context.getTarget()));
+        final String step = MainExtractionJobConsumer.JOB_TOPIC.equals(topic) ? ExtractionStatus.STEP_ANSWERS
+            : ExtractionStatus.STEP_CHECKS;
+        this.readingQueue.queueAfterCommit(context, topic, ExtractionStatus.startReading(context.getTarget(), step));
     }
 }

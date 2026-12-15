@@ -155,6 +155,8 @@ export interface ExtractionState {
   parsed?: boolean;
   // Whether a reading job has taken the reading, which is after the parse was read in
   reading?: boolean;
+  // What the last reading was for: `checks` of the documents, or the `answers` read from them
+  step?: "checks" | "answers";
   // Why a parse failed, in the daemon's words. For the browser console only.
   detail?: string;
   // Whether the reading ended with the request unable to go on; `message` says why

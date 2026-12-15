@@ -45,6 +45,9 @@ final class ReadingProjection
     /** The id of the job that took the reading, set once the parse was read in. */
     private static final String CLAIMED_PROPERTY = "extractionReadingClaimedBy";
 
+    /** Whether the last reading checked the documents or read the forms. */
+    private static final String STEP_PROPERTY = "extractionStep";
+
     private ReadingProjection()
     {
         // Static helper
@@ -81,6 +84,8 @@ final class ReadingProjection
             .add("parsed", ParseStatus.isParsed(submission))
             .add("reading", submission.get(CLAIMED_PROPERTY, String.class) != null)
             .add("blocked", isRejected(submission));
+        Optional.ofNullable(submission.get(STEP_PROPERTY, String.class))
+            .ifPresent(step -> json.add("step", step));
         Optional.ofNullable(submission.get(MESSAGE_PROPERTY, String.class))
             .ifPresent(message -> json.add("message", message));
         Optional.ofNullable(ParseStatus.findParseError(submission))
