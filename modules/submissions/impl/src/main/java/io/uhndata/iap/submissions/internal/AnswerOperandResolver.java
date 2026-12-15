@@ -95,9 +95,10 @@ public class AnswerOperandResolver implements OperandResolver
     private final ThreadLocal<Decisions> decisions = new ThreadLocal<>();
 
     /**
-     * Which questions are asked, as worked out while resolving one outermost operand. Whether a question is asked
-     * depends on the answers to other questions, each asked or not in turn, so without remembering, a question many
-     * conditions read is checked again along every path that reaches it. The answers cannot change meanwhile.
+     * Which questions are asked, and the answers given, as worked out while resolving one outermost operand. Whether a
+     * question is asked depends on the answers to other questions, each asked or not in turn, so without remembering, a
+     * question many conditions read is checked again along every path that reaches it, and the whole submission is
+     * searched for each answer. The answers cannot change meanwhile.
      *
      * @version $Id$
      * @since 0.1.0
@@ -115,6 +116,28 @@ public class AnswerOperandResolver implements OperandResolver
 
         /** How many times a question was met while it was being checked. */
         private int loops;
+
+        /** The answers of each submission, by the submission's path, then by the question's {@code jcr:uuid}. */
+        private final Map<String, Map<String, List<Content>>> answers = new HashMap<>();
+
+        /** The submission's answers by question, in document order, read from the repository once. */
+        Map<String, List<Content>> answersOf(final Content submission)
+        {
+            return this.answers.computeIfAbsent(submission.getPath(), path -> {
+                final Map<String, List<Content>> found = new HashMap<>();
+                collectAnswers(submission, found);
+                return found;
+            });
+        }
+
+        private static void collectAnswers(final Content node, final Map<String, List<Content>> found)
+        {
+            final String question = node.get(QUESTION_PROPERTY, String.class);
+            if (question != null) {
+                found.computeIfAbsent(question, key -> new ArrayList<>()).add(node);
+            }
+            node.getChildren(Content.class).forEach(child -> collectAnswers(child, found));
+        }
     }
 
     /**
@@ -189,21 +212,23 @@ public class AnswerOperandResolver implements OperandResolver
         if (question == null) {
             return Operand.NO_VALUES;
         }
-        return this.isAsked(question, scopes.getLast(), operand, current) ? this.answerTo(question, scopes)
+        return this.isAsked(question, scopes.getLast(), operand, current) ? answerTo(question, scopes, current)
             : Operand.of(null, question.type);
     }
 
-    private Operand answerTo(final Question question, final List<Content> scopes)
+    private static Operand answerTo(final Question question, final List<Content> scopes, final Decisions current)
     {
-        Content searched = null;
-        for (final Content scope : scopes) {
-            final Optional<Content> answer = this.findAnswer(scope, searched, question.identifier);
-            if (answer.isPresent()) {
-                return Operand.of(answer.get().get(VALUE_PROPERTY), question.type);
-            }
-            searched = scope;
-        }
-        return Operand.of(null, question.type);
+        final List<Content> answers = current.answersOf(scopes.getLast()).getOrDefault(question.identifier, List.of());
+        return scopes.stream()
+            .flatMap(scope -> answers.stream().filter(answer -> isWithin(scope, answer)))
+            .findFirst()
+            .map(answer -> Operand.of(answer.get(VALUE_PROPERTY), question.type))
+            .orElseGet(() -> Operand.of(null, question.type));
+    }
+
+    private static boolean isWithin(final Content scope, final Content answer)
+    {
+        return answer.getPath().equals(scope.getPath()) || answer.getPath().startsWith(scope.getPath() + "/");
     }
 
     private static List<Content> scopesUpToSubmission(final Content context)
@@ -304,17 +329,5 @@ public class AnswerOperandResolver implements OperandResolver
     {
         final String dataType = question == null ? null : question.get(DATA_TYPE_PROPERTY, String.class);
         return dataType == null ? null : OperandType.parse(dataType);
-    }
-
-    private Optional<Content> findAnswer(final Content node, final Content searched, final String questionId)
-    {
-        if (questionId.equals(node.get(QUESTION_PROPERTY, String.class))) {
-            return Optional.of(node);
-        }
-        return node.getChildren(Content.class).stream()
-            .filter(child -> searched == null || !child.getPath().equals(searched.getPath()))
-            .map(child -> this.findAnswer(child, null, questionId))
-            .flatMap(Optional::stream)
-            .findFirst();
     }
 }
