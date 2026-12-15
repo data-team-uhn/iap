@@ -6,63 +6,6 @@
     "version": "1.0",
     "tags": ["active"],
     "targetResourceType": "wf/WorkflowVersion",
-    "description": "Puts a draft on trial: frozen, and tried out before it is activated.",
-    "requested": {
-      "jcr:primaryType": "wf:StartEvent",
-      "elementId": "requested",
-      "label": "Trial requested",
-      "messageName": "startTrial",
-      "performers": ["iap-administrators"],
-      "jcr:reference:flowNodeType": "/WorkflowTypes/MessageStartEvent",
-      "cond:condition": {
-        "jcr:primaryType": "cond:SingleCondition",
-        "comparator": "includes",
-        "operandA": {
-          "jcr:primaryType": "cond:ConditionOperand",
-          "source": "tags"
-        },
-        "operandB": {
-          "jcr:primaryType": "cond:ConditionOperand",
-          "value": ["draft"]
-        }
-      },
-      "toCheck": {
-        "jcr:primaryType": "wf:SequenceFlow",
-        "elementId": "toCheck",
-        "targetRef": "check"
-      }
-    },
-    "check": {
-      "jcr:primaryType": "wf:Activity",
-      "elementId": "check",
-      "label": "Check it can run",
-      "handler": "checkValid",
-      "jcr:reference:flowNodeType": "/WorkflowTypes/CheckValid",
-      "toMove": {
-        "jcr:primaryType": "wf:SequenceFlow",
-        "elementId": "toMove",
-        "targetRef": "move"
-      }
-    },
-    "move": {
-      "jcr:primaryType": "wf:Activity",
-      "elementId": "move",
-      "label": "Put the version on trial",
-      "handler": "addTag",
-      "tag": "trial",
-      "replaceExisting": true,
-      "jcr:reference:flowNodeType": "/WorkflowTypes/AddTag",
-      "toDone": {
-        "jcr:primaryType": "wf:SequenceFlow",
-        "elementId": "toDone",
-        "targetRef": "done"
-      }
-    },
-    "done": {
-      "jcr:primaryType": "wf:EndEvent",
-      "elementId": "done",
-      "label": "Trial started",
-      "jcr:reference:flowNodeType": "/WorkflowTypes/EndEvent"
-    }
+    "description": "Puts a draft on trial: frozen, and tried out before it is activated."
   }
 }

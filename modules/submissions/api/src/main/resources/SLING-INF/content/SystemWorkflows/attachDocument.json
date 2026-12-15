@@ -6,61 +6,6 @@
     "version": "1.0",
     "tags": ["active"],
     "targetResourceType": "sub/Submission",
-    "description": "Attaches a file the submitter uploads for a document requirement.",
-    "requested": {
-      "jcr:primaryType": "wf:StartEvent",
-      "elementId": "requested",
-      "label": "File uploaded",
-      "messageName": "attachDocument",
-      "performers": ["@creator"],
-      "jcr:reference:flowNodeType": "/WorkflowTypes/MessageStartEvent",
-      "toAttach": {
-        "jcr:primaryType": "wf:SequenceFlow",
-        "elementId": "toAttach",
-        "targetRef": "attach"
-      }
-    },
-    "attach": {
-      "jcr:primaryType": "wf:Activity",
-      "elementId": "attach",
-      "label": "Store the document",
-      "handler": "attachDocument",
-      "jcr:reference:flowNodeType": "/WorkflowTypes/AttachDocument",
-      "toParts": {
-        "jcr:primaryType": "wf:SequenceFlow",
-        "elementId": "toParts",
-        "targetRef": "parts"
-      }
-    },
-    "parts": {
-      "jcr:primaryType": "wf:Activity",
-      "elementId": "parts",
-      "label": "Give each item asked for a part of its own",
-      "handler": "createParts",
-      "jcr:reference:flowNodeType": "/WorkflowTypes/CreateParts",
-      "toMark": {
-        "jcr:primaryType": "wf:SequenceFlow",
-        "elementId": "toMark",
-        "targetRef": "mark"
-      }
-    },
-    "mark": {
-      "jcr:primaryType": "wf:Activity",
-      "elementId": "mark",
-      "label": "Record whether anything is still missing",
-      "handler": "markCompleteness",
-      "jcr:reference:flowNodeType": "/WorkflowTypes/MarkCompleteness",
-      "toDone": {
-        "jcr:primaryType": "wf:SequenceFlow",
-        "elementId": "toDone",
-        "targetRef": "done"
-      }
-    },
-    "done": {
-      "jcr:primaryType": "wf:EndEvent",
-      "elementId": "done",
-      "label": "Document attached",
-      "jcr:reference:flowNodeType": "/WorkflowTypes/EndEvent"
-    }
+    "description": "Attaches a file the submitter uploads for a document requirement."
   }
 }

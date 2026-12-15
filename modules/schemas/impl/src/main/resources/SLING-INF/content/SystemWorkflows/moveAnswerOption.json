@@ -6,51 +6,6 @@
     "version": "1.0",
     "tags": ["active"],
     "targetResourceType": "sch/AnswerOption",
-    "description": "Moves an answer option of a draft version among its question's options.",
-    "requested": {
-      "jcr:primaryType": "wf:StartEvent",
-      "elementId": "requested",
-      "label": "Requested",
-      "messageName": "move",
-      "performers": ["iap-administrators"],
-      "jcr:reference:flowNodeType": "/WorkflowTypes/MessageStartEvent",
-      "cond:condition": {
-        "jcr:primaryType": "cond:SingleCondition",
-        "comparator": "includes",
-        "operandA": {
-          "jcr:primaryType": "cond:ConditionOperand",
-          "source": "property",
-          "value": ["tags"]
-        },
-        "operandB": {
-          "jcr:primaryType": "cond:ConditionOperand",
-          "value": ["draft"]
-        }
-      },
-      "toMove": {
-        "jcr:primaryType": "wf:SequenceFlow",
-        "elementId": "toMove",
-        "targetRef": "move"
-      }
-    },
-    "move": {
-      "jcr:primaryType": "wf:Activity",
-      "elementId": "move",
-      "label": "Move the option",
-      "handler": "moveContent",
-      "within": "sch/Question",
-      "jcr:reference:flowNodeType": "/WorkflowTypes/MoveContent",
-      "toDone": {
-        "jcr:primaryType": "wf:SequenceFlow",
-        "elementId": "toDone",
-        "targetRef": "done"
-      }
-    },
-    "done": {
-      "jcr:primaryType": "wf:EndEvent",
-      "elementId": "done",
-      "label": "Option moved",
-      "jcr:reference:flowNodeType": "/WorkflowTypes/EndEvent"
-    }
+    "description": "Moves an answer option of a draft version among its question's options."
   }
 }

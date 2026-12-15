@@ -1000,6 +1000,11 @@ A *system workflow* is ordinary workflow content stored under `/SystemWorkflows`
 that location is what makes it one: it describes something the platform does on its own
 behalf, like turning a POST to `/Workflows` into a new workflow definition.
 
+A module ships each system workflow as a descriptor and a `bpmn.xml` beside each
+version. The descriptor holds the definition's and its versions' own properties. The
+flow nodes come from the diagram, parsed as for any authoritative version. Surefire tests
+read them the same way, through the `ShippedWorkflows` fixture.
+
 ```
 HTTP POST /Workflows ──▶ WorkflowEventServlet ──▶ WorkflowEngine.receiveEvent(target, event)
                           (a deliberately dumb        │  find the one system workflow whose message
@@ -1468,12 +1473,6 @@ each completed on its own.
   which a draft diagram does not have.
 - **Only `timeDuration` timers.** A `timeCycle` or `timeDate` timer is reported and
   imported with no duration, so it never fires.
-- **Shipped system workflows still carry hand-written flow nodes.** Each one ships a
-  `bpmn.xml` beside them and is `bpmnAuthoritative`, so the parse of its diagram
-  replaces them once installed. The `systemWorkflowParity.story.spec.ts` Playwright
-  story proves the parse reproduces them exactly, for every definition under
-  `/SystemWorkflows`. Surefire tests read the shipped workflows as parsed from their
-  diagrams, through `ShippedWorkflows`.
 - **Widening `performers` on a workflow-authoring definition needs an ACL to match.**
   The only read granted under `/Workflows` is the homepage node itself, so a
   non-administrator named as a performer of `saveWorkflow` or `activateWorkflowVersion`
