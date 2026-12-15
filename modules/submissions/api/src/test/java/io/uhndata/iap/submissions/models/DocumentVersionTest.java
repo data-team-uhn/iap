@@ -39,8 +39,10 @@ import io.uhndata.iap.entities.models.EntityPart;
 import io.uhndata.iap.schemas.models.SectionRequirement;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Unit tests for {@link DocumentVersion}.
@@ -51,6 +53,8 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 @ExtendWith(SlingContextExtension.class)
 class DocumentVersionTest
 {
+    private static final String SLING_RESOURCE_TYPE = "sling:resourceType";
+
     private static final String DOCUMENT_PATH = "/Submissions/submission/consent";
 
     private final SlingContext context = new SlingContext();
@@ -66,7 +70,7 @@ class DocumentVersionTest
     void exposesItsIdentifier()
     {
         final Resource resource = this.context.create().resource("/Submissions/submission/identified", Map.of(
-            "sling:resourceType", DocumentVersion.RESOURCE_TYPE,
+            SLING_RESOURCE_TYPE, DocumentVersion.RESOURCE_TYPE,
             "jcr:uuid", "6f1c1e6a-9d2b-4a7e-8c3f-abcdef012345"));
 
         assertEquals("6f1c1e6a-9d2b-4a7e-8c3f-abcdef012345", resource.adaptTo(DocumentVersion.class).getIdentifier());
@@ -76,7 +80,7 @@ class DocumentVersionTest
     void adaptsResourceToModel()
     {
         final Resource resource = this.context.create().resource(DOCUMENT_PATH + "/v0",
-            "sling:resourceType", DocumentVersion.RESOURCE_TYPE);
+            SLING_RESOURCE_TYPE, DocumentVersion.RESOURCE_TYPE);
         assertNotNull(resource.adaptTo(DocumentVersion.class));
     }
 
@@ -84,9 +88,9 @@ class DocumentVersionTest
     void exposesTheOneFileItConsistsOf()
     {
         final Resource resource = this.context.create().resource(DOCUMENT_PATH + "/v0",
-            "sling:resourceType", DocumentVersion.RESOURCE_TYPE);
+            SLING_RESOURCE_TYPE, DocumentVersion.RESOURCE_TYPE);
         this.context.create().resource(DOCUMENT_PATH + "/v0/file", Map.of(
-            "sling:resourceType", File.RESOURCE_TYPE, "parseStatus", "completed"));
+            SLING_RESOURCE_TYPE, File.RESOURCE_TYPE, "parseStatus", "completed"));
         final DocumentVersion version = resource.adaptTo(DocumentVersion.class);
 
         assertEquals("completed", version.getFile().getParseStatus());
@@ -96,7 +100,7 @@ class DocumentVersionTest
     void hasNoFileBeforeTheUploadLands()
     {
         final Resource resource = this.context.create().resource(DOCUMENT_PATH + "/v0",
-            "sling:resourceType", DocumentVersion.RESOURCE_TYPE);
+            SLING_RESOURCE_TYPE, DocumentVersion.RESOURCE_TYPE);
         final DocumentVersion version = resource.adaptTo(DocumentVersion.class);
 
         assertNull(version.getFile());
@@ -105,13 +109,13 @@ class DocumentVersionTest
     @Test
     void numbersItselfByItsPositionAmongTheDocumentsVersions()
     {
-        this.context.create().resource(DOCUMENT_PATH, "sling:resourceType", Document.RESOURCE_TYPE);
+        this.context.create().resource(DOCUMENT_PATH, SLING_RESOURCE_TYPE, Document.RESOURCE_TYPE);
         final Resource first = this.context.create().resource(DOCUMENT_PATH + "/v0",
-            "sling:resourceType", DocumentVersion.RESOURCE_TYPE);
+            SLING_RESOURCE_TYPE, DocumentVersion.RESOURCE_TYPE);
         final Resource second = this.context.create().resource(DOCUMENT_PATH + "/v1",
-            "sling:resourceType", DocumentVersion.RESOURCE_TYPE);
+            SLING_RESOURCE_TYPE, DocumentVersion.RESOURCE_TYPE);
         final Resource third = this.context.create().resource(DOCUMENT_PATH + "/v2",
-            "sling:resourceType", DocumentVersion.RESOURCE_TYPE);
+            SLING_RESOURCE_TYPE, DocumentVersion.RESOURCE_TYPE);
 
         assertEquals(1, first.adaptTo(DocumentVersion.class).getNumber());
         assertEquals(2, second.adaptTo(DocumentVersion.class).getNumber());
@@ -119,10 +123,32 @@ class DocumentVersionTest
     }
 
     @Test
+    void isCurrentOnlyAsTheDocumentsNewestRevision()
+    {
+        this.context.create().resource(DOCUMENT_PATH, SLING_RESOURCE_TYPE, Document.RESOURCE_TYPE);
+        final Resource first = this.context.create().resource(DOCUMENT_PATH + "/v0",
+            SLING_RESOURCE_TYPE, DocumentVersion.RESOURCE_TYPE);
+        final Resource second = this.context.create().resource(DOCUMENT_PATH + "/v1",
+            SLING_RESOURCE_TYPE, DocumentVersion.RESOURCE_TYPE);
+
+        assertFalse(first.adaptTo(DocumentVersion.class).isCurrent());
+        assertTrue(second.adaptTo(DocumentVersion.class).isCurrent());
+    }
+
+    @Test
+    void isNotCurrentOutsideADocument()
+    {
+        final Resource resource = this.context.create().resource("/Submissions/submission/loose",
+            SLING_RESOURCE_TYPE, DocumentVersion.RESOURCE_TYPE);
+
+        assertFalse(resource.adaptTo(DocumentVersion.class).isCurrent());
+    }
+
+    @Test
     void hasNoNumberOutsideADocument()
     {
         final Resource resource = this.context.create().resource("/Submissions/submission/loose",
-            "sling:resourceType", DocumentVersion.RESOURCE_TYPE);
+            SLING_RESOURCE_TYPE, DocumentVersion.RESOURCE_TYPE);
         final DocumentVersion version = resource.adaptTo(DocumentVersion.class);
 
         assertEquals(0, version.getNumber());
@@ -133,9 +159,9 @@ class DocumentVersionTest
     {
         final String version = DOCUMENT_PATH + "/v1";
         final Resource resource = this.context.create().resource(version,
-            "sling:resourceType", DocumentVersion.RESOURCE_TYPE);
-        this.context.create().resource(version + "/funding", "sling:resourceType", Section.RESOURCE_TYPE);
-        this.context.create().resource(version + "/file", "sling:resourceType", File.RESOURCE_TYPE);
+            SLING_RESOURCE_TYPE, DocumentVersion.RESOURCE_TYPE);
+        this.context.create().resource(version + "/funding", SLING_RESOURCE_TYPE, Section.RESOURCE_TYPE);
+        this.context.create().resource(version + "/file", SLING_RESOURCE_TYPE, File.RESOURCE_TYPE);
 
         assertEquals(List.of(version + "/funding"), resource.adaptTo(DocumentVersion.class).getSections().stream()
             .map(Section::getPath).collect(Collectors.toList()));
@@ -146,10 +172,10 @@ class DocumentVersionTest
     {
         final String schema = "/Schemas/study/1.0/protocol";
         final SectionRequirement funding = this.context.create().resource(schema + "/funding",
-            "sling:resourceType", SectionRequirement.RESOURCE_TYPE).adaptTo(SectionRequirement.class);
+            SLING_RESOURCE_TYPE, SectionRequirement.RESOURCE_TYPE).adaptTo(SectionRequirement.class);
         final SectionRequirement ethics = this.context.create().resource(schema + "/ethics",
-            "sling:resourceType", SectionRequirement.RESOURCE_TYPE).adaptTo(SectionRequirement.class);
-        this.context.create().resource(schema + "/budget", "sling:resourceType", SectionRequirement.RESOURCE_TYPE);
+            SLING_RESOURCE_TYPE, SectionRequirement.RESOURCE_TYPE).adaptTo(SectionRequirement.class);
+        this.context.create().resource(schema + "/budget", SLING_RESOURCE_TYPE, SectionRequirement.RESOURCE_TYPE);
         final Session session = Mockito.mock(Session.class);
         for (final String name : new String[] {"funding", "budget"}) {
             final Node node = Mockito.mock(Node.class);
@@ -159,13 +185,13 @@ class DocumentVersionTest
         this.context.registerAdapter(ResourceResolver.class, Session.class, session);
         final String version = DOCUMENT_PATH + "/v1";
         final Resource resource = this.context.create().resource(version,
-            "sling:resourceType", DocumentVersion.RESOURCE_TYPE);
+            SLING_RESOURCE_TYPE, DocumentVersion.RESOURCE_TYPE);
         // One whose requirement is gone, then one for another requirement, then the one asked for
-        this.context.create().resource(version + "/orphan", "sling:resourceType", Section.RESOURCE_TYPE);
+        this.context.create().resource(version + "/orphan", SLING_RESOURCE_TYPE, Section.RESOURCE_TYPE);
         this.context.create().resource(version + "/budget",
-            "sling:resourceType", Section.RESOURCE_TYPE, "fulfills", "budget-id");
+            SLING_RESOURCE_TYPE, Section.RESOURCE_TYPE, "fulfills", "budget-id");
         this.context.create().resource(version + "/funding",
-            "sling:resourceType", Section.RESOURCE_TYPE, "fulfills", "funding-id");
+            SLING_RESOURCE_TYPE, Section.RESOURCE_TYPE, "fulfills", "funding-id");
         final DocumentVersion revision = resource.adaptTo(DocumentVersion.class);
 
         assertEquals(version + "/funding", revision.getSection(funding).getPath());

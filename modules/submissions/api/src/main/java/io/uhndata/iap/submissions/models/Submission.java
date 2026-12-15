@@ -39,6 +39,7 @@ import io.uhndata.iap.schemas.models.Question;
 import io.uhndata.iap.schemas.models.Requirement;
 import io.uhndata.iap.schemas.models.Schema;
 import io.uhndata.iap.schemas.models.SchemaVersion;
+import io.uhndata.iap.schemas.models.Validation;
 import io.uhndata.iap.tags.models.Taggable;
 import io.uhndata.iap.workflows.models.WorkflowInstance;
 import io.uhndata.iap.workflows.models.WorkflowInstances;
@@ -134,6 +135,22 @@ public class Submission extends Entity
     public List<Answer> getAnswers()
     {
         return this.getChildren(Answer.RESOURCE_TYPE, Answer.class);
+    }
+
+    /**
+     * Returns what a model decided for one validation of the schema. Whether it decided anything yet is the
+     * result's {@link ValidationResult#getOutcome() outcome}.
+     *
+     * @param validation the validation to look up
+     * @return its result, or {@code null} if no result names this validation
+     */
+    @Nullable
+    public ValidationResult findValidationResult(@NotNull final Validation validation)
+    {
+        return this.getChildren(ValidationResult.RESOURCE_TYPE, ValidationResult.class).stream()
+            .filter(result -> result.isAbout(validation))
+            .findFirst()
+            .orElse(null);
     }
 
     /**
@@ -306,7 +323,8 @@ public class Submission extends Entity
 
     /**
      * What has been answered, by the path of the question each answer is for. An answer whose question no longer
-     * resolves is left out. When two answers are for the same question, the first one holding values wins.
+     * resolves is left out. When two answers are for the same question, the first one holding
+     * {@link Answer#getGivenValues() given values} wins.
      *
      * @return the values of each answer, as stored, by the absolute path of its question; an empty list for an answer
      *     holding no value; an empty map if the submission has no answers
@@ -314,19 +332,20 @@ public class Submission extends Entity
     @NotNull
     public Map<String, List<String>> getAnswersByQuestion()
     {
-        final Map<String, List<String>> byQuestion = new HashMap<>();
+        final Map<String, Answer> chosen = new HashMap<>();
         for (final Answer answer : this.getAnswers()) {
             final Question question = answer.getQuestion();
-            if (question == null) {
-                continue;
-            }
-            final List<String> value = List.of(Objects.requireNonNullElse(answer.getValue(), new String[0]));
-            final List<String> known = byQuestion.get(question.getPath());
-            if (known == null || known.isEmpty()) {
-                byQuestion.put(question.getPath(), value);
+            if (question != null) {
+                chosen.merge(question.getPath(), answer, Submission::preferGiven);
             }
         }
-        return byQuestion;
+        return chosen.entrySet().stream().collect(Collectors.toMap(Map.Entry::getKey,
+            entry -> List.of(Objects.requireNonNullElse(entry.getValue().getValue(), new String[0]))));
+    }
+
+    private static Answer preferGiven(final Answer known, final Answer other)
+    {
+        return known.getGivenValues().isEmpty() && !other.getGivenValues().isEmpty() ? other : known;
     }
 
     /**

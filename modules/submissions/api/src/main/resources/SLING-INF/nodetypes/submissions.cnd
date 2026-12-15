@@ -77,6 +77,9 @@
   // The submitter's answers to the schema's questions
   + * (sub:Answer) = sub:Answer
 
+  // What a model decided, one per sch:Validation of the schema
+  + * (sub:ValidationResult)
+
   // The attached documents, such as the signed patient consent
   + * (sub:Document) = sub:Document
 
@@ -115,35 +118,81 @@
   + * (nt:base) = nt:unstructured
 
 //-----------------------------------------------------------------------------
-// One extraction run against one answer: what a model read out of the submitted
-// documents, and which documents it read. The node is the record that the run
-// happened. A run that found nothing has no extractedAnswer, and jcr:created is
-// when it ran.
+// What a model decided for one sch:Validation of the schema, such as whether
+// an upload is a research proposal. Not an answer: nobody fills it in, so it
+// has no value of its own, only the runs.
+[sub:ValidationResult] > data:EntityPart
+  // The runs are orderable, so they are kept in the order they ran, the
+  // newest last.
+  orderable
+
+  - sling:resourceType (STRING) = "sub/ValidationResult" mandatory autocreated protected
+
+  // The sch:Validation this records the outcome of
+  - validation (REFERENCE) mandatory
+
+  // One child per run; a run is expected to hold yes or no
+  + * (sub:Extraction) = sub:Extraction
+
+  // Allow any other properties for extensibility
+  - * (UNDEFINED)
+  - * (UNDEFINED) multiple
+
+  // Allow any other children for extensibility
+  + * (nt:base) = nt:unstructured
+
+//-----------------------------------------------------------------------------
+// One extraction run against one answer or validation: what a model read out
+// of the submitted documents, and what it read to get there. A run that found
+// nothing has no extractedValues. jcr:created is when it ran.
 [sub:Extraction] > data:EntityPart
   - sling:resourceType (STRING) = "sub/Extraction" mandatory autocreated protected
 
   // The document revisions this run read, whether or not it found an answer in
-  // them. A newer revision of one of them makes the run stale.
-  - sources (REFERENCE) multiple
+  // them. A newer revision of one of them makes the run stale. Weak, so a
+  // revision can be removed while a run still names it.
+  - sources (WEAKREFERENCE) multiple
 
-  // The answer the model read out of the documents; absent when the run found
-  // nothing
-  - extractedAnswer (STRING)
+  // The values the model read out of the documents: one for a question taking
+  // one, one per item for a list. Absent when the run found nothing
+  - extractedValues (STRING) multiple
 
-  // How sure the model is, from 0 to 1
+  // How sure the model said it is, from 0 to 1, as it gave it
+  - modelConfidence (DOUBLE)
+
+  // How sure to be of the values, from 0 to 1: the confidence thresholds
+  // compare with
   - confidence (DOUBLE)
 
   // The model's explanation of how it got there
   - reasoning (STRING)
 
-  // How far the submitter's own value ended up from extractedAnswer: the raw
-  // edit distance, and that distance as a percentage of the extracted answer's
-  // length. Both are written when the submitter accepts or edits the extracted
-  // answer, and are absent until then.
+  // Whether the submitter said the quoted passage does not support the
+  // answer. A note about the evidence only: it does not accept or reject the answer
+  - evidenceRejected (BOOLEAN)
+
+  // How far the values the submitter sent ended up from this run's values:
+  // the edit distance between the two, each sorted and joined, and that
+  // distance as a percentage of the length of this run's values joined.
+  // Absent until measured.
   - editDistance (LONG)
   - percentageDistance (DOUBLE)
 
-  // The context backing the extracted answer
+  // What produced the run, so a change in how answers turn out can be traced
+  // to a new model, prompt or reference. model is the one asked for, as
+  // configured; servedModel and systemFingerprint are what the provider said
+  // answered, absent when it did not say. promptVersion and referenceVersion
+  // are short hashes of the fixed prompt text and of the reference text sent,
+  // referenceVersion absent when none was. confidenceThreshold is the one the
+  // answer was held to, absent when none applies, as for a form's answer.
+  - model (STRING)
+  - servedModel (STRING)
+  - systemFingerprint (STRING)
+  - promptVersion (STRING)
+  - referenceVersion (STRING)
+  - confidenceThreshold (DOUBLE)
+
+  // The quotes the model cited for its values
   + * (sub:Context) = sub:Context
 
   // Allow any other properties for extensibility
@@ -176,8 +225,8 @@
   // The nearest heading above the quoted text
   - header (STRING)
 
-  // The page of the source PDF, when known. Absent for a document with no page
-  // markers, such as one uploaded as DOCX.
+  // The page the quote is on, when known. For a run's quote, the page the
+  // model gave; absent when it gave none.
   - page (LONG)
 
   // Allow any other properties for extensibility

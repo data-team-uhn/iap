@@ -51,6 +51,7 @@ import io.uhndata.iap.schemas.models.Requirement;
 import io.uhndata.iap.schemas.models.Schema;
 import io.uhndata.iap.schemas.models.SchemaVersion;
 import io.uhndata.iap.schemas.models.Section;
+import io.uhndata.iap.schemas.models.Validation;
 import io.uhndata.iap.tags.testing.PropertyTagging;
 import io.uhndata.iap.workflows.models.WorkflowInstance;
 import io.uhndata.iap.workflows.models.WorkflowInstances;
@@ -104,7 +105,8 @@ class SubmissionTest
         this.context.addModelsForClasses(Content.class, Entity.class, Submission.class, Answer.class,
             Document.class, Review.class, Discussion.class, Comment.class, SchemaVersion.class, FormRequirement.class,
             DocumentRequirement.class, ApprovalRequirement.class, Section.class, Question.class,
-            SingleCondition.class, WorkflowInstance.class, WorkflowInstances.class, Schema.class);
+            SingleCondition.class, WorkflowInstance.class, WorkflowInstances.class, Schema.class,
+            ValidationResult.class, Validation.class);
         this.created = Calendar.getInstance();
         this.created.set(2026, Calendar.APRIL, 5, 16, 20, 0);
     }
@@ -514,6 +516,40 @@ class SubmissionTest
     }
 
     @Test
+    void letsTheAnsweredOneWinOverABlankOne()
+        throws RepositoryException
+    {
+        this.createSchemaVersionWithRequirements();
+        final Resource resource = this.context.create().resource(SUBMISSION_PATH, Map.of(
+            SLING_RESOURCE_TYPE, Submission.RESOURCE_TYPE, "schemaVersion", SCHEMA_VERSION_ID));
+        this.context.create().resource("/Submissions/submission/a1", Map.of(
+            SLING_RESOURCE_TYPE, Answer.RESOURCE_TYPE, "question", QUESTION_1_ID, "value", new String[]{ " " }));
+        this.context.create().resource("/Submissions/submission/a2", Map.of(
+            SLING_RESOURCE_TYPE, Answer.RESOURCE_TYPE, "question", QUESTION_1_ID, "value",
+            new String[]{ "yes" }));
+
+        assertEquals(List.of("yes"),
+            Objects.requireNonNull(resource.adaptTo(Submission.class)).getAnswersByQuestion().get(QUESTION_1_PATH));
+    }
+
+    @Test
+    void keepsTheFirstWhenTwoAnswersForTheSameQuestionHoldValues()
+        throws RepositoryException
+    {
+        this.createSchemaVersionWithRequirements();
+        final Resource resource = this.context.create().resource(SUBMISSION_PATH, Map.of(
+            SLING_RESOURCE_TYPE, Submission.RESOURCE_TYPE, "schemaVersion", SCHEMA_VERSION_ID));
+        this.context.create().resource("/Submissions/submission/a1", Map.of(
+            SLING_RESOURCE_TYPE, Answer.RESOURCE_TYPE, "question", QUESTION_1_ID, "value", new String[]{ "no" }));
+        this.context.create().resource("/Submissions/submission/a2", Map.of(
+            SLING_RESOURCE_TYPE, Answer.RESOURCE_TYPE, "question", QUESTION_1_ID, "value",
+            new String[]{ "yes" }));
+
+        assertEquals(List.of("no"),
+            Objects.requireNonNull(resource.adaptTo(Submission.class)).getAnswersByQuestion().get(QUESTION_1_PATH));
+    }
+
+    @Test
     void readsAnAnswerByItsQuestionPathWithinTheSchemaVersion()
         throws RepositoryException
     {
@@ -690,6 +726,50 @@ class SubmissionTest
         Objects.requireNonNull(Objects.requireNonNull(
             this.context.resourceResolver().getResource("/Submissions/submission/" + name))
             .adaptTo(ModifiableValueMap.class)).put("decidedAt", decided);
+    }
+
+    @Test
+    void findsTheResultOfAValidation()
+        throws RepositoryException
+    {
+        final Submission submission = this.createSubmissionWithValidations();
+        this.context.create().resource(SUBMISSION_PATH + "/consent_check", Map.of(
+            SLING_RESOURCE_TYPE, ValidationResult.RESOURCE_TYPE, "validation", "is-consent-uuid"));
+        this.context.create().resource(SUBMISSION_PATH + "/proposal_check", Map.of(
+            SLING_RESOURCE_TYPE, ValidationResult.RESOURCE_TYPE, "validation", "is-proposal-uuid"));
+
+        assertEquals("proposal_check", submission.findValidationResult(this.getProposalValidation()).getName());
+    }
+
+    @Test
+    void findsNoResultWhenNoneNamesTheValidation()
+        throws RepositoryException
+    {
+        final Submission submission = this.createSubmissionWithValidations();
+
+        assertNull(submission.findValidationResult(this.getProposalValidation()));
+    }
+
+    // A submission beside two validations, each resolvable by its identifier
+    private Submission createSubmissionWithValidations()
+        throws RepositoryException
+    {
+        this.context.create().resource("/Schemas/schema/1.0/is_proposal",
+            SLING_RESOURCE_TYPE, Validation.RESOURCE_TYPE);
+        this.context.create().resource("/Schemas/schema/1.0/is_consent",
+            SLING_RESOURCE_TYPE, Validation.RESOURCE_TYPE);
+        final Session session = Mockito.mock(Session.class);
+        this.mockNode(session, "is-proposal-uuid", "/Schemas/schema/1.0/is_proposal");
+        this.mockNode(session, "is-consent-uuid", "/Schemas/schema/1.0/is_consent");
+        this.context.registerAdapter(ResourceResolver.class, Session.class, session);
+        return this.context.create().resource(SUBMISSION_PATH, SLING_RESOURCE_TYPE, Submission.RESOURCE_TYPE)
+            .adaptTo(Submission.class);
+    }
+
+    private Validation getProposalValidation()
+    {
+        return Objects.requireNonNull(this.context.resourceResolver().getResource("/Schemas/schema/1.0/is_proposal"))
+            .adaptTo(Validation.class);
     }
 
     // A submission whose reviews can name the schema's requirements and be read for their tags

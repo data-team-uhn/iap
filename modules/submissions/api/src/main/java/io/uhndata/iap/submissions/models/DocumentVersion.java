@@ -105,6 +105,19 @@ public class DocumentVersion extends EntityPart implements Referenceable
             .indexOf(this.getPath()) + 1;
     }
 
+    /**
+     * Whether this is the newest revision of its document, the one the submission holds now.
+     *
+     * @return {@code true} if no newer revision has been uploaded; {@code false} also if this node is not under a
+     *     document
+     */
+    public boolean isCurrent()
+    {
+        final Document document = this.getParent(Document.RESOURCE_TYPE, Document.class);
+        final DocumentVersion current = document == null ? null : document.getCurrentVersion();
+        return current != null && current.getPath().equals(this.getPath());
+    }
+
     @Override
     @NotNull
     public String getIdentifier()
