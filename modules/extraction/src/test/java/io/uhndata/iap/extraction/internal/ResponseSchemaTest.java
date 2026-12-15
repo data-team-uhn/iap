@@ -144,8 +144,7 @@ class ResponseSchemaTest
             getValueSchema(parseSchema(List.of(TestFields.createMultipleChoiceField("k", TestFields.DRUG_OR_DEVICE))),
                 "k");
 
-        assertEquals(createNullableType("array"), value.getJsonArray("type"));
-        final JsonObject item = value.getJsonObject("items");
+        final JsonObject item = getListOrNullItems(value);
         // An item is never null: an empty answer is a null list, not a list holding null
         assertEquals("string", item.getString("type"));
         assertEquals(Json.createArrayBuilder().add("drug").add("device").build(), item.getJsonArray("enum"));
@@ -157,8 +156,19 @@ class ResponseSchemaTest
         final JsonObject value =
             getValueSchema(parseSchema(List.of(TestFields.createListField("k", ExtractionField.LONG_TYPE))), "k");
 
-        assertEquals(createNullableType("array"), value.getJsonArray("type"));
-        assertEquals("integer", value.getJsonObject("items").getString("type"));
+        assertEquals("integer", getListOrNullItems(value).getString("type"));
+    }
+
+    /** Check that a value is either a list or {@code null}, and get the schema of the list's items. */
+    private static JsonObject getListOrNullItems(final JsonObject value)
+    {
+        // Azure refuses "array" in a list of types
+        assertFalse(value.containsKey("type"));
+        final JsonArray choices = value.getJsonArray("anyOf");
+        assertEquals(2, choices.size());
+        assertEquals("array", choices.getJsonObject(0).getString("type"));
+        assertEquals(Json.createObjectBuilder().add("type", "null").build(), choices.getJsonObject(1));
+        return choices.getJsonObject(0).getJsonObject("items");
     }
 
     private static JsonArray createNullableType(final String type)

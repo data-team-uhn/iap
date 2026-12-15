@@ -127,9 +127,12 @@ final class ResponseSchema
     private static JsonObject buildValueSchema(final ExtractionField field)
     {
         if (field.answer().multiple()) {
+            // Azure takes only simple types in a list of types, so "a list or null" is spelled as two schemas
             return Json.createObjectBuilder()
-                .add(TYPE_KEY, Json.createArrayBuilder().add(ARRAY_TYPE).add(NULL_TYPE))
-                .add("items", buildItemSchema(field, false))
+                .add("anyOf", Json.createArrayBuilder()
+                    .add(Json.createObjectBuilder().add(TYPE_KEY, ARRAY_TYPE)
+                        .add("items", buildItemSchema(field, false)))
+                    .add(Json.createObjectBuilder().add(TYPE_KEY, NULL_TYPE)))
                 .build();
         }
         return buildItemSchema(field, true);
