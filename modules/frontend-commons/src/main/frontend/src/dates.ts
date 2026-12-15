@@ -24,7 +24,7 @@ export function formatDate(value: unknown): string {
 }
 
 // How long before `now` a moment was: "just now", "5 minutes ago", "3 hours ago", "yesterday", "4 days ago", or else
-// its day. The value is an ISO 8601 string, and one that is not a date gives an empty string.
+// its day, such as "Dec 4", with the year when it is another one. The value is an ISO 8601 string, and one that is not a date gives an empty string.
 export function howLongAgo(value: string | undefined, now: number): string {
   const at = value ? Date.parse(value) : NaN;
   if (Number.isNaN(at)) {
@@ -42,5 +42,10 @@ export function howLongAgo(value: string | undefined, now: number): string {
     return words.format(-Math.round(minutes / 60), "hour");
   }
   const days = Math.round(minutes / (24 * 60));
-  return days < 7 ? words.format(-days, "day") : new Date(at).toLocaleDateString();
+  if (days < 7) {
+    return words.format(-days, "day");
+  }
+  const day = new Date(at);
+  return day.toLocaleDateString("en", { month: "short", day: "numeric",
+    year: day.getFullYear() === new Date(now).getFullYear() ? undefined : "numeric" });
 }

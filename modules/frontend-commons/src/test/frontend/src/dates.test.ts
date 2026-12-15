@@ -48,7 +48,11 @@ describe("howLongAgo", () => {
   });
 
   it("gives the day of what came more than a week ago", () => {
-    expect(howLongAgo(before(10 * 24 * 60), now)).toBe(new Date(now - 10 * 24 * 60 * 60_000).toLocaleDateString());
+    expect(howLongAgo(before(10 * 24 * 60), now)).toBe("Nov 26");
+  });
+
+  it("adds the year to a day of another year", () => {
+    expect(howLongAgo(before(365 * 24 * 60), now)).toBe("Dec 6, 2025");
   });
 
   it("says nothing of a time it cannot read", () => {

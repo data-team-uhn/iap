@@ -223,6 +223,10 @@ Before writing a dialog or an error state, check `frontend-commons/components`:
 `EntityDataGrid` reads a homepage's `.paginate.json`, and sends it the filtering and
 sorting the user picks.
 
+Every grid has the same compact look, from `entityGrid/gridStyle.ts`. A column holding
+details rather than what a row is about sets `cellClassName: MUTED_CELL`. Inside a
+widget, `frameRows` ends the grid's frame at its last row.
+
 An entity type can list child rows under each entity, as a tree. Its `children` say how
 to fetch them and which column names them. A schema listing its versions:
 

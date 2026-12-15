@@ -1276,4 +1276,48 @@ describe("EntityDataGrid", () => {
       expect(screen.queryByRole("heading", { name: "Columns" })).toBeNull();
     });
   });
+
+  describe("framing its rows", () => {
+    const frameHeight = (container: HTMLElement) => {
+      const grid = container.querySelector(".MuiDataGrid-root")?.parentElement;
+      return grid && getComputedStyle(grid, "::after").height;
+    };
+
+    it("ends the frame at the last row, without a footer, while one page holds every row", async () => {
+      mockPage([ { "@path": "/GridEntities/a", title: "First" }, { "@path": "/GridEntities/b", title: "Second" } ]);
+
+      const { container } = render(<EntityDataGrid entityType={TEST_TYPE} frameRows disableVirtualization />,
+        { wrapper: MemoryRouter });
+      await screen.findByText("Second");
+
+      expect(screen.queryByRole("button", { name: /next page/i })).toBeNull();
+      expect(frameHeight(container)).toContain("121px");
+    });
+
+    it("keeps the footer when there are more pages", async () => {
+      stubPage({ totalrows: 20, totalIsApproximate: false });
+
+      render(<EntityDataGrid entityType={TEST_TYPE} frameRows disableVirtualization />, { wrapper: MemoryRouter });
+
+      expect(await screen.findByRole("button", { name: /next page/i })).toBeInTheDocument();
+      expect(await screen.findByText(/1–5 of 20/)).toBeInTheDocument();
+    });
+
+    it("keeps the footer while the total is only a lower bound", async () => {
+      stubPage({ totalrows: 5, totalIsApproximate: true });
+
+      render(<EntityDataGrid entityType={TEST_TYPE} frameRows disableVirtualization />, { wrapper: MemoryRouter });
+
+      await waitFor(() => expect(screen.getByRole("button", { name: /next page/i })).toBeEnabled());
+    });
+
+    it("puts the message inside the frame when there are no rows", async () => {
+      mockPage([]);
+
+      const { container } = render(<EntityDataGrid entityType={TEST_TYPE} frameRows />, { wrapper: MemoryRouter });
+      await screen.findByText("Nothing to show");
+
+      expect(frameHeight(container)).toBe("100%");
+    });
+  });
 });

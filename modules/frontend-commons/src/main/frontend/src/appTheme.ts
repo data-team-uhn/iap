@@ -29,6 +29,9 @@ import {
 
 import { getPageColor } from "./surfaceColors";
 
+// Adds the data grid's colours to the palette's type
+import type {} from "@mui/x-data-grid/themeAugmentation";
+
 // The brand colours. A deployment configures them in /libs/iap/conf/ThemeColor, which reaches the
 // page as these meta tags, and the fallbacks are QuorumPath's. An empty `content` falls back as well
 // as a missing tag, so this is `||`, not `??`.
@@ -166,6 +169,9 @@ const TINTED_SURFACE = "color-mix(in srgb, var(--mui-palette-primary-main) 16%, 
 const STRONGLY_TINTED_SURFACE =
   "color-mix(in srgb, var(--mui-palette-primary-main) 28%, var(--mui-palette-background-paper))";
 
+// The band behind a data grid's headings: the page's colour, half faded into paper
+const GRID_HEADER_SURFACE = "color-mix(in srgb, var(--mui-palette-background-default) 60%, var(--mui-palette-background-paper))";
+
 // Both accents are too pale to read as text or an icon on a light surface. The light scheme writes
 // with a darker shade and keeps the accent itself for fills.
 const LILAC = "#C58BBD";
@@ -292,6 +298,7 @@ const appTheme = createTheme({
       palette: {
         primary: { main: primaryColor },
         secondary: { main: secondaryColor },
+        DataGrid: { headerBg: GRID_HEADER_SURFACE },
         // Shifted toward orange, so that errors do not read as the red brand secondary
         error: { main: "#C8471E" },
         assistant: ASSISTANT_LIGHT,
@@ -320,6 +327,7 @@ const appTheme = createTheme({
         // The brand colours are tuned for light surfaces, and are lightened to stay legible on dark ones
         primary: { main: lighten(primaryColor, 0.6) },
         secondary: { main: lighten(secondaryColor, 0.35) },
+        DataGrid: { headerBg: GRID_HEADER_SURFACE },
         // A lighter red, legible on dark surfaces
         error: { main: "#EE5F55" },
         assistant: ASSISTANT_DARK,

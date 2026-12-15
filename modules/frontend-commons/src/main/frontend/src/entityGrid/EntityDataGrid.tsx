@@ -42,6 +42,7 @@ import EntityListItem, { columnContent } from "./EntityListItem";
 import {
   ENTITY_CELL, fromTreeField, groupingColumn, rowId, toTreeField, treeDataPath, treeRows,
 } from "./gridRows";
+import { GRID_SX, HEADER_HEIGHT, ROW_HEIGHT, frameRowsSx } from "./gridStyle";
 import { type EntityGridChildren, type EntityGridColumn, getEntityTypeConfig, serverProperty } from "./registry";
 import { withRowControls } from "./RowControls";
 import { toPropertyFilters, withServerFilterOperators } from "./serverFilters";
@@ -98,6 +99,9 @@ interface EntityDataGridProps {
   searchLabel?: string;
   // Leaves out the toolbar, with the search box and the column and filter panels, for a short list
   hideToolbar?: boolean;
+  // Draws the frame around the rows alone instead of the whole grid, and leaves out the footer while one page
+  // holds them all, for a list inside a widget, which has a frame of its own
+  frameRows?: boolean;
   // Renders every row instead of only the visible ones, for a test environment with no layout
   disableVirtualization?: boolean;
   // The fields of the type's own columns to show, in this order, such as a dashboard widget's few; all of them, in
@@ -142,6 +146,7 @@ function EntityDataGrid(props: EntityDataGridProps) {
     noResultsMessage = "No results found",
     searchLabel = "Search",
     hideToolbar = false,
+    frameRows = false,
     disableVirtualization = false,
     shownColumns,
     extraColumns = NO_EXTRA_COLUMNS,
@@ -259,14 +264,23 @@ function EntityDataGrid(props: EntityDataGridProps) {
     }
   });
 
+  // Cards are as tall as their content, so where they end cannot be told ahead
+  const framed = frameRows && !compactList;
+  const total = local ? rows.length : rowCount;
+  const onePage = !approximate && paginationModel.page === 0 && total <= paginationModel.pageSize;
+
   return (
     <Box
-      sx={{
-        height,
-        width: "100%",
-        "& .MuiDataGrid-row": { cursor: openRow ? "pointer" : "inherit" },
-        [`& .${ENTITY_CELL}`]: { fontWeight: "fontWeightBold", color: "primary.main" },
-      }}
+      sx={[
+        GRID_SX,
+        {
+          height,
+          width: "100%",
+          "& .MuiDataGrid-row": { cursor: openRow ? "pointer" : "inherit" },
+          [`& .${ENTITY_CELL}`]: { fontWeight: "fontWeightBold", color: "primary.main" },
+        },
+        framed && frameRowsSx(gridRows.length),
+      ]}
     >
       <DataGridPro
         columns={gridColumns}
@@ -307,6 +321,9 @@ function EntityDataGrid(props: EntityDataGridProps) {
         listViewColumn={listColumn}
         // A card is as tall as its content; a regular row keeps the fixed height
         getRowHeight={compactList ? () => "auto" : undefined}
+        rowHeight={ROW_HEIGHT}
+        columnHeaderHeight={HEADER_HEIGHT}
+        hideFooter={framed && onePage}
         slots={{
           toolbar: EntityGridToolbar,
           noRowsOverlay: EntityGridStatusOverlay,
