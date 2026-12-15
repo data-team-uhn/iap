@@ -51,13 +51,11 @@ export function useCrumbs(): { path: string; label: string }[] {
   //
   // A target with a wildcard, such as `/Submissions/*`, names none. It matches every path under /Submissions.
   // A submission filed in nested folders would otherwise get a "Submission" crumb for each folder above it.
-  //
-  // A view with `ext:hideCrumb` names none either, such as one the app bar links to already.
   return ancestorPaths(pathname)
     .map(path => {
       const view = views.find(candidate => {
         const target = candidate["ext:targetURL"] as string | undefined;
-        return target && candidate["ext:hideCrumb"] !== true && !target.includes("*") && matchPath({ path: target, end: true }, path);
+        return target && !target.includes("*") && matchPath({ path: target, end: true }, path);
       });
       return view && { path, label: (view["ext:name"] as string | undefined) ?? path };
     })
