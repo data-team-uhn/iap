@@ -59,7 +59,7 @@ function LoadedWorkspace({ path }: { path: string }) {
     );
   }
   // The page's address also matches the folder of all submissions, which the dashboard lists
-  if (page.submission?.["sling:resourceType"] === "sub/Submissions") {
+  if (page.submission?.["sling:resourceType"] === "sub/SubmissionsHomepage") {
     return <Navigate to="/" replace />;
   }
   if (!page.submission || !fields.form || !componentsReady) {
