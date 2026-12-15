@@ -886,14 +886,14 @@ describe("SubmissionView", () => {
         { form: ONE_QUESTION, submission: () => (reading ? READING : DEEP_SUBMISSION) }));
 
       renderAt("/Submissions/demo-1.edit");
-      expect(await screen.findByText("Reading your document…")).toBeInTheDocument();
+      // Once the form has loaded, so that the questions are not just still on their way
+      expect(await screen.findByRole("heading", { name: ONE_QUESTION.title })).toBeInTheDocument();
       expect(screen.queryByText("Request details")).not.toBeInTheDocument();
       expect(screen.queryByLabelText(/Why\?/)).toBeNull();
       reading = false;
       await act(() => vi.advanceTimersByTimeAsync(RECHECK_MILLISECONDS));
 
       expect(await screen.findByLabelText(/Why\?/)).toBeInTheDocument();
-      expect(screen.queryByText("Reading your document…")).not.toBeInTheDocument();
       expect(screen.getByRole("button", { name: SEND_LABEL })).toBeEnabled();
     });
 

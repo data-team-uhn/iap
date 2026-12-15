@@ -52,13 +52,6 @@ const CANNOT_COMPLETE_HERE = (
   <Typography variant="placeholder">This part of the request cannot be completed here yet.</Typography>
 );
 
-const READING_DOCUMENT = (
-  <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
-    <CircularProgress size={16} aria-hidden />
-    <Typography variant="placeholder">Reading your document…</Typography>
-  </Stack>
-);
-
 // What a requirement says under its title. A form a model fills in says so once it did.
 function describeRequirement(requirement: Requirement): string | undefined {
   return isFormRequirement(requirement) && requirement.extracted && hasReadAnswers(requirement)
@@ -230,7 +223,6 @@ function SubmissionEditor({ path, queue, reading = false, onChanged }: {
           </IntakeSteps>
         )
         : panels }
-      { reading && READING_DOCUMENT }
       { form.requirements.length === 0 && (
         <Typography variant="placeholder">This request asks nothing yet.</Typography>
       ) }

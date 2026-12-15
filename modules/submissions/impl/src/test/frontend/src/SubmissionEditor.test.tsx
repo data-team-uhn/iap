@@ -496,7 +496,6 @@ describe("SubmissionEditor", () => {
 
       expect(await screen.findByLabelText(/Upload a new version/)).toBeDisabled();
       expect(screen.getByRole("link", { name: "note.pdf" })).toBeInTheDocument();
-      expect(screen.getByText("Reading your document…")).toBeInTheDocument();
     });
 
     it("does not offer a new version for a request that can no longer be changed", async () => {
