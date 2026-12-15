@@ -213,7 +213,18 @@ describe("MySubmissionsWidget", () => {
     render(<MySubmissionsWidget extension={EXTENSION} />, { wrapper: inRouter });
 
     expect(await screen.findByText("Test my drug")).toBeInTheDocument();
-    expect(screen.queryByRole("group", { name: "Where the submissions stand" })).not.toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.queryByRole("group", { name: "Where the submissions stand" })).not.toBeInTheDocument());
+  });
+
+  it("shows where the standings go before they are counted, so that the list stays in place", async () => {
+    stubFetch(request => (new URL(request.url, "http://localhost").searchParams.get("limit") === "0"
+      ? new Promise<Response>(() => undefined) : undefined), {}, tagAware(page([ ROW ])));
+
+    render(<MySubmissionsWidget extension={EXTENSION} />, { wrapper: inRouter });
+
+    expect(await screen.findByText("Test my drug")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "– Drafts" })).toBeInTheDocument();
   });
 
   it("shows what each reviewer group approved so far", async () => {

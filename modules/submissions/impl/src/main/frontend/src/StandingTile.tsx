@@ -20,17 +20,18 @@ import { ButtonBase, Typography } from "@mui/material";
 
 // One standing's count, which, chosen, lists only what it counts, as a dashboard's submissions or a
 // review's conversations; with what in it needs heeding, such as how many are overdue. Dense, it fits a side panel.
-// Warning, it is tinted while it counts any, for a standing that waits on the person looking.
+// Warning, it is tinted while it counts any, for a standing that waits on the person looking. Until the count is
+// known, a dash holds its place.
 export default function StandingTile({ label, count, chosen, onChoose, detail, dense = false, warning = false }: {
   label: string;
-  count: number;
+  count?: number;
   chosen: boolean;
   onChoose: () => void;
   detail?: string;
   dense?: boolean;
   warning?: boolean;
 }) {
-  const tinted = warning && count > 0;
+  const tinted = warning && count !== undefined && count > 0;
   return (
     <ButtonBase aria-pressed={chosen} onClick={onChoose}
       sx={theme => ({ display: "flex", flexDirection: "column", alignItems: "flex-start", justifyContent: "flex-start",
@@ -42,7 +43,7 @@ export default function StandingTile({ label, count, chosen, onChoose, detail, d
         "&:hover": { bgcolor: theme.alpha(theme.palette.primary.main, chosen ? 0.12 : 0.04) } })}>
       <Typography variant={dense ? "h6" : "h5"} component="span"
         sx={{ color: "text.primary", fontWeight: "fontWeightBold", lineHeight: 1.2 }}>
-        {count}
+        {count ?? "–"}
       </Typography>
       <Typography variant={dense ? "caption" : "body2"} component="span"
         sx={{ color: chosen ? "primary.main" : tinted ? "warning.dark" : "text.secondary", lineHeight: 1.3 }}>

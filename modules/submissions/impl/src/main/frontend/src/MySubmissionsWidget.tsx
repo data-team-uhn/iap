@@ -285,12 +285,13 @@ function MySubmissionsWidget({ extension }: MySubmissionsWidgetProps) {
   } else {
     content = (
       <>
-        {Object.keys(counts).length > 0 && (
+        {/* There before they are counted, so that they do not push down the list once they are */}
+        {(!counted || Object.keys(counts).length > 0) && (
           <Box data-tour="standings" role="group" aria-label="Where the submissions stand" sx={{ display: "grid",
             gap: 1.5, gridTemplateColumns: { xs: "repeat(2, minmax(0, 1fr))",
               sm: `repeat(${standings.length}, minmax(0, 1fr))` } }}>
             {standings.map(one => (
-              <StandingTile key={one.tag} label={one.label} count={counts[one.tag] ?? 0} chosen={standing === one.tag}
+              <StandingTile key={one.tag} label={one.label} count={counts[one.tag]} chosen={standing === one.tag}
                 warning={one.waiting} onChoose={() => setStanding(standing === one.tag ? null : one.tag)} />
             ))}
           </Box>
