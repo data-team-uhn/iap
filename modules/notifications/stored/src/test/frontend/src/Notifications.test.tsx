@@ -64,11 +64,19 @@ function servesNotifications(rows: Record<string, unknown>[], unread?: number) {
         returnedrows: rows.length, totalrows: rows.length, totalIsApproximate: false }));
     }
     if (url.endsWith(".markRead.json")) {
+      // Marked as the server would, for the counts after
+      const marked = rows.find(one => `${String(one["@path"])}.markRead.json` === url);
+      if (marked) {
+        marked.read = true;
+      }
       return Promise.resolve(respond({ status: "ok" }));
     }
     return Promise.reject(new Error(`Unexpected request: ${url}`));
   });
 }
+
+// The badge stays in the page, hidden, and keeps its last number while it fades out
+const badgeHidden = () => expect(document.querySelector(".MuiBadge-badge")).toHaveClass("MuiBadge-invisible");
 
 describe("Notifications", () => {
   beforeEach(() => {
@@ -88,7 +96,7 @@ describe("Notifications", () => {
     expect(await screen.findByText("2")).toBeInTheDocument();
   });
 
-  it("lists the notifications, newest first as served, and marks the unread ones read", async () => {
+  it("lists the notifications as served, those not read yet marked, reading none by opening", async () => {
     servesNotifications([row("one", false), row("two", true)]);
     render(<Notifications />);
 
@@ -96,13 +104,33 @@ describe("Notifications", () => {
 
     expect(await screen.findByText("Something happened to one")).toBeInTheDocument();
     expect(screen.getByText("Something happened to two")).toBeInTheDocument();
-    // Only the unread one is marked
-    await waitFor(() => {
-      expect(doFetch).toHaveBeenCalledWith(
-        "/Notifications/me/aa/bb/cc/one.markRead.json", { method: "POST" });
-    });
-    expect(doFetch).not.toHaveBeenCalledWith(
-      "/Notifications/me/aa/bb/cc/two.markRead.json", { method: "POST" });
+    expect(screen.getAllByLabelText("Not read yet")).toHaveLength(1);
+    expect(screen.queryByText("You're all caught up")).not.toBeInTheDocument();
+    expect(doFetch.mock.calls.filter(([ url ]) => String(url).endsWith(".markRead.json"))).toHaveLength(0);
+  });
+
+  it("says when all are read, still listing them", async () => {
+    servesNotifications([row("one", true)]);
+    render(<Notifications />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Notifications" }));
+
+    expect(await screen.findByText("Something happened to one")).toBeInTheDocument();
+    expect(screen.getByText("You're all caught up")).toBeInTheDocument();
+  });
+
+  it("marks them all read from its header, the badge too", async () => {
+    servesNotifications([row("one", false), row("two", false)]);
+    render(<Notifications />);
+    expect(await screen.findByText("2")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Notifications" }));
+
+    fireEvent.click(await screen.findByRole("button", { name: "Mark all as read" }));
+
+    expect(screen.queryAllByLabelText("Not read yet")).toHaveLength(0);
+    badgeHidden();
+    await waitFor(() => expect(screen.getByRole("button", { name: "Mark all as read" })).toBeDisabled());
+    badgeHidden();
   });
 
   it("asks only for the caller's own notifications", async () => {
@@ -137,14 +165,15 @@ describe("Notifications", () => {
     expect(await screen.findByText("You have no notifications")).toBeInTheDocument();
   });
 
-  it("follows a notification to what it is about", async () => {
-    servesNotifications([row("one", true)]);
+  it("follows a notification to what it is about, which reads it", async () => {
+    servesNotifications([row("one", false)]);
     render(<Notifications />);
     fireEvent.click(screen.getByRole("button", { name: "Notifications" }));
 
     fireEvent.click(await screen.findByText("Something happened to one"));
 
     expect(navigate).toHaveBeenCalledWith("/Submissions/one");
+    expect(doFetch).toHaveBeenCalledWith("/Notifications/me/aa/bb/cc/one.markRead.json", { method: "POST" });
     await waitFor(() => {
       expect(screen.queryByText("Something happened to one")).not.toBeInTheDocument();
     });
@@ -157,7 +186,7 @@ describe("Notifications", () => {
     fireEvent.click(screen.getByRole("button", { name: "Notifications" }));
 
     const entry = await screen.findByText("Something happened to one");
-    expect(entry.closest("li")).toHaveAttribute("aria-disabled", "true");
+    expect(entry.closest("[role=button]")).toHaveAttribute("aria-disabled", "true");
   });
 
   it("admits when the list cannot be loaded", async () => {
@@ -180,8 +209,10 @@ describe("Notifications", () => {
     render(<Notifications />);
 
     fireEvent.click(screen.getByRole("button", { name: "Notifications" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Mark all as read" }));
 
-    expect(await screen.findByText("Something happened to one")).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole("button", { name: "Mark all as read" })).toBeEnabled());
+    expect(screen.getByText("Something happened to one")).toBeInTheDocument();
     expect(screen.queryByText("The notifications could not be loaded")).not.toBeInTheDocument();
   });
 
