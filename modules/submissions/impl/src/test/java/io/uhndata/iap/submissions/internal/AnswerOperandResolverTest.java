@@ -301,6 +301,48 @@ class AnswerOperandResolverTest
     }
 
     @Test
+    void readsTheAnswersOfASubmissionOnceAlongAChainOfConditions()
+        throws RepositoryException
+    {
+        final int count = 5;
+        final ConditionEvaluator evaluator = this.registerEvaluator();
+        final Content submission = Mockito.spy(this.createAnsweredQuestions(count));
+        Mockito.when(evaluator.applies(Mockito.argThat(Question.class::isInstance), Mockito.any()))
+            .thenAnswer(invocation -> {
+                final int index = Integer.parseInt(nameOf(invocation.getArgument(0)).substring(1));
+                return index == 0 || this.isAnswered("q" + (index - 1), submission);
+            });
+
+        assertTrue(this.isAnswered("q" + (count - 1), submission));
+
+        Mockito.verify(submission).getChildren(Content.class);
+    }
+
+    @Test
+    void seesAnAnswerGivenBetweenTwoConditions()
+    {
+        final ConditionOperand operand = this.createOperand(QUESTION_ID);
+        final Content submission = this.createSubmission("/Submissions/sub");
+        assertEquals(0, this.resolver.resolve(operand, submission).size());
+
+        this.createAnswer("/Submissions/sub/a1", QUESTION_ID, "yes");
+
+        assertEquals("yes", this.resolver.resolve(operand, submission).get(0));
+    }
+
+    @Test
+    void doesNotTakeANodeOfASimilarNameAsPartOfTheContext()
+    {
+        final ConditionOperand operand = this.createOperand(QUESTION_ID);
+        this.createSubmission("/Submissions/sub");
+        this.createAnswer("/Submissions/sub/a1", QUESTION_ID, "first");
+        final Content part = this.context.create().resource("/Submissions/sub/part1").adaptTo(Content.class);
+        this.createAnswer("/Submissions/sub/part10/a1", QUESTION_ID, "second");
+
+        assertEquals("first", this.resolver.resolve(operand, part).get(0));
+    }
+
+    @Test
     void forgetsWhatItWorkedOutOnceTheOutermostOperandIsResolved()
         throws RepositoryException
     {
