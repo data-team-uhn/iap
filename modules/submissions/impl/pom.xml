@@ -167,6 +167,14 @@
     <profile>
       <id>tests</id>
       <dependencies>
+        <!-- TestUploads, which gives a test documents whose uploads a session finds by identifier -->
+        <dependency>
+          <groupId>${project.groupId}</groupId>
+          <artifactId>iap-submissions-api</artifactId>
+          <version>${project.version}</version>
+          <type>test-jar</type>
+          <scope>test</scope>
+        </dependency>
         <!-- PropertyTagging, which keeps tags in a mock repository -->
         <dependency>
           <groupId>${project.groupId}</groupId>

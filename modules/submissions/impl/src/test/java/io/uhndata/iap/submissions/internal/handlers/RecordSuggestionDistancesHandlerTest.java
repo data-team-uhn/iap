@@ -20,10 +20,6 @@ package io.uhndata.iap.submissions.internal.handlers;
 import java.util.HashMap;
 import java.util.Map;
 
-import javax.jcr.Node;
-import javax.jcr.RepositoryException;
-import javax.jcr.Session;
-
 import org.apache.sling.api.resource.ModifiableValueMap;
 import org.apache.sling.api.resource.PersistenceException;
 import org.apache.sling.api.resource.Resource;
@@ -35,7 +31,6 @@ import org.apache.sling.testing.mock.sling.junit5.SlingContextExtension;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.Mockito;
 
 import io.uhndata.iap.content.models.Content;
 import io.uhndata.iap.entities.models.Entity;
@@ -45,6 +40,7 @@ import io.uhndata.iap.submissions.models.Document;
 import io.uhndata.iap.submissions.models.DocumentVersion;
 import io.uhndata.iap.submissions.models.Extraction;
 import io.uhndata.iap.submissions.models.Submission;
+import io.uhndata.iap.submissions.testing.TestUploads;
 import io.uhndata.iap.workflows.api.WorkflowDefinitionException;
 import io.uhndata.iap.workflows.testing.RecordingTaskContext;
 
@@ -67,8 +63,6 @@ class RecordSuggestionDistancesHandlerTest
 
     private static final String ANSWER = SUBMISSION_PATH + "/answer";
 
-    private static final String UPLOAD_ID = "upload-0";
-
     private static final String DOCUMENT = SUBMISSION_PATH + "/proposal";
 
     private static final String REQUESTER = "demo-requester";
@@ -77,22 +71,20 @@ class RecordSuggestionDistancesHandlerTest
 
     private final RecordSuggestionDistancesHandler handler = new RecordSuggestionDistancesHandler();
 
+    private TestUploads uploads;
+
+    private String uploadId;
+
     private Resource submission;
 
     @BeforeEach
     void setUp()
-        throws RepositoryException
     {
         this.context.addModelsForClasses(Content.class, Entity.class, EntityPart.class, Submission.class,
             Answer.class, Extraction.class, Document.class, DocumentVersion.class);
-        final Node upload = Mockito.mock(Node.class);
-        Mockito.when(upload.getPath()).thenReturn(DOCUMENT + "/v0");
-        final Session session = Mockito.mock(Session.class);
-        Mockito.when(session.getNodeByIdentifier(UPLOAD_ID)).thenReturn(upload);
-        this.context.registerAdapter(ResourceResolver.class, Session.class, session);
+        this.uploads = new TestUploads(this.context);
         this.submission = this.context.create().resource(SUBMISSION_PATH, Map.of(TYPE, Submission.RESOURCE_TYPE));
-        this.context.create().resource(DOCUMENT, Map.of(TYPE, Document.RESOURCE_TYPE));
-        this.context.create().resource(DOCUMENT + "/v0", Map.of(TYPE, DocumentVersion.RESOURCE_TYPE));
+        this.uploadId = this.uploads.upload(DOCUMENT);
     }
 
     private void createAnswer(final String... values)
@@ -103,7 +95,7 @@ class RecordSuggestionDistancesHandlerTest
     private Resource createRun(final String name, final String... suggested)
     {
         final Map<String, Object> properties = new HashMap<>(Map.of(TYPE, Extraction.RESOURCE_TYPE,
-            Extraction.SOURCES_PROPERTY, new String[] { UPLOAD_ID }));
+            Extraction.SOURCES_PROPERTY, new String[] { this.uploadId }));
         if (suggested.length > 0) {
             properties.put(Extraction.EXTRACTED_VALUES_PROPERTY, suggested);
         }
@@ -175,7 +167,7 @@ class RecordSuggestionDistancesHandlerTest
     {
         createAnswer("2026-10-13");
         final Resource run = createRun("run", "2026-10-06");
-        this.context.create().resource(DOCUMENT + "/v1", Map.of(TYPE, DocumentVersion.RESOURCE_TYPE));
+        this.uploads.upload(DOCUMENT);
 
         recordDistances();
 
