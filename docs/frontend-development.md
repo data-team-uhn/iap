@@ -217,6 +217,7 @@ Before writing a dialog or an error state, check `frontend-commons/components`:
 | `ErrorDialog`, `ErrorPage`, `LoadError`, `GenericErrorPage`, `PageNotFound` | Failure states |
 | `LoadingOverlay` | Waiting |
 | `DelayedSpinner` | Content still loading, in its place, once the load has taken a moment |
+| `ChoiceTree` | Picking one of many described choices, searched and listed under headings that open and close |
 | `StepProgress` | Work moving through named steps, as a full stepper or on one compact line |
 | `NoticeBanner` | A full-width announcement, registered as a data-only extension |
 | `useNotice` (`NoticeSnackbar.tsx`) | A notice an action raises over the screen. `NoticeProvider` is mounted once, at the top of the page |
