@@ -31,6 +31,7 @@ import io.uhndata.iap.content.models.Content;
 import io.uhndata.iap.entities.models.EntityPart;
 import io.uhndata.iap.schemas.models.Validation;
 import io.uhndata.iap.submissions.models.ValidationResult.Outcome;
+import io.uhndata.iap.submissions.testing.TestUploads;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;

@@ -20,19 +20,12 @@ package io.uhndata.iap.submissions.internal;
 import java.util.HashMap;
 import java.util.Map;
 
-import javax.jcr.ItemNotFoundException;
-import javax.jcr.Node;
-import javax.jcr.RepositoryException;
-import javax.jcr.Session;
-
 import org.apache.sling.api.resource.ModifiableValueMap;
-import org.apache.sling.api.resource.ResourceResolver;
 import org.apache.sling.testing.mock.sling.junit5.SlingContext;
 import org.apache.sling.testing.mock.sling.junit5.SlingContextExtension;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.Mockito;
 
 import io.uhndata.iap.conditions.api.Operand;
 import io.uhndata.iap.conditions.models.ConditionOperand;
@@ -47,6 +40,7 @@ import io.uhndata.iap.submissions.models.DocumentVersion;
 import io.uhndata.iap.submissions.models.Extraction;
 import io.uhndata.iap.submissions.models.Submission;
 import io.uhndata.iap.submissions.models.ValidationResult;
+import io.uhndata.iap.submissions.testing.TestUploads;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
@@ -73,13 +67,13 @@ class ValidationOperandResolverTest
 
     private static final String VALIDATION_PATH = SUBMISSION_PATH + "/proposal_check";
 
-    private static final String UPLOAD_ID = "upload-0";
-
-    private static final String UPLOAD_PATH = SUBMISSION_PATH + "/proposal/v0";
-
     private final SlingContext context = new SlingContext();
 
     private final ValidationOperandResolver resolver = new ValidationOperandResolver();
+
+    private TestUploads uploads;
+
+    private String uploadId;
 
     private Content submission;
 
@@ -87,7 +81,6 @@ class ValidationOperandResolverTest
 
     @BeforeEach
     void setUp()
-        throws RepositoryException
     {
         this.context.addModelsForClasses(Content.class, EntityPart.class, ConditionOperand.class, Submission.class,
             SchemaVersion.class, Validation.class, ValidationResult.class, Extraction.class, Document.class,
@@ -98,26 +91,14 @@ class ValidationOperandResolverTest
         this.context.create().resource(VERSION_PATH + "/proposal/is_proposal",
             SLING_RESOURCE_TYPE, Validation.RESOURCE_TYPE);
         this.context.create().resource(VERSION_PATH + "/form", SLING_RESOURCE_TYPE, FormRequirement.RESOURCE_TYPE);
-        final Session session = Mockito.mock(Session.class);
-        mockNode(session, VERSION_ID, VERSION_PATH);
-        mockNode(session, VALIDATION_ID, VERSION_PATH + "/proposal/is_proposal");
-        mockNode(session, FORM_ID, VERSION_PATH + "/form");
-        mockNode(session, UPLOAD_ID, UPLOAD_PATH);
-        Mockito.when(session.getNodeByIdentifier("gone")).thenThrow(new ItemNotFoundException());
-        this.context.registerAdapter(ResourceResolver.class, Session.class, session);
+        this.uploads = new TestUploads(this.context);
+        this.uploads.name(VERSION_ID, VERSION_PATH);
+        this.uploads.name(VALIDATION_ID, VERSION_PATH + "/proposal/is_proposal");
+        this.uploads.name(FORM_ID, VERSION_PATH + "/form");
         // A submission is an entity through its type's registry entry, as in the repository
         this.context.create().resource("/libs/sub/Submission", "sling:resourceSuperType", "data/Entity");
         this.submission = this.createSubmission(VERSION_ID);
-        this.context.create().resource(SUBMISSION_PATH + "/proposal", SLING_RESOURCE_TYPE, Document.RESOURCE_TYPE);
-        this.context.create().resource(UPLOAD_PATH, SLING_RESOURCE_TYPE, DocumentVersion.RESOURCE_TYPE);
-    }
-
-    private static void mockNode(final Session session, final String identifier, final String path)
-        throws RepositoryException
-    {
-        final Node node = Mockito.mock(Node.class);
-        Mockito.when(node.getPath()).thenReturn(path);
-        Mockito.when(session.getNodeByIdentifier(identifier)).thenReturn(node);
+        this.uploadId = this.uploads.upload(SUBMISSION_PATH + "/proposal");
     }
 
     private Content createSubmission(final String version)
@@ -149,7 +130,8 @@ class ValidationOperandResolverTest
         this.context.create().resource(path, SLING_RESOURCE_TYPE, ValidationResult.RESOURCE_TYPE,
             "validation", validation);
         this.context.create().resource(path + "/run", SLING_RESOURCE_TYPE, Extraction.RESOURCE_TYPE,
-            "extractedValues", new String[] { value }, "confidence", confidence, "sources", new String[] { UPLOAD_ID });
+            "extractedValues", new String[] { value }, "confidence", confidence,
+            "sources", new String[] { this.uploadId });
     }
 
     @Test
@@ -200,8 +182,7 @@ class ValidationOperandResolverTest
     void isEmptyWhenTheReadUploadWasReplaced()
     {
         this.createValidation("yes", 0.9);
-        this.context.create().resource(SUBMISSION_PATH + "/proposal/v1", SLING_RESOURCE_TYPE,
-            DocumentVersion.RESOURCE_TYPE);
+        this.uploads.upload(SUBMISSION_PATH + "/proposal");
 
         assertEquals(0, this.resolver.resolve(this.createOperand("proposal/is_proposal"), this.submission).size());
     }

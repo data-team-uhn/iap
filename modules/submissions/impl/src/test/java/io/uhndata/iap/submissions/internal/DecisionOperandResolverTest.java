@@ -19,18 +19,11 @@ package io.uhndata.iap.submissions.internal;
 
 import java.util.Map;
 
-import javax.jcr.ItemNotFoundException;
-import javax.jcr.Node;
-import javax.jcr.RepositoryException;
-import javax.jcr.Session;
-
-import org.apache.sling.api.resource.ResourceResolver;
 import org.apache.sling.testing.mock.sling.junit5.SlingContext;
 import org.apache.sling.testing.mock.sling.junit5.SlingContextExtension;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.Mockito;
 
 import io.uhndata.iap.conditions.api.Operand;
 import io.uhndata.iap.conditions.models.ConditionOperand;
@@ -40,6 +33,7 @@ import io.uhndata.iap.submissions.models.Answer;
 import io.uhndata.iap.submissions.models.Document;
 import io.uhndata.iap.submissions.models.DocumentVersion;
 import io.uhndata.iap.submissions.models.Extraction;
+import io.uhndata.iap.submissions.testing.TestUploads;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
@@ -58,8 +52,6 @@ class DecisionOperandResolverTest
 
     private static final String ANSWER_PATH = "/Submissions/sub/a1";
 
-    private static final String UPLOAD_ID = "upload-0";
-
     private static final String DOCUMENT_PATH = "/Submissions/sub/proposal";
 
     private final SlingContext context = new SlingContext();
@@ -68,20 +60,18 @@ class DecisionOperandResolverTest
 
     private ConditionOperand operand;
 
+    private TestUploads uploads;
+
+    private String uploadId;
+
     private Content submission;
 
     @BeforeEach
     void setUp()
-        throws RepositoryException
     {
         this.context.addModelsForClasses(Content.class, EntityPart.class, ConditionOperand.class, Answer.class,
             Extraction.class, Document.class, DocumentVersion.class);
-        final Node upload = Mockito.mock(Node.class);
-        Mockito.when(upload.getPath()).thenReturn(DOCUMENT_PATH + "/v0");
-        final Session session = Mockito.mock(Session.class);
-        Mockito.when(session.getNodeByIdentifier(Mockito.anyString())).thenThrow(new ItemNotFoundException());
-        Mockito.doReturn(upload).when(session).getNodeByIdentifier(UPLOAD_ID);
-        this.context.registerAdapter(ResourceResolver.class, Session.class, session);
+        this.uploads = new TestUploads(this.context);
         this.context.create().resource("/Workflows/reading/v1", SLING_RESOURCE_TYPE, "data/Entity");
         this.operand = this.context.create().resource("/Workflows/reading/v1/gateway/cond:condition/operandA",
             Map.of(SLING_RESOURCE_TYPE, ConditionOperand.RESOURCE_TYPE, "source", "decision",
@@ -89,15 +79,14 @@ class DecisionOperandResolverTest
             .adaptTo(ConditionOperand.class);
         this.submission = this.context.create().resource("/Submissions/sub", SLING_RESOURCE_TYPE, "sub/Submission")
             .adaptTo(Content.class);
-        this.context.create().resource(DOCUMENT_PATH, SLING_RESOURCE_TYPE, Document.RESOURCE_TYPE);
-        this.context.create().resource(DOCUMENT_PATH + "/v0", SLING_RESOURCE_TYPE, DocumentVersion.RESOURCE_TYPE);
+        this.uploadId = this.uploads.upload(DOCUMENT_PATH);
     }
 
     private void createSuggestion(final String suggested)
     {
         this.context.create().resource(ANSWER_PATH + "/run", Map.of(
             SLING_RESOURCE_TYPE, Extraction.RESOURCE_TYPE, "extractedValues", suggested, "confidence", 0.9,
-            "sources", new String[] { UPLOAD_ID }));
+            "sources", new String[] { this.uploadId }));
     }
 
     @Test
@@ -147,7 +136,7 @@ class DecisionOperandResolverTest
         this.context.create().resource(ANSWER_PATH, Map.of(
             SLING_RESOURCE_TYPE, Answer.RESOURCE_TYPE, "question", QUESTION_ID));
         createSuggestion("no");
-        this.context.create().resource(DOCUMENT_PATH + "/v1", SLING_RESOURCE_TYPE, DocumentVersion.RESOURCE_TYPE);
+        this.uploads.upload(DOCUMENT_PATH);
 
         assertEquals(0, this.resolver.resolve(this.operand, this.submission).size());
     }
