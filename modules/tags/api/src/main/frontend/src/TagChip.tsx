@@ -16,17 +16,16 @@
  * limitations under the License.
  */
 
-import { useEffect, useState } from "react";
-
 import { Chip, Stack } from "@mui/material";
 import { useTheme } from "@mui/material/styles";
 
 import { chipStyle } from "@iap/frontend-commons/chipStyle";
-import { useAuthenticatedFetch } from "@iap/frontend-commons/reLogin";
 import { stringsOf } from "@iap/frontend-commons/serializedNode";
 
-import { type TagDefinition, loadTagDefinitions } from "./tagDefinitions";
 import { tagIcon } from "./tagIcons";
+import { useTagDefinitions } from "./useTagDefinitions";
+
+import type { TagDefinition } from "./tagDefinitions";
 
 // One tag, as its definition shows it: its label, styled by its color and variant (see
 // chipStyle), and its icon if tagIcons lists it. A color chipStyle refuses, or an unknown icon
@@ -62,22 +61,7 @@ function DefinedTagChip({ definition }: { definition: TagDefinition }) {
 //
 // It shows nothing while the definitions load, or for a node without tags.
 function TagChip({ tags, category }: { tags?: unknown; category?: string }) {
-  const [definitions, setDefinitions] = useState<TagDefinition[]>();
-  const fetchUtil = useAuthenticatedFetch();
-
-  useEffect(() => {
-    let cancelled = false;
-    // loadTagDefinitions cannot reject: fetch failures already resolve to an empty list
-    void loadTagDefinitions(category, fetchUtil).then(loaded => {
-      if (!cancelled) {
-        setDefinitions(loaded);
-      }
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [category, fetchUtil]);
-
+  const definitions = useTagDefinitions(category);
   const names = stringsOf(tags);
   if (!definitions || names.length === 0) {
     return null;

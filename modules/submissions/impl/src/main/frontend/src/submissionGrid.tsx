@@ -16,7 +16,7 @@
  * limitations under the License.
  */
 
-import { Link, Stack } from "@mui/material";
+import { Link } from "@mui/material";
 import { Link as RouterLink } from "react-router";
 
 import { dateValue, dayOf } from "@iap/frontend-commons/entityGrid/columns";
@@ -25,6 +25,8 @@ import { type EntityGridColumn, registerEntityType } from "@iap/frontend-commons
 import { type SerializedNode, isNode, textOf } from "@iap/frontend-commons/serializedNode";
 import TagChip from "@iap/tags/TagChip";
 import { tagValueOptions } from "@iap/tags/tagDefinitions";
+
+import ApprovalList from "./ApprovalList";
 
 // The resource type of a submission, under which the submission grid is registered
 export const SUBMISSION_TYPE = "sub/Submission";
@@ -140,17 +142,13 @@ export const APPROVALS_COLUMN: EntityGridColumn = {
   headerName: "Approvals",
   cellClassName: MUTED_CELL,
   flex: 1,
-  minWidth: 110,
+  // As wide as two approvals
+  minWidth: 128,
   sortable: false,
   filterable: false,
   cardSlot: "row",
-  renderCell: params => (
-    <Stack direction="row" sx={{ alignItems: "center", height: "100%",
-      "&:empty::after": { content: '"—"' } }}>
-      <TagChip tags={params.row.tags} category="approval" />
-    </Stack>
-  ),
-  cardValue: row => <TagChip tags={row.tags} category="approval" />,
+  renderCell: params => <ApprovalList tags={params.row.tags} none="—" />,
+  cardValue: row => <ApprovalList tags={row.tags} />,
 };
 
 // Registered on import, so that a module importing anything from this file can draw an
