@@ -341,7 +341,8 @@ public class BpmnXmlSyncEditor extends DefaultEditor
      */
     private boolean bpmnIsAuthoritative()
     {
-        return this.workflowVersion != null && this.workflowVersion.getBoolean(BPMN_AUTHORITATIVE_PROPERTY);
+        final PropertyState flag = this.workflowVersion.getProperty(BPMN_AUTHORITATIVE_PROPERTY);
+        return flag == null || flag.getValue(Type.BOOLEAN);
     }
 
     /**

@@ -74,7 +74,7 @@ class WorkflowVersionTest
             TAGS, tags(ACTIVE),
             "bpmnXmlParsedHash", "abc123",
             WorkflowVersion.PARSE_PROBLEMS_PROPERTY, new String[] { "one (a)", "two (b)" },
-            "bpmnAuthoritative", true,
+            "bpmnAuthoritative", false,
             "targetResourceType", "wf/WorkflowsHomepage"));
         // The source is a file child, not a property, so it is loaded as one
         this.context.load().binaryFile(new ByteArrayInputStream(BPMN.getBytes(StandardCharsets.UTF_8)),
@@ -89,7 +89,7 @@ class WorkflowVersionTest
         assertEquals(BPMN, read(version.getBpmnFile()));
         assertEquals("abc123", version.getBpmnXmlParsedHash());
         assertEquals(List.of("one (a)", "two (b)"), version.getParseProblems());
-        assertTrue(version.isBpmnAuthoritative());
+        assertFalse(version.isBpmnAuthoritative());
         assertEquals("wf/WorkflowsHomepage", version.getTargetResourceType());
     }
 
@@ -123,9 +123,7 @@ class WorkflowVersionTest
         assertNull(version.getBpmnFile());
         assertNull(version.getBpmnXmlParsedHash());
         assertEquals(List.of(), version.getParseProblems());
-        // A version says nothing about owning its graph until something says so: the diagram derives
-        // nothing for it, which is the safe reading for a graph that may have been authored by hand
-        assertFalse(version.isBpmnAuthoritative());
+        assertTrue(version.isBpmnAuthoritative());
         assertNull(version.getTargetResourceType());
         // A version carrying no lifecycle tag is not one instances start from
         assertFalse(version.isActive());

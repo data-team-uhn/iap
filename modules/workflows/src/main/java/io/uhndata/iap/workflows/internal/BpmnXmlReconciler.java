@@ -247,8 +247,8 @@ public final class BpmnXmlReconciler implements ResourceChangeListener, Framewor
 
     private static boolean isAuthoritative(final Node version) throws RepositoryException
     {
-        return version.hasProperty(BpmnXmlSyncEditor.BPMN_AUTHORITATIVE_PROPERTY)
-            && version.getProperty(BpmnXmlSyncEditor.BPMN_AUTHORITATIVE_PROPERTY).getBoolean();
+        return !version.hasProperty(BpmnXmlSyncEditor.BPMN_AUTHORITATIVE_PROPERTY)
+            || version.getProperty(BpmnXmlSyncEditor.BPMN_AUTHORITATIVE_PROPERTY).getBoolean();
     }
 
     private static boolean blamesTheVocabulary(final Node version) throws RepositoryException

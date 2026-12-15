@@ -58,9 +58,6 @@ final class VersionEdits
 
     static final String WORKFLOW_VERSION_TYPE = "wf:WorkflowVersion";
 
-    /** Whether a version's diagram owns its flow nodes; see {@link WorkflowVersion#isBpmnAuthoritative()}. */
-    static final String BPMN_AUTHORITATIVE_PROPERTY = "bpmnAuthoritative";
-
     /** The node type a homepage holding workflows names as the type of its children. */
     private static final String WORKFLOW_DEFINITION_TYPE = "wf:WorkflowDefinition";
 
