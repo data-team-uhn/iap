@@ -460,7 +460,7 @@ describe("SubmissionView", () => {
   });
 
   it("goes to the dashboard from the folder of all submissions", async () => {
-    stubFetch(tagAware({ "@path": "/Submissions", "sling:resourceType": "sub/Submissions" }));
+    stubFetch(tagAware({ "@path": "/Submissions", "sling:resourceType": "sub/SubmissionsHomepage" }));
 
     render(
       <MemoryRouter initialEntries={["/Submissions"]}>
