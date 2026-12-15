@@ -52,10 +52,10 @@ import io.uhndata.iap.workflows.WorkflowDefinitionUtils;
 
 /**
  * Compares a shipped definition's diagrams with the nodes its descriptor declares. The flow nodes are written by hand
- * in the descriptor, which is not {@code bpmnAuthoritative}, so that a reparse cannot throw them away. The diagram
- * beside each version is what an author opens in the editor. Nothing in the platform forces the two to agree, so
- * this does: each diagram is parsed through the same {@link WorkflowDefinitionUtils#parse} the repository uses, and
- * what it produces is compared with the descriptor, node by node and property by property.
+ * in the descriptor. The diagram beside each version is what an author opens in the editor. Nothing in the platform
+ * forces the two to agree, so this does: each diagram is parsed through the same
+ * {@link WorkflowDefinitionUtils#parse} the repository uses, and what it produces is compared with the descriptor,
+ * node by node and property by property.
  *
  * @version $Id$
  * @since 0.1.0

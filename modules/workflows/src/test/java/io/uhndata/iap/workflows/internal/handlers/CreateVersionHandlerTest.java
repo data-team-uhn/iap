@@ -91,8 +91,6 @@ class CreateVersionHandlerTest
         assertEquals("1.0", created.getValueMap().get("version"));
         // Marking it a draft is the next step's, as every lifecycle tag is the workflow's to place
         assertNull(created.getValueMap().get("tags", String[].class));
-        // A version authored here is owned by its diagram: nothing else could derive its flow nodes
-        assertEquals(Boolean.TRUE, created.getValueMap().get("bpmnAuthoritative", Boolean.class));
         assertNull(created.getValueMap().get("description"));
         assertNull(created.getChild("bpmn.xml"));
     }
@@ -113,18 +111,6 @@ class CreateVersionHandlerTest
 
         assertEquals("/Workflows/fresh/v1", request.getVariable(WorkflowResult.CREATED_PATH_VARIABLE));
         assertNotNull(this.context.resourceResolver().getResource("/Workflows/fresh/v1"));
-    }
-
-    @Test
-    void leavesACopyToSayWhetherItsDiagramIsAuthoritative() throws WorkflowException, PersistenceException
-    {
-        AuthoringFixture.createVersion(this.context, "v1", "1.0", "active", Map.of());
-
-        this.handler.execute(this.request(Map.of("version", "2.0", "source", AuthoringFixture.path("v1"))));
-
-        final Resource created = this.context.resourceResolver().getResource(AuthoringFixture.path("v2"));
-        assertNotNull(created);
-        assertNull(created.getValueMap().get("bpmnAuthoritative"));
     }
 
     @Test

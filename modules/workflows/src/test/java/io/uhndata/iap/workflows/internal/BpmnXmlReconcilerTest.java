@@ -118,17 +118,17 @@ class BpmnXmlReconcilerTest
     @Test
     void reparsesTheAuthoritativeDiagramsWhoseHashIsStaleOrMissingOnActivation() throws Exception
     {
-        authoritative("/Workflows/stale/v1", DIAGRAM, STALE);
-        authoritative("/Workflows/unparsed/v1", DIAGRAM, null);
-        authoritative("/Workflows/parsed/v1", DIAGRAM, CURRENT);
-        authoritative("/Workflows/group/nested/v1", DIAGRAM, null);
-        authoritative("/SystemWorkflows/system/v1", DIAGRAM, null);
-        authoritative("/Workflows/undrawn/v1", null, null);
-        authoritative("/Workflows/empty/v1", "", null);
+        version("/Workflows/stale/v1", DIAGRAM, STALE);
+        version("/Workflows/unparsed/v1", DIAGRAM, null);
+        version("/Workflows/parsed/v1", DIAGRAM, CURRENT);
+        version("/Workflows/group/nested/v1", DIAGRAM, null);
+        version("/SystemWorkflows/system/v1", DIAGRAM, null);
+        version("/Workflows/undrawn/v1", null, null);
+        version("/Workflows/empty/v1", "", null);
         version("/Workflows/handWritten/v1", DIAGRAM, null).setProperty(BpmnXmlSyncEditor.BPMN_AUTHORITATIVE_PROPERTY,
             false);
-        authoritative("/Elsewhere/stray/v1", DIAGRAM, null);
-        authoritative("/Workflows/retired/v1", DIAGRAM, null);
+        version("/Elsewhere/stray/v1", DIAGRAM, null);
+        version("/Workflows/retired/v1", DIAGRAM, null);
         this.session.save();
         this.session.getWorkspace().getVersionManager().checkin("/Workflows/retired/v1");
 
@@ -141,15 +141,15 @@ class BpmnXmlReconcilerTest
     @Test
     void retriesTheVersionsWhoseProblemsBlameTheVocabulary() throws Exception
     {
-        authoritative("/Workflows/invalid/v1", DIAGRAM, CURRENT).setProperty(TAGS, new String[] { "active", INVALID });
+        version("/Workflows/invalid/v1", DIAGRAM, CURRENT).setProperty(TAGS, new String[] { "active", INVALID });
         withProblem(version("/Workflows/invalid/v1"), VOCABULARY_PROBLEM);
         // Reloaded initial content replaced its tags
-        withProblem(authoritative("/SystemWorkflows/retagged/v1", DIAGRAM, CURRENT), VOCABULARY_PROBLEM)
-            .setProperty(TAGS, new String[] { "active" });
-        withProblem(authoritative("/Workflows/malformed/v1", DIAGRAM, CURRENT), UNREADABLE_PROBLEM).setProperty(TAGS,
+        withProblem(version("/SystemWorkflows/retagged/v1", DIAGRAM, CURRENT), VOCABULARY_PROBLEM).setProperty(TAGS,
+            new String[] { "active" });
+        withProblem(version("/Workflows/malformed/v1", DIAGRAM, CURRENT), UNREADABLE_PROBLEM).setProperty(TAGS,
             INVALID);
-        authoritative("/Workflows/taggedOnly/v1", DIAGRAM, CURRENT).setProperty(TAGS, INVALID);
-        authoritative("/Workflows/active/v1", DIAGRAM, CURRENT).setProperty(TAGS, new String[] { "active" });
+        version("/Workflows/taggedOnly/v1", DIAGRAM, CURRENT).setProperty(TAGS, INVALID);
+        version("/Workflows/active/v1", DIAGRAM, CURRENT).setProperty(TAGS, new String[] { "active" });
         this.session.save();
 
         activate();
@@ -164,7 +164,7 @@ class BpmnXmlReconcilerTest
     void scansShortlyAfterTheVocabularyChanges() throws Exception
     {
         final BpmnXmlReconciler reconciler = activate();
-        authoritative("/Workflows/late/v1", DIAGRAM, null);
+        version("/Workflows/late/v1", DIAGRAM, null);
         this.session.save();
 
         reconciler.onChange(List.of());
@@ -179,10 +179,10 @@ class BpmnXmlReconcilerTest
     void skipsAVersionItCannotReadAndScansTheRest() throws Exception
     {
         // Under nt:unstructured, jcr:data can hold several values, and no binary can be read from it
-        authoritative("/Workflows/unreadable/v1", null, null).addNode(BpmnXmlSyncEditor.BPMN_XML_FILE_NAME, "nt:file")
+        version("/Workflows/unreadable/v1", null, null).addNode(BpmnXmlSyncEditor.BPMN_XML_FILE_NAME, "nt:file")
             .addNode(BpmnXmlSyncEditor.JCR_CONTENT_NODE_NAME, "nt:unstructured")
             .setProperty(BpmnXmlSyncEditor.JCR_DATA_PROPERTY, new String[] { "one", "two" });
-        authoritative("/Workflows/unparsed/v1", DIAGRAM, null);
+        version("/Workflows/unparsed/v1", DIAGRAM, null);
         this.session.save();
 
         activate();
@@ -196,7 +196,7 @@ class BpmnXmlReconcilerTest
         // Several values, so no single childNodeType can be read from it
         this.session.getRootNode().addNode("Ambiguous", "nt:unstructured").setProperty("childNodeType",
             new String[] { "wf:WorkflowDefinition", "x:Other" });
-        authoritative("/Workflows/unparsed/v1", DIAGRAM, null);
+        version("/Workflows/unparsed/v1", DIAGRAM, null);
         this.session.save();
 
         activate();
@@ -207,10 +207,10 @@ class BpmnXmlReconcilerTest
     @Test
     void scansAgainLaterWhenTheEditorDidNotParse() throws Exception
     {
-        authoritative("/Workflows/unparsed/v1", DIAGRAM, null);
+        version("/Workflows/unparsed/v1", DIAGRAM, null);
         this.session.save();
         activate();
-        authoritative("/Workflows/late/v1", DIAGRAM, null);
+        version("/Workflows/late/v1", DIAGRAM, null);
         this.session.save();
 
         scheduledScan().run();
@@ -222,7 +222,7 @@ class BpmnXmlReconcilerTest
     @Test
     void schedulesNothingWhenTheEditorParsedEveryDiagram() throws Exception
     {
-        authoritative("/Workflows/unparsed/v1", DIAGRAM, null);
+        version("/Workflows/unparsed/v1", DIAGRAM, null);
         this.session.save();
         this.context.registerService(ResourceResolverFactory.class,
             TestResolverFactory.answeredBy(login -> new ParsingOnCommit(this.context.resourceResolver())),
@@ -237,7 +237,7 @@ class BpmnXmlReconcilerTest
     @Test
     void givesUpAfterTheLastRetry() throws Exception
     {
-        authoritative("/Workflows/unparsed/v1", DIAGRAM, null);
+        version("/Workflows/unparsed/v1", DIAGRAM, null);
         this.session.save();
         activate();
 
@@ -253,7 +253,7 @@ class BpmnXmlReconcilerTest
     void scansAgainOnceTheFrameworkHasStarted() throws Exception
     {
         final BpmnXmlReconciler reconciler = activate();
-        authoritative("/Workflows/late/v1", DIAGRAM, null);
+        version("/Workflows/late/v1", DIAGRAM, null);
         this.session.save();
         final BundleContext bundle = this.context.bundleContext();
 
@@ -281,12 +281,12 @@ class BpmnXmlReconcilerTest
     @Test
     void doesNothingOnceDeactivated() throws Exception
     {
-        authoritative("/Workflows/unparsed/v1", DIAGRAM, null);
+        version("/Workflows/unparsed/v1", DIAGRAM, null);
         this.session.save();
         final BpmnXmlReconciler reconciler = activate();
         final Runnable retry = scheduledScan();
         reconciler.deactivate(this.context.bundleContext());
-        authoritative("/Workflows/late/v1", DIAGRAM, null);
+        version("/Workflows/late/v1", DIAGRAM, null);
         this.session.save();
 
         retry.run();
@@ -299,7 +299,7 @@ class BpmnXmlReconcilerTest
     @Test
     void doesNotLookAgainForAVersionDeletedAsItWasReparsed() throws Exception
     {
-        authoritative("/Workflows/unparsed/v1", DIAGRAM, null);
+        version("/Workflows/unparsed/v1", DIAGRAM, null);
         this.session.save();
         this.context.registerService(ResourceResolverFactory.class,
             TestResolverFactory.answeredBy(login -> new DeletingOnCommit(this.context.resourceResolver())),
@@ -314,7 +314,7 @@ class BpmnXmlReconcilerTest
     @Test
     void waitsForTheSyncEditor() throws Exception
     {
-        authoritative("/Workflows/unparsed/v1", DIAGRAM, null);
+        version("/Workflows/unparsed/v1", DIAGRAM, null);
         this.session.save();
         this.context.registerService(EditorProvider.class, Mockito.mock(EditorProvider.class));
 
@@ -326,8 +326,8 @@ class BpmnXmlReconcilerTest
     @Test
     void aFailedCommitDoesNotStopTheVersionsAfterIt() throws Exception
     {
-        authoritative("/Workflows/first/v1", DIAGRAM, STALE);
-        authoritative("/Workflows/second/v1", DIAGRAM, STALE);
+        version("/Workflows/first/v1", DIAGRAM, STALE);
+        version("/Workflows/second/v1", DIAGRAM, STALE);
         this.session.save();
         this.context.registerService(ResourceResolverFactory.class,
             TestResolverFactory.answeredBy(login -> new RefusingFirstCommit(this.context.resourceResolver())),
@@ -343,7 +343,7 @@ class BpmnXmlReconcilerTest
     @Test
     void survivesAMissingServiceUser() throws Exception
     {
-        authoritative("/Workflows/unparsed/v1", DIAGRAM, null);
+        version("/Workflows/unparsed/v1", DIAGRAM, null);
         this.session.save();
         this.context.registerService(ResourceResolverFactory.class, TestResolverFactory.withoutServiceUser(),
             Constants.SERVICE_RANKING, Integer.MAX_VALUE);
@@ -358,13 +358,6 @@ class BpmnXmlReconcilerTest
         this.context.registerService(EditorProvider.class, Mockito.mock(EditorProvider.class), "component.name",
             PROVIDER);
         return this.context.registerInjectActivateService(BpmnXmlReconciler.class);
-    }
-
-    private Node authoritative(final String path, final String diagram, final String hash) throws RepositoryException
-    {
-        final Node version = version(path, diagram, hash);
-        version.setProperty(BpmnXmlSyncEditor.BPMN_AUTHORITATIVE_PROPERTY, true);
-        return version;
     }
 
     /**

@@ -5,8 +5,6 @@
   "v1": {
     "jcr:primaryType": "wf:WorkflowVersion",
     "version": "1.0",
-    // This workflow is automatically derived from the BPMN file
-    "bpmnAuthoritative": true,
     "tags": ["active"],
     "description": "Someone asks for time off: a service task looks up what they have left, they fill the request in and send it, and their approver accepts or refuses it. They are told either way, and a request left waiting is marked overdue."
   }

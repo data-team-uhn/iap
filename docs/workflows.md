@@ -925,12 +925,11 @@ homepage a deployment adds are covered. `GET /Workflows.homepages.json` asks the
 question to choose the console's tabs, so a tree that can be listed is exactly a tree
 whose diagrams are parsed.
 
-`bpmnAuthoritative` says whether a version's diagram owns its flow nodes. The editor
-reparses an authoritative version's diagram whenever its bytes change, replacing the
-graph; a version that is not keeps its hand-written graph whatever diagram arrives,
-because BPMN cannot yet carry everything such a graph holds. A version opened empty is
-authoritative from creation, since its diagram is the only thing its flow nodes could
-come from. A copy takes the flag and `bpmnXmlParsedHash` from its source, so the editor
+`bpmnAuthoritative` says whether a version's diagram owns its flow nodes, and defaults
+to true. The editor reparses an authoritative version's diagram whenever its bytes
+change, replacing the graph. A version set to false keeps its hand-written graph
+whatever diagram arrives, because BPMN cannot yet carry everything such a graph holds.
+A copy takes the flag and `bpmnXmlParsedHash` from its source, so the editor
 leaves a copied graph as it is rather than reparsing it, and a hand-written graph stays
 hand-written.
 
@@ -1470,15 +1469,12 @@ each completed on its own.
   which a draft diagram does not have.
 - **Only `timeDuration` timers.** A `timeCycle` or `timeDate` timer is reported and
   imported with no duration, so it never fires.
-- **Shipped system workflows are not yet `bpmnAuthoritative`.** Every one of them ships
-  a `bpmn.xml` beside its hand-authored flow nodes, and reparsing the diagram is proven
-  to reproduce those nodes exactly. `ShippedDefinitionParityTest` proves it in Surefire
-  for this module's own definitions. The `systemWorkflowParity.story.spec.ts` Playwright
-  story proves it against a running instance for every definition under
-  `/SystemWorkflows`, the other modules' included. The demo is already
-  `bpmnAuthoritative`. The flag stays false on the system workflows until that guarantee
-  has stood for a while, so the hand-authored nodes remain the ones the engine actually
-  runs against.
+- **Shipped system workflows still carry hand-written flow nodes.** Each one ships a
+  `bpmn.xml` beside them and is `bpmnAuthoritative`, so the parse of its diagram
+  replaces them once installed. `ShippedDefinitionParityTest` proves in Surefire that
+  the parse reproduces them exactly, for this module's own definitions. The
+  `systemWorkflowParity.story.spec.ts` Playwright story proves it against a running
+  instance for every definition under `/SystemWorkflows`.
 - **Widening `performers` on a workflow-authoring definition needs an ACL to match.**
   The only read granted under `/Workflows` is the homepage node itself, so a
   non-administrator named as a performer of `saveWorkflow` or `activateWorkflowVersion`
