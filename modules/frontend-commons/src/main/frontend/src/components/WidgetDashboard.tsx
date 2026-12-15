@@ -89,9 +89,10 @@ function useCollapsedGroups(point: string): [ string[], (id: string) => void ] {
 const LEAD = "--iap-dashboard-lead";
 
 // How tall a widget filling the window is: all the window leaves between the app bar and what is under the page,
-// which stays in view, less the page's padding and the rows of the grid above it, such as an introduction
-const FILL_HEIGHT = "calc(100dvh - var(--iap-frame-top, 0px) - var(--iap-frame-bottom, 0px)"
-  + ` - var(--iap-page-bottom, 0px) - var(${LEAD}, 0px) - 48px)`;
+// which stays in view, less the page's padding and the rows of the grid above it, such as an introduction.
+// On a short window it keeps enough height to read its list, and the page scrolls.
+const FILL_HEIGHT = "max(400px, calc(100dvh - var(--iap-frame-top, 0px) - var(--iap-frame-bottom, 0px)"
+  + ` - var(--iap-page-bottom, 0px) - var(${LEAD}, 0px) - 48px))`;
 
 // Keeps the grid's LEAD in step with the rows above its first filling widget, as they come, go or change height. A
 // grid with no filling widget, or a browser that cannot observe sizes, leaves it unset.
@@ -332,7 +333,7 @@ interface WidgetDashboardProps {
 //   - `ext:widgetHideHeader`: leaves out the title, subtitle and action, for a widget that draws
 //     its own.
 //   - `ext:widgetFill`: on a wide screen, the widget is as tall as the window leaves it below the
-//     rows above it, and its content shares that height out, scrolling what it lists; the widgets
+//     rows above it, but at least 400px, and its content shares that height out, scrolling what it lists; the widgets
 //     beside it are as tall.
 //   - `ext:widgetSidePanel`: on a screen too narrow to keep the widget beside the others, it hides
 //     behind a pull tab at the end side of the screen, rather than moving below them.
