@@ -1091,6 +1091,16 @@ describe("EntityDataGrid", () => {
     expect(pagesRequested().slice(before)).toEqual(["0/jcr:lastModified"]);
   });
 
+  it("reads the page once while the grid works out how many rows fit", async () => {
+    const fetchMock = mockPage([{ "@path": "/GridEntities/e1", "title": "First entity" }]);
+
+    render(<EntityDataGrid entityType={TEST_TYPE} autoPageSize disableVirtualization />, { wrapper: MemoryRouter });
+    await screen.findByText("First entity");
+    await flushRender();
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
   it("reads the page once when a caller adds a column of its own", async () => {
     const fetchMock = mockPage([{ "@path": "/GridEntities/e1", "title": "First entity" }]);
     const actions = [ { field: "__actions__", renderCell: () => <button type="button">Act</button> } ];
