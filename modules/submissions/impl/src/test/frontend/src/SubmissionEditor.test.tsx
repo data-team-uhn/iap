@@ -916,8 +916,10 @@ describe("SubmissionEditor in steps", () => {
 
     render(<SubmissionEditor path={PATH} queue={aQueue()} />);
 
-    expect(await screen.findByText("The documents were checked. Click Next to fill in the answers read from them."))
-      .toBeInTheDocument();
+    const note = await screen.findByText(
+      "The documents were checked. Click Next to fill in the answers read from them.");
+    // Beside the buttons, where the reason not to go on shows while there is one
+    expect(note.parentElement).toContainElement(screen.getByRole("button", { name: "Next" }));
     expect(screen.queryByText("Upload the documents")).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Next" })).toBeEnabled();
   });

@@ -44,7 +44,8 @@ function IntakeSteps({ path, form, step, reading, onSent, onStep, onChanged, chi
   const [ busy, setBusy ] = useState(false);
   const [ error, setError ] = useState<string>();
   const whyNotNext = describeWhyNotNext(form, step, reading);
-  const description = describeStep(form, step, reading);
+  // Beside the buttons: why Next is off, or what it does when the step shows nothing else
+  const note = whyNotNext ?? describeStep(form, step, reading);
 
   const goOn = () => {
     setBusy(true);
@@ -61,11 +62,10 @@ function IntakeSteps({ path, form, step, reading, onSent, onStep, onChanged, chi
 
   return (
     <Stack spacing={2}>
-      {description && <Typography variant="description">{description}</Typography>}
       {children}
       {error && <Alert severity="error">{error}</Alert>}
       <Stack direction="row" spacing={2} sx={{ alignItems: "center", justifyContent: "flex-end" }}>
-        { step < COMPLETE_STEP && whyNotNext && <Typography variant="description">{whyNotNext}</Typography> }
+        { step < COMPLETE_STEP && note && <Typography variant="description">{note}</Typography> }
         { step > UPLOAD_STEP && <Button disabled={busy} onClick={() => onStep(step - 1)}>Back</Button> }
         { step < COMPLETE_STEP && (
           <Button variant="contained" disabled={busy || whyNotNext !== undefined} onClick={goOn}>Next</Button>
