@@ -488,7 +488,7 @@ describe("SubmissionEditor", () => {
       expect(await screen.findByRole("link", { name: "note-v2.pdf" })).toBeInTheDocument();
     });
 
-    // Only the questions wait for the reading; a file changed meanwhile would not be the one read
+    // Only the forms wait for the reading; a file changed meanwhile would not be the one read
     it("keeps the documents in sight while a document is read, but takes no file", async () => {
       vi.stubGlobal("fetch", serving(asked({ attached: [ NOTE_FILE ] })));
 
@@ -496,7 +496,7 @@ describe("SubmissionEditor", () => {
 
       expect(await screen.findByLabelText(/Upload a new version/)).toBeDisabled();
       expect(screen.getByRole("link", { name: "note.pdf" })).toBeInTheDocument();
-      expect(screen.queryByText("The answers are shown once the document has been read.")).toBeNull();
+      expect(screen.getByText("Reading your document…")).toBeInTheDocument();
     });
 
     it("does not offer a new version for a request that can no longer be changed", async () => {
@@ -786,6 +786,16 @@ describe("SubmissionEditor with a reading", () => {
 
     await waitFor(() => expect(fetchMock.mock.calls.some(([ url ]) => url === `${PATH}.reviewExtraction.json`))
       .toBe(true));
+  });
+
+  it("does not say a form is filled in before anything was read into it", async () => {
+    vi.stubGlobal("fetch", serving(form({ requirements: [ details([ duration() ],
+      { extracted: true, description: "Tell us about the leave." }) ] })));
+
+    render(<SubmissionEditor path={PATH} queue={aQueue()} />);
+
+    expect(await screen.findByText("Tell us about the leave.")).toBeInTheDocument();
+    expect(screen.queryByText(/Filled in from your uploaded document/)).not.toBeInTheDocument();
   });
 
   it("says when a note about the quotes was refused", async () => {

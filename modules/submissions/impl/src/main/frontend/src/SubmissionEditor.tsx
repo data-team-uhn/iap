@@ -26,7 +26,7 @@ import { useAuthenticatedFetch } from "@iap/frontend-commons/reLogin";
 import { messageOf } from "@iap/frontend-commons/requestFailure";
 import type { WorkQueue } from "@iap/frontend-commons/useWorkQueue";
 
-import { areDocumentsSent, getStartingStep, getStep } from "./intake";
+import { areDocumentsSent, getStartingStep, getStep, hasReadAnswers } from "./intake";
 import IntakeSteps from "./IntakeSteps";
 import {
   getRequirementComponent,
@@ -36,6 +36,7 @@ import {
 import { registerBuiltinRequirementComponents, useRequirementComponents } from "./requirements";
 import {
   type FormQuestion,
+  type Requirement,
   type SubmissionForm,
   fetchForm,
   isDocumentRequirement,
@@ -51,19 +52,24 @@ const CANNOT_COMPLETE_HERE = (
   <Typography variant="placeholder">This part of the request cannot be completed here yet.</Typography>
 );
 
+const READING_DOCUMENT = (
+  <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
+    <CircularProgress size={16} aria-hidden />
+    <Typography variant="placeholder">Reading your document…</Typography>
+  </Stack>
+);
+
+// What a requirement says under its title. A form a model fills in says so once it did.
+function describeRequirement(requirement: Requirement): string | undefined {
+  return isFormRequirement(requirement) && requirement.extracted && hasReadAnswers(requirement)
+    ? [ requirement.description, "Filled in from your uploaded document. Check each answer." ]
+      .filter(Boolean).join(" ")
+    : requirement.description;
+}
+
 // What a requirement asks for, drawn by the component registered for its kind. A kind with no
-// component says it cannot be completed here yet. While a document is being read, the questions are
-// not shown: the reading is adding suggestions to them, and an answer saved at the same time could
-// clash with it.
-function RequirementBody({ reading, ...props }: RequirementComponentProps & { reading: boolean }) {
-  if (reading && isFormRequirement(props.requirement)) {
-    return (
-      <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
-        <CircularProgress size={16} />
-        <Typography variant="placeholder">The answers are shown once the document has been read.</Typography>
-      </Stack>
-    );
-  }
+// component says it cannot be completed here yet.
+function RequirementBody(props: RequirementComponentProps) {
   const Body = getRequirementComponent(props.requirement);
   if (!Body) {
     return CANNOT_COMPLETE_HERE;
@@ -82,8 +88,9 @@ function RequirementBody({ reading, ...props }: RequirementComponentProps & { re
 // loses.
 //
 // `onChanged` hears that a save or an attachment went through, so that the page can read the
-// submission again. `reading` says a document is being read for answers; until the reading ends, the
-// questions are hidden and every requirement is turned off.
+// submission again. `reading` says a document is being read for answers. Until the reading ends, the
+// forms are hidden and every other requirement is turned off: the reading is adding suggestions to the
+// questions, and an answer saved at the same time could clash with it.
 function SubmissionEditor({ path, queue, reading = false, onChanged }: {
   path: string;
   queue: WorkQueue;
@@ -185,14 +192,12 @@ function SubmissionEditor({ path, queue, reading = false, onChanged }: {
   const shownStep = step ?? getStartingStep(form);
   const panels = form.requirements
     .filter(requirement => !inSteps || getStep(requirement) === shownStep)
+    .filter(requirement => !reading || !isFormRequirement(requirement))
     .map(requirement => (
       <Panel
         key={requirement.name}
         title={toTitle(requirement.label || requirement.name)}
-        subtitle={isFormRequirement(requirement) && requirement.extracted
-          ? [ requirement.description, "Filled in from your uploaded document. Check each answer." ]
-            .filter(Boolean).join(" ")
-          : requirement.description}
+        subtitle={describeRequirement(requirement)}
       >
         <ErrorBoundary fallback={CANNOT_COMPLETE_HERE}>
           <RequirementBody
@@ -200,7 +205,6 @@ function SubmissionEditor({ path, queue, reading = false, onChanged }: {
             requirement={requirement}
             disabled={!form.editable || reading
               || (inSteps && isDocumentRequirement(requirement) && areDocumentsSent(form))}
-            reading={reading}
             states={states}
             onAnswered={answered}
             onRejectEvidence={rejectEvidence}
@@ -226,6 +230,7 @@ function SubmissionEditor({ path, queue, reading = false, onChanged }: {
           </IntakeSteps>
         )
         : panels }
+      { reading && READING_DOCUMENT }
       { form.requirements.length === 0 && (
         <Typography variant="placeholder">This request asks nothing yet.</Typography>
       ) }

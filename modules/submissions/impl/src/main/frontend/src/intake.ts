@@ -20,6 +20,7 @@ import {
   type DocumentRequirement,
   type FormItem,
   type FormQuestion,
+  type FormRequirement,
   type Requirement,
   type SubmissionForm,
   describeBlock,
@@ -72,6 +73,11 @@ function getQuestions(items: FormItem[]): FormQuestion[] {
   return items.flatMap(item => isQuestion(item) ? [ item ] : getQuestions(item.items));
 }
 
+// Whether a reading already suggested an answer in this form
+export function hasReadAnswers(form: FormRequirement): boolean {
+  return getQuestions(form.items).some(question => question.provenance !== undefined);
+}
+
 // Whether the submitter answered the category the model suggested, in each form that holds one
 export function isCategoryConfirmed(form: SubmissionForm): boolean {
   return form.requirements.filter(isFormRequirement)
@@ -94,8 +100,7 @@ export function getStartingStep(form: SubmissionForm): number {
   }
   const read = form.requirements.filter(isFormRequirement)
     .filter(requirement => getStep(requirement) === COMPLETE_STEP)
-    .flatMap(requirement => getQuestions(requirement.items))
-    .some(question => question.provenance !== undefined);
+    .some(hasReadAnswers);
   return read ? COMPLETE_STEP : CONFIRM_STEP;
 }
 
