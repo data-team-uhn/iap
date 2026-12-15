@@ -143,10 +143,6 @@ their own, which the slot adopts, so they keep their state as they move between 
 page and the bar. Page tools moving into the hamburger menu or out of it remount, and lose
 their state.
 
-A deployment can add links to its main pages with `asset:iap-homepage.AppBarLink.js`: the
-entry's `ext:name` is the link, and its `ext:targetURL` the page. The link is marked while
-that page, or one under it, is shown.
-
 A page puts a search field in the search slot with `<AppBarSearch>`, which sits at the right of the bar,
 ahead of the page's tools. From `md` up it is the field, 300px wide and widening to 440px while it has the focus. Below `md` it is a search button, with a dot while a query
 is active, and the button opens the field across the whole bar. The entry is `high` priority, so a compact bar keeps the button out of
@@ -324,8 +320,7 @@ Groups are flat: no group nests inside another.
 
 A `pageTop` extension (homepage module) linking the current URL's **ancestor** pages.
 Each ancestor that a view's `ext:targetURL` matches is a link, labelled with that
-view's `ext:name`. A target with a splat matches none, and
-`ext:hideCrumb` on a view leaves it out. The root is not a crumb, since
+view's `ext:name`. A target with a splat matches none. The root is not a crumb, since
 the logo links there, and nor is the current page, whose title is its heading. A
 top-level page therefore has no crumbs of its own.
 
@@ -344,12 +339,16 @@ means all**. An extension that names no persona is therefore shown to a persona 
 later. Prefer naming none over naming every persona but one, or the extension is hidden
 from the next persona added.
 
+The choice outlasts a reload of the page, in the same browser tab. A new tab, or signing
+out, goes back to the persona the user's profile prefers, or else to submitter.
+
 A persona is **presentation only, never access control**. The server authorizes every
 request, whatever the persona, and hiding a control from a persona must never be the
 only thing preventing its action.
 
 `personas.ts` exports `PERSONAS`, `availablePersonas`, `getActivePersona`,
-`setActivePersona`, `personaLabel`, `usePersona` and `subscribeToPersona`.
+`isPersonaChosen`, `setActivePersona`, `personaLabel`, `usePersona`,
+`subscribeToPersona` and `forgetKeptPersona`.
 `extensionManager` exports the `visibleInPersona` test, beside `getExtensions` and
 `loadExtensions`. `availablePersonas()` decides which personas a user may choose:
 

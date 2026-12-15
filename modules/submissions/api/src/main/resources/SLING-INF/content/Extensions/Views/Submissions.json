@@ -1,9 +1,0 @@
-{
-  "jcr:primaryType": "ext:Extension",
-  "ext:pointId": "iap/coreUI/view",
-  "ext:name": "Submissions",
-  "ext:targetURL": "/Submissions",
-  // A submission has its own link back, and the app bar may link here
-  "ext:hideCrumb": true,
-  "ext:renderURL": "asset:iap-submissions.SubmissionsView.js?lazy"
-}

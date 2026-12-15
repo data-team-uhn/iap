@@ -74,6 +74,10 @@ const personaLabel = (persona: Persona): string =>
 // The active persona is kept on `window`, not in this module. The control that sets it and the
 // components that read it are in different bundles, and each bundle may have its own copy of this
 // module. Every copy reads and writes the same object on `window`.
+//
+// The browser tab's session storage keeps a copy, so that reloading the page keeps the persona. The
+// principals are kept with it, or a page reloaded as a navigator would show the submitter's extensions
+// until the principals are read again.
 
 // What the store holds: the persona chosen, and the principals the user holds, once known
 interface PersonaStore {
@@ -81,16 +85,55 @@ interface PersonaStore {
   principals?: string[];
 }
 
-// The property of `window` that holds the store, and the event that announces a change. STORE_KEY is
-// exported for code that has to reach the store directly, such as a test resetting it.
+// The property of `window` that holds the store, also its key in session storage, and the event that announces a
+// change. STORE_KEY is exported for code that has to reach the store directly, such as a test resetting it.
 const STORE_KEY = "__iapPersona";
 const CHANGE_EVENT = "iap:personachange";
+
+const isPersonaStore = (value: unknown): value is PersonaStore => {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    return false;
+  }
+  const { active, principals } = value as Record<string, unknown>;
+  return (active === undefined || typeof active === "string")
+    && (principals === undefined || (Array.isArray(principals) && principals.every(one => typeof one === "string")));
+};
+
+// What the tab kept from before the page was reloaded; empty where it kept nothing readable
+const readKeptStore = (): PersonaStore => {
+  try {
+    const kept: unknown = JSON.parse(window.sessionStorage.getItem(STORE_KEY) ?? "{}");
+    return isPersonaStore(kept) ? kept : {};
+  } catch {
+    return {};
+  }
+};
 
 // The store, created on first use
 const store = (): PersonaStore => {
   const holder = window as unknown as Record<string, PersonaStore | undefined>;
-  holder[STORE_KEY] ??= {};
+  holder[STORE_KEY] ??= readKeptStore();
   return holder[STORE_KEY];
+};
+
+// Changes the store, keeps it for a reload, and tells every subscriber
+const updateStore = (change: PersonaStore): void => {
+  Object.assign(store(), change);
+  try {
+    window.sessionStorage.setItem(STORE_KEY, JSON.stringify(store()));
+  } catch {
+    // Storage is not allowed, so a reload goes back to the default
+  }
+  window.dispatchEvent(new CustomEvent(CHANGE_EVENT));
+};
+
+// Forgets what the tab kept, for signing out: whoever signs in next starts as themselves
+const forgetKeptPersona = (): void => {
+  try {
+    window.sessionStorage.removeItem(STORE_KEY);
+  } catch {
+    // Storage is not allowed, so nothing was kept
+  }
 };
 
 // The persona the user is acting as: the one chosen, or the first one available if none was chosen or
@@ -101,21 +144,22 @@ const getActivePersona = (): Persona => {
   return active !== undefined && available.includes(active) ? active : available[0];
 };
 
+// Whether a persona was chosen in this tab, rather than the default standing in for one
+const isPersonaChosen = (): boolean => store().active !== undefined;
+
 // Makes a persona the active one, and tells every subscriber. A persona that is not available is
 // ignored, without an error, since the list a control offers may be out of date.
 const setActivePersona = (persona: Persona): void => {
   if (!availablePersonas().includes(persona) || persona === getActivePersona()) {
     return;
   }
-  store().active = persona;
-  window.dispatchEvent(new CustomEvent(CHANGE_EVENT));
+  updateStore({ active: persona });
 };
 
 // Tells the store which principals, such as groups, the current user holds, which decides the personas they are
 // offered, and tells every subscriber
 const setHeldPrincipals = (principals: string[]): void => {
-  store().principals = [ ...principals ];
-  window.dispatchEvent(new CustomEvent(CHANGE_EVENT));
+  updateStore({ principals: [ ...principals ] });
 };
 
 // Calls `onChange` whenever the active persona or the personas available change, until the function returned is called
@@ -140,7 +184,9 @@ export {
   PERSONAS,
   STORE_KEY,
   availablePersonas,
+  forgetKeptPersona,
   getActivePersona,
+  isPersonaChosen,
   personaLabel,
   setActivePersona,
   setHeldPrincipals,
