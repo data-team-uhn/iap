@@ -29,11 +29,13 @@ import { type SubmissionForm, runMainExtraction, sendDocuments } from "./submiss
 // Next on the uploads sends them to be read; Next on the confirmation reads the rest out of them.
 // Back only moves between the steps. No header names the steps: the reading banner above is the
 // one progress bar on the page.
-function IntakeSteps({ path, form, step, reading, onStep, onChanged, children }: {
+function IntakeSteps({ path, form, step, reading, onSent, onStep, onChanged, children }: {
   path: string;
   form: SubmissionForm;
   step: number;
   reading: boolean;
+  // Settles once the page knows whether a reading started, so that the next step never shows what it hides
+  onSent?: () => Promise<void>;
   onStep: (step: number) => void;
   onChanged: () => void;
   children: ReactNode;
@@ -49,6 +51,7 @@ function IntakeSteps({ path, form, step, reading, onStep, onChanged, children }:
     setError(undefined);
     const action = step === UPLOAD_STEP ? sendDocuments(doFetch, path) : runMainExtraction(doFetch, path);
     action
+      .then(() => onSent?.())
       .then(() => {
         onStep(step + 1);
         onChanged();
