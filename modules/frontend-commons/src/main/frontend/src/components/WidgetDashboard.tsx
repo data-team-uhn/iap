@@ -20,13 +20,14 @@ import { useCallback, useEffect, useId, useMemo, useState, type ComponentType, t
 
 import ArrowForwardIcon from "@mui/icons-material/ArrowForward";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
-import { Box, Button, ButtonBase, CircularProgress, Collapse, Stack, Typography } from "@mui/material";
+import { Box, Button, ButtonBase, Collapse, Stack, Typography } from "@mui/material";
 import { Link as RouterLink } from "react-router";
 
 import { loadExtensions, visibleInPersona } from "@iap/ui-extension/extensionManager";
 import { usePersona } from "@iap/ui-extension/personas";
 
 import { useStoredSetting } from "../useStoredSetting";
+import DelayedSpinner from "./DelayedSpinner";
 import Widget from "./Widget";
 import {
   gridColumns,
@@ -215,23 +216,6 @@ function WidgetGroupPanel({ slot, collapsed, onToggle }: WidgetGroupPanelProps) 
   );
 }
 
-// How long loading takes before the spinner shows
-const SPINNER_DELAY_MS = 300;
-
-// A spinner that shows only after a delay, so that a quick load does not flash one.
-function DelayedSpinner() {
-  const [ shown, setShown ] = useState(false);
-
-  useEffect(() => {
-    const timer = setTimeout(() => setShown(true), SPINNER_DELAY_MS);
-    return () => clearTimeout(timer);
-  }, []);
-
-  return shown
-    ? <CircularProgress aria-label="Loading the dashboard" sx={{ display: "block", mx: "auto", my: 4 }} />
-    : null;
-}
-
 interface WidgetDashboardProps {
   // The node name of the extension point whose extensions are the widgets, such as
   // "DashboardWidget".
@@ -281,7 +265,7 @@ function WidgetDashboard({ point, empty }: WidgetDashboardProps) {
   );
 
   if (loading) {
-    return <DelayedSpinner />;
+    return <DelayedSpinner label="Loading the dashboard" />;
   }
 
   if (slots.length === 0) {

@@ -70,34 +70,30 @@ describe("WidgetDashboard", () => {
       vi.useRealTimers();
     });
 
-    it("shows a spinner once loading takes a while, without covering the screen", async () => {
-      let finishLoading: (widgets: Awaited<ReturnType<typeof loadExtensions>>) => void = () => undefined;
-      mockedLoadExtensions.mockReturnValue(new Promise(resolve => { finishLoading = resolve; }));
+    it("shows the dashboard's spinner in place, without covering the screen, once loading takes a while", () => {
+      mockedLoadExtensions.mockReturnValue(new Promise(() => undefined));
 
       render(<WidgetDashboard point="TestWidgets" />);
+      act(() => { vi.advanceTimersByTime(300); });
 
-      act(() => { vi.advanceTimersByTime(299); });
-      expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
-
-      act(() => { vi.advanceTimersByTime(1); });
       expect(screen.getByRole("progressbar", { name: "Loading the dashboard" })).toBeInTheDocument();
-      expect(document.querySelector(".MuiBackdrop-root")).toBeNull();
-
-      await act(async () => {
-        finishLoading([ widget("Welcome", 0) ]);
-        await vi.advanceTimersByTimeAsync(0);
-      });
-      expect(screen.getByText("Welcome content")).toBeInTheDocument();
-      expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
+      // Hidden ones counted too: a covering overlay keeps its own spinner out of the accessible tree
+      expect(screen.getAllByRole("progressbar", { hidden: true })).toHaveLength(1);
     });
 
-    it("renders nothing when there are no widgets and no empty state was given", async () => {
-      mockedLoadExtensions.mockResolvedValue([]);
+    it("replaces the spinner with the widgets once they load", async () => {
+      const loading = Promise.withResolvers<Awaited<ReturnType<typeof loadExtensions>>>();
+      mockedLoadExtensions.mockReturnValue(loading.promise);
+      render(<WidgetDashboard point="TestWidgets" />);
+      act(() => { vi.advanceTimersByTime(300); });
 
-      const { container } = render(<WidgetDashboard point="TestWidgets" />);
-      await act(() => vi.advanceTimersByTimeAsync(1000));
+      await act(async () => {
+        loading.resolve([ widget("Welcome", 0) ]);
+        await vi.advanceTimersByTimeAsync(0);
+      });
 
-      expect(container).toBeEmptyDOMElement();
+      expect(screen.getByText("Welcome content")).toBeInTheDocument();
+      expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
     });
   });
 
@@ -154,6 +150,25 @@ describe("WidgetDashboard", () => {
     render(<WidgetDashboard point="TestWidgets" empty={<span>Nothing to see</span>} />);
 
     expect(await screen.findByText("Nothing to see")).toBeInTheDocument();
+  });
+
+  describe("after a load that finds no widgets", () => {
+    beforeEach(() => {
+      vi.useFakeTimers();
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it("renders nothing, and no spinner turns up later, when no empty state was given", async () => {
+      mockedLoadExtensions.mockResolvedValue([]);
+
+      const { container } = render(<WidgetDashboard point="TestWidgets" />);
+      // Past the spinner's delay: before it, an empty container would say nothing about the load
+      await act(() => vi.advanceTimersByTimeAsync(1000));
+
+      expect(container).toBeEmptyDOMElement();
+    });
   });
 
   it("spans a wide widget further, and treats an unrecognised width as normal", async () => {
@@ -260,6 +275,7 @@ describe("WidgetDashboard", () => {
       mockedLoadExtensions.mockClear();
 
       render(<WidgetDashboard point="TestWidgets" empty={<span>Nothing to see</span>} />);
+      // The empty state proves the dashboard finished loading before we assert an absence
       expect(await screen.findByText("Nothing to see")).toBeInTheDocument();
       expect(screen.queryByText("Reviews content")).not.toBeInTheDocument();
 

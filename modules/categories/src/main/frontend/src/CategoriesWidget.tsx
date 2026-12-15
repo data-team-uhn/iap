@@ -20,7 +20,9 @@ import { useState } from "react";
 
 import ExpandLessIcon from "@mui/icons-material/ExpandLess";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
-import { Chip, CircularProgress, Collapse, IconButton, List, ListItem, Stack, Typography } from "@mui/material";
+import { Chip, Collapse, IconButton, List, ListItem, Stack, Typography } from "@mui/material";
+
+import DelayedSpinner from "@iap/frontend-commons/components/DelayedSpinner";
 
 import CategoryLoadError from "./CategoryLoadError";
 import { useCategoryTree } from "./useCategoryTree";
@@ -74,7 +76,7 @@ function CategoriesWidget() {
   const { tree, loading, loadError, reload } = useCategoryTree();
 
   if (loading) {
-    return <CircularProgress size={24} sx={{ display: "block", mx: "auto", my: 2 }} />;
+    return <DelayedSpinner size={24} label="Loading the categories" />;
   }
   if (loadError) {
     return <CategoryLoadError message={loadError} onRetry={reload} />;
