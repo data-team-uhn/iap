@@ -120,7 +120,7 @@
   // Mandatory version label, e.g. "1.0"
   - version (STRING) mandatory
 
-  // SHA-256 hash of the bpmnXml file at the time of the last successful parse into flow nodes
+  // SHA-256 hash of the bpmnXml file at its last parse into flow nodes, including one that failed
   - bpmnXmlParsedHash (STRING)
 
   // What the last parse of the diagram complained about, one line each, e.g.
