@@ -19,6 +19,7 @@ package io.uhndata.iap.workflows.internal;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
@@ -36,6 +37,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.xml.sax.SAXException;
 
+import io.uhndata.iap.entities.models.Entity;
 import io.uhndata.iap.errortracking.api.ErrorContext;
 import io.uhndata.iap.errortracking.api.ErrorLogger;
 import io.uhndata.iap.tags.api.TagManager;
@@ -145,6 +147,8 @@ public class BpmnXmlSyncEditor extends DefaultEditor
 
         private NodeTypeRegistry nodeTypes;
 
+        private final Set<String> synced = new HashSet<>();
+
         CommitContext(final NodeState after, final String author, final NodeTypeRegistries registries)
         {
             this.after = after;
@@ -168,6 +172,17 @@ public class BpmnXmlSyncEditor extends DefaultEditor
                 this.nodeTypes = this.registries.of(this.after);
             }
             return this.nodeTypes;
+        }
+
+        /**
+         * Claims a version's sync for this commit.
+         *
+         * @param versionPath the version's path
+         * @return {@code true} the first time this commit asks about {@code versionPath}
+         */
+        boolean claimSync(final String versionPath)
+        {
+            return this.synced.add(versionPath);
         }
     }
 
@@ -290,8 +305,14 @@ public class BpmnXmlSyncEditor extends DefaultEditor
 
     private void handleProperty(final PropertyState property)
     {
-        if (this.stage == Stage.JCR_CONTENT && JCR_DATA_PROPERTY.equals(property.getName()) && !property.isArray()) {
-            syncIfNeeded(property.getValue(Type.BINARY));
+        if (this.stage == Stage.JCR_CONTENT && JCR_DATA_PROPERTY.equals(property.getName())) {
+            syncIfNeeded(property);
+        } else if (this.stage == Stage.WORKFLOW_VERSION && Entity.REVISION_PROPERTY.equals(property.getName())
+            && bpmnIsAuthoritative()) {
+            // The engine bumps revision on every event aimed at a version. Checking here keeps a hand-authored
+            // version out of syncIfNeeded, which would log each time that its diagram was left alone.
+            syncIfNeeded(this.workflowVersion.getChildNode(BPMN_XML_FILE_NAME).getChildNode(JCR_CONTENT_NODE_NAME)
+                .getProperty(JCR_DATA_PROPERTY));
         }
     }
 
@@ -323,20 +344,30 @@ public class BpmnXmlSyncEditor extends DefaultEditor
      * hash is taken from the blob's stream rather than a decoded string so that a multi-megabyte diagram is never
      * held in memory whole just to find out nothing changed.
      *
-     * <p>The hash is stored after every parse that runs to its end, problems or not, and removed when a parse
-     * throws. Writing the same bytes again changes nothing Oak can see, so this editor does not run at all. A fix to
-     * the vocabulary therefore reaches a version only when its diagram next changes.</p>
+     * <p>Two changes start this: new {@code jcr:data}, and a new {@code revision} on a version whose diagram is
+     * authoritative. A version is synced at most once per commit, even when a commit changes both.</p>
+     *
+     * <p>The hash is stored after every parse, including one that throws, and removed only when the bytes cannot be
+     * read. Writing the same bytes again changes nothing Oak can see, so this editor does not run at all. A fix to
+     * the vocabulary therefore reaches a version only when its diagram or its revision next changes.</p>
+     *
+     * @param data the diagram's {@code jcr:data}; absent, multi-valued or empty means there is nothing to parse
      */
-    private void syncIfNeeded(final Blob bpmnXml)
+    private void syncIfNeeded(final PropertyState data)
     {
-        if (bpmnXml.length() == 0) {
+        if (data == null || data.isArray()) {
+            return;
+        }
+        final Blob bpmnXml = data.getValue(Type.BINARY);
+        if (bpmnXml.length() == 0 || !this.context.claimSync(this.workflowVersionPath)) {
             return;
         }
         // RuntimeException is caught alongside the parser's own failures on purpose: a commit editor that throws
         // aborts the entire commit, losing changes that have nothing to do with workflows, so a diagram or a
         // vocabulary entry we cannot make sense of must never cost the user their save.
+        String hash = null;
         try (InputStream contents = bpmnXml.getNewStream()) {
-            final String hash = DigestUtils.sha256Hex(contents);
+            hash = DigestUtils.sha256Hex(contents);
             if (hash.equals(this.workflowVersion.getString(PARSED_HASH_PROPERTY))) {
                 return;
             }
@@ -363,7 +394,12 @@ public class BpmnXmlSyncEditor extends DefaultEditor
             // when the parse threw before clearing them.
             ErrorLogger.logError(e, ErrorContext.of(BpmnXmlSyncEditor.class, "syncFlowNodes")
                 .about(this.workflowVersionPath));
-            this.workflowVersion.removeProperty(PARSED_HASH_PROPERTY);
+            // Parsing the same bytes again fails the same way, and records the failure again
+            if (hash == null) {
+                this.workflowVersion.removeProperty(PARSED_HASH_PROPERTY);
+            } else {
+                this.workflowVersion.setProperty(PARSED_HASH_PROPERTY, hash);
+            }
             recordProblems(ParseProblems.ofFailure(this.workflowVersionPath, e).lines());
         }
     }
