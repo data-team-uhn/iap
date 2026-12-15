@@ -117,7 +117,8 @@ public class AnswerIntakeService
         static final String TOO_LONG_MESSAGE = "The document is too long for the model to read";
 
         /** What the submitter is told when only some questions could be read. */
-        static final String INCOMPLETE_MESSAGE = "Some questions could not be read. Read again to try them again";
+        static final String INCOMPLETE_MESSAGE =
+            "The model did not answer some questions. Fill them in yourself, or click Read again.";
 
         /**
          * Copies the fields, so the result cannot be changed later.

@@ -499,7 +499,7 @@ accepts it.
 | What happened | Result |
 | --- | --- |
 | Every call went through | `done`, no message |
-| Some calls of a form failed for their own reply (`INCOMPLETE`) | The next form is read; `done`, "Some questions could not be read. Read again to try them again" |
+| Some calls of a form failed for their own reply (`INCOMPLETE`) | The next form is read; `done`, "The model did not answer some questions. Fill them in yourself, or click Read again." |
 | The model failed: it could not be reached, even partway through a form, or none of a form's replies could be read | What was read is saved; later forms are not asked, since they would fail the same way (`IntakeResult.isModelFailing`); `done` with the same note, or `failed` when nothing was read |
 | A form failed for its own reason, such as no room for the document | That form is left out and the next one is read; what was read is saved; `done` with that form's reason |
 | No form could be read | `failed` with the first reason; nothing is saved |
@@ -643,7 +643,7 @@ out) once more.
 | Calls that went through | Result |
 | --- | --- |
 | All | Every question asked gets a run |
-| Some | Those calls' questions get runs; the step leaves the note "Some questions could not be read. Read again to try them again" |
+| Some | Those calls' questions get runs; the step leaves the note "The model did not answer some questions. Fill them in yourself, or click Read again." |
 | None, a model was unreachable | The step fails with "The model could not be reached" |
 | None, every reply unreadable | The step fails with "The model's answer could not be read" |
 
@@ -1060,7 +1060,7 @@ Messages the submitter can see in `extractionMessage`:
 | The document could not be read | Firing the reading threw in the job (a step failed), or the job cannot read the schema version |
 | Reading was stopped. | Stop |
 | Nothing is set up to read this request's documents | Nothing in the schema reads the documents: no validation, classification or form names one, whatever its condition. A parse is not even sent then, so this comes from a reading asked for another way. Or no intake task waits for a validation. |
-| Some questions could not be read. Read again to try them again | Some calls of the main extraction did not go through; it still ends as `done` |
+| The model did not answer some questions. Fill them in yourself, or click Read again. | Some calls of the main extraction did not go through; it still ends as `done` |
 
 ## What a reading leaves in the log
 
