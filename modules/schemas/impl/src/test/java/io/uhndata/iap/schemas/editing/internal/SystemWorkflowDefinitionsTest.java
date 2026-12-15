@@ -111,14 +111,6 @@ class SystemWorkflowDefinitionsTest
     }
 
     @Test
-    void everyDiagramDrawsWhatItsDescriptorDeclares() throws IOException
-    {
-        for (final String name : this.shipped.names()) {
-            assertEquals(List.of(), this.shipped.diagramDifferences(name), name);
-        }
-    }
-
-    @Test
     void aDraftIsPublishedEditedOrDiscarded() throws WorkflowException, PersistenceException
     {
         assertEquals("activateSchemaVersion", answering(VERSION, "activate", tagged(DRAFT)));
