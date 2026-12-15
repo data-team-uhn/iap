@@ -22,6 +22,7 @@ import java.io.InputStream;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.stream.StreamSupport;
 
 import javax.xml.parsers.ParserConfigurationException;
 
@@ -85,27 +86,27 @@ import io.uhndata.iap.workflows.models.WorkflowVersion;
  */
 public class BpmnXmlSyncEditor extends DefaultEditor
 {
-    private static final Logger LOGGER = LoggerFactory.getLogger(BpmnXmlSyncEditor.class);
-
     /** The property a homepage uses to name child nodes that it stores. */
-    private static final String CHILD_NODE_TYPE_PROPERTY = "childNodeType";
+    static final String CHILD_NODE_TYPE_PROPERTY = "childNodeType";
 
     /** The child node type that workflow definitions homepages store. */
-    private static final String WORKFLOW_DEFINITION_TYPE = "wf:WorkflowDefinition";
+    static final String WORKFLOW_DEFINITION_TYPE = "wf:WorkflowDefinition";
 
-    private static final String WORKFLOW_VERSION_TYPE = "wf:WorkflowVersion";
+    static final String WORKFLOW_VERSION_TYPE = "wf:WorkflowVersion";
 
-    private static final String BPMN_XML_FILE_NAME = "bpmn.xml";
+    static final String BPMN_XML_FILE_NAME = "bpmn.xml";
 
-    private static final String JCR_CONTENT_NODE_NAME = "jcr:content";
+    static final String JCR_CONTENT_NODE_NAME = "jcr:content";
 
-    private static final String JCR_DATA_PROPERTY = "jcr:data";
+    static final String JCR_DATA_PROPERTY = "jcr:data";
+
+    static final String PARSED_HASH_PROPERTY = "bpmnXmlParsedHash";
+
+    static final String BPMN_AUTHORITATIVE_PROPERTY = "bpmnAuthoritative";
 
     private static final String JCR_PRIMARY_TYPE_PROPERTY = "jcr:primaryType";
 
-    private static final String PARSED_HASH_PROPERTY = "bpmnXmlParsedHash";
-
-    private static final String BPMN_AUTHORITATIVE_PROPERTY = "bpmnAuthoritative";
+    private static final Logger LOGGER = LoggerFactory.getLogger(BpmnXmlSyncEditor.class);
 
     /**
      * What kind of node this editor instance is looking at, and therefore what its children may be.
@@ -300,12 +301,16 @@ public class BpmnXmlSyncEditor extends DefaultEditor
         // Losing the bytes is losing the source, even though the file node itself survives.
         if (this.stage == Stage.JCR_CONTENT && JCR_DATA_PROPERTY.equals(before.getName())) {
             clearFlowNodes("its bpmn.xml jcr:data was deleted");
+        } else if (this.stage == Stage.WORKFLOW_VERSION && TagManager.TAGS_PROPERTY.equals(before.getName())) {
+            keepInvalidTagInStep();
         }
     }
 
     private void handleProperty(final PropertyState property)
     {
-        if (this.stage == Stage.JCR_CONTENT && JCR_DATA_PROPERTY.equals(property.getName())) {
+        if (this.stage == Stage.WORKFLOW_VERSION && TagManager.TAGS_PROPERTY.equals(property.getName())) {
+            keepInvalidTagInStep();
+        } else if (this.stage == Stage.JCR_CONTENT && JCR_DATA_PROPERTY.equals(property.getName())) {
             syncIfNeeded(property);
         } else if (this.stage == Stage.WORKFLOW_VERSION && Entity.REVISION_PROPERTY.equals(property.getName())
             && bpmnIsAuthoritative()) {
@@ -402,6 +407,17 @@ public class BpmnXmlSyncEditor extends DefaultEditor
             }
             recordProblems(ParseProblems.ofFailure(this.workflowVersionPath, e).lines());
         }
+    }
+
+    /**
+     * Tags the version {@code invalid} exactly while it has parse problems. Initial content reloaded with
+     * {@code overwriteProperties} replaces the tags and leaves the problems.
+     */
+    private void keepInvalidTagInStep()
+    {
+        final PropertyState problems = this.workflowVersion.getProperty(WorkflowVersion.PARSE_PROBLEMS_PROPERTY);
+        recordProblems(problems == null ? List.of()
+            : StreamSupport.stream(problems.getValue(Type.STRINGS).spliterator(), false).toList());
     }
 
     /**

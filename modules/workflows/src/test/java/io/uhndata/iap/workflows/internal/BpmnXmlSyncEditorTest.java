@@ -1462,6 +1462,42 @@ class BpmnXmlSyncEditorTest
         assertTrue(version.getProperty(PARSE_PROBLEMS).getValue(Type.STRING, 0).contains("SAXParseException"));
     }
 
+    @Test
+    void replacedTagsKeepTheInvalidTagWhileProblemsRemain() throws Exception
+    {
+        final NodeState synced = process(EmptyNodeState.EMPTY_NODE, withBpmnXml(GUARDED_BY_EXPRESSION_XML));
+        final NodeBuilder after = synced.builder();
+        version(after).setProperty(TAGS, List.of("active"), Type.STRINGS);
+
+        final NodeState version = version(process(synced, after));
+
+        assertEquals(List.of("active", INVALID), version.getProperty(TAGS).getValue(Type.STRINGS));
+    }
+
+    @Test
+    void removedTagsKeepTheInvalidTagWhileProblemsRemain() throws Exception
+    {
+        final NodeState synced = process(EmptyNodeState.EMPTY_NODE, withBpmnXml(GUARDED_BY_EXPRESSION_XML));
+        final NodeBuilder after = synced.builder();
+        version(after).removeProperty(TAGS);
+
+        final NodeState version = version(process(synced, after));
+
+        assertEquals(List.of(INVALID), version.getProperty(TAGS).getValue(Type.STRINGS));
+    }
+
+    @Test
+    void anInvalidTagWithoutProblemsIsDropped() throws Exception
+    {
+        final NodeState synced = process(EmptyNodeState.EMPTY_NODE, withBpmnXml(START_EVENT_XML));
+        final NodeBuilder after = synced.builder();
+        version(after).setProperty(TAGS, List.of("active", INVALID), Type.STRINGS);
+
+        final NodeState version = version(process(synced, after));
+
+        assertEquals(List.of("active"), version.getProperty(TAGS).getValue(Type.STRINGS));
+    }
+
     /** A collaboration declares one process per participant; only the first is parsed, and that is reported. */
     @Test
     void bpmnXmlWithSeveralProcessElementsParsesOnlyTheFirst() throws Exception
