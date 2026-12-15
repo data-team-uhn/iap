@@ -97,16 +97,17 @@ describe("useNotifications", () => {
     expect(doFetch).not.toHaveBeenCalled();
   });
 
-  it("keeps the last count when neither marking nor counting again succeeds", async () => {
+  it("shows them read when neither marking nor counting again succeeds, failing nothing", async () => {
     failsOnceMarking();
     const { result } = renderHook(() => useNotifications());
     await settle();
 
     await act(async () => {
-      await expect(result.current.read()).resolves.toBeUndefined();
+      await expect(result.current.readThese(result.current.notifications)).resolves.toBeUndefined();
     });
 
-    expect(result.current.unreadCount).toBe(1);
+    // Read on screen at once, as the server has not said otherwise yet
+    expect(result.current.unreadCount).toBe(0);
     expect(result.current.notifications).toHaveLength(1);
     expect(result.current.failed).toBe(false);
   });
@@ -136,7 +137,7 @@ describe("useNotifications", () => {
 
     const later = { ...UNREAD, "@path": "/Notifications/me/later" };
     doFetch.mockImplementation(listing([ later, UNREAD ]));
-    await act(() => result.current.read());
+    await act(() => result.current.reload());
     server.mockImplementation(listing([ later, UNREAD ]));
     await nextMinute();
 
@@ -151,7 +152,7 @@ describe("useNotifications", () => {
     const { result } = renderHook(() => useNotifications());
     await settle();
 
-    await act(() => result.current.read());
+    await act(() => result.current.reload());
     expect(FakeNotification.requestPermission).toHaveBeenCalled();
 
     server.mockImplementation(listing([ UNREAD ]));
@@ -159,12 +160,62 @@ describe("useNotifications", () => {
     expect(FakeNotification.shown).toHaveLength(1);
   });
 
+  it("neither asks to show notifications nor announces them in a feed that does not announce", async () => {
+    installNotifications("granted");
+    vi.stubGlobal("fetch", server);
+    server.mockImplementation(listing([]));
+    doFetch.mockImplementation(listing([]));
+    const { result } = renderHook(() => useNotifications({ announce: false }));
+    await settle();
+
+    await act(() => result.current.reload());
+    expect(FakeNotification.requestPermission).not.toHaveBeenCalled();
+
+    server.mockImplementation(listing([ UNREAD ]));
+    await nextMinute();
+    expect(FakeNotification.shown).toHaveLength(0);
+  });
+
+  it("says whether the list has loaded yet", async () => {
+    const { result } = renderHook(() => useNotifications());
+    expect(result.current.loaded).toBe(false);
+
+    await settle();
+
+    expect(result.current.loaded).toBe(true);
+  });
+
+  it("says the list could not be loaded when the first load fails, until one succeeds", async () => {
+    server.mockRejectedValue(new Error("offline"));
+    const { result } = renderHook(() => useNotifications());
+    await settle();
+    expect(result.current.failed).toBe(true);
+    expect(result.current.loaded).toBe(false);
+
+    server.mockImplementation(listing([ UNREAD ]));
+    await nextMinute();
+
+    expect(result.current.failed).toBe(false);
+    expect(result.current.notifications).toHaveLength(1);
+  });
+
+  it("keeps the list it has when a later poll fails", async () => {
+    const { result } = renderHook(() => useNotifications());
+    await settle();
+
+    server.mockRejectedValue(new Error("offline"));
+    await nextMinute();
+
+    expect(result.current.failed).toBe(false);
+    expect(result.current.notifications).toHaveLength(1);
+  });
+
   it("says the list could not be loaded when opening it fails", async () => {
     doFetch.mockRejectedValue(new Error("offline"));
     const { result } = renderHook(() => useNotifications());
     await settle();
 
-    await act(() => result.current.read());
+    await act(() => result.current.reload());
 
     expect(result.current.failed).toBe(true);
   });
