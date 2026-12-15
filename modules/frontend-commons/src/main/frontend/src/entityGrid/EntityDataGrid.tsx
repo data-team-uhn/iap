@@ -16,7 +16,7 @@
  * limitations under the License.
  */
 
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 
 import { Alert, Box, Stack, useMediaQuery } from "@mui/material";
 import { useTheme } from "@mui/material/styles";
@@ -48,6 +48,7 @@ import { withRowControls } from "./RowControls";
 import { toPropertyFilters, withServerFilterOperators } from "./serverFilters";
 import useColumnVisibility from "./useColumnVisibility";
 import useEntityPage from "./useEntityPage";
+import useSettledPageSize from "./useSettledPageSize";
 
 import type { DescendantFilter, EntityRow, PropertyFilter } from "./pagination";
 
@@ -184,8 +185,12 @@ function EntityDataGrid(props: EntityDataGridProps) {
   const [columnVisibilityModel, changeColumnVisibility] = useColumnVisibility(entityType);
   const local = givenRows !== undefined;
   const sortedColumn = columns.find(column => column.field === sortModel[0]?.field);
+  // Cards are as tall as their content, so how many fit cannot be told ahead
+  const fitsHeight = autoPageSize && !compactList;
+  const setPage = useCallback((index: number) => setPaginationModel(current => ({ ...current, page: index })), []);
   const page = useEntityPage({
-    config: local ? undefined : config, homepage, paginationModel, setPaginationModel,
+    config: local ? undefined : config, homepage, page: paginationModel.page,
+    pageSize: useSettledPageSize(paginationModel.pageSize, fitsHeight), setPage,
     sortBy: sortedColumn && serverProperty(sortedColumn), descending: sortModel[0]?.sort === "desc",
     filters, childFilter, columnFilters, fullText, refreshToken,
   });
@@ -310,8 +315,7 @@ function EntityDataGrid(props: EntityDataGridProps) {
         paginationModel={paginationModel}
         onPaginationModelChange={setPaginationModel}
         pageSizeOptions={pageSizeOptions}
-        // Cards are as tall as their content, so how many fit cannot be told ahead
-        autoPageSize={autoPageSize && !compactList}
+        autoPageSize={fitsHeight}
         sortingMode={local ? "client" : "server"}
         sortModel={gridSortModel}
         onSortModelChange={model =>

@@ -24,16 +24,18 @@ import { describeRequestFailure } from "../requestFailure";
 import { type DescendantFilter, type EntityRow, type PropertyFilter, fetchEntityPage } from "./pagination";
 
 import type { EntityGridConfig } from "./registry";
-import type { GridPaginationModel } from "@mui/x-data-grid-pro";
 
 export interface EntityPageRequest {
   // The entity type's grid configuration; undefined to read nothing
   config?: EntityGridConfig;
   // The path of the homepage to list from, when it is not the config's own
   homepage?: string;
-  paginationModel: GridPaginationModel;
+  // The index of the page to read, from 0
+  page: number;
+  // How many entities a page holds; undefined to read nothing until it is known
+  pageSize?: number;
   // Moves to another page, when the page asked for lies past the end of the list
-  setPaginationModel: (model: GridPaginationModel) => void;
+  setPage: (page: number) => void;
   // The entity property to order by; the server's own order if undefined
   sortBy?: string;
   descending: boolean;
@@ -73,7 +75,7 @@ const lastPageOf = (total: number, pageSize: number): number => Math.ceil(total 
 // as after deleting the only row of the last page, moves to the last page. The rows on screen stay,
 // still loading, until that page arrives.
 export default function useEntityPage(request: EntityPageRequest): EntityPage {
-  const { config, homepage, paginationModel, setPaginationModel, sortBy, descending, filters, childFilter,
+  const { config, homepage, page: pageIndex, pageSize, setPage, sortBy, descending, filters, childFilter,
     columnFilters, fullText, refreshToken } = request;
   const [rows, setRows] = useState<EntityRow[]>([]);
   const [rowCount, setRowCount] = useState(0);
@@ -88,7 +90,7 @@ export default function useEntityPage(request: EntityPageRequest): EntityPage {
   const filterKey = JSON.stringify([filters, childFilter, columnFilters, homepage]);
 
   useEffect(() => {
-    if (!config) {
+    if (!config || pageSize === undefined) {
       return;
     }
     let cancelled = false;
@@ -97,8 +99,8 @@ export default function useEntityPage(request: EntityPageRequest): EntityPage {
     setLoading(true);
     fetchEntityPage(fetchUtil, {
       homepage: homepage ?? config.homepage,
-      offset: paginationModel.page * paginationModel.pageSize,
-      limit: paginationModel.pageSize,
+      offset: pageIndex * pageSize,
+      limit: pageSize,
       sortBy,
       descending,
       filters: [...scopedTo("caller", filters ?? []), ...scopedTo("column", columnFilters)],
@@ -109,9 +111,9 @@ export default function useEntityPage(request: EntityPageRequest): EntityPage {
       if (cancelled) {
         return;
       }
-      const lastPage = lastPageOf(page.totalrows, paginationModel.pageSize);
-      if (page.rows.length === 0 && lastPage >= 0 && paginationModel.page > lastPage) {
-        setPaginationModel({ ...paginationModel, page: lastPage });
+      const lastPage = lastPageOf(page.totalrows, pageSize);
+      if (page.rows.length === 0 && lastPage >= 0 && pageIndex > lastPage) {
+        setPage(lastPage);
         return;
       }
       setRows(page.rows);
@@ -131,7 +133,7 @@ export default function useEntityPage(request: EntityPageRequest): EntityPage {
     return () => {
       cancelled = true;
     };
-  }, [config, fetchUtil, paginationModel, setPaginationModel, sortBy, descending, filterKey, fullText, retryCount,
+  }, [config, fetchUtil, pageIndex, pageSize, setPage, sortBy, descending, filterKey, fullText, retryCount,
     refreshToken]);
 
   return { rows, rowCount, approximate, loading, error, retry: () => setRetryCount(count => count + 1) };

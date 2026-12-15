@@ -73,10 +73,10 @@ function inRouter({ children }: { children: React.ReactNode }) {
   );
 }
 
-// Whether a request is the list's own reading, not the count of one standing over it, which asks for one row
+// Whether a request is the list's own reading, not the count of one standing over it, which asks for no rows
 const isListing = (url: string) => {
   const asked = new URL(url, "http://localhost");
-  return asked.pathname === "/Submissions.paginate.json" && asked.searchParams.get("limit") !== "1";
+  return asked.pathname === "/Submissions.paginate.json" && asked.searchParams.get("limit") !== "0";
 };
 
 function page(rows: unknown[]) {
@@ -190,10 +190,10 @@ describe("MySubmissionsWidget", () => {
     render(<MySubmissionsWidget extension={EXTENSION} />, { wrapper: inRouter });
     const waiting = await screen.findByRole("button", { name: /Waiting on you/ });
     expect(screen.getByRole("group", { name: "Where the submissions stand" })).toBeInTheDocument();
-    // Each standing is counted from one row of its own listing
+    // Each standing is counted without any of its rows, since the server counts only 100 pages of them
     const counted = (tag: string) => fetchMock.mock.calls.some(([ url ]) => {
       const asked = new URL(url, "http://localhost").searchParams;
-      return asked.get("limit") === "1" && asked.getAll("fieldValue").includes(tag);
+      return asked.get("limit") === "0" && asked.getAll("fieldValue").includes(tag);
     });
     expect([ "draft", "changes-requested", "in-review", "approved" ].every(counted)).toBe(true);
 
@@ -207,7 +207,7 @@ describe("MySubmissionsWidget", () => {
   });
 
   it("lists every submission when the standings cannot be counted", async () => {
-    stubFetch(request => (new URL(request.url, "http://localhost").searchParams.get("limit") === "1"
+    stubFetch(request => (new URL(request.url, "http://localhost").searchParams.get("limit") === "0"
       ? jsonResponse({ error: "Unavailable" }, 503) : undefined), {}, tagAware(page([ ROW ])));
 
     render(<MySubmissionsWidget extension={EXTENSION} />, { wrapper: inRouter });
@@ -419,7 +419,7 @@ describe("MySubmissionsWidget, as the extension sets it up", () => {
     expect(listing.getAll("fieldComparator")).toEqual([ "<>" ]);
     expect(listing.getAll("fieldValue")).toEqual([ "draft" ]);
     // A standing's count asks for its tag alone, which no draft carries
-    const counts = fetchMock.mock.calls.map(([ url ]) => asked(url)).filter(one => one.get("limit") === "1");
+    const counts = fetchMock.mock.calls.map(([ url ]) => asked(url)).filter(one => one.get("limit") === "0");
     expect(counts.some(one => one.getAll("fieldValue").join() === "submitted")).toBe(true);
     expect(counts.every(one => !one.getAll("fieldValue").includes("@me"))).toBe(true);
   });

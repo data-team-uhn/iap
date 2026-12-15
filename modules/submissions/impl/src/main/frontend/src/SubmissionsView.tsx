@@ -35,8 +35,8 @@ const ADDED_COLUMNS: Record<string, EntityGridColumn | undefined> = {
 
 // What the window leaves between the page's frame bars and above its footer, less the heading and the space around
 // the page
-const HEIGHT = "max(400px, calc(100dvh - var(--iap-frame-top, 0px) - var(--iap-frame-bottom, 0px)"
-  + " - var(--iap-page-bottom, 0px) - 106px))";
+const HEIGHT = "calc(100dvh - var(--iap-frame-top, 0px) - var(--iap-frame-bottom, 0px)"
+  + " - var(--iap-page-bottom, 0px) - 106px)";
 
 // The page of submissions, searched, filtered and sorted: every one the person may read, unless the extension tells
 // the personas apart. The extension may set:
