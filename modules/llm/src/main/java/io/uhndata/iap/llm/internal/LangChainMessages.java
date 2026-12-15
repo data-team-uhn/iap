@@ -17,7 +17,6 @@
  */
 package io.uhndata.iap.llm.internal;
 
-import java.io.IOException;
 import java.util.List;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -30,6 +29,7 @@ import dev.langchain4j.data.message.SystemMessage;
 import dev.langchain4j.data.message.UserMessage;
 import dev.langchain4j.model.chat.response.ChatResponse;
 import dev.langchain4j.model.openai.OpenAiChatResponseMetadata;
+import io.uhndata.iap.llm.EmptyReplyException;
 import io.uhndata.iap.llm.LLMMessage;
 import io.uhndata.iap.llm.LLMReply;
 
@@ -65,13 +65,13 @@ final class LangChainMessages
      * Refuses a response with no visible text, which no caller can use.
      *
      * @param response what the provider answered
-     * @throws IOException if the provider answered with no text
+     * @throws EmptyReplyException if the provider answered with no text
      */
-    static void requireVisibleText(final ChatResponse response) throws IOException
+    static void requireVisibleText(final ChatResponse response) throws EmptyReplyException
     {
         // LangChain4j gives empty content as a null text
         if (response.aiMessage().text() == null) {
-            throw new IOException("The LLM returned an empty answer; the model may have reached its "
+            throw new EmptyReplyException("The LLM returned an empty answer; the model may have reached its "
                 + "output-token limit before producing any visible content");
         }
     }

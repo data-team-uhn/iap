@@ -29,6 +29,7 @@ import org.slf4j.LoggerFactory;
 
 import io.uhndata.iap.errortracking.api.ErrorContext;
 import io.uhndata.iap.errortracking.api.ErrorLogger;
+import io.uhndata.iap.llm.EmptyReplyException;
 import io.uhndata.iap.llm.LLMClient;
 import io.uhndata.iap.llm.LLMReply;
 import io.uhndata.iap.llm.LLMRequestOptions;
@@ -39,8 +40,9 @@ import io.uhndata.iap.llm.LLMRequestOptions;
  * <p>A reply that cannot be read is asked for once more, with a note saying what was wrong. The note goes after the
  * questions, so the second try opens with the same text as the first and still uses the provider's cache. A reply
  * that ran out of room is not asked again as it was: its questions are asked in two halves instead, each with the
- * whole call's room. A second bad reply loses that call's questions only, and the other calls still go ahead. A call
- * that cannot reach the model stops the reading: the calls after it would only wait out the same outage.</p>
+ * whole call's room. So are those of an empty reply, but only once: a half whose reply is empty too is given up. A
+ * second bad reply loses that call's questions only, and the other calls still go ahead. A call that cannot reach the
+ * model stops the reading: the calls after it would only wait out the same outage.</p>
  *
  * @version $Id$
  * @since 0.1.0
@@ -58,7 +60,8 @@ final class DocumentReader
     }
 
     /**
-     * One call and how it went: answered, unreadable on every try, or failed to reach the model.
+     * One call and how it went: answered, given up because its replies could not be read, or failed to reach the
+     * model.
      *
      * @version $Id$
      * @since 0.1.0
@@ -97,17 +100,13 @@ final class DocumentReader
      * A call whose reply could not be read on any try.
      *
      * @param call the call
+     * @param attempts how many times the model was asked
      * @param problem why the last reply could not be read
      * @version $Id$
      * @since 0.1.0
      */
-    record Unreadable(ExtractionPrompt.Call call, String problem) implements Outcome
+    record Unreadable(ExtractionPrompt.Call call, int attempts, String problem) implements Outcome
     {
-        @Override
-        public int attempts()
-        {
-            return MAX_TRIES;
-        }
     }
 
     /**
@@ -178,17 +177,17 @@ final class DocumentReader
      */
     static Reading read(final LLMClient client, final ExtractionPrompt.Plan plan, final DocumentScan document)
     {
-        return new Reading(askEach(client, plan.calls(), document));
+        return new Reading(askEach(client, plan.calls(), document, false));
     }
 
     /** Asks each call in turn, until one finds the model cannot be reached: the rest would each wait it out too. */
     private static List<Outcome> askEach(final LLMClient client, final List<ExtractionPrompt.Call> calls,
-        final DocumentScan document)
+        final DocumentScan document, final boolean areHalves)
     {
         final List<Outcome> outcomes = new ArrayList<>();
         for (final ExtractionPrompt.Call call : calls) {
             final IOException failure = new Reading(outcomes).findFailure();
-            outcomes.addAll(failure == null ? ask(client, call, document)
+            outcomes.addAll(failure == null ? ask(client, call, document, areHalves)
                 : List.of(new Failed(call, 0, failure)));
         }
         return outcomes;
@@ -203,7 +202,7 @@ final class DocumentReader
     }
 
     private static List<Outcome> ask(final LLMClient client, final ExtractionPrompt.Call call,
-        final DocumentScan document)
+        final DocumentScan document, final boolean isHalf)
     {
         final LLMRequestOptions options = LLMRequestOptions.builder().maxOutputTokens(call.maxOutputTokens())
             .jsonSchema(ResponseSchema.SCHEMA_NAME, call.responseSchema()).build();
@@ -213,28 +212,41 @@ final class DocumentReader
             final LLMReply reply;
             try {
                 reply = ModelCall.ask(client, call.systemPrompt(), message, options);
+            } catch (final EmptyReplyException e) {
+                LOGGER.warn("The reply for {} was empty on try {}", call.group(), attempt);
+                // Halved once only: a model that never answers would otherwise be asked each question alone
+                return isHalf || call.fields().size() == 1
+                    ? List.of(new Unreadable(call, attempt, "it was empty"))
+                    : askEach(client, ExtractionPrompt.halve(call), document, true);
             } catch (final IOException e) {
                 return List.of(new Failed(call, attempt, e));
             }
             try {
-                return List.of(new Answered(call, attempt,
-                    markWithOrigin(ExtractionReply.read(call.fields(), reply.text(), document),
-                        call.origin().withReply(reply))));
-            } catch (final RuntimeException e) {
-                // A fault in reading, not in the reply: asking the model again would only pay for the same fault
-                LOGGER.error("A reply for {} broke the reader: {}", call.group(), e.getMessage(), e);
-                ErrorLogger.logError(e, ErrorContext.of(ExtractionReply.class, "read").with("group", call.group()));
-                return List.of(new Unreadable(call, "it could not be read"));
+                return List.of(readReply(call, attempt, reply, document));
             } catch (final ExtractionReply.UnreadableReply e) {
                 problem = e.getMessage();
                 LOGGER.warn("A reply for {} could not be read ({}) on try {}", call.group(), problem, attempt);
                 if (e.isCutOff() && call.fields().size() > 1) {
-                    return askEach(client, ExtractionPrompt.halve(call), document);
+                    return askEach(client, ExtractionPrompt.halve(call), document, true);
                 }
             }
             message = call.userMessage() + "\n\n# Correction\n\nYour previous reply could not be read: " + problem
                 + ". Reply with one JSON object that follows the schema, and nothing else.";
         }
-        return List.of(new Unreadable(call, problem));
+        return List.of(new Unreadable(call, MAX_TRIES, problem));
+    }
+
+    private static Outcome readReply(final ExtractionPrompt.Call call, final int attempt, final LLMReply reply,
+        final DocumentScan document) throws ExtractionReply.UnreadableReply
+    {
+        try {
+            return new Answered(call, attempt, markWithOrigin(
+                ExtractionReply.read(call.fields(), reply.text(), document), call.origin().withReply(reply)));
+        } catch (final RuntimeException e) {
+            // A fault in reading, not in the reply: asking the model again would only pay for the same fault
+            LOGGER.error("A reply for {} broke the reader: {}", call.group(), e.getMessage(), e);
+            ErrorLogger.logError(e, ErrorContext.of(ExtractionReply.class, "read").with("group", call.group()));
+            return new Unreadable(call, attempt, "it could not be read");
+        }
     }
 }

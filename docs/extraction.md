@@ -630,6 +630,11 @@ room would likely cut it off again, so its questions are asked in two halves ins
 each with the whole call's `maxOutputTokens`. A number too long to write out (more than
 100 digits, such as `1e999999999`) is read as no answer.
 
+An empty reply (`EmptyReplyException`) usually means the model used all its room on
+reasoning. Its questions are asked in two halves too, but only once: a half whose reply
+is empty as well is given up, and the other calls still go ahead. Halving on would ask a
+model that never answers about each question alone.
+
 A model that cannot be reached stops the reading: the calls after it are not made, since
 each would only wait out the same outage. The outage is recorded once, with its
 exception. Separately, the LLM client sends a failed request (for example one that timed
@@ -1049,8 +1054,8 @@ Messages the submitter can see in `extractionMessage`:
 | The document has no text that can be read | The Markdown is blank |
 | The questions leave no room to show the model the document | The prompt leaves less than `MIN_DOCUMENT_TOKENS` of the window |
 | The document is too long for the model to read | The document does not fit in one call whole |
-| The model's answer could not be read | Two unreadable replies |
-| The model could not be reached | The call failed: the model is down, there are no active settings, the call slot did not come free in time, or the model answered with empty text (for example, it ran out of output tokens) |
+| The model's answer could not be read | Two unreadable replies, or empty ones even with fewer questions |
+| The model could not be reached | The call failed: the model is down, there are no active settings, or the call slot did not come free in time |
 | The document's text could not be read | The stored Markdown could not be read back from the repository |
 | The document could not be read | Firing the reading threw in the job (a step failed), or the job cannot read the schema version |
 | Reading was stopped. | Stop |
