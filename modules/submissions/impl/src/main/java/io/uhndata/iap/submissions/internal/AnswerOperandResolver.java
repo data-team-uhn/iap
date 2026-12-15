@@ -18,8 +18,10 @@
 package io.uhndata.iap.submissions.internal;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
@@ -89,11 +91,43 @@ public class AnswerOperandResolver implements OperandResolver
 
     private static final Logger LOGGER = LoggerFactory.getLogger(AnswerOperandResolver.class);
 
+    /** What this thread has worked out while resolving its outermost operand, which nested operands share. */
+    private final ThreadLocal<Decisions> decisions = new ThreadLocal<>();
+
     /**
-     * The {@code jcr:uuid}s of the questions this thread is checking. Meeting one of them again means its condition
-     * depends on its own answer.
+     * Which questions are asked, as worked out while resolving one outermost operand. Whether a question is asked
+     * depends on the answers to other questions, each asked or not in turn, so without remembering, a question many
+     * conditions read is checked again along every path that reaches it. The answers cannot change meanwhile.
+     *
+     * @version $Id$
+     * @since 0.1.0
      */
-    private final ThreadLocal<Set<String>> deciding = ThreadLocal.withInitial(HashSet::new);
+    private static final class Decisions
+    {
+        /** Questions found asked or not, by submission and question. */
+        private final Map<Asking, Boolean> asked = new HashMap<>();
+
+        /**
+         * The {@code jcr:uuid}s of the questions being checked. Meeting one of them again means its condition depends
+         * on its own answer.
+         */
+        private final Set<String> deciding = new HashSet<>();
+
+        /** How many times a question was met while it was being checked. */
+        private int loops;
+    }
+
+    /**
+     * A question one submission may be asked.
+     *
+     * @param submission the submission's path
+     * @param question the question's {@code jcr:uuid}
+     * @version $Id$
+     * @since 0.1.0
+     */
+    private record Asking(String submission, String question)
+    {
+    }
 
     /**
      * The {@code jcr:uuid}, the data type and the node of the question an operand names.
@@ -127,6 +161,21 @@ public class AnswerOperandResolver implements OperandResolver
     @Override
     public Operand resolve(final ConditionOperand operand, final Content context)
     {
+        final Decisions current = this.decisions.get();
+        if (current != null) {
+            return this.resolve(operand, context, current);
+        }
+        final Decisions outermost = new Decisions();
+        this.decisions.set(outermost);
+        try {
+            return this.resolve(operand, context, outermost);
+        } finally {
+            this.decisions.remove();
+        }
+    }
+
+    private Operand resolve(final ConditionOperand operand, final Content context, final Decisions current)
+    {
         final String[] value = operand.getValue();
         if (value == null || value.length == 0) {
             LOGGER.warn("Answer operand at {} does not identify a question", operand.getPath());
@@ -140,7 +189,7 @@ public class AnswerOperandResolver implements OperandResolver
         if (question == null) {
             return Operand.NO_VALUES;
         }
-        return this.isAsked(question, scopes.getLast(), operand) ? this.answerTo(question, scopes)
+        return this.isAsked(question, scopes.getLast(), operand, current) ? this.answerTo(question, scopes)
             : Operand.of(null, question.type);
     }
 
@@ -195,27 +244,40 @@ public class AnswerOperandResolver implements OperandResolver
         return new Question(questionId, question);
     }
 
-    private boolean isAsked(final Question question, final Content submission, final ConditionOperand operand)
+    private boolean isAsked(final Question question, final Content submission, final ConditionOperand operand,
+        final Decisions current)
     {
         final Submission asked = submission.as(Submission.class);
         if (question.node == null || asked == null) {
             return true;
         }
-        if (!this.deciding.get().add(question.identifier)) {
+        final Asking asking = new Asking(submission.getPath(), question.identifier);
+        final Boolean known = current.asked.get(asking);
+        if (known != null) {
+            return known;
+        }
+        if (!current.deciding.add(question.identifier)) {
             LOGGER.warn("Whether question {} is asked depends on its own answer, through the operand at {}",
                 question.node.getPath(), operand.getPath());
             ErrorLogger.logProblem("Whether a question is asked depends on its own answer",
                 problemIn(operand).with("question", question.node.getPath()));
+            current.loops++;
             return false;
         }
+        final int loopsBefore = current.loops;
         try {
-            return Stream.iterate(question.node, item -> item != null && !item.isOfType(SchemaVersion.RESOURCE_TYPE),
-                Content::getParent)
+            final boolean result = Stream.iterate(question.node,
+                item -> item != null && !item.isOfType(SchemaVersion.RESOURCE_TYPE), Content::getParent)
                 .map(AnswerOperandResolver::conditionsOf)
                 .filter(Objects::nonNull)
                 .allMatch(asked::isApplicable);
+            // Through a loop, the outcome depends on which question the check started from, so it is not kept
+            if (current.loops == loopsBefore) {
+                current.asked.put(asking, result);
+            }
+            return result;
         } finally {
-            this.deciding.get().remove(question.identifier);
+            current.deciding.remove(question.identifier);
         }
     }
 
