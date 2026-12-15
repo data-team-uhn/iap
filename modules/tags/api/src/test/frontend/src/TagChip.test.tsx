@@ -99,6 +99,20 @@ describe("TagChip", () => {
       .toEqual([ "Submitted", "Rejected" ]);
   });
 
+  it("shows the first tags up to the most allowed, and names the others behind how many they are", async () => {
+    stubFetch(tagAware({}));
+
+    const { rerender } = render(<TagChip tags={["rejected", "submitted", "never-defined"]} max={1} />);
+
+    expect(await screen.findByText("Submitted")).toBeInTheDocument();
+    expect(screen.queryByText("Rejected")).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Rejected, never-defined")).toHaveTextContent("+2");
+
+    rerender(<TagChip tags={["submitted"]} max={1} />);
+    expect(screen.getByText("Submitted")).toBeInTheDocument();
+    expect(screen.queryByText(/^\+/)).not.toBeInTheDocument();
+  });
+
   it("leaves a tag of another category out even when it shows several", async () => {
     stubFetch(tagAware({}));
 
