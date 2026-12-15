@@ -32,6 +32,7 @@ vi.mock("@iap/ui-extension/personas", async (importOriginal) => {
 // The active persona is kept on `window`, which would carry it into the next test
 afterEach(() => {
   Reflect.deleteProperty(window, STORE_KEY);
+  window.sessionStorage.clear();
 });
 
 const renderInMenu = (onChoose?: () => void) =>

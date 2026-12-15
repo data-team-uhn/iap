@@ -41,7 +41,13 @@ import { SESSION_INFO_URL } from "@iap/frontend-commons/reLogin";
 import { readJson } from "@iap/frontend-commons/requestFailure";
 import { TOUCH_TARGET } from "@iap/frontend-commons/touchTarget";
 import { initialsOf } from "@iap/frontend-commons/words";
-import { getActivePersona, setActivePersona, setHeldPrincipals, STORE_KEY as PERSONA_KEY } from "@iap/ui-extension/personas";
+import {
+  forgetKeptPersona,
+  getActivePersona,
+  isPersonaChosen,
+  setActivePersona,
+  setHeldPrincipals,
+} from "@iap/ui-extension/personas";
 import { currentValue, readProfile } from "@iap/user-profiles/profileApi";
 
 import PersonaSwitcher from "./PersonaSwitcher";
@@ -96,7 +102,7 @@ function AccountSection({ userName, fullName, onChoose }: AccountSectionProps) {
           <ListItemText>Home</ListItemText>
         </MenuItem>
       )}
-      <MenuItem component="a" href={LOGOUT_URL}>
+      <MenuItem component="a" href={LOGOUT_URL} onClick={forgetKeptPersona}>
         <ListItemIcon><LogoutIcon fontSize="small" /></ListItemIcon>
         <ListItemText>Sign out</ListItemText>
       </MenuItem>
@@ -137,14 +143,13 @@ async function loadCurrentUser(): Promise<CurrentUser> {
 }
 
 // Takes from the user's profile the principals they hold, which decide the personas they are offered, and the
-// persona they start in, unless one was chosen on this page already
+// persona they start in, unless one was chosen in this tab already
 async function adoptProfile(): Promise<void> {
   const profile = await readProfile(fetch);
   const field = profile.fields.find(one => one.name === "persona");
   const preferred = field ? currentValue(field) : "";
-  const chosen = (window as unknown as Record<string, { active?: string } | undefined>)[PERSONA_KEY]?.active;
   setHeldPrincipals(profile.principals);
-  if (!chosen && preferred && preferred !== getActivePersona()) {
+  if (!isPersonaChosen() && preferred && preferred !== getActivePersona()) {
     setActivePersona(preferred);
   }
 }

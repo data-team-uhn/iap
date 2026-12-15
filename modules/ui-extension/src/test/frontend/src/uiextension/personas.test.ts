@@ -22,6 +22,7 @@ import {
   PERSONAS,
   STORE_KEY,
   availablePersonas,
+  forgetKeptPersona,
   getActivePersona,
   personaLabel,
   setActivePersona,
@@ -30,10 +31,14 @@ import {
   useAvailablePersonas,
 } from "@iap/ui-extension/personas";
 
-// The store is on `window`, so it outlives each test. Deleting it by the exported key returns the next
-// test to the default.
+// What a reload does to the store on `window`; the tab's session storage outlives it
+const reload = () => Reflect.deleteProperty(window, STORE_KEY);
+
+// The store is on `window` and in session storage, so it outlives each test. Dropping both returns the
+// next test to the default.
 afterEach(() => {
-  Reflect.deleteProperty(window, STORE_KEY);
+  window.sessionStorage.clear();
+  reload();
   document.head.querySelectorAll("meta[name='personas']").forEach(meta => meta.remove());
 });
 
@@ -177,5 +182,53 @@ describe("the active persona", () => {
     const reloaded = await import("@iap/ui-extension/personas");
 
     expect(reloaded.getActivePersona()).toBe("reviewer");
+  });
+});
+
+describe("the persona over a reload", () => {
+  it("keeps the persona chosen, at once for one that needs a principal", () => {
+    setHeldPrincipals([ "iap-navigators" ]);
+    setActivePersona("navigator");
+
+    reload();
+
+    expect(getActivePersona()).toBe("navigator");
+  });
+
+  it("leaves a persona kept that the user turns out not to hold any more", () => {
+    setHeldPrincipals([ "iap-navigators" ]);
+    setActivePersona("navigator");
+    reload();
+
+    setHeldPrincipals([ "everyone" ]);
+
+    expect(getActivePersona()).toBe("submitter");
+  });
+
+  it("starts over once the persona kept is forgotten", () => {
+    setActivePersona("reviewer");
+
+    forgetKeptPersona();
+    reload();
+
+    expect(getActivePersona()).toBe("submitter");
+  });
+
+  it.each([ "not json", "null", "[]", '{"active":5}', '{"principals":"admin"}', '{"principals":[1]}' ])(
+    "starts in the default when what was kept is %s", kept => {
+      window.sessionStorage.setItem(STORE_KEY, kept);
+
+      expect(getActivePersona()).toBe("submitter");
+    });
+
+  it("still switches persona where the browser allows no storage", () => {
+    const refuse = () => { throw new Error("Storage is not allowed"); };
+    vi.stubGlobal("sessionStorage", { getItem: refuse, setItem: refuse, removeItem: refuse });
+
+    setActivePersona("reviewer");
+    forgetKeptPersona();
+
+    expect(getActivePersona()).toBe("reviewer");
+    vi.unstubAllGlobals();
   });
 });

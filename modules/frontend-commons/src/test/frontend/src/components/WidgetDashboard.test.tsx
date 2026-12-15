@@ -40,6 +40,7 @@ const mockedLoadExtensions = vi.mocked(loadExtensions);
 // The active persona is held on `window`; reset it so tests don't inherit each other's choice.
 afterEach(() => {
   Reflect.deleteProperty(window, STORE_KEY);
+  window.sessionStorage.clear();
 });
 
 // A widget as loadExtensions returns it, with `ext:render` already a component.

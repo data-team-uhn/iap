@@ -344,12 +344,16 @@ means all**. An extension that names no persona is therefore shown to a persona 
 later. Prefer naming none over naming every persona but one, or the extension is hidden
 from the next persona added.
 
+The choice outlasts a reload of the page, in the same browser tab. A new tab, or signing
+out, goes back to the persona the user's profile prefers, or else to submitter.
+
 A persona is **presentation only, never access control**. The server authorizes every
 request, whatever the persona, and hiding a control from a persona must never be the
 only thing preventing its action.
 
 `personas.ts` exports `PERSONAS`, `availablePersonas`, `getActivePersona`,
-`setActivePersona`, `personaLabel`, `usePersona` and `subscribeToPersona`.
+`isPersonaChosen`, `setActivePersona`, `personaLabel`, `usePersona`,
+`subscribeToPersona` and `forgetKeptPersona`.
 `extensionManager` exports the `visibleInPersona` test, beside `getExtensions` and
 `loadExtensions`. `availablePersonas()` decides which personas a user may choose:
 

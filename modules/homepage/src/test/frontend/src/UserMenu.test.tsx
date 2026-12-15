@@ -45,6 +45,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
   // The active persona is kept on `window`, which would carry it into the next test
   Reflect.deleteProperty(window, STORE_KEY);
+  window.sessionStorage.clear();
   Reflect.deleteProperty(window, SLOTS_KEY);
   Reflect.deleteProperty(window, USER_KEY);
 });
@@ -232,6 +233,32 @@ describe("UserMenu", () => {
     await screen.findByRole("button", { name: "Account: jdoe" });
     await sessionRead();
     expect(getActivePersona()).toBe("reviewer");
+  });
+
+  it("keeps the persona chosen before the page was reloaded, over the one the profile prefers", async () => {
+    stubWithProfile(profile([ "iap-navigators" ], "navigator"));
+    setActivePersona("reviewer");
+    Reflect.deleteProperty(window, STORE_KEY);
+
+    render(<UserMenu />);
+    await screen.findByRole("button", { name: "Account: jdoe" });
+    await sessionRead();
+
+    expect(getActivePersona()).toBe("reviewer");
+  });
+
+  it("forgets the persona chosen on signing out", async () => {
+    stubWithProfile(profile([]));
+    setActivePersona("reviewer");
+    render(<UserMenu />);
+    fireEvent.click(await screen.findByRole("button", { name: "Account: jdoe" }));
+    const signOut = await screen.findByRole("menuitem", { name: "Sign out" });
+    // jsdom cannot leave the page
+    signOut.addEventListener("click", event => event.preventDefault());
+
+    fireEvent.click(signOut);
+
+    expect(window.sessionStorage.getItem(STORE_KEY)).toBeNull();
   });
 
   it("offers the personas that need no principal when the profile cannot be read", async () => {
