@@ -142,6 +142,11 @@ can hold a button that opens one of the page's dialogs. They render into an elem
 their own, which the slot adopts, so they keep their state as they move between the
 page and the bar. Page tools moving into the hamburger menu or out of it remount, and lose
 their state.
+
+A deployment can add links to its main pages with `asset:iap-homepage.AppBarLink.js`: the
+entry's `ext:name` is the link, and its `ext:targetURL` the page. The link is marked while
+that page, or one under it, is shown.
+
 A page puts a search field in the search slot with `<AppBarSearch>`, which sits at the right of the bar,
 ahead of the page's tools. From `md` up it is the field, 300px wide and widening to 440px while it has the focus. Below `md` it is a search button, with a dot while a query
 is active, and the button opens the field across the whole bar. The entry is `high` priority, so a compact bar keeps the button out of
@@ -159,6 +164,11 @@ that is the drop-down's trigger.
 An admin page gets all of this with `<AdminScreen heading="appBar">`, which makes `titlePrefix` the title
 and its own title the version.
 
+The bar is tinted with the brand colour, unless the deployment sets `appBarColor` on
+`/libs/iap/conf/ThemeColor`. It must be a dark colour, the same in both colour schemes. The
+bar then carries the `dark` class, so that all its entries take the dark scheme's colours,
+and the logo is `logoDark`.
+
 The logo links to the landing page, so the breadcrumb trail has no crumb for it. Below
 `sm` it is the compact mark, `logoCompactLight` or `logoCompactDark` on
 `/libs/iap/conf/Media`, or the full logo at a smaller size where a deployment sets
@@ -168,7 +178,8 @@ otherwise, the breadcrumb trail is left out while it shows, and the user menu ga
 
 Below the `md` breakpoint the bar is compact, and a page can make it compact at any
 width with `useAppBarCompact()`. An end entry whose `ext:appBarPriority` is `high`
-stays in the bar, and the others become the lines of one hamburger menu, in their order. The
+stays in the bar, and the others become the lines of one hamburger menu, in their order.
+A start entry stays in the bar unless its priority is `normal`. The
 default entries give only the page search, the page tools and the notifications bell
 `high`. An entry that opens a menu of its own needs `high`, since a menu does not nest in
 a menu.

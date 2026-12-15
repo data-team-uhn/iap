@@ -323,7 +323,8 @@ deployment's brand colours reach a component only through the theme. What it add
   without a category, in `AdminScreen`'s `status` on an admin page); listing rows and
   cards place their chips as their layout allows.
 - `background.default` is a gray canvas and `background.paper` the surfaces standing
-  out against it, in both colour schemes.
+  out against it, in both colour schemes. A deployment can replace the light scheme's gray
+  with `pageColor` on `/libs/iap/conf/ThemeColor`, and dashboard widgets then have a border.
 - `background.tinted` for surfaces that carry the brand quietly, such as the frame bars
   and emphasised widgets. `background.tintedStrong` has more of the primary colour, for
   a tinted surface that stands out, such as one under the pointer.

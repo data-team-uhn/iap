@@ -66,6 +66,14 @@ describe("Logo", () => {
     expect(screen.getByRole("img", { name: "IAP" })).toHaveAttribute("src", "/logo.dark.png");
   });
 
+  it("takes the dark scheme's image on a dark surface, whatever the scheme", () => {
+    seedMetas({ title: "IAP", logoLight: "/logo.light.png", logoDark: "/logo.dark.png" });
+
+    render(<ThemeProvider theme={appTheme} defaultMode="light"><Logo onDark /></ThemeProvider>);
+
+    expect(screen.getByRole("img", { name: "IAP" })).toHaveAttribute("src", "/logo.dark.png");
+  });
+
   it("renders the affiliated institution's logo, named after the institution", () => {
     seedMetas({ affiliationLogoLight: "/affiliation.light.png", affiliationName: "Some Hospital" });
 

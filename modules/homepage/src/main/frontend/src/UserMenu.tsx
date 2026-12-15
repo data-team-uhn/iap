@@ -200,8 +200,8 @@ function UserMenu() {
           size="small"
           sx={TOUCH_TARGET}
         >
-          <Avatar sx={{ width: 24, height: 24, bgcolor: "primary.main", fontSize: "0.75rem" }}>
-            {initialsOf(fullName || userName)}
+          <Avatar sx={{ width: 32, height: 32, bgcolor: "primary.main", fontSize: "0.8125rem" }}>
+            {initialsOf(fullName || userName.replace(/[._-]+/g, " "))}
           </Avatar>
         </IconButton>
       </Tooltip>

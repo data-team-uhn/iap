@@ -142,6 +142,46 @@ describe("AppBar", () => {
     expect(within(screen.getByRole("menu")).getByRole("menuitem", { name: "Theme" })).toBeVisible();
   });
 
+  it("moves a start entry of normal priority into the hamburger menu below md, ahead of the end entries", async () => {
+    stubPhone(true);
+    mockedLoadExtensions.mockResolvedValue([
+      entry("Brand", { "ext:appBarSection": "start" }),
+      entry("Link", {
+        "ext:appBarSection": "start",
+        "ext:appBarPriority": "normal",
+        "ext:render": () => <ActionIcon label="Link content" icon={null} onClick={vi.fn()} />,
+      }),
+      entry("Theme", { "ext:appBarSection": "end" }),
+    ]);
+
+    render(<AppBar />);
+
+    expect(await screen.findByText("Brand content")).toBeVisible();
+    expect(screen.getByText("Link content")).not.toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "More" }));
+    const menu = screen.getByRole("menu");
+    expectBefore(within(menu).getByText("Link content"), within(menu).getByText("Theme content"));
+  });
+
+  it("takes the dark scheme's colours on a colour of its own", async () => {
+    mockedLoadExtensions.mockResolvedValue([ entry("Brand") ]);
+    const { unmount } = render(<AppBar />);
+    await screen.findByText("Brand content");
+    expect(screen.getByRole("banner")).not.toHaveClass("dark");
+    unmount();
+    const meta = document.createElement("meta");
+    meta.name = "appBarColor";
+    meta.content = "#192958";
+    document.head.append(meta);
+
+    render(<AppBar />);
+
+    await screen.findByText("Brand content");
+    expect(screen.getByRole("banner")).toHaveClass("dark");
+    expect(screen.getByRole("banner")).toHaveStyle({ backgroundColor: "rgb(25, 41, 88)" });
+    meta.remove();
+  });
+
   it("lists the page's actions first in the ⋮ menu below md", async () => {
     stubPhone(true);
     mockedLoadExtensions.mockResolvedValue([

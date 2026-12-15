@@ -27,6 +27,8 @@ import {
   type PaletteColorOptions,
 } from '@mui/material/styles';
 
+import { getPageColor } from "./surfaceColors";
+
 // The brand colours. A deployment configures them in /libs/iap/conf/ThemeColor, which reaches the
 // page as these meta tags, and the fallbacks are QuorumPath's. An empty `content` falls back as well
 // as a missing tag, so this is `||`, not `??`.
@@ -298,7 +300,7 @@ const appTheme = createTheme({
         // A gray canvas, against which paper stands out. `muted` is translucent, so it shades
         // whatever it lies on
         background: {
-          default: "#ebedf0",
+          default: getPageColor() ?? "#ebedf0",
           paper: "#ffffff",
           muted: "rgba(0, 0, 0, 0.04)",
           tinted: TINTED_SURFACE,

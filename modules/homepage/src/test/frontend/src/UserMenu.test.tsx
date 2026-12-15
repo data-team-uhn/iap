@@ -140,6 +140,14 @@ describe("UserMenu", () => {
     expect(await screen.findByText("jdoe")).toBeInTheDocument();
   });
 
+  it("takes two initials from a user name of several words", async () => {
+    stubFetch(sessionInfo("demo-researcher"));
+
+    render(<UserMenu />);
+
+    expect(await screen.findByText("DR")).toBeInTheDocument();
+  });
+
   it("falls back to the user name when the profile request fails", async () => {
     stubFetch(sessionInfo("jdoe"));
 

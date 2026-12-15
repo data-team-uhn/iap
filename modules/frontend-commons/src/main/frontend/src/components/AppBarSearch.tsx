@@ -24,6 +24,7 @@ import { Badge, Box, IconButton, Tooltip, useMediaQuery } from "@mui/material";
 import { useTheme } from "@mui/material/styles";
 
 import { AppBarSearchPortal } from "../appBarSlot";
+import { getAppBarColor } from "../surfaceColors";
 import { TOUCH_TARGET } from "../touchTarget";
 import FindField, { type FindFieldProps } from "./FindField";
 
@@ -73,7 +74,7 @@ function AppBarSearch(props: Omit<FindFieldProps, "focusOnMount" | "sx">) {
             <Box
               sx={{
                 position: "absolute", inset: 0, zIndex: 1, display: "flex", alignItems: "center", gap: 0.5, px: 2,
-                bgcolor: "background.tinted",
+                bgcolor: getAppBarColor() ?? "background.tinted",
               }}
               // Escape clears a query first, and closes the search once there is none
               onKeyDown={event => {

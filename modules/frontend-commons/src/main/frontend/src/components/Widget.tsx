@@ -29,6 +29,8 @@ import {
 import { styled, useTheme } from "@mui/material/styles";
 import { Link as RouterLink } from "react-router";
 
+import { getPageColor } from "../surfaceColors";
+
 // The surface a dashboard widget sits on. An emphasised widget sits on the theme's tinted surface,
 // and a borderless one has no fill.
 const WidgetSurface = styled(Paper, {
@@ -37,8 +39,9 @@ const WidgetSurface = styled(Paper, {
   padding: theme.spacing(2),
   // Fills its grid cell, so widgets sharing a row are the same height
   height: "100%",
-  // The fill sets a widget apart from the page, so it needs no border
-  border: "none",
+  // The fill sets a widget apart from the page, so it needs no border, unless the deployment has its own page colour,
+  // which may be too light for that
+  ...(getPageColor() === undefined || borderless) && { border: "none" },
   // Content wider than the widget, such as a table on a phone, scrolls sideways inside it rather than
   // widening the dashboard
   overflowX: "auto",
