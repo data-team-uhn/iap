@@ -176,6 +176,8 @@ class ParseDocumentsHandlerTest
             "the submission is now being read");
         assertNotNull(this.submission.getValueMap().get(ExtractionStatus.READING_ID_PROPERTY, String.class),
             "the checks this parse queues carry the new reading's id");
+        assertEquals("checks", this.submission.getValueMap().get(ExtractionStatus.STEP_PROPERTY, String.class),
+            "no form is read before the submitter asks for it");
     }
 
     @Test

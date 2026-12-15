@@ -26,6 +26,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.ArgumentMatchers;
 import org.mockito.Mockito;
 
+import io.uhndata.iap.llm.EmptyReplyException;
 import io.uhndata.iap.llm.LLMClient;
 import io.uhndata.iap.llm.LLMMessage;
 import io.uhndata.iap.llm.LLMReply;
@@ -46,6 +47,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class DocumentReaderTest
 {
     private static final String TEXT = "# Protocol\n\nThe study title is Sardines for Prediabetes.\n";
+
+    private static final String TITLE = "title";
+
+    private static final String SPONSOR = "sponsor";
 
     private final LLMClient client = Mockito.mock(LLMClient.class);
 
@@ -108,13 +113,13 @@ class DocumentReaderTest
     @Test
     void asksEveryCallAndGathersTheAnswers() throws IOException
     {
-        stubReplies(buildReply("title", "Sardines for Prediabetes"), buildReply("sponsor", "IDIBAPS"));
-        final ExtractionPrompt.Plan plan = createPlan("title", "sponsor");
+        stubReplies(buildReply(TITLE, "Sardines for Prediabetes"), buildReply(SPONSOR, "IDIBAPS"));
+        final ExtractionPrompt.Plan plan = createPlan(TITLE, SPONSOR);
 
         final DocumentReader.Reading reading = DocumentReader.read(this.client, plan, DocumentScan.of(TEXT));
 
-        assertEquals(List.of("title", "sponsor"), List.copyOf(reading.answers().keySet()));
-        assertEquals(List.of("IDIBAPS"), reading.answers().get("sponsor").values());
+        assertEquals(List.of(TITLE, SPONSOR), List.copyOf(reading.answers().keySet()));
+        assertEquals(List.of("IDIBAPS"), reading.answers().get(SPONSOR).values());
         assertEquals(2, reading.outcomes().size());
         final DocumentReader.Outcome first = reading.outcomes().get(0);
         assertEquals(plan.calls().get(0), first.call());
@@ -125,10 +130,10 @@ class DocumentReaderTest
     @Test
     void sendsEachCallAsItWasPlanned() throws IOException
     {
-        stubReplies(buildReply("title", "x"));
-        final ExtractionPrompt.Call call = createPlan("title").calls().get(0);
+        stubReplies(buildReply(TITLE, "x"));
+        final ExtractionPrompt.Call call = createPlan(TITLE).calls().get(0);
 
-        DocumentReader.read(this.client, createPlan("title"), DocumentScan.of(TEXT));
+        DocumentReader.read(this.client, createPlan(TITLE), DocumentScan.of(TEXT));
 
         @SuppressWarnings("unchecked")
         final ArgumentCaptor<List<LLMMessage>> messages = ArgumentCaptor.forClass(List.class);
@@ -147,13 +152,13 @@ class DocumentReaderTest
     @Test
     void asksOnceMoreAfterAReplyItCannotRead() throws IOException
     {
-        stubReplies("{\"title\": {\"value\": \"Sard", buildReply("title", "Sardines"));
-        final ExtractionPrompt.Call call = createPlan("title").calls().get(0);
+        stubReplies("{\"title\": {\"value\": \"Sard", buildReply(TITLE, "Sardines"));
+        final ExtractionPrompt.Call call = createPlan(TITLE).calls().get(0);
 
         final DocumentReader.Reading reading =
-            DocumentReader.read(this.client, createPlan("title"), DocumentScan.of(TEXT));
+            DocumentReader.read(this.client, createPlan(TITLE), DocumentScan.of(TEXT));
 
-        assertEquals(List.of("Sardines"), reading.answers().get("title").values());
+        assertEquals(List.of("Sardines"), reading.answers().get(TITLE).values());
         assertInstanceOf(DocumentReader.Answered.class, reading.outcomes().get(0));
         assertEquals(2, reading.outcomes().get(0).attempts());
         @SuppressWarnings("unchecked")
@@ -169,12 +174,12 @@ class DocumentReaderTest
     @Test
     void givesUpOnACallAfterTwoBadRepliesAndGoesOn() throws IOException
     {
-        stubReplies("I cannot help with that.", "Still no.", buildReply("sponsor", "IDIBAPS"));
+        stubReplies("I cannot help with that.", "Still no.", buildReply(SPONSOR, "IDIBAPS"));
 
-        final DocumentReader.Reading reading = DocumentReader.read(this.client, createPlan("title", "sponsor"),
+        final DocumentReader.Reading reading = DocumentReader.read(this.client, createPlan(TITLE, SPONSOR),
             DocumentScan.of(TEXT));
 
-        assertEquals(List.of("sponsor"), List.copyOf(reading.answers().keySet()));
+        assertEquals(List.of(SPONSOR), List.copyOf(reading.answers().keySet()));
         final DocumentReader.Outcome lost = reading.outcomes().get(0);
         assertInstanceOf(DocumentReader.Unreadable.class, lost);
         assertEquals(2, lost.attempts());
@@ -190,7 +195,7 @@ class DocumentReaderTest
         Mockito.when(this.client.chat(ArgumentMatchers.anyString(), ArgumentMatchers.anyList(),
             ArgumentMatchers.any())).thenThrow(outage);
 
-        final DocumentReader.Reading reading = DocumentReader.read(this.client, createPlan("title", "sponsor"),
+        final DocumentReader.Reading reading = DocumentReader.read(this.client, createPlan(TITLE, SPONSOR),
             DocumentScan.of(TEXT));
 
         captureOptions(1);
@@ -206,12 +211,12 @@ class DocumentReaderTest
     void asksAReplyThatRanOutOfRoomAgainInTwoHalves() throws IOException
     {
         stubReplies("{\"title\": {\"evidence\": [{\"quote\": \"x\"}], \"value\": \"Sard",
-            buildReply("title", "Sardines"), buildReply("sponsor", "IDIBAPS"));
-        final ExtractionPrompt.Plan plan = createOneCallPlan("title", "sponsor");
+            buildReply(TITLE, "Sardines"), buildReply(SPONSOR, "IDIBAPS"));
+        final ExtractionPrompt.Plan plan = createOneCallPlan(TITLE, SPONSOR);
 
         final DocumentReader.Reading reading = DocumentReader.read(this.client, plan, DocumentScan.of(TEXT));
 
-        assertEquals(List.of("title", "sponsor"), List.copyOf(reading.answers().keySet()));
+        assertEquals(List.of(TITLE, SPONSOR), List.copyOf(reading.answers().keySet()));
         assertEquals(2, reading.outcomes().size());
         final List<LLMRequestOptions> options = captureOptions(3).getAllValues();
         assertEquals(plan.calls().get(0).maxOutputTokens(), options.get(2).getMaxOutputTokens());
@@ -222,14 +227,14 @@ class DocumentReaderTest
     void sendsEachHalfWithItsOwnSchema() throws IOException
     {
         stubReplies("{\"title\": {\"evidence\": [{\"quote\": \"x\"}], \"value\": \"Sard",
-            buildReply("title", "Sardines"), buildReply("sponsor", "IDIBAPS"));
+            buildReply(TITLE, "Sardines"), buildReply(SPONSOR, "IDIBAPS"));
 
-        DocumentReader.read(this.client, createOneCallPlan("title", "sponsor"), DocumentScan.of(TEXT));
+        DocumentReader.read(this.client, createOneCallPlan(TITLE, SPONSOR), DocumentScan.of(TEXT));
 
         final List<LLMRequestOptions> options = captureOptions(3).getAllValues();
-        assertEquals(ResponseSchema.build(List.of(TestFields.createTextField("title"))),
+        assertEquals(ResponseSchema.build(List.of(TestFields.createTextField(TITLE))),
             options.get(1).getResponseSchema());
-        assertEquals(ResponseSchema.build(List.of(TestFields.createTextField("sponsor"))),
+        assertEquals(ResponseSchema.build(List.of(TestFields.createTextField(SPONSOR))),
             options.get(2).getResponseSchema());
     }
 
@@ -244,18 +249,73 @@ class DocumentReaderTest
             .thenThrow(outage);
 
         final DocumentReader.Reading reading =
-            DocumentReader.read(this.client, createOneCallPlan("title", "sponsor"), DocumentScan.of(TEXT));
+            DocumentReader.read(this.client, createOneCallPlan(TITLE, SPONSOR), DocumentScan.of(TEXT));
 
         captureOptions(2);
         assertEquals(List.of(1, 0), reading.outcomes().stream().map(DocumentReader.Outcome::attempts).toList());
         assertSame(outage, reading.findFailure());
     }
 
+    // The model was reached and only ran out of room, so the rest of the document is still worth asking about
+    @Test
+    void asksAnEmptyReplyAgainInTwoHalvesAndGoesOn() throws IOException
+    {
+        Mockito.when(this.client.chat(ArgumentMatchers.anyString(), ArgumentMatchers.anyList(),
+            ArgumentMatchers.any()))
+            .thenThrow(new EmptyReplyException("empty"))
+            .thenReturn(createReply(buildReply(TITLE, "Sardines")), createReply(buildReply(SPONSOR, "IDIBAPS")),
+                createReply(buildReply("phase", "II")));
+        final ExtractionPrompt.Plan plan = TestFields.planInWideWindow(TEXT,
+            List.of(TestFields.createGroup("study", TITLE, SPONSOR), TestFields.createGroup("design", "phase")));
+
+        final DocumentReader.Reading reading = DocumentReader.read(this.client, plan, DocumentScan.of(TEXT));
+
+        assertEquals(List.of(TITLE, SPONSOR, "phase"), List.copyOf(reading.answers().keySet()));
+        assertNull(reading.findFailure());
+        assertEquals(plan.calls().get(0).maxOutputTokens(),
+            captureOptions(4).getAllValues().get(1).getMaxOutputTokens());
+    }
+
+    // Halving on would ask a model that never answers about every question alone, each a long wait
+    @Test
+    void givesUpOnAHalfWhoseReplyIsEmptyTooAndGoesOn() throws IOException
+    {
+        Mockito.when(this.client.chat(ArgumentMatchers.anyString(), ArgumentMatchers.anyList(),
+            ArgumentMatchers.any()))
+            .thenThrow(new EmptyReplyException("empty"), new EmptyReplyException("empty"))
+            .thenReturn(createReply(buildReply("phase", "II")));
+
+        final DocumentReader.Reading reading = DocumentReader.read(this.client,
+            createOneCallPlan(TITLE, SPONSOR, "acronym", "phase"), DocumentScan.of(TEXT));
+
+        captureOptions(3);
+        assertInstanceOf(DocumentReader.Unreadable.class, reading.outcomes().get(0));
+        assertEquals(1, reading.outcomes().get(0).attempts());
+        assertEquals("it was empty", reading.findProblem());
+        assertInstanceOf(DocumentReader.Answered.class, reading.outcomes().get(1));
+    }
+
+    @Test
+    void givesUpOnASingleQuestionWhoseReplyIsEmptyAndGoesOn() throws IOException
+    {
+        Mockito.when(this.client.chat(ArgumentMatchers.anyString(), ArgumentMatchers.anyList(),
+            ArgumentMatchers.any()))
+            .thenThrow(new EmptyReplyException("empty"))
+            .thenReturn(createReply(buildReply(SPONSOR, "IDIBAPS")));
+
+        final DocumentReader.Reading reading = DocumentReader.read(this.client, createPlan(TITLE, SPONSOR),
+            DocumentScan.of(TEXT));
+
+        captureOptions(2);
+        assertInstanceOf(DocumentReader.Unreadable.class, reading.outcomes().get(0));
+        assertEquals(List.of(SPONSOR), List.copyOf(reading.answers().keySet()));
+    }
+
     // A reply that breaks the reader costs its own call only, like any reply that cannot be read
     @Test
     void treatsAReplyThatBreaksTheReaderAsUnreadable() throws IOException
     {
-        final ExtractionPrompt.Plan plan = createPlan("title");
+        final ExtractionPrompt.Plan plan = createPlan(TITLE);
         final DocumentScan document = Mockito.mock(DocumentScan.class);
         Mockito.when(document.locate(ArgumentMatchers.anyString())).thenThrow(new IllegalStateException("broken"));
         stubReplies("{\"title\": {\"evidence\": [{\"quote\": \"Sardines\"}], \"value\": \"x\"}}");

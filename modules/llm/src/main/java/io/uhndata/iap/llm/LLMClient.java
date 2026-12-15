@@ -43,8 +43,9 @@ public interface LLMClient
      * @param options per-call overrides such as the output-token ceiling; when {@code null}, the active model's
      *            configured settings are used unchanged
      * @return the reply, with the model asked for and what the provider said answered
-     * @throws IOException if the settings cannot be read, no call slot comes free in time, the provider cannot be
-     *     reached or refuses the request, or the model answers with no visible text
+     * @throws EmptyReplyException if the model answers with no visible text
+     * @throws IOException if the settings cannot be read, no call slot comes free in time, or the provider cannot be
+     *     reached or refuses the request
      */
     @NotNull
     LLMReply chat(@Nullable String systemPrompt, @NotNull List<LLMMessage> messages,

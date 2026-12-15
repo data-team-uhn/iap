@@ -111,9 +111,10 @@ class ExtractionStatusTest
             ExtractionStatus.READING_CLAIMED_BY_PROPERTY, "job-1",
             ExtractionStatus.READING_ID_PROPERTY, "r1"));
 
-        final String readingId = ExtractionStatus.startReading(submission);
+        final String readingId = ExtractionStatus.startReading(submission, ExtractionStatus.STEP_ANSWERS);
 
         assertTrue(ExtractionStatus.isRunning(submission));
+        assertEquals("answers", submission.getValueMap().get(ExtractionStatus.STEP_PROPERTY, String.class));
         assertNull(submission.getValueMap().get(ExtractionStatus.MESSAGE_PROPERTY, String.class));
         assertNull(submission.getValueMap().get(ExtractionStatus.READING_CLAIMED_BY_PROPERTY, String.class));
         assertNotEquals("r1", readingId);

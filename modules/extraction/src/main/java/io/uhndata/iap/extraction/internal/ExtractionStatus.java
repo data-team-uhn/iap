@@ -58,6 +58,19 @@ final class ExtractionStatus
      */
     static final String READING_ID_PROPERTY = "extractionReadingId";
 
+    /**
+     * The property holding which half of the intake the last reading was for: {@link #STEP_CHECKS} or
+     * {@link #STEP_ANSWERS}. Each half ends as {@link #STATUS_DONE}, so without it a page could not tell documents
+     * only checked from forms already read.
+     */
+    static final String STEP_PROPERTY = "extractionStep";
+
+    /** The documents are parsed and checked; no form is read yet. */
+    static final String STEP_CHECKS = "checks";
+
+    /** The forms are read from the checked documents. */
+    static final String STEP_ANSWERS = "answers";
+
     /** Documents are being parsed or read; answers may still appear. */
     static final String STATUS_RUNNING = Submission.READING_STATUS;
 
@@ -154,18 +167,33 @@ final class ExtractionStatus
      * for it carry. The last reading's claim is released, or it would turn the new job away.
      *
      * @param submission the submission's resource, through a session that may write it
+     * @param step what the reading is for, {@link #STEP_CHECKS} or {@link #STEP_ANSWERS}
      * @return the new reading's id
      * @throws PersistenceException if the submission cannot be written
      */
-    static String startReading(final Resource submission) throws PersistenceException
+    static String startReading(final Resource submission, final String step) throws PersistenceException
     {
         final ModifiableValueMap properties = getWritableProperties(submission);
         properties.put(STATUS_PROPERTY, STATUS_RUNNING);
+        properties.put(STEP_PROPERTY, step);
         properties.remove(MESSAGE_PROPERTY);
         releaseClaim(properties);
         final String readingId = UUID.randomUUID().toString();
         properties.put(READING_ID_PROPERTY, readingId);
         return readingId;
+    }
+
+    /**
+     * Records that the forms need no reading: {@link #STEP_ANSWERS} is {@link #STATUS_DONE} without a job. Clears the
+     * message the checks left, which may ask for the category just confirmed.
+     *
+     * @param submission the submission's resource, through a session that may write it
+     * @throws PersistenceException if the submission cannot be written
+     */
+    static void skipAnswers(final Resource submission) throws PersistenceException
+    {
+        getWritableProperties(submission).put(STEP_PROPERTY, STEP_ANSWERS);
+        recordStatus(submission, STATUS_DONE, null);
     }
 
     /**
