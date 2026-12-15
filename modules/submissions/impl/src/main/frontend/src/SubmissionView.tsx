@@ -490,7 +490,7 @@ function SubmissionView() {
     );
   }
   // The page's address also matches the folder of all submissions, which the dashboard lists
-  if (submission["sling:resourceType"] === "sub/Submissions") {
+  if (submission["sling:resourceType"] === "sub/SubmissionsHomepage") {
     return <Navigate to="/" replace />;
   }
 
