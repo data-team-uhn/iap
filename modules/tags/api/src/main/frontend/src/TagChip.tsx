@@ -18,7 +18,7 @@
 
 import { useEffect, useState } from "react";
 
-import { Chip, Stack } from "@mui/material";
+import { Chip, Stack, Tooltip } from "@mui/material";
 import { useTheme } from "@mui/material/styles";
 
 import { chipStyle } from "@iap/frontend-commons/chipStyle";
@@ -60,8 +60,11 @@ function DefinedTagChip({ definition }: { definition: TagDefinition }) {
 // Without a category, it shows all of the node's tags. The defined ones come first, styled by
 // their definitions and in their order. The others follow as outlined chips with their raw names.
 //
+// With `max`, the chips stay on one line, such as in a table's row: the first ones, then how many more
+// there are, which names them when pointed at.
+//
 // It shows nothing while the definitions load, or for a node without tags.
-function TagChip({ tags, category }: { tags?: unknown; category?: string }) {
+function TagChip({ tags, category, max }: { tags?: unknown; category?: string; max?: number }) {
   const [definitions, setDefinitions] = useState<TagDefinition[]>();
   const fetchUtil = useAuthenticatedFetch();
 
@@ -89,10 +92,30 @@ function TagChip({ tags, category }: { tags?: unknown; category?: string }) {
   if (defined.length === 0 && unrecognized.length === 0) {
     return null;
   }
+  const chips = [
+    ...defined.map(definition => ({
+      label: definition.label ?? definition.name,
+      chip: <DefinedTagChip key={definition.name} definition={definition} />,
+    })),
+    ...unrecognized.map(name => ({
+      label: name,
+      chip: <Chip key={name} size="small" variant="outlined" label={name} />,
+    })),
+  ];
+  const more = chips.slice(max ?? chips.length).map(({ label }) => label).join(", ");
   return (
-    <Stack direction="row" spacing={0.5} sx={{ flexWrap: "wrap" }}>
-      {defined.map(definition => <DefinedTagChip key={definition.name} definition={definition} />)}
-      {unrecognized.map(name => <Chip key={name} size="small" variant="outlined" label={name} />)}
+    <Stack direction="row" spacing={0.5} sx={{ flexWrap: max === undefined ? "wrap" : "nowrap", minWidth: 0 }}>
+      {chips.slice(0, max).map(({ chip }) => chip)}
+      {more && (
+        <Tooltip title={more}>
+          <Chip
+            size="small"
+            variant="outlined"
+            label={`+${chips.length - (max ?? 0)}`}
+            sx={{ flexShrink: 0, fontSize: "caption.fontSize" }}
+          />
+        </Tooltip>
+      )}
     </Stack>
   );
 }

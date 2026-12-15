@@ -147,7 +147,7 @@ export const APPROVALS_COLUMN: EntityGridColumn = {
   field: "__approvals__",
   headerName: "Approvals",
   cellClassName: MUTED_CELL,
-  flex: 1,
+  flex: 3,
   // As wide as "Dept. head approved"
   minWidth: 168,
   sortable: false,
@@ -156,7 +156,7 @@ export const APPROVALS_COLUMN: EntityGridColumn = {
   renderCell: params => (
     <Stack direction="row" sx={{ alignItems: "center", height: "100%",
       "&:empty::after": { content: '"—"' } }}>
-      <TagChip tags={params.row.tags} category="approval" />
+      <TagChip tags={params.row.tags} category="approval" max={1} />
     </Stack>
   ),
   cardValue: row => <TagChip tags={row.tags} category="approval" />,
