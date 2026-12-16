@@ -1,0 +1,22 @@
+{
+  "jcr:primaryType": "wf:ActivityType",
+  "label": "Generate Document",
+  "category": ["Service Task", "Documents"],
+  "description": "Fills in a document requirement's template from the submission's answers and attaches the result for that requirement, unless the submitter already uploaded a version of their own.",
+  "priority": 10,
+  "xmlElement": "bpmn:serviceTask",
+  "xmlExtensionElement": "generateDocument",
+  "jcrNodeType": "wf:Activity",
+  "jcrProperties": "{\"handler\": \"generateDocument\"}",
+  "requirement": {
+    "jcr:primaryType": "wf:Parameter",
+    "label": "Requirement",
+    "description": "The name or path of the generated document requirement to fill in, among those the submission's schema version asks, e.g. \"requestForm\". Not used for a preview, which takes the requirement from the request."
+  },
+  "preview": {
+    "jcr:primaryType": "wf:Parameter",
+    "label": "Preview",
+    "description": "Fill in the requirement the request names, as a preview the submitter asked for, rather than the one named here. It replaces an earlier preview but never an uploaded version.",
+    "dataType": "boolean"
+  }
+}

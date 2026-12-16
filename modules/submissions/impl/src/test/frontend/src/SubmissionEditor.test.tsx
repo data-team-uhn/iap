@@ -625,7 +625,7 @@ describe("SubmissionEditor", () => {
     it("says it is filled in on sending, and offers a preview or a version of one's own meanwhile", async () => {
       vi.stubGlobal("fetch", serving(asked()));
 
-      render(<SubmissionEditor path={PATH} queueSave={aQueue()} />);
+      render(<SubmissionEditor path={PATH} queue={aQueue()} />);
 
       expect(await screen.findByRole("button", { name: /Preview "Decision letter"/ }))
         .toHaveTextContent("Preview from my answers");
@@ -637,7 +637,7 @@ describe("SubmissionEditor", () => {
     it("opens what was generated to be read, and offers its .docx to be edited", async () => {
       vi.stubGlobal("fetch", serving(asked({ attached: [ LETTER_FILE ] })));
 
-      render(<SubmissionEditor path={PATH} queueSave={aQueue()} />);
+      render(<SubmissionEditor path={PATH} queue={aQueue()} />);
 
       const link = await screen.findByRole("link", { name: "Decision letter.pdf" });
       expect(link).toHaveAttribute("href", LETTER_FILE.path);
@@ -656,7 +656,7 @@ describe("SubmissionEditor", () => {
     it("names a document with no file yet without linking it, and an unlabelled one by its name", async () => {
       vi.stubGlobal("fetch", serving(asked({ label: "", attached: [ LETTER_FILE, { title: "Draft.pdf" } ] })));
 
-      render(<SubmissionEditor path={PATH} queueSave={aQueue()} />);
+      render(<SubmissionEditor path={PATH} queue={aQueue()} />);
 
       expect(await screen.findByText(/; Draft\.pdf/)).toBeInTheDocument();
       expect(screen.getAllByRole("link")).toHaveLength(2);
@@ -668,7 +668,7 @@ describe("SubmissionEditor", () => {
       const fetchMock = serving(asked({ attached: [ LETTER_FILE ] }), asked({ attached: [ own ] }));
       vi.stubGlobal("fetch", fetchMock);
 
-      render(<SubmissionEditor path={PATH} queueSave={aQueue()} />);
+      render(<SubmissionEditor path={PATH} queue={aQueue()} />);
       await userEvent.upload(await screen.findByLabelText(/Upload your own version/),
         new File([ "PK" ], "letter-edited.docx", { type: DOCX }));
 
@@ -688,7 +688,7 @@ describe("SubmissionEditor", () => {
       vi.mocked(validateUpload).mockResolvedValueOnce("letter.docx: this is not a Word document.");
       const fetchMock = serving(asked());
 
-      render(<SubmissionEditor path={PATH} queueSave={aQueue()} />);
+      render(<SubmissionEditor path={PATH} queue={aQueue()} />);
       fireEvent.change(await screen.findByLabelText(/Upload your own version/),
         { target: { files: [ new File([ "not a zip" ], "letter.docx", { type: DOCX }) ] } });
 
@@ -712,7 +712,7 @@ describe("SubmissionEditor", () => {
         return event.defaultPrevented;
       };
 
-      render(<SubmissionEditor path={PATH} queueSave={aQueue()} />);
+      render(<SubmissionEditor path={PATH} queue={aQueue()} />);
       const input = await screen.findByLabelText(/Upload your own version/);
       expect(leave()).toBe(false);
 
@@ -727,7 +727,7 @@ describe("SubmissionEditor", () => {
       const fetchMock = serving(asked(), asked({ attached: [ LETTER_FILE ] }));
       vi.stubGlobal("fetch", fetchMock);
 
-      render(<SubmissionEditor path={PATH} queueSave={aQueue()} />);
+      render(<SubmissionEditor path={PATH} queue={aQueue()} />);
       await userEvent.click(await screen.findByRole("button", { name: /Preview "Decision letter"/ }));
 
       const request = fetchMock.mock.calls.find(call => call[0] === `${PATH}.generateDocument.json`);
@@ -744,7 +744,7 @@ describe("SubmissionEditor", () => {
       const again = { ...LETTER_FILE, path: "/Submissions/x/d1/v2/file/uploadedFile" };
       vi.stubGlobal("fetch", serving(asked({ attached: [ LETTER_FILE ] }), asked({ attached: [ again ] })));
 
-      render(<SubmissionEditor path={PATH} queueSave={aQueue()} />);
+      render(<SubmissionEditor path={PATH} queue={aQueue()} />);
       await userEvent.click(await screen.findByRole("button", { name: /Preview "Decision letter"/ }));
 
       expect(await screen.findByRole("dialog")).toHaveTextContent(again.path);
@@ -760,7 +760,7 @@ describe("SubmissionEditor", () => {
         return Promise.resolve(jsonResponse(url.includes("sessionInfo") ? { userID: "demo-requester" } : asked()));
       }));
 
-      render(<SubmissionEditor path={PATH} queueSave={aQueue()} />);
+      render(<SubmissionEditor path={PATH} queue={aQueue()} />);
       await userEvent.click(await screen.findByRole("button", { name: /Preview "Decision letter"/ }));
 
       expect(await screen.findByText(/'decision' is undefined/)).toBeInTheDocument();
@@ -777,7 +777,7 @@ describe("SubmissionEditor", () => {
           } as unknown as Response)
           : Promise.resolve(jsonResponse(asked()))));
 
-      render(<SubmissionEditor path={PATH} queueSave={aQueue()} />);
+      render(<SubmissionEditor path={PATH} queue={aQueue()} />);
       await userEvent.click(await screen.findByRole("button", { name: /Preview "Decision letter"/ }));
 
       expect(await screen.findByText(/HTTP 502/)).toBeInTheDocument();
@@ -786,7 +786,7 @@ describe("SubmissionEditor", () => {
     it("can be neither previewed nor replaced once the request is no longer the submitter's to change", async () => {
       vi.stubGlobal("fetch", serving(asked({ attached: [ LETTER_FILE ] }, { editable: false })));
 
-      render(<SubmissionEditor path={PATH} queueSave={aQueue()} />);
+      render(<SubmissionEditor path={PATH} queue={aQueue()} />);
 
       expect(await screen.findByRole("button", { name: /Preview "Decision letter"/ })).toBeDisabled();
       expect(screen.getByLabelText(/Upload your own version/)).toBeDisabled();

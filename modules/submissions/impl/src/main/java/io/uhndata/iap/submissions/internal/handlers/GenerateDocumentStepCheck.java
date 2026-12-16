@@ -25,8 +25,8 @@ import org.osgi.service.component.annotations.Component;
 
 import io.uhndata.iap.schemas.models.DocumentRequirement;
 import io.uhndata.iap.schemas.models.SchemaVersion;
+import io.uhndata.iap.validation.spi.ValidityCheck;
 import io.uhndata.iap.workflows.models.WorkflowVersion;
-import io.uhndata.iap.workflows.spi.ValidityCheck;
 
 /**
  * A schema version may only be published when its workflow fills in each of its generated documents: a

@@ -39,7 +39,7 @@
       "label": "Remove the template",
       "handler": "removeTemplate",
       "child": "template",
-      "jcr:reference:flowNodeType": "/WorkflowTypes/ServiceTask",
+      "jcr:reference:flowNodeType": "/WorkflowTypes/RemoveTemplate",
       "toDone": {
         "jcr:primaryType": "wf:SequenceFlow",
         "elementId": "toDone",

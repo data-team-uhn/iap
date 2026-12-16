@@ -35,7 +35,7 @@ import org.osgi.service.component.annotations.ReferencePolicy;
 import io.uhndata.iap.documents.generation.api.DocumentGenerator;
 import io.uhndata.iap.documents.generation.api.GeneratedDocument;
 import io.uhndata.iap.schemas.models.DocumentRequirement;
-import io.uhndata.iap.workflows.spi.ValidityCheck;
+import io.uhndata.iap.validation.spi.ValidityCheck;
 
 /**
  * Check that every generated document's template, which is what makes it generated, is a {@code .docx} no larger

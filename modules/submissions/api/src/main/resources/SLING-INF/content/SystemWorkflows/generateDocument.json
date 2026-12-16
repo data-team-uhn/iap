@@ -25,7 +25,7 @@
       "elementId": "parts",
       "label": "Give each item asked for a part of its own",
       "handler": "createParts",
-      "jcr:reference:flowNodeType": "/WorkflowTypes/ServiceTask",
+      "jcr:reference:flowNodeType": "/WorkflowTypes/CreateParts",
       "toGenerate": {
         "jcr:primaryType": "wf:SequenceFlow",
         "elementId": "toGenerate",
@@ -38,7 +38,7 @@
       "label": "Generate the document",
       "handler": "generateDocument",
       "preview": true,
-      "jcr:reference:flowNodeType": "/WorkflowTypes/ServiceTask",
+      "jcr:reference:flowNodeType": "/WorkflowTypes/GenerateDocument",
       "toMark": {
         "jcr:primaryType": "wf:SequenceFlow",
         "elementId": "toMark",
@@ -50,7 +50,7 @@
       "elementId": "mark",
       "label": "Record whether anything is still missing",
       "handler": "markCompleteness",
-      "jcr:reference:flowNodeType": "/WorkflowTypes/ServiceTask",
+      "jcr:reference:flowNodeType": "/WorkflowTypes/MarkCompleteness",
       "toDone": {
         "jcr:primaryType": "wf:SequenceFlow",
         "elementId": "toDone",

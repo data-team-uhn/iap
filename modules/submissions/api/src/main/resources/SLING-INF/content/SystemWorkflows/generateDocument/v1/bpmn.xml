@@ -18,7 +18,7 @@
 -->
 <!--
   A preview the submitter asks for from the form while the request is a draft. The document that is sent is filled
-  in by the schema's own workflow, which runs generateDocument with iap:requirement once the request is sent.
+  in by the schema's own workflow, which runs generateDocument with a requirement once the request is sent.
 -->
 <bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
                   xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
@@ -35,17 +35,26 @@
       <bpmn:messageEventDefinition id="generateDocumentRequested" messageRef="generateDocumentMessage" />
     </bpmn:startEvent>
     <bpmn:sequenceFlow id="toParts" sourceRef="requested" targetRef="parts" />
-    <bpmn:serviceTask id="parts" iap:handler="createParts" name="Give each item asked for a part of its own">
+    <bpmn:serviceTask id="parts" name="Give each item asked for a part of its own">
+      <bpmn:extensionElements>
+        <iap:createParts />
+      </bpmn:extensionElements>
       <bpmn:incoming>toParts</bpmn:incoming>
       <bpmn:outgoing>toGenerate</bpmn:outgoing>
     </bpmn:serviceTask>
     <bpmn:sequenceFlow id="toGenerate" sourceRef="parts" targetRef="generate" />
-    <bpmn:serviceTask id="generate" iap:handler="generateDocument" iap:preview="true" name="Generate the document">
+    <bpmn:serviceTask id="generate" name="Generate the document">
+      <bpmn:extensionElements>
+        <iap:generateDocument preview="true" />
+      </bpmn:extensionElements>
       <bpmn:incoming>toGenerate</bpmn:incoming>
       <bpmn:outgoing>toMark</bpmn:outgoing>
     </bpmn:serviceTask>
     <bpmn:sequenceFlow id="toMark" sourceRef="generate" targetRef="mark" />
-    <bpmn:serviceTask id="mark" iap:handler="markCompleteness" name="Record whether anything is still missing">
+    <bpmn:serviceTask id="mark" name="Record whether anything is still missing">
+      <bpmn:extensionElements>
+        <iap:markCompleteness />
+      </bpmn:extensionElements>
       <bpmn:incoming>toMark</bpmn:incoming>
       <bpmn:outgoing>toDone</bpmn:outgoing>
     </bpmn:serviceTask>

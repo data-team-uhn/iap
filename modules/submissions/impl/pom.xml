@@ -85,6 +85,12 @@
       <artifactId>iap-workflows</artifactId>
       <version>${project.version}</version>
     </dependency>
+    <!-- The validity check SPI, for refusing to publish a schema version that never generates its documents -->
+    <dependency>
+      <groupId>${project.groupId}</groupId>
+      <artifactId>iap-validation</artifactId>
+      <version>${project.version}</version>
+    </dependency>
     <!-- The deletion veto SPI, for refusing to delete an approved submission -->
     <dependency>
       <groupId>${project.groupId}</groupId>

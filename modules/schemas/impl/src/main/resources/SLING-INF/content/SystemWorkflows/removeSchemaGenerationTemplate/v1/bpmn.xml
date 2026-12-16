@@ -49,7 +49,10 @@
           messageRef="removeGenerationTemplateMessage" />
     </bpmn:startEvent>
     <bpmn:sequenceFlow id="toRemove" sourceRef="requested" targetRef="remove" />
-    <bpmn:serviceTask id="remove" iap:child="generationTemplate" iap:handler="removeTemplate" name="Remove the template">
+    <bpmn:serviceTask id="remove" name="Remove the template">
+      <bpmn:extensionElements>
+        <iap:removeTemplate child="generationTemplate" />
+      </bpmn:extensionElements>
       <bpmn:incoming>toRemove</bpmn:incoming>
       <bpmn:outgoing>toDone</bpmn:outgoing>
     </bpmn:serviceTask>

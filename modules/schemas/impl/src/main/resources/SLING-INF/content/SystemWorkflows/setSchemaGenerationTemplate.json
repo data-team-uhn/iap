@@ -39,7 +39,7 @@
       "label": "Store the template",
       "handler": "setTemplate",
       "child": "generationTemplate",
-      "jcr:reference:flowNodeType": "/WorkflowTypes/ServiceTask",
+      "jcr:reference:flowNodeType": "/WorkflowTypes/SetTemplate",
       "toDone": {
         "jcr:primaryType": "wf:SequenceFlow",
         "elementId": "toDone",

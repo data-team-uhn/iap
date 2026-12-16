@@ -48,7 +48,10 @@
       <bpmn:messageEventDefinition id="setGenerationTemplateRequested" messageRef="setGenerationTemplateMessage" />
     </bpmn:startEvent>
     <bpmn:sequenceFlow id="toSet" sourceRef="requested" targetRef="set" />
-    <bpmn:serviceTask id="set" iap:child="generationTemplate" iap:handler="setTemplate" name="Store the template">
+    <bpmn:serviceTask id="set" name="Store the template">
+      <bpmn:extensionElements>
+        <iap:setTemplate child="generationTemplate" />
+      </bpmn:extensionElements>
       <bpmn:incoming>toSet</bpmn:incoming>
       <bpmn:outgoing>toDone</bpmn:outgoing>
     </bpmn:serviceTask>
