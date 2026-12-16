@@ -24,6 +24,7 @@ import org.apache.sling.models.annotations.DefaultInjectionStrategy;
 import org.apache.sling.models.annotations.Model;
 import org.apache.sling.models.annotations.injectorspecific.ValueMapValue;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import io.uhndata.iap.entities.models.Entity;
 
@@ -64,5 +65,19 @@ public class Schema extends Entity
     public List<SchemaVersion> getVersions()
     {
         return this.getChildren(SchemaVersion.RESOURCE_TYPE, SchemaVersion.class);
+    }
+
+    /**
+     * The version that takes new submissions.
+     *
+     * @return the version carrying the {@code active} tag; {@code null} if none does
+     */
+    @Nullable
+    public SchemaVersion getActiveVersion()
+    {
+        return this.getVersions().stream()
+            .filter(SchemaVersion::isActive)
+            .findFirst()
+            .orElse(null);
     }
 }

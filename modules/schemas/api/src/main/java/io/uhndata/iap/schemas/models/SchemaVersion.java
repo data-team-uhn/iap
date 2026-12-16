@@ -27,6 +27,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import io.uhndata.iap.entities.models.Entity;
+import io.uhndata.iap.tags.models.Taggable;
 import io.uhndata.iap.workflows.models.WorkflowVersion;
 
 /**
@@ -42,6 +43,9 @@ public class SchemaVersion extends Entity
 {
     /** The {@code sling:resourceType} of a {@code sch:SchemaVersion} node. */
     public static final String RESOURCE_TYPE = "sch/SchemaVersion";
+
+    /** The lifecycle tag of the version that takes new submissions. */
+    public static final String ACTIVE_TAG = "active";
 
     @ValueMapValue
     private String version;
@@ -75,6 +79,19 @@ public class SchemaVersion extends Entity
     public String getDescription()
     {
         return this.description;
+    }
+
+    /**
+     * Whether this version takes new submissions. Activating a version retires the one that was active, so a schema
+     * has at most one.
+     *
+     * @return {@code true} if it carries the {@code active} tag itself; {@code false} if it does not, or if the
+     *         content cannot be read as {@code Taggable}
+     */
+    public boolean isActive()
+    {
+        final Taggable tags = this.as(Taggable.class);
+        return tags != null && tags.hasOwnTag(ACTIVE_TAG);
     }
 
     /**

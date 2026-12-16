@@ -36,11 +36,14 @@ import org.mockito.Mockito;
 import io.uhndata.iap.content.models.Content;
 import io.uhndata.iap.entities.models.Entity;
 import io.uhndata.iap.entities.models.EntityPart;
+import io.uhndata.iap.tags.testing.PropertyTagging;
 import io.uhndata.iap.workflows.models.WorkflowVersion;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Unit tests for {@link SchemaVersion}, including the properties it inherits from
@@ -52,6 +55,8 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 @ExtendWith(SlingContextExtension.class)
 class SchemaVersionTest
 {
+    private static final String SLING_RESOURCE_TYPE = "sling:resourceType";
+
     private static final String WORKFLOW_ID = "6f1c1e6a-9d2b-4a7e-8c3f-abcdef012345";
 
     private static final String DOSSIER_TYPE_ID = "0d0551e7-7a9e-4b5c-8d1e-2f3a4b5c6d7e";
@@ -70,7 +75,7 @@ class SchemaVersionTest
     void adaptsResourceToModel()
     {
         final Resource resource = this.context.create().resource("/Schemas/schema/1.0",
-            "sling:resourceType", SchemaVersion.RESOURCE_TYPE);
+            SLING_RESOURCE_TYPE, SchemaVersion.RESOURCE_TYPE);
         assertNotNull(resource.adaptTo(SchemaVersion.class));
     }
 
@@ -78,7 +83,7 @@ class SchemaVersionTest
     void exposesSchemaVersionProperties()
     {
         final Resource resource = this.context.create().resource("/Schemas/schema/1.0", Map.of(
-            "sling:resourceType", SchemaVersion.RESOURCE_TYPE,
+            SLING_RESOURCE_TYPE, SchemaVersion.RESOURCE_TYPE,
             "version", "1.0",
             "description", "Initial version"));
         final SchemaVersion version = resource.adaptTo(SchemaVersion.class);
@@ -91,9 +96,9 @@ class SchemaVersionTest
     void findsTheSchemaItBelongsTo()
     {
         this.context.create().resource("/Schemas/schema", Map.of(
-            "sling:resourceType", Schema.RESOURCE_TYPE, "title", "Owning schema"));
+            SLING_RESOURCE_TYPE, Schema.RESOURCE_TYPE, "title", "Owning schema"));
         final Resource resource = this.context.create().resource("/Schemas/schema/1.0",
-            "sling:resourceType", SchemaVersion.RESOURCE_TYPE);
+            SLING_RESOURCE_TYPE, SchemaVersion.RESOURCE_TYPE);
 
         final Schema schema = resource.adaptTo(SchemaVersion.class).getSchema();
 
@@ -105,7 +110,7 @@ class SchemaVersionTest
     void hasNoSchemaWhenStoredOutsideOne()
     {
         final Resource resource = this.context.create().resource("/loose",
-            "sling:resourceType", SchemaVersion.RESOURCE_TYPE);
+            SLING_RESOURCE_TYPE, SchemaVersion.RESOURCE_TYPE);
 
         assertNull(resource.adaptTo(SchemaVersion.class).getSchema());
     }
@@ -116,7 +121,7 @@ class SchemaVersionTest
     {
         this.context.addModelsForClasses(DossierType.class);
         this.context.create().resource("/DossierTypes/study", Map.of(
-            "sling:resourceType", DossierType.RESOURCE_TYPE, "label", "Study"));
+            SLING_RESOURCE_TYPE, DossierType.RESOURCE_TYPE, "label", "Study"));
         final Node targetNode = Mockito.mock(Node.class);
         Mockito.when(targetNode.getPath()).thenReturn("/DossierTypes/study");
         final Session session = Mockito.mock(Session.class);
@@ -124,7 +129,7 @@ class SchemaVersionTest
         this.context.registerAdapter(ResourceResolver.class, Session.class, session);
 
         final Resource resource = this.context.create().resource("/Schemas/schema/1.0", Map.of(
-            "sling:resourceType", SchemaVersion.RESOURCE_TYPE, "dossierType", DOSSIER_TYPE_ID));
+            SLING_RESOURCE_TYPE, SchemaVersion.RESOURCE_TYPE, "dossierType", DOSSIER_TYPE_ID));
 
         assertEquals("Study", resource.adaptTo(SchemaVersion.class).getDossierType().getLabel());
     }
@@ -133,9 +138,32 @@ class SchemaVersionTest
     void hasNoDossierTypeUnlessItNamesOne()
     {
         final Resource resource = this.context.create().resource("/Schemas/schema/1.0",
-            "sling:resourceType", SchemaVersion.RESOURCE_TYPE);
+            SLING_RESOURCE_TYPE, SchemaVersion.RESOURCE_TYPE);
 
         assertNull(resource.adaptTo(SchemaVersion.class).getDossierType());
+    }
+
+    @Test
+    void isActiveOnlyWhileItCarriesTheTag()
+    {
+        PropertyTagging.installIn(this.context);
+        final Resource active = this.context.create().resource("/Schemas/schema/v1", Map.of(
+            SLING_RESOURCE_TYPE, SchemaVersion.RESOURCE_TYPE, "tags", new String[] {"active"}));
+        final Resource draft = this.context.create().resource("/Schemas/schema/v2", Map.of(
+            SLING_RESOURCE_TYPE, SchemaVersion.RESOURCE_TYPE, "tags", new String[] {"draft"}));
+
+        assertTrue(active.adaptTo(SchemaVersion.class).isActive());
+        assertFalse(draft.adaptTo(SchemaVersion.class).isActive());
+    }
+
+    @Test
+    void isNotActiveWhenItsTagsCannotBeRead()
+    {
+        // No tagging is installed, so nothing adapts to Taggable
+        final Resource resource = this.context.create().resource("/Schemas/schema/v1", Map.of(
+            SLING_RESOURCE_TYPE, SchemaVersion.RESOURCE_TYPE, "tags", new String[] {"active"}));
+
+        assertFalse(resource.adaptTo(SchemaVersion.class).isActive());
     }
 
     @Test
@@ -143,7 +171,7 @@ class SchemaVersionTest
         throws RepositoryException
     {
         this.context.create().resource("/Workflows/review/1.0", Map.of(
-            "sling:resourceType", WorkflowVersion.RESOURCE_TYPE, "version", "1.0"));
+            SLING_RESOURCE_TYPE, WorkflowVersion.RESOURCE_TYPE, "version", "1.0"));
         final Node targetNode = Mockito.mock(Node.class);
         Mockito.when(targetNode.getPath()).thenReturn("/Workflows/review/1.0");
         final Session session = Mockito.mock(Session.class);
@@ -151,7 +179,7 @@ class SchemaVersionTest
         this.context.registerAdapter(ResourceResolver.class, Session.class, session);
 
         final Resource resource = this.context.create().resource("/Schemas/schema/1.0", Map.of(
-            "sling:resourceType", SchemaVersion.RESOURCE_TYPE, "version", "1.0", "workflow", WORKFLOW_ID));
+            SLING_RESOURCE_TYPE, SchemaVersion.RESOURCE_TYPE, "version", "1.0", "workflow", WORKFLOW_ID));
         final SchemaVersion version = resource.adaptTo(SchemaVersion.class);
 
         assertNotNull(version.getWorkflow());
@@ -162,7 +190,7 @@ class SchemaVersionTest
     void toleratesMissingOptionalProperties()
     {
         final Resource resource = this.context.create().resource("/Schemas/schema/bare",
-            "sling:resourceType", SchemaVersion.RESOURCE_TYPE);
+            SLING_RESOURCE_TYPE, SchemaVersion.RESOURCE_TYPE);
         final SchemaVersion version = resource.adaptTo(SchemaVersion.class);
 
         assertNotNull(version);
@@ -174,15 +202,15 @@ class SchemaVersionTest
     void listsRequirementsGenericallyAndByType()
     {
         final Resource resource = this.context.create().resource("/Schemas/schema/1.0",
-            "sling:resourceType", SchemaVersion.RESOURCE_TYPE);
+            SLING_RESOURCE_TYPE, SchemaVersion.RESOURCE_TYPE);
         this.context.create().resource("/Schemas/schema/1.0/form", Map.of(
-            "sling:resourceType", FormRequirement.RESOURCE_TYPE,
+            SLING_RESOURCE_TYPE, FormRequirement.RESOURCE_TYPE,
             "sling:resourceSuperType", Requirement.RESOURCE_TYPE));
         this.context.create().resource("/Schemas/schema/1.0/consent", Map.of(
-            "sling:resourceType", DocumentRequirement.RESOURCE_TYPE,
+            SLING_RESOURCE_TYPE, DocumentRequirement.RESOURCE_TYPE,
             "sling:resourceSuperType", Requirement.RESOURCE_TYPE));
         this.context.create().resource("/Schemas/schema/1.0/reb", Map.of(
-            "sling:resourceType", ApprovalRequirement.RESOURCE_TYPE,
+            SLING_RESOURCE_TYPE, ApprovalRequirement.RESOURCE_TYPE,
             "sling:resourceSuperType", Requirement.RESOURCE_TYPE));
         final SchemaVersion version = resource.adaptTo(SchemaVersion.class);
 
@@ -201,12 +229,12 @@ class SchemaVersionTest
     void namesAnApprovalRequirementAndNothingElse()
     {
         final Resource resource = this.context.create().resource("/Schemas/schema/1.0",
-            "sling:resourceType", SchemaVersion.RESOURCE_TYPE);
+            SLING_RESOURCE_TYPE, SchemaVersion.RESOURCE_TYPE);
         this.context.create().resource("/Schemas/schema/1.0/consent", Map.of(
-            "sling:resourceType", DocumentRequirement.RESOURCE_TYPE,
+            SLING_RESOURCE_TYPE, DocumentRequirement.RESOURCE_TYPE,
             "sling:resourceSuperType", Requirement.RESOURCE_TYPE));
         this.context.create().resource("/Schemas/schema/1.0/reb", Map.of(
-            "sling:resourceType", ApprovalRequirement.RESOURCE_TYPE,
+            SLING_RESOURCE_TYPE, ApprovalRequirement.RESOURCE_TYPE,
             "sling:resourceSuperType", Requirement.RESOURCE_TYPE));
         final SchemaVersion version = resource.adaptTo(SchemaVersion.class);
 
