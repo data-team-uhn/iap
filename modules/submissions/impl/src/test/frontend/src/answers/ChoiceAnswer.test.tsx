@@ -92,6 +92,13 @@ describe("ChoiceAnswer", () => {
     expect(screen.getByRole("radio", { name: "Half day" })).toBeRequired();
   });
 
+  it("marks the question required with an asterisk, and none of its options", () => {
+    renderChoice({ minAnswers: 1 });
+
+    expect(screen.getAllByText("*", { exact: false })).toHaveLength(1);
+    expect(screen.getByText("Is this a half day, a full day, or several days?")).toHaveTextContent(/\*$/);
+  });
+
   it("clears an optional answer", async () => {
     const onAnswered = renderChoice({}, [ "full-day" ]);
 

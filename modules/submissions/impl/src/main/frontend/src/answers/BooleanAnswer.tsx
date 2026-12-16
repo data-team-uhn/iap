@@ -34,13 +34,15 @@ import type { AnswerComponentCandidate, AnswerComponentProps } from "../answerCo
 // A yes or no answer, as a pair of radio buttons. A pick is a finished answer, so it is saved at once.
 // A single checkbox would show "no" and "not answered yet" the same way.
 function BooleanAnswer({ question, values, disabled, onAnswered }: AnswerComponentProps) {
+  // Set on the input, since `required` on the Radio puts an asterisk on every option
+  const radio = <Radio slotProps={{ input: { required: isRequired(question) } }} />;
+
   return (
     <FormControl required={isRequired(question)} disabled={disabled} component="fieldset">
       <FormLabel component="legend">{questionLabel(question)}</FormLabel>
-      {/* `required` is on each radio, since the FormControl does not forward it */}
       <RadioGroup row value={values[0] ?? ""} onChange={event => onAnswered([ event.target.value ])}>
-        <FormControlLabel value="true" control={<Radio required={isRequired(question)} />} label="Yes" />
-        <FormControlLabel value="false" control={<Radio required={isRequired(question)} />} label="No" />
+        <FormControlLabel value="true" control={radio} label="Yes" />
+        <FormControlLabel value="false" control={radio} label="No" />
       </RadioGroup>
       {question.description && <FormHelperText>{question.description}</FormHelperText>}
     </FormControl>

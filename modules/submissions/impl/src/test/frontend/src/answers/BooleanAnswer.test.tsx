@@ -80,6 +80,13 @@ describe("BooleanAnswer", () => {
     expect(screen.getByRole("radio", { name: "No" })).toBeRequired();
   });
 
+  it("marks the question required with an asterisk, and none of its options", () => {
+    renderBoolean({ minAnswers: 1 });
+
+    expect(screen.getAllByText("*", { exact: false })).toHaveLength(1);
+    expect(screen.getByText("Does this repeat?")).toHaveTextContent(/\*$/);
+  });
+
   it("leaves an optional question's options not required", () => {
     renderBoolean();
 

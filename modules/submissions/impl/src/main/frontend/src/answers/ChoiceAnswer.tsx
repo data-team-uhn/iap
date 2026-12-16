@@ -89,7 +89,8 @@ function ChoiceAnswer({ question, values, disabled, onAnswered }: AnswerComponen
             key={option.value}
             value={option.value}
             label={option.label}
-            control={<Radio required={isRequired(question)} />}
+            // Set on the input, since `required` on the Radio puts an asterisk on every option
+            control={<Radio slotProps={{ input: { required: isRequired(question) } }} />}
           />
         ))}
       </RadioGroup>
