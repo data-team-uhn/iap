@@ -9,7 +9,7 @@ gather.
 |---|---|---|
 | Chat webhook | `modules/slack-notifications` | Scheduled posts to a webhook, assembled from producers |
 | Email | `modules/email-notifications` | Emails built from templates kept in the repository |
-| In the application | `modules/notifications/stored` | Notifications kept for their recipients, shown under a bell in the app bar |
+| In the application | `modules/notifications/stored` | Notifications kept for their recipients, shown under a bell in the app bar and in a dashboard widget |
 
 More channels are expected. A channel is an ordinary module: it decides what triggers a
 delivery, what a message looks like in its medium, and how the platform's content
@@ -383,11 +383,14 @@ grant fails, the notification is not stored. A recipient marks a notification re
 the notification does not name, an administrator included.
 
 **The bell in the app bar shows them.** Every minute it asks the server how many of the
-current user's notifications are unread. Opening it lists the ten newest, and marks the
-unread ones among them as read. An entry leads to what it is about. The listing asks for
-the caller's own notifications by name. Access control does not apply to an
-administrator, whose bell would otherwise list, and mark read, everybody's
-notifications.
+current user's notifications are unread. Opening it lists the hundred newest, grouped by
+day, and marks none of them read. Selecting an entry marks it read and leads to what it
+is about, and **Mark all as read** marks every listed one. The listing asks for the
+caller's own notifications by name. Access control does not apply to an administrator,
+whose bell would otherwise list, and mark read, everybody's notifications.
+
+**The "What's new" dashboard widget lists the same notifications**, for the submitter
+persona. One marked read in the widget or under the bell is at once read in both.
 
 **The bell's asking does not keep a session alive.** It is a background request, marked
 with the `X-IAP-Background` header, so a page left open lets the session end (see
@@ -408,5 +411,5 @@ asks only while the page is shown.
 - **Settings that belong to the person, not the workflow.** Each person could choose how
   they hear about a notification, and turn a channel off. A delivery would read the
   settings from the account on `Recipient`.
-- **Somewhere to see all of them.** The bell shows the ten newest, and nothing lists the
-  others. A page over the same listing could also mark chosen notifications read.
+- **Somewhere to see all of them.** The bell shows the hundred newest, and nothing lists
+  the others. A page over the same listing could also mark chosen notifications read.
