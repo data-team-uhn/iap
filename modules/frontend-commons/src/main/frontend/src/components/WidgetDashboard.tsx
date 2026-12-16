@@ -27,7 +27,7 @@ import { loadExtensions, visibleInPersona } from "@iap/ui-extension/extensionMan
 import { usePersona } from "@iap/ui-extension/personas";
 
 import { useStoredSetting } from "../useStoredSetting";
-import LoadingOverlay from "./LoadingOverlay";
+import DelayedSpinner from "./DelayedSpinner";
 import Widget from "./Widget";
 import {
   gridColumns,
@@ -264,27 +264,28 @@ function WidgetDashboard({ point, empty }: WidgetDashboardProps) {
     [ widgets, groups, persona ]
   );
 
-  if (!loading && slots.length === 0) {
+  if (loading) {
+    return <DelayedSpinner label="Loading the dashboard" />;
+  }
+
+  if (slots.length === 0) {
     return <>{empty}</>;
   }
 
   return (
-    <>
-      <LoadingOverlay open={loading} />
-      <Stack sx={{ gap: 3 }}>
-        {
-          slots.map(slot => (
-            <WidgetGroupPanel
-              // Prefixed, so no group's name can match the key of the widgets of no group
-              key={slot.name === null ? "ungrouped" : `group:${slot.name}`}
-              slot={slot}
-              collapsed={collapsed.includes(slotId(slot))}
-              onToggle={() => toggleCollapsed(slotId(slot))}
-            />
-          ))
-        }
-      </Stack>
-    </>
+    <Stack sx={{ gap: 3 }}>
+      {
+        slots.map(slot => (
+          <WidgetGroupPanel
+            // Prefixed, so no group's name can match the key of the widgets of no group
+            key={slot.name === null ? "ungrouped" : `group:${slot.name}`}
+            slot={slot}
+            collapsed={collapsed.includes(slotId(slot))}
+            onToggle={() => toggleCollapsed(slotId(slot))}
+          />
+        ))
+      }
+    </Stack>
   );
 }
 

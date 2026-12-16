@@ -16,8 +16,9 @@
  * limitations under the License.
  */
 
-import { CircularProgress, Stack, Typography } from "@mui/material";
+import { Stack, Typography } from "@mui/material";
 
+import DelayedSpinner from "@iap/frontend-commons/components/DelayedSpinner";
 import LoadError from "@iap/frontend-commons/components/LoadError";
 
 import { findModel, findProvider, providerLabel } from "./llmConfigModel";
@@ -40,7 +41,7 @@ function LlmConfigWidget() {
   const { catalog, loading, loadError, reload } = useLlmConfig();
 
   if (loading) {
-    return <CircularProgress size={24} sx={{ display: "block", mx: "auto", my: 2 }} />;
+    return <DelayedSpinner size={24} label="Loading the LLM configuration" />;
   }
   if (loadError) {
     return <LoadError title="The LLM configuration could not be loaded" message={loadError} onRetry={reload} />;
