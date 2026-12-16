@@ -106,6 +106,17 @@ class DocumentCompletenessEvaluatorTest
     }
 
     @Test
+    void doesNotDemandAGeneratedDocument() throws Exception
+    {
+        this.context.create().resource(VERSION_PATH + "/" + DOCTORS_NOTE + "/generationTemplate",
+            Map.of("jcr:primaryType", "nt:file"));
+        document(this.context, DOCTORS_NOTE, false);
+
+        assertEquals(List.of(), this.evaluator.evaluate(submission(this.context)),
+            "The platform fills a generated document in once the request is sent, so it cannot hold sending back");
+    }
+
+    @Test
     void asksNothingOfARequirementThatDoesNotApply() throws Exception
     {
         this.hidden.add(DOCTORS_NOTE);

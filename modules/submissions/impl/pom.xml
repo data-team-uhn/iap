@@ -48,6 +48,19 @@
       <version>${project.version}</version>
     </dependency>
     <dependency>
+      <groupId>${project.groupId}</groupId>
+      <artifactId>iap-documents-generation-api</artifactId>
+      <version>${project.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>com.github.spotbugs</groupId>
+      <artifactId>spotbugs-annotations</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.apache.jackrabbit</groupId>
+      <artifactId>oak-jackrabbit-api</artifactId>
+    </dependency>
+    <dependency>
       <groupId>org.slf4j</groupId>
       <artifactId>slf4j-api</artifactId>
     </dependency>
@@ -70,6 +83,12 @@
     <dependency>
       <groupId>${project.groupId}</groupId>
       <artifactId>iap-workflows</artifactId>
+      <version>${project.version}</version>
+    </dependency>
+    <!-- The validity check SPI, for refusing to publish a schema version that never generates its documents -->
+    <dependency>
+      <groupId>${project.groupId}</groupId>
+      <artifactId>iap-validation</artifactId>
       <version>${project.version}</version>
     </dependency>
     <!-- The deletion veto SPI, for refusing to delete an approved submission -->

@@ -24,7 +24,7 @@
 # Bump these deliberately, in a commit of their own. The pull request then builds the image
 # and converts a document with it (docling-image.yml); to check the version by hand:
 #
-#   docker build -t iap/docling modules/documents/processing
+#   docker build -t iap/docling -f modules/documents/processing/Dockerfile modules/documents
 #   docker run --rm --entrypoint python iap/docling \
 #     -c "import importlib.metadata as m; print(m.version('docling'))"
 #

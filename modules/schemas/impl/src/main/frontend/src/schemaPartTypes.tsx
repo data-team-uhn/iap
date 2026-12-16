@@ -164,6 +164,7 @@ function questionChips(part: SerializedNode): SchemaPartChip[] {
 
 const documentChips = (part: SerializedNode): string[] => [
   part.required === false ? "Optional" : "Required",
+  ...typeof part.generationTemplate === "object" ? [ "Generated" ] : [],
   ...typeof part.template === "object" ? [ "Template provided" ] : [],
 ];
 
