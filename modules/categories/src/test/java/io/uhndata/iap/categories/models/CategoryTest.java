@@ -36,7 +36,7 @@ import org.mockito.Mockito;
 
 import io.uhndata.iap.content.models.Content;
 import io.uhndata.iap.entities.models.Entity;
-import io.uhndata.iap.schemas.models.SchemaVersion;
+import io.uhndata.iap.schemas.models.Schema;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -56,14 +56,14 @@ class CategoryTest
 {
     private static final String SLING_RESOURCE_TYPE = "sling:resourceType";
 
-    private static final String SCHEMA_VERSION_ID = "schema-version-uuid";
+    private static final String SCHEMA_ID = "schema-uuid";
 
     private final SlingContext context = new SlingContext();
 
     @BeforeEach
     void setUp()
     {
-        this.context.addModelsForClasses(Content.class, Entity.class, Category.class, SchemaVersion.class);
+        this.context.addModelsForClasses(Content.class, Entity.class, Category.class, Schema.class);
     }
 
     @Test
@@ -134,28 +134,28 @@ class CategoryTest
         assertNotNull(category);
         assertNull(category.getLabel());
         assertNull(category.getDescription());
-        assertNull(category.getSchemaVersion());
+        assertNull(category.getSchema());
     }
 
     @Test
-    void resolvesSchemaVersionReference()
+    void resolvesSchemaReference()
         throws RepositoryException
     {
-        this.context.create().resource("/Schemas/schema/1.0",
-            SLING_RESOURCE_TYPE, SchemaVersion.RESOURCE_TYPE, "version", "1.0");
+        this.context.create().resource("/Schemas/schema",
+            SLING_RESOURCE_TYPE, Schema.RESOURCE_TYPE, "title", "Human research");
         final Node targetNode = Mockito.mock(Node.class);
-        Mockito.when(targetNode.getPath()).thenReturn("/Schemas/schema/1.0");
+        Mockito.when(targetNode.getPath()).thenReturn("/Schemas/schema");
         final Session session = Mockito.mock(Session.class);
-        Mockito.when(session.getNodeByIdentifier(SCHEMA_VERSION_ID)).thenReturn(targetNode);
+        Mockito.when(session.getNodeByIdentifier(SCHEMA_ID)).thenReturn(targetNode);
         this.context.registerAdapter(ResourceResolver.class, Session.class, session);
 
         final Resource resource = this.context.create().resource("/Categories/Prospective", Map.of(
             SLING_RESOURCE_TYPE, Category.RESOURCE_TYPE,
             "label", "Prospective studies",
-            "schemaVersion", SCHEMA_VERSION_ID));
+            "schema", SCHEMA_ID));
         final Category category = resource.adaptTo(Category.class);
 
-        assertEquals("1.0", category.getSchemaVersion().getVersion());
+        assertEquals("Human research", category.getSchema().getTitle());
     }
 
     @Test

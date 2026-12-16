@@ -29,12 +29,12 @@ import { parseCategoryTree, type CategoryNode } from "./categoryModel";
 // The repository path of the category tree's root.
 export const CATEGORIES_ROOT = "/Categories";
 
-// The fields of a category that a save writes. `schemaVersion` is the path of the bound
-// sch:SchemaVersion: null removes the binding, and undefined leaves it as it is.
+// The fields of a category that a save writes. `schema` is the path of the bound sch:Schema: null
+// removes the binding, and undefined leaves it as it is.
 export interface CategoryFields {
   label: string;
   description?: string;
-  schemaVersion?: string | null;
+  schema?: string | null;
 }
 
 // Where a move puts a category: under `parent`, or under its own parent when none is given, and
@@ -65,7 +65,7 @@ const reporting = async <T>(exchange: () => Promise<T>): Promise<T> => {
 const patchOf = (fields: Partial<CategoryFields>): Record<string, PatchValue> => ({
   ...fields.label !== undefined && { label: fields.label },
   ...fields.description !== undefined && { description: fields.description },
-  ...fields.schemaVersion !== undefined && { schemaVersion: fields.schemaVersion },
+  ...fields.schema !== undefined && { schema: fields.schema },
 });
 
 // A move event's parameters: those the placement gives.
@@ -83,10 +83,9 @@ export function useCategoryTree() {
   const [ loadError, setLoadError ] = useState<string>();
   const authenticatedFetch = useAuthenticatedFetch();
 
-  // `deep` reads the whole tree, and the default `dereference` inlines each bound schema version.
-  // `simple` keeps an inlined version to its own properties, without its requirements and the
-  // workflow it references. `events` lists what the user may do to each category, and `order` keeps
-  // the stored order of the children.
+  // `deep` reads the whole tree, and the default `dereference` inlines each bound schema. `simple`
+  // keeps an inlined schema to its own properties, without its versions. `events` lists what the user
+  // may do to each category, and `order` keeps the stored order of the children.
   const reload = useCallback((): Promise<void> =>
     reporting(async () => {
       const response = checkOk(await authenticatedFetch(`${CATEGORIES_ROOT}.deep.simple.events.order.json`));

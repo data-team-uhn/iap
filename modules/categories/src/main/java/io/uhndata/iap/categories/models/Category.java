@@ -30,7 +30,7 @@ import org.jetbrains.annotations.Nullable;
 
 import io.uhndata.iap.autodoc.api.DocumentedItem;
 import io.uhndata.iap.entities.models.Entity;
-import io.uhndata.iap.schemas.models.SchemaVersion;
+import io.uhndata.iap.schemas.models.Schema;
 import io.uhndata.iap.tags.models.Taggable;
 
 /**
@@ -58,7 +58,7 @@ public class Category extends Entity implements DocumentedItem
     private String description;
 
     @ValueMapValue
-    private String schemaVersion;
+    private String schema;
 
     /**
      * The name submitters see.
@@ -109,14 +109,16 @@ public class Category extends Entity implements DocumentedItem
     }
 
     /**
-     * The schema version that submissions filed under this category follow. Only leaves are expected to carry one.
+     * The schema that submissions filed under this category follow. Filing picks its
+     * {@link Schema#getActiveVersion() active version}, and the submission keeps that version. Only leaves are
+     * expected to carry one.
      *
-     * @return the schema version; {@code null} if none is set, or if the reference cannot be resolved
+     * @return the schema; {@code null} if none is set, or if the reference cannot be resolved
      */
     @Nullable
-    public SchemaVersion getSchemaVersion()
+    public Schema getSchema()
     {
-        return this.getReference(this.schemaVersion, SchemaVersion.class);
+        return this.getReference(this.schema, Schema.class);
     }
 
     /**

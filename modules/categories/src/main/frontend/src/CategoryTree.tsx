@@ -178,12 +178,12 @@ function CategoryTreeItem({ node, actions, depth, onMoveUp, onMoveDown }: Catego
                     label={inheritedRetirement ? "Retired by a parent" : "Retired"}
                   />
                 )}
-              { node.schemaVersion
+              { node.schema
                 && (
                   <Chip
                     size="small"
                     variant="outlined"
-                    label={`Schema: ${node.schemaVersion.schemaName ?? "?"} v${node.schemaVersion.version ?? "?"}`}
+                    label={`Schema: ${node.schema.title}`}
                   />
                 )}
             </Stack>

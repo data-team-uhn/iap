@@ -16,62 +16,48 @@
  * limitations under the License.
  */
 
-import type { ReactNode } from "react";
+import { MenuItem, Stack, TextField, Typography } from "@mui/material";
 
-import { ListSubheader, MenuItem, Stack, TextField } from "@mui/material";
-
-import { nameOf, pathOf, tagsOf, titleOf, type SerializedNode } from "@iap/frontend-commons/serializedNode";
+import { pathOf, titleOf, type SerializedNode } from "@iap/frontend-commons/serializedNode";
 import { useNode } from "@iap/frontend-commons/useNode";
 import { versionLabelOf } from "@iap/frontend-commons/versionNumbers";
 import { schemasOf, SCHEMAS_ROOT, versionsOf } from "@iap/schemas/schemaModel";
-import TagChip from "@iap/tags/TagChip";
 
-interface SchemaVersionSelectProps {
-  // The path of the currently selected schema version, or "" for none.
+interface SchemaSelectProps {
+  // The path of the currently selected schema, or "" for none.
   value: string;
   onChange: (path: string) => void;
 }
 
-// The schemas a category can be bound to: those with at least one version.
+// The schemas a category can be bound to: those taking new submissions. The schemas listing leaves
+// out retired schemas and every version but the active one, so a schema with a version left has an
+// active version.
 const bindableSchemas = (homepage: SerializedNode): SerializedNode[] =>
   schemasOf(homepage).filter(schema => versionsOf(schema).length > 0);
 
-// A picker for the schema version a category is bound to, listing every version of every schema
-// under /Schemas, grouped by schema. "None" leaves the category unbound.
-function SchemaVersionSelect({ value, onChange }: SchemaVersionSelectProps) {
+// A picker for the schema a category is bound to. Each entry names the active version, which a
+// submission filed now would follow. "None" leaves the category unbound.
+function SchemaSelect({ value, onChange }: SchemaSelectProps) {
   // `simple` cuts each version to its own properties
   const { value: schemas = [], loading, loadError } = useNode(SCHEMAS_ROOT, "deep.simple", bindableSchemas);
   const error = loadError !== undefined;
 
-  // A Select takes its options as one flat list, subheaders included
-  const items: ReactNode[] = [
+  const items = [
     <MenuItem key="none" value="">
       <em>None &mdash; default handling</em>
     </MenuItem>,
-  ];
-  schemas.forEach(schema => {
-    items.push(
-      <ListSubheader key={`schema-${nameOf(schema)}`}>
-        <Stack direction="row" sx={{ gap: 1, alignItems: "center" }}>
+    ...schemas.map(schema => (
+      <MenuItem key={pathOf(schema)} value={pathOf(schema)}>
+        <Stack direction="row" sx={{ gap: 1, alignItems: "baseline" }}>
           <span>{titleOf(schema)}</span>
-          <TagChip tags={tagsOf(schema)} category="lifecycle" />
+          <Typography variant="description">Version {versionLabelOf(versionsOf(schema)[0])} is active</Typography>
         </Stack>
-      </ListSubheader>
-    );
-    versionsOf(schema).forEach(version => {
-      items.push(
-        <MenuItem key={pathOf(version)} value={pathOf(version)}>
-          <Stack direction="row" sx={{ gap: 1, alignItems: "center" }}>
-            <span>Version {versionLabelOf(version)}</span>
-            <TagChip tags={tagsOf(version)} category="lifecycle" />
-          </Stack>
-        </MenuItem>
-      );
-    });
-  });
-  // A bound version the list does not hold, such as one whose schema is no longer under /Schemas,
-  // stays selectable, so that the Select keeps the value
-  if (value && !schemas.some(schema => versionsOf(schema).some(version => pathOf(version) === value))) {
+      </MenuItem>
+    )),
+  ];
+  // A bound schema the list does not hold, such as a retired one, stays selectable, so that the
+  // Select keeps the value
+  if (value && !schemas.some(schema => pathOf(schema) === value)) {
     items.push(<MenuItem key="current" value={value}>Current binding</MenuItem>);
   }
 
@@ -79,7 +65,7 @@ function SchemaVersionSelect({ value, onChange }: SchemaVersionSelectProps) {
     <TextField
       select
       fullWidth
-      label="Schema version"
+      label="Schema"
       value={loading ? "" : value}
       disabled={loading || error}
       onChange={event => onChange(event.target.value)}
@@ -93,4 +79,4 @@ function SchemaVersionSelect({ value, onChange }: SchemaVersionSelectProps) {
   );
 }
 
-export default SchemaVersionSelect;
+export default SchemaSelect;

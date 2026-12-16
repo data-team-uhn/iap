@@ -101,9 +101,10 @@ purely to solve a human problem. A deployment of any maturity will accumulate a
 great many schema versions, and confronting a submitter with that list and asking
 them to pick the right one is a good way to collect submissions filed against the
 wrong schema. The category tree is the narrowing questionnaire described earlier:
-each branch rules out a portion of the field and each leaf names exactly one schema
-version. The submitter answers questions about their study; the schema is a
-consequence of the answers rather than something they had to know in advance.
+each branch rules out a portion of the field and each leaf names exactly one schema,
+whose current version the submission follows. The submitter answers questions about
+their study; the schema is a consequence of the answers rather than something they
+had to know in advance.
 Because the tree is content like everything else, a deployment shapes those
 decisions to match how its own applicants actually think about their work, without
 touching the schemas themselves.

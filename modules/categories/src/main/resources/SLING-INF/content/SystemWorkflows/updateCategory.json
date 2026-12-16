@@ -6,7 +6,7 @@
     "version": "1.0",
     "tags": ["active"],
     "targetResourceType": "cat/Category",
-    "description": "Changes a category's label, description and schema version.",
+    "description": "Changes a category's label, description and schema.",
     "requested": {
       "jcr:primaryType": "wf:StartEvent",
       "elementId": "requested",
@@ -37,10 +37,10 @@
           "label": "Description",
           "multiline": true
         },
-        "schemaVersion": {
+        "schema": {
           "jcr:primaryType": "nt:unstructured",
-          "label": "Schema version",
-          "referenceType": "sch/SchemaVersion",
+          "label": "Schema",
+          "referenceType": "sch/Schema",
           "referenceRoot": "/Schemas"
         }
       },

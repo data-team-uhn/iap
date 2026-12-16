@@ -36,10 +36,11 @@ const tree = parseCategoryTree({
       "jcr:primaryType": "cat:Category",
       "@name": "RetrospectiveData",
       "label": "Retrospective Data Studies",
-      "schemaVersion": {
-        "jcr:primaryType": "sch:SchemaVersion",
-        "version": "1.0",
-        "@path": "/Schemas/basic/1.0",
+      "schema": {
+        "jcr:primaryType": "sch:Schema",
+        "@name": "basic",
+        "@path": "/Schemas/basic",
+        "title": "Basic schema",
       },
     },
   },
@@ -50,12 +51,13 @@ const tree = parseCategoryTree({
   },
 });
 
-// Answers the schema listing that the schema version picker fetches
+// Answers the schema listing that the schema picker fetches
 const stubSchemasEndpoint = () =>
   stubFetch(() => jsonResponse({
     "jcr:primaryType": "sch:SchemasHomepage",
     "basic": {
       "jcr:primaryType": "sch:Schema",
+      "@path": "/Schemas/basic",
       "title": "Basic schema",
       "1.0": {
         "jcr:primaryType": "sch:SchemaVersion",
@@ -106,7 +108,7 @@ describe("CategoryDialog", () => {
 
     await waitFor(() => expect(onClose).toHaveBeenCalled());
     expect(onSave).toHaveBeenCalledWith({
-      fields: { label: "Device trials", description: "Trials of devices.", schemaVersion: undefined },
+      fields: { label: "Device trials", description: "Trials of devices.", schema: undefined },
       parentPath: "/Categories/Prospective",
       unbindParent: false,
     });
@@ -114,7 +116,7 @@ describe("CategoryDialog", () => {
     expect(screen.queryByLabelText(/Parent category/)).not.toBeInTheDocument();
   });
 
-  it("warns that a bound parent loses its schema version, and asks for it to be unbound", async () => {
+  it("warns that a bound parent loses its schema, and asks for it to be unbound", async () => {
     stubSchemasEndpoint();
     const onSave = onSaveMock();
     render(
@@ -127,7 +129,7 @@ describe("CategoryDialog", () => {
       />
     );
 
-    expect(await screen.findByText(/Retrospective Data Studies will lose its schema version/))
+    expect(await screen.findByText(/Retrospective Data Studies will lose its schema/))
       .toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText(/Label/), { target: { value: "Chart reviews" } });
@@ -155,7 +157,7 @@ describe("CategoryDialog", () => {
     fireEvent.click(within(await screen.findByRole("listbox"))
       .getByText("Retrospective Data Studies"));
 
-    expect(await screen.findByText(/Retrospective Data Studies will lose its schema version/))
+    expect(await screen.findByText(/Retrospective Data Studies will lose its schema/))
       .toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
@@ -183,7 +185,7 @@ describe("CategoryDialog", () => {
 
     await waitFor(() => expect(onSave).toHaveBeenCalled());
     expect(onSave.mock.calls[0][0].unbindParent).toBe(false);
-    expect(screen.queryByText(/will lose its schema version/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/will lose its schema/)).not.toBeInTheDocument();
   });
 
   it("reports a parent change so the category gets moved", async () => {
@@ -209,7 +211,7 @@ describe("CategoryDialog", () => {
     expect(onSave.mock.calls[0][0].parentPath).toBe("/Categories/Retrospective");
   });
 
-  it("explicitly unbinds the schema version when None is selected on a bound category", async () => {
+  it("explicitly unbinds the schema when None is selected on a bound category", async () => {
     stubSchemasEndpoint();
     const onSave = onSaveMock();
     const node = tree[0].children[0];
@@ -225,17 +227,17 @@ describe("CategoryDialog", () => {
     );
 
     // Wait for the schema options to load, then pick "None"
-    const select = await screen.findByLabelText(/Schema version/);
+    const select = await screen.findByLabelText(/Schema/);
     await waitFor(() => expect(select).not.toHaveAttribute("aria-disabled"));
     fireEvent.mouseDown(select);
     fireEvent.click(within(await screen.findByRole("listbox")).getByText(/None/));
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
     await waitFor(() => expect(onSave).toHaveBeenCalled());
-    expect(onSave.mock.calls[0][0].fields.schemaVersion).toBeNull();
+    expect(onSave.mock.calls[0][0].fields.schema).toBeNull();
   });
 
-  it("leaves an unchanged schema version binding out of the save", async () => {
+  it("leaves an unchanged schema binding out of the save", async () => {
     stubSchemasEndpoint();
     const onSave = onSaveMock();
     render(
@@ -253,7 +255,7 @@ describe("CategoryDialog", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
     await waitFor(() => expect(onSave).toHaveBeenCalled());
-    expect(onSave.mock.calls[0][0].fields).toEqual({ label: "Renamed", description: "", schemaVersion: undefined });
+    expect(onSave.mock.calls[0][0].fields).toEqual({ label: "Renamed", description: "", schema: undefined });
   });
 
   it("keeps the dialog open and shows the problem when saving fails", async () => {

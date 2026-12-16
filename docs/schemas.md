@@ -286,8 +286,9 @@ version at a time takes new submissions. Those already filed against the retired
 carry on.
 
 **Discarding** goes through the deletion service, into the archive: anything something
-else refers to, such as a version that submissions or a category point at, is refused,
-with the referrers listed. A version or a schema in use can be retired instead.
+else refers to, such as a version that submissions point at or a schema a category
+points at, is refused, with the referrers listed. A version or a schema in use can be
+retired instead.
 
 ### Copying
 

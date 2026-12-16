@@ -58,10 +58,10 @@
           "label": "Description",
           "multiline": true
         },
-        "schemaVersion": {
+        "schema": {
           "jcr:primaryType": "nt:unstructured",
-          "label": "Schema version",
-          "referenceType": "sch/SchemaVersion",
+          "label": "Schema",
+          "referenceType": "sch/Schema",
           "referenceRoot": "/Schemas"
         }
       },

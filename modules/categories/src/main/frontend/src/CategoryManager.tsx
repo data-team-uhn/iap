@@ -55,7 +55,7 @@ const attempt = async (step: SaveStep, write: () => Promise<unknown>): Promise<v
 };
 
 // The "Submission categories" administration screen. Administrators add, edit, rearrange, retire
-// and delete categories there, and bind each leaf to the schema version its submissions follow.
+// and delete categories there, and bind each leaf to the schema its submissions follow.
 function CategoryManager() {
   const {
     tree, loading, loadError, reload,
@@ -99,7 +99,7 @@ function CategoryManager() {
   // Creating writes the category under its parent in one request. Editing updates the fields in
   // place, then moves the category if another parent was picked.
   //
-  // A parent about to gain its first child gives up its schema version before anything else is
+  // A parent about to gain its first child gives up its schema before anything else is
   // written. If a later step fails, the parent is still a leaf, and the picker still offers to bind
   // it again. A parent that gained a child and kept its binding would not show the picker at all.
   const save = async ({ fields, parentPath, unbindParent }: CategorySubmission): Promise<void> => {
@@ -107,7 +107,7 @@ function CategoryManager() {
       return;
     }
     if (unbindParent) {
-      await attempt("unbind", () => update(parentPath, { schemaVersion: null }));
+      await attempt("unbind", () => update(parentPath, { schema: null }));
     }
     if (dialog.mode === "create") {
       await attempt("create", () => create(dialog.parentPath, fields));

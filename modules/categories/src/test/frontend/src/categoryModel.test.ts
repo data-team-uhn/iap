@@ -25,9 +25,8 @@ import {
   parseCategoryTree,
 } from "@iap/categories/categoryModel";
 
-// A trimmed-down /Categories.deep.simple.events.order.json response: two top-level categories, one nested leaf with
-// an inlined (dereferenced) schema version, a retired category, and non-category entries that
-// must be ignored.
+// A trimmed-down /Categories.deep.simple.events.order.json response. Two top-level categories, one retired. Two
+// nested leaves, each with an inlined (dereferenced) schema, one of them untitled. Non-category entries are ignored.
 const homepageJson = {
   "jcr:primaryType": "cat:CategoriesHomepage",
   "jcr:createdBy": "admin",
@@ -41,15 +40,21 @@ const homepageJson = {
       "jcr:primaryType": "cat:Category",
       "@name": "RetrospectiveData",
       "label": "Retrospective Data Studies",
-      "schemaVersion": {
-        "jcr:primaryType": "sch:SchemaVersion",
-        "version": "1.0",
-        "@path": "/Schemas/basic/1.0",
+      "schema": {
+        "jcr:primaryType": "sch:Schema",
+        "@name": "basic",
+        "@path": "/Schemas/basic",
+        "title": "Basic study",
       },
     },
     "Unnamed": {
       "jcr:primaryType": "cat:Category",
       "@name": "Unnamed",
+      "schema": {
+        "jcr:primaryType": "sch:Schema",
+        "@name": "untitled",
+        "@path": "/Schemas/untitled",
+      },
     },
   },
   "Paper": {
@@ -58,7 +63,7 @@ const homepageJson = {
     "label": "Paper submissions",
     "tags": ["retired"],
     // The raw `jcr:uuid` that a serialization without `dereference` leaves
-    "schemaVersion": "uuid-raw",
+    "schema": "uuid-raw",
   },
 };
 
@@ -146,20 +151,17 @@ describe("parseCategoryTree", () => {
     expect(tree[0].children[1].label).toBe("Unnamed");
   });
 
-  it("parses an inlined schema version, deriving the schema name from its path", () => {
+  it("parses an inlined schema, titled by its node name when it has no title", () => {
     const tree = parseCategoryTree(homepageJson);
 
-    expect(tree[0].children[0].schemaVersion).toEqual({
-      path: "/Schemas/basic/1.0",
-      schemaName: "basic",
-      version: "1.0",
-    });
+    expect(tree[0].children[0].schema).toEqual({ path: "/Schemas/basic", title: "Basic study" });
+    expect(tree[0].children[1].schema).toEqual({ path: "/Schemas/untitled", title: "untitled" });
   });
 
-  it("ignores a schema version that is not inlined", () => {
+  it("ignores a schema that is not inlined", () => {
     const tree = parseCategoryTree(homepageJson);
 
-    expect(tree[1].schemaVersion).toBeUndefined();
+    expect(tree[1].schema).toBeUndefined();
   });
 });
 
