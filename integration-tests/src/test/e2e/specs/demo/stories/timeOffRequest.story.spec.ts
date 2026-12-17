@@ -154,8 +154,9 @@ test.describe('a story: asking for time off, and getting it', () => {
 
     await test.step('she sends it', async () => {
       // The button says what completing the workflow's task does, as the workflow names it. That task
-      // waits on whoever raised the request, and the button completes it.
-      await page.getByRole('button', { name: /Send the request/ }).click();
+      // waits on whoever raised the request, and the button completes it. It is offered both above the
+      // request and below it; she uses the one below, where filling it in ends.
+      await page.getByRole('button', { name: /Send the request/ }).last().click();
 
       // Out of her hands: submitted, shown rather than edited, and nothing left to send
       await expect(page.getByText('Submitted')).toBeVisible();
@@ -320,7 +321,7 @@ test.describe('a story: being off sick, and having to prove it', () => {
       await test.step('and the request will not be sent while it is missing', async () => {
         // Every question is answered, so only the document keeps the request unready. The step refuses
         // rather than disappearing, because it is her step and it still needs something.
-        await page.getByRole('button', { name: /Send the request/ }).click();
+        await page.getByRole('button', { name: /Send the request/ }).last().click();
         await expect(page.getByText('Send the request did not go through')).toBeVisible();
         await expect(page.getByText('Answer everything this request asks for first.').first()).toBeVisible();
       });
@@ -339,7 +340,7 @@ test.describe('a story: being off sick, and having to prove it', () => {
       await test.step('which was the last thing it was waiting for, so now she can send it', async () => {
         // The upload re-ran the completeness check a save runs. The step reads the result afresh when
         // she takes it.
-        await page.getByRole('button', { name: /Send the request/ }).click();
+        await page.getByRole('button', { name: /Send the request/ }).last().click();
 
         await expect(page.getByText('Submitted')).toBeVisible();
         await expect(page.getByRole('button', { name: /Send the request/ })).toHaveCount(0);
