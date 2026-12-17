@@ -195,6 +195,18 @@ class SubmissionTest
     }
 
     @Test
+    void belongsToNoDossierByDefault()
+    {
+        final Resource resource = this.context.create().resource(SUBMISSION_PATH,
+            SLING_RESOURCE_TYPE, Submission.RESOURCE_TYPE);
+        final Submission submission = resource.adaptTo(Submission.class);
+
+        assertNull(submission.getDossier());
+        assertEquals(List.of(SUBMISSION_PATH), submission.getRelatedSubmissions().stream()
+            .map(Submission::getPath).collect(Collectors.toList()));
+    }
+
+    @Test
     void inheritsEntityAndContentProperties()
     {
         final Resource resource = this.context.create().resource(SUBMISSION_PATH, Map.of(

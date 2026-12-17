@@ -16,7 +16,31 @@ that will start a follow-up.
 a `sub:Dossier` (`data:Entity`), filed in the `sling:Folder` buckets of a prefix tree,
 as submissions are.
 
-A dossier has no properties of its own. It stores nothing about its submissions.
+A dossier has no properties of its own. It stores nothing about its submissions:
+each submission names the dossier it belongs to.
+
+| Property on `sub:Submission` | Type | Notes |
+|---|---|---|
+| `dossier` | Reference | The `sub:Dossier` it belongs to. Unset on a submission that stands alone. |
+
+## Java API
+
+```java
+// Dossier extends Entity
+@NotNull  List<Submission> getSubmissions();       // oldest first, readable ones only
+
+// Submission
+@Nullable Dossier getDossier();                    // null when it stands alone
+@NotNull  List<Submission> getRelatedSubmissions(); // the dossier's, or just itself
+```
+
+Readers ask `getRelatedSubmissions()` rather than for the dossier, so a submission that
+stands alone needs no special case. `getSubmissions()` finds a dossier's submissions by
+the reverse lookup of their `dossier` references, through
+`Content.getReferrers(property, type)`, which any model can use the same way. The
+lookup is a query, so it sees only saved content: a submission given its `dossier` in
+an unsaved session is not yet among the dossier's submissions. A deleted submission
+keeps its reference in the archive, and is left out.
 
 ## Access
 

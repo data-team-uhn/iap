@@ -22,6 +22,8 @@ import java.util.List;
 import java.util.Map;
 
 import javax.jcr.Node;
+import javax.jcr.Property;
+import javax.jcr.PropertyIterator;
 import javax.jcr.RepositoryException;
 import javax.jcr.Session;
 
@@ -54,6 +56,8 @@ class ContentTest
 {
     private static final String SLING_RESOURCE_TYPE = "sling:resourceType";
 
+    private static final String SAMPLE = "/content/sample";
+
     private final SlingContext context = new SlingContext();
 
     private Calendar created;
@@ -69,7 +73,7 @@ class ContentTest
     @Test
     void adaptsResourceToModel()
     {
-        final Resource resource = this.context.create().resource("/content/sample",
+        final Resource resource = this.context.create().resource(SAMPLE,
             SLING_RESOURCE_TYPE, Content.RESOURCE_TYPE);
         assertNotNull(resource.adaptTo(Content.class));
     }
@@ -77,7 +81,7 @@ class ContentTest
     @Test
     void viewsContentAsOtherModels()
     {
-        final Resource resource = this.context.create().resource("/content/sample",
+        final Resource resource = this.context.create().resource(SAMPLE,
             SLING_RESOURCE_TYPE, Content.RESOURCE_TYPE);
         final Content content = resource.adaptTo(Content.class);
 
@@ -95,11 +99,11 @@ class ContentTest
     @Test
     void exposesResourceDerivedProperties()
     {
-        final Resource resource = this.context.create().resource("/content/sample",
+        final Resource resource = this.context.create().resource(SAMPLE,
             SLING_RESOURCE_TYPE, Content.RESOURCE_TYPE);
         final Content content = resource.adaptTo(Content.class);
 
-        assertEquals("/content/sample", content.getPath());
+        assertEquals(SAMPLE, content.getPath());
         assertEquals("sample", content.getName());
         assertEquals(Content.RESOURCE_TYPE, content.getType());
         assertTrue(content.isOfType(Content.RESOURCE_TYPE));
@@ -109,7 +113,7 @@ class ContentTest
     @Test
     void recognizesItsOwnTypeAndItsSupertypes()
     {
-        final Resource resource = this.context.create().resource("/content/sample", Map.of(
+        final Resource resource = this.context.create().resource(SAMPLE, Map.of(
             SLING_RESOURCE_TYPE, "test/Sample",
             "sling:resourceSuperType", Content.RESOURCE_TYPE));
         final Content content = resource.adaptTo(Content.class);
@@ -144,7 +148,7 @@ class ContentTest
     @Test
     void exposesCreationMetadata()
     {
-        final Resource resource = this.context.create().resource("/content/sample", Map.of(
+        final Resource resource = this.context.create().resource(SAMPLE, Map.of(
             SLING_RESOURCE_TYPE, Content.RESOURCE_TYPE,
             "jcr:created", this.created,
             "jcr:createdBy", "alice"));
@@ -180,7 +184,7 @@ class ContentTest
     @Test
     void exposesArbitraryScalarProperty()
     {
-        final Resource resource = this.context.create().resource("/content/sample", Map.of(
+        final Resource resource = this.context.create().resource(SAMPLE, Map.of(
             SLING_RESOURCE_TYPE, Content.RESOURCE_TYPE,
             "customProperty", "customValue"));
         final Content content = resource.adaptTo(Content.class);
@@ -191,7 +195,7 @@ class ContentTest
     @Test
     void exposesArbitraryMultiValuedProperty()
     {
-        final Resource resource = this.context.create().resource("/content/sample", Map.of(
+        final Resource resource = this.context.create().resource(SAMPLE, Map.of(
             SLING_RESOURCE_TYPE, Content.RESOURCE_TYPE,
             "customProperty", new String[]{ "one", "two" }));
         final Content content = resource.adaptTo(Content.class);
@@ -202,7 +206,7 @@ class ContentTest
     @Test
     void returnsNullForMissingArbitraryProperty()
     {
-        final Resource resource = this.context.create().resource("/content/sample",
+        final Resource resource = this.context.create().resource(SAMPLE,
             SLING_RESOURCE_TYPE, Content.RESOURCE_TYPE);
         final Content content = resource.adaptTo(Content.class);
 
@@ -212,7 +216,7 @@ class ContentTest
     @Test
     void convertsArbitraryPropertyToTheRequestedType()
     {
-        final Resource resource = this.context.create().resource("/content/sample", Map.of(
+        final Resource resource = this.context.create().resource(SAMPLE, Map.of(
             SLING_RESOURCE_TYPE, Content.RESOURCE_TYPE,
             "customProperty", "customValue"));
         final Content content = resource.adaptTo(Content.class);
@@ -226,9 +230,9 @@ class ContentTest
     void exposesJsonRepresentation()
     {
         // A stand-in for the JSON serialization module's adapter factory
-        final JsonObject json = Json.createObjectBuilder().add("path", "/content/sample").build();
+        final JsonObject json = Json.createObjectBuilder().add("path", SAMPLE).build();
         this.context.registerAdapter(Resource.class, JsonObject.class, json);
-        final Resource resource = this.context.create().resource("/content/sample",
+        final Resource resource = this.context.create().resource(SAMPLE,
             SLING_RESOURCE_TYPE, Content.RESOURCE_TYPE);
         final Content content = resource.adaptTo(Content.class);
 
@@ -238,7 +242,7 @@ class ContentTest
     @Test
     void returnsNullJsonWhenNoAdapterIsAvailable()
     {
-        final Resource resource = this.context.create().resource("/content/sample",
+        final Resource resource = this.context.create().resource(SAMPLE,
             SLING_RESOURCE_TYPE, Content.RESOURCE_TYPE);
         final Content content = resource.adaptTo(Content.class);
 
@@ -256,7 +260,7 @@ class ContentTest
         Mockito.when(session.getNodeByIdentifier("11111111-1111-1111-1111-111111111111")).thenReturn(targetNode);
         this.context.registerAdapter(ResourceResolver.class, Session.class, session);
 
-        final Resource resource = this.context.create().resource("/content/sample",
+        final Resource resource = this.context.create().resource(SAMPLE,
             SLING_RESOURCE_TYPE, Content.RESOURCE_TYPE);
         final Content content = resource.adaptTo(Content.class);
 
@@ -269,7 +273,7 @@ class ContentTest
     @Test
     void returnsNullReferenceForNullIdentifier()
     {
-        final Resource resource = this.context.create().resource("/content/sample",
+        final Resource resource = this.context.create().resource(SAMPLE,
             SLING_RESOURCE_TYPE, Content.RESOURCE_TYPE);
         final Content content = resource.adaptTo(Content.class);
 
@@ -280,11 +284,57 @@ class ContentTest
     void returnsNullReferenceWhenNoSessionIsAvailable()
     {
         // sling-mock's default RESOURCERESOLVER_MOCK has no JCR session
-        final Resource resource = this.context.create().resource("/content/sample",
+        final Resource resource = this.context.create().resource(SAMPLE,
             SLING_RESOURCE_TYPE, Content.RESOURCE_TYPE);
         final Content content = resource.adaptTo(Content.class);
 
         assertNull(content.getReference("11111111-1111-1111-1111-111111111111", Content.class));
+    }
+
+    @Test
+    void hasNoReferrersWhenNoSessionIsAvailable()
+    {
+        // sling-mock's default RESOURCERESOLVER_MOCK has no JCR session
+        final Resource resource = this.context.create().resource(SAMPLE,
+            SLING_RESOURCE_TYPE, Content.RESOURCE_TYPE);
+
+        assertTrue(resource.adaptTo(Content.class).getReferrers("dossier", Content.class).isEmpty());
+    }
+
+    @Test
+    void hasNoReferrersWhenTheReferencesCannotBeRead()
+        throws RepositoryException
+    {
+        final Session session = Mockito.mock(Session.class);
+        Mockito.when(session.getNode(Mockito.anyString())).thenThrow(new RepositoryException());
+        this.context.registerAdapter(ResourceResolver.class, Session.class, session);
+        final Resource resource = this.context.create().resource(SAMPLE,
+            SLING_RESOURCE_TYPE, Content.RESOURCE_TYPE);
+
+        assertTrue(resource.adaptTo(Content.class).getReferrers("dossier", Content.class).isEmpty());
+    }
+
+    @Test
+    void leavesOutAReferrerWithNoResourceAtItsPath()
+        throws RepositoryException
+    {
+        // The reference names a node, but the resource resolver has nothing at its path
+        final Node referrer = Mockito.mock(Node.class);
+        Mockito.when(referrer.getPath()).thenReturn("/content/missing");
+        final Property reference = Mockito.mock(Property.class);
+        Mockito.when(reference.getParent()).thenReturn(referrer);
+        final PropertyIterator references = Mockito.mock(PropertyIterator.class);
+        Mockito.when(references.hasNext()).thenReturn(true, false);
+        Mockito.when(references.nextProperty()).thenReturn(reference);
+        final Node target = Mockito.mock(Node.class);
+        Mockito.when(target.getReferences("dossier")).thenReturn(references);
+        final Session session = Mockito.mock(Session.class);
+        Mockito.when(session.getNode(SAMPLE)).thenReturn(target);
+        this.context.registerAdapter(ResourceResolver.class, Session.class, session);
+        final Resource resource = this.context.create().resource(SAMPLE,
+            SLING_RESOURCE_TYPE, Content.RESOURCE_TYPE);
+
+        assertTrue(resource.adaptTo(Content.class).getReferrers("dossier", Content.class).isEmpty());
     }
 
     @Test
@@ -295,7 +345,7 @@ class ContentTest
         Mockito.when(session.getNodeByIdentifier(Mockito.anyString())).thenThrow(new RepositoryException());
         this.context.registerAdapter(ResourceResolver.class, Session.class, session);
 
-        final Resource resource = this.context.create().resource("/content/sample",
+        final Resource resource = this.context.create().resource(SAMPLE,
             SLING_RESOURCE_TYPE, Content.RESOURCE_TYPE);
         final Content content = resource.adaptTo(Content.class);
 
@@ -313,7 +363,7 @@ class ContentTest
         Mockito.when(session.getNodeByIdentifier("33333333-3333-3333-3333-333333333333")).thenReturn(targetNode);
         this.context.registerAdapter(ResourceResolver.class, Session.class, session);
 
-        final Resource resource = this.context.create().resource("/content/sample",
+        final Resource resource = this.context.create().resource(SAMPLE,
             SLING_RESOURCE_TYPE, Content.RESOURCE_TYPE);
         final Content content = resource.adaptTo(Content.class);
 

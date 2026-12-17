@@ -82,6 +82,9 @@ public class Submission extends Entity
     @ValueMapValue
     private String schema;
 
+    @ValueMapValue
+    private String dossier;
+
     /**
      * The submission's title, as people read it.
      *
@@ -127,6 +130,31 @@ public class Submission extends Entity
     {
         return Objects.requireNonNull(this.getReference(this.schema, Schema.class),
             "Missing mandatory schema reference");
+    }
+
+    /**
+     * The dossier this submission belongs to, grouping it with related submissions such as its renewals.
+     *
+     * @return the dossier; {@code null} if it belongs to none, or if this session cannot resolve the reference
+     */
+    @Nullable
+    public Dossier getDossier()
+    {
+        return this.getReference(this.dossier, Dossier.class);
+    }
+
+    /**
+     * The submissions this one is grouped with, itself included. Readers ask this rather than for the dossier, so
+     * that a submission belonging to no dossier needs no special case.
+     *
+     * @return the dossier's submissions as last saved, oldest first; just this submission when it belongs to no
+     *         dossier
+     */
+    @NotNull
+    public List<Submission> getRelatedSubmissions()
+    {
+        final Dossier group = this.getDossier();
+        return group == null ? List.of(this) : group.getSubmissions();
     }
 
     /**

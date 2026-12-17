@@ -17,9 +17,15 @@
  */
 package io.uhndata.iap.submissions.models;
 
+import java.util.Calendar;
+import java.util.Comparator;
+import java.util.List;
+import java.util.stream.Collectors;
+
 import org.apache.sling.api.resource.Resource;
 import org.apache.sling.models.annotations.DefaultInjectionStrategy;
 import org.apache.sling.models.annotations.Model;
+import org.jetbrains.annotations.NotNull;
 
 import io.uhndata.iap.entities.models.Entity;
 
@@ -36,4 +42,24 @@ public class Dossier extends Entity
 {
     /** The {@code sling:resourceType} of a {@code sub:Dossier} node. */
     public static final String RESOURCE_TYPE = "sub/Dossier";
+
+    /** The property of a submission naming the dossier it belongs to. */
+    private static final String DOSSIER_PROPERTY = "dossier";
+
+    /**
+     * The submissions that belong to this dossier, as last saved. Each names the dossier, and the dossier stores
+     * nothing about them. A deleted submission keeps its reference in the archive, and is left out.
+     *
+     * @return the submissions this session can read, oldest first, and by path among those created together; empty
+     *         if there are none
+     */
+    @NotNull
+    public List<Submission> getSubmissions()
+    {
+        return this.getReferrers(DOSSIER_PROPERTY, Submission.class).stream()
+            .filter(submission -> submission.getPath().startsWith(SubmissionsHomepage.HOMEPAGE_PATH + "/"))
+            .sorted(Comparator.comparing(Submission::getCreated, Comparator.nullsFirst(Calendar::compareTo))
+                .thenComparing(Submission::getPath))
+            .collect(Collectors.toList());
+    }
 }

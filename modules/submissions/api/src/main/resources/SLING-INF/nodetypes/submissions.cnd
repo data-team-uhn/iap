@@ -97,6 +97,10 @@
   // so that finding every submission against a schema needs no join.
   - schema (REFERENCE) mandatory
 
+  // The sub:Dossier grouping this submission with related ones, such as its
+  // renewals and amendments. A submission that stands alone has none.
+  - dossier (REFERENCE)
+
   // Its state is its `lifecycle` tag, such as `draft`, `submitted`,
   // `in-review`, `approved` or `rejected`. A submission is created as a
   // draft, and its workflow moves it on.
