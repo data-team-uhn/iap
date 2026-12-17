@@ -177,7 +177,7 @@ describe("SubmissionWorkspace", () => {
 
     expect(await findPart("Study protocol")).toBeInTheDocument();
     expect(within(getContents()).getAllByRole("button").map(button => button.textContent))
-      .toEqual([ "Study protocol", "ScopeTo answer", "SitesTo answer" ]);
+      .toEqual([ "Study protocol", "Front door", "ScopeTo answer", "SitesTo answer" ]);
     await user.click(screen.getByRole("button", { name: "Next: Scope" }));
     expect(await findSection("Scope")).toBeInTheDocument();
     expect(screen.queryByText("Who leads it?")).not.toBeInTheDocument();
@@ -189,6 +189,34 @@ describe("SubmissionWorkspace", () => {
     expect(await screen.findByRole("button", { name: SEND_LABEL })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Back to Scope" }));
     expect(await findSection("Scope")).toBeInTheDocument();
+  });
+
+  it("goes from a form's entry to its first section left to do", async () => {
+    const user = createUser();
+    serve(aSubmission({ readsDocuments: false }));
+
+    open("#protocol");
+    await user.click(await screen.findByRole("button", { name: "Front door" }));
+
+    expect(await findSection("Scope")).toBeInTheDocument();
+  });
+
+  it("folds the contents and the panel beside the page away, and brings them back", async () => {
+    const user = createUser();
+    serve(aSubmission({ readsDocuments: false }));
+
+    open("#protocol");
+    await user.click(await screen.findByRole("button", { name: "Hide the contents" }));
+    expect(screen.queryByRole("list", { name: "Parts of the submission" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Show the submission contents" }));
+    expect(getContents()).toBeInTheDocument();
+
+    expect(screen.getByRole("separator", { name: "Resize the panel beside the page" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Hide this panel" }));
+    expect(screen.queryByRole("complementary", { name: "Beside the submission" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("separator", { name: "Resize the panel beside the page" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Show this panel" }));
+    expect(getSide()).toBeInTheDocument();
   });
 
   it("opens the part the address names", async () => {
@@ -407,6 +435,7 @@ describe("the AI notes of the workspace", () => {
     expect(pdf).toHaveAttribute("data-url", PROTOCOL_PDF);
     expect(pdf).toHaveTextContent(`page 2, quote ${QUOTE}`);
     expect(getAnswer()).toBeInTheDocument();
+    expect(screen.getByRole("separator", { name: "Resize the form and the document" })).toBeInTheDocument();
     await user.click(within(pdf).getByRole("button", { name: "Close the document" }));
     expect(screen.queryByRole("region", { name: "PDF p. 2" })).not.toBeInTheDocument();
   });

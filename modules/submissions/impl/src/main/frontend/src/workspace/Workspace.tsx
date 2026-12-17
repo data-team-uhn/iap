@@ -18,6 +18,8 @@
 
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 
+import AssignmentIcon from "@mui/icons-material/AssignmentOutlined";
+import InsertDriveFileIcon from "@mui/icons-material/InsertDriveFileOutlined";
 import { Alert, Box, Button, Paper, Stack, Typography, useMediaQuery } from "@mui/material";
 import { useTheme } from "@mui/material/styles";
 import { useLocation, useNavigate } from "react-router";
@@ -25,6 +27,7 @@ import { useLocation, useNavigate } from "react-router";
 import { AppBarHeading, AppBarTools } from "@iap/frontend-commons/appBarSlot";
 import AppBarTitle from "@iap/frontend-commons/components/AppBarTitle";
 import { GuidedTour, TourButton, useTour } from "@iap/frontend-commons/components/GuidedTour";
+import RowSplit from "@iap/frontend-commons/components/RowSplit";
 import { formatDate } from "@iap/frontend-commons/dates";
 import { type SerializedNode, childrenOfType } from "@iap/frontend-commons/serializedNode";
 import { useStoredSetting } from "@iap/frontend-commons/useStoredSetting";
@@ -48,7 +51,16 @@ import AiNotes from "./AiNotes";
 import BeforeSending, { countBeforeSending } from "./BeforeSending";
 import { ContentsList, ContentsSelect } from "./Contents";
 import DocumentPane from "./DocumentPane";
-import { PanelTabs, type PanelTab, ScrollingPanel, SidePanel } from "./frame";
+import {
+  ContentsRail,
+  FoldedContents,
+  FoldedSide,
+  PanelTabs,
+  type PanelTab,
+  ScrollingPanel,
+  SidePanel,
+  WorkspacePage,
+} from "./frame";
 import PartNavigation from "./PartNavigation";
 import { type Part, getPartQuestions, getParts, getPdfPath, getStartingPart } from "./parts";
 import ReviewStatus from "./ReviewStatus";
@@ -58,6 +70,13 @@ import { type DocumentReading, useDocumentReading } from "./useDocumentReading";
 import type { LoadedForm } from "../useSubmissionForm";
 
 const isFlag = (value: unknown): value is boolean => typeof value === "boolean";
+const isWidth = (value: unknown): value is number => typeof value === "number" && value > 0;
+const isShare = (value: unknown): value is number => typeof value === "number" && value > 0 && value < 1;
+
+// How wide the panel beside the page starts, and how narrow it and the page may be made
+const SIDE_WIDTH = 400;
+const SIDE_LEAST = 280;
+const PAGE_LEAST = 376;
 
 const SUBMISSION_TAB = "submission";
 const NOTES_TAB = "notes";
@@ -121,16 +140,22 @@ function ReadingProblem({ reading }: { reading: DocumentReading }) {
   );
 }
 
+// A part's title after what it is. A section is named after its form, quieter.
 function PartTitle({ part }: { part: Part }) {
+  const Icon = isFormRequirement(part.requirement) ? AssignmentIcon : InsertDriveFileIcon;
   return (
     <Box data-tour="page-title" sx={{ alignSelf: "flex-start", px: 2, pt: 1.5, pb: 1 }}>
       <Typography variant="h6" component="h2">
+        <Icon aria-hidden sx={{ fontSize: "1.15rem", verticalAlign: "-0.1em", mr: 1, color: "text.secondary" }} />
+        {part.form ?? part.label}
         {part.form !== undefined && (
-          <Box component="span" sx={{ color: "text.secondary", fontWeight: "fontWeightRegular" }}>
-            {`${part.form} › `}
-          </Box>
+          <>
+            {" "}
+            <Box component="span" sx={{ color: "text.secondary", fontWeight: "fontWeightRegular" }}>
+              {`› ${part.label}`}
+            </Box>
+          </>
         )}
-        {part.label}
       </Typography>
       {part.description && <Typography variant="description">{part.description}</Typography>}
     </Box>
@@ -180,7 +205,13 @@ function Workspace({ path, submission, form, page, fields }: {
   const [ tab, setTab ] = useState(SUBMISSION_TAB);
   const [ sideTab, setSideTab ] = useState<string>();
   const [ sideOpen, setSideOpen ] = useStoredSetting("iap.submissionWorkspace.sideOpen", true, isFlag);
+  const [ contentsOpen, setContentsOpen ] = useStoredSetting("iap.submissionWorkspace.contentsOpen", true, isFlag);
+  const [ sideWidth, setSideWidth ] = useStoredSetting("iap.submissionWorkspace.sideWidth", SIDE_WIDTH, isWidth);
+  // The share of the height the form keeps over a document it quotes
+  const [ splitAt, setSplitAt ] = useStoredSetting("iap.submissionWorkspace.splitAt", 0.5, isShare);
   const [ scroller, setScroller ] = useState<HTMLElement | null>(null);
+  const [ workArea, setWorkArea ] = useState<HTMLElement | null>(null);
+  const [ pageColumn, setPageColumn ] = useState<HTMLElement | null>(null);
 
   const currentName = current?.name;
   useEffect(() => {
@@ -234,7 +265,7 @@ function Workspace({ path, submission, form, page, fields }: {
   const decided = (!editable && approvals.length > 0) || reviews.length > 0;
   const tabs: PanelTab[] = [
     { value: NOTES_TAB, label: "AI notes", count: reading.running ? 0 : noted.length },
-    ...editable ? [ { value: CHECKLIST_TAB, label: "Before you send", count: countBeforeSending(parts) } ] : [],
+    ...editable ? [ { value: CHECKLIST_TAB, label: "Before you send", count: countBeforeSending(parts) || undefined } ] : [],
     ...decided ? [ { value: REVIEW_TAB, label: "Review status" } ] : [],
   ];
   const beside = tabs.find(each => each.value === sideTab)?.value ?? (!editable && decided ? REVIEW_TAB : NOTES_TAB);
@@ -281,7 +312,10 @@ function Workspace({ path, submission, form, page, fields }: {
       <PartTitle part={current} />
       <Stack
         ref={setScroller}
-        sx={{ gap: 2, px: 2, pb: 2, pt: 1, flex: quoted ? "2 1 0" : "1 1 0", minHeight: { md: 0 }, overflowY: { md: "auto" } }}
+        sx={{
+          gap: 2, px: 2, pb: 2, pt: 1, flex: quoted && !narrow ? `${splitAt} 1 0` : "1 1 0", minHeight: { md: 0 },
+          overflowY: { md: "auto" },
+        }}
       >
         {!editable && (
           <Alert severity="info">You can read this submission, but not change it.</Alert>
@@ -306,14 +340,17 @@ function Workspace({ path, submission, form, page, fields }: {
         )}
       </Stack>
       {quoted && !narrow && (
-        <Box
-          sx={{
-            flex: "3 1 0", minHeight: 0, display: "flex", flexDirection: "column", px: 2, pt: 0.5, borderTop: 1,
-            borderColor: "divider", overflow: "hidden",
-          }}
-        >
-          {quoted}
-        </Box>
+        <>
+          <RowSplit at={splitAt} onAt={setSplitAt} container={() => pageColumn} label="Resize the form and the document" />
+          <Box
+            sx={{
+              flex: `${1 - splitAt} 1 0`, minHeight: 0, display: "flex", flexDirection: "column", px: 2, pb: 1.5,
+              overflow: "hidden",
+            }}
+          >
+            {quoted}
+          </Box>
+        </>
       )}
       <PartNavigation
         parts={parts}
@@ -348,18 +385,21 @@ function Workspace({ path, submission, form, page, fields }: {
         ? (
           <Stack sx={{ gap: 1.5 }}>
             {page.stopFailure && <Alert severity="error">{page.stopFailure}</Alert>}
-            <Paper data-tour="side-tabs" sx={{ display: "flex" }}>
+            <Box data-tour="side-tabs">
               <PanelTabs
                 label="What to show"
                 tabs={[ { value: SUBMISSION_TAB, label: "Submission" }, ...tabs ]}
                 value={tab}
                 onChange={setTab}
+                narrow
               />
-            </Paper>
+            </Box>
             {tab === SUBMISSION_TAB
               ? (
                 <>
-                  <Box data-tour="contents"><ContentsSelect {...contents} /></Box>
+                  <ContentsRail narrow>
+                    <Box sx={{ px: 1.5, pb: 1 }}><ContentsSelect {...contents} /></Box>
+                  </ContentsRail>
                   <Paper sx={{ display: "flex", flexDirection: "column" }}>{part}</Paper>
                 </>
               )
@@ -368,40 +408,57 @@ function Workspace({ path, submission, form, page, fields }: {
           </Stack>
         )
         : (
-          <Stack sx={{ gap: 1, height: "100%", minHeight: 0 }}>
+          <Stack sx={{ gap: 1.5, height: "100%", minHeight: 0 }}>
             {page.stopFailure && <Alert severity="error">{page.stopFailure}</Alert>}
-            <Stack direction="row" sx={{ flex: 1, minHeight: 0 }}>
-              <Paper
-                data-tour="contents"
-                sx={{
-                  width: 240, flexShrink: 0, display: "flex", flexDirection: "column", overflow: "hidden",
-                  bgcolor: "background.tinted", borderTopRightRadius: 0, borderBottomRightRadius: 0,
-                }}
-              >
-                <ScrollingPanel follow={current.name}>
-                  <ContentsList {...contents} left={left} editable={editable} read={reading.finished} />
-                </ScrollingPanel>
-              </Paper>
-              <Paper
-                sx={{
-                  flex: 1, minWidth: 0, display: "flex", flexDirection: "column", overflow: "hidden", mr: 1.5,
-                  borderTopLeftRadius: 0, borderBottomLeftRadius: 0,
-                }}
-              >
-                {part}
-              </Paper>
-              <SidePanel
-                label="Beside the submission"
-                tabs={tabs}
-                value={beside}
-                onChange={setSideTab}
-                open={sideOpen}
-                onOpenChange={setSideOpen}
-              >
-                <ScrollingPanel follow={selected}>
-                  <Box sx={{ p: 1.5 }}>{panels[beside]}</Box>
-                </ScrollingPanel>
-              </SidePanel>
+            <Stack direction="row" sx={{ gap: 1.5, flex: 1, minHeight: 0 }}>
+              {contentsOpen
+                ? (
+                  <ContentsRail narrow={false} onFold={() => setContentsOpen(false)}>
+                    <ScrollingPanel follow={current.name} noScrollbar>
+                      <ContentsList {...contents} left={left} editable={editable} read={reading.finished} />
+                    </ScrollingPanel>
+                  </ContentsRail>
+                )
+                : <FoldedContents onOpen={() => setContentsOpen(true)} />}
+              <WorkspacePage joined={contentsOpen}>
+                <Box ref={setWorkArea} sx={{ display: "flex", height: "100%", minHeight: 0 }}>
+                  <Box
+                    ref={setPageColumn}
+                    sx={{ flex: 1, minWidth: 0, minHeight: 0, display: "flex", flexDirection: "column" }}
+                  >
+                    {part}
+                  </Box>
+                  {sideOpen && (
+                    <SidePanel
+                      label="Beside the submission"
+                      tabs={tabs}
+                      value={beside}
+                      onChange={setSideTab}
+                      width={sideWidth}
+                      onWidth={setSideWidth}
+                      container={() => workArea}
+                      least={SIDE_LEAST}
+                      pageLeast={PAGE_LEAST}
+                      onReset={() => setSideWidth(SIDE_WIDTH)}
+                      onFold={() => setSideOpen(false)}
+                    >
+                      <ScrollingPanel follow={selected}>
+                        <Box sx={{ p: 1.5 }}>{panels[beside]}</Box>
+                      </ScrollingPanel>
+                    </SidePanel>
+                  )}
+                </Box>
+              </WorkspacePage>
+              {!sideOpen && (
+                <FoldedSide
+                  tabs={tabs}
+                  value={beside}
+                  onOpen={next => {
+                    setSideTab(next);
+                    setSideOpen(true);
+                  }}
+                />
+              )}
             </Stack>
           </Stack>
         )}

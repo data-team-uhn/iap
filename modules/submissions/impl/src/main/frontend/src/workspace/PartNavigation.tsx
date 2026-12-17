@@ -113,7 +113,8 @@ export default function PartNavigation({ parts, current, reading, offersReading,
         : (
           <>
             {narrow && note && <Typography variant="description" sx={{ mb: 1 }}>{note}</Typography>}
-            <Box sx={{ display: "grid", gridTemplateColumns: "minmax(0, auto) auto 1fr", alignItems: "center", columnGap: 2 }}>
+            {/* Where the part stands at the very middle, the sides sharing what is left alike */}
+            <Box sx={{ display: "grid", gridTemplateColumns: "1fr auto 1fr", alignItems: "center", columnGap: 1 }}>
               <Box sx={{ minWidth: 0, display: "flex" }}>
                 {previous && (
                   <Button
@@ -128,7 +129,11 @@ export default function PartNavigation({ parts, current, reading, offersReading,
               </Box>
               {/* On a phone, an offer or the last step takes the room this would have */}
               {parts.length > 1 && !(narrow && (offer || !next))
-                ? <Typography variant="description" noWrap>{`${at + 1} of ${parts.length}`}</Typography>
+                ? (
+                  <Typography variant="body2" noWrap sx={{ color: "text.secondary" }}>
+                    {`${at + 1} of ${parts.length}`}
+                  </Typography>
+                )
                 : <span />}
               <Stack
                 direction="row"

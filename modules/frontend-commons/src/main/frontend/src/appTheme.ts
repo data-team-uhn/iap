@@ -147,11 +147,12 @@ declare module "@mui/material/styles" {
     highlight?: TypeHighlight;
   }
   // The custom text roles. `pageTitle` is the main title of a screen, and `subheading` a muted heading
-  // that introduces a part of it. `description` is secondary prose that explains, and `placeholder`
-  // stands in for missing content. `code` is an identifier or a path.
+  // that introduces a part of it. `panelTitle` names a panel beside the page. `description` is secondary
+  // prose that explains, and `placeholder` stands in for missing content. `code` is an identifier or a path.
   interface TypographyVariants {
     pageTitle: CSSProperties;
     subheading: CSSProperties;
+    panelTitle: CSSProperties;
     description: CSSProperties;
     placeholder: CSSProperties;
     code: CSSProperties;
@@ -159,6 +160,7 @@ declare module "@mui/material/styles" {
   interface TypographyVariantsOptions {
     pageTitle?: CSSProperties;
     subheading?: CSSProperties;
+    panelTitle?: CSSProperties;
     description?: CSSProperties;
     placeholder?: CSSProperties;
     code?: CSSProperties;
@@ -169,6 +171,7 @@ declare module "@mui/material/Typography" {
   interface TypographyPropsVariantOverrides {
     pageTitle: true;
     subheading: true;
+    panelTitle: true;
     description: true;
     placeholder: true;
     code: true;
@@ -284,6 +287,14 @@ const appTheme = createTheme({
       ...baseTypography.overline,
       color: mutedColor,
     },
+    // Shaped like a subheading, but larger and in the heading colour, since it names a whole panel
+    panelTitle: {
+      ...baseTypography.overline,
+      fontSize: "0.875rem",
+      fontWeight: baseTypography.fontWeightBold,
+      lineHeight: 1.5,
+      color: headingColor,
+    },
     // Small print, such as field labels and metadata lines, is always muted.
     caption: { color: mutedColor },
     overline: { color: mutedColor },
@@ -397,6 +408,7 @@ const appTheme = createTheme({
         variantMapping: {
           pageTitle: "h1",
           subheading: "h2",
+          panelTitle: "h2",
           description: "p",
           placeholder: "p",
           code: "code",

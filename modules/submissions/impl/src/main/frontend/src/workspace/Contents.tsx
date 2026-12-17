@@ -20,6 +20,7 @@ import { Fragment, type ReactNode } from "react";
 
 import AssignmentIcon from "@mui/icons-material/AssignmentOutlined";
 import AutoAwesomeIcon from "@mui/icons-material/AutoAwesomeOutlined";
+import ChevronRightIcon from "@mui/icons-material/ChevronRightOutlined";
 import ErrorOutlineIcon from "@mui/icons-material/ErrorOutlineOutlined";
 import InsertDriveFileIcon from "@mui/icons-material/InsertDriveFileOutlined";
 import {
@@ -33,10 +34,9 @@ import {
   Stack,
   TextField,
   type Theme,
-  Typography,
 } from "@mui/material";
 
-import { isDocumentRequirement } from "../submissionForm";
+import { isDocumentRequirement, isFormRequirement } from "../submissionForm";
 import { type Part, getUnconfirmed, isIncomplete, isMissingDocument } from "./parts";
 
 // The room an icon takes, which the sections of a form are indented by
@@ -80,8 +80,11 @@ function Facts({ part, current, left, editable, running, read }: Omit<ContentsPr
   const warn = lacking && left.has(part.name) && part !== current;
   const unconfirmed = getUnconfirmed(part).length;
   const missing = isMissingDocument(part);
+  if (!lacking && !(document && (running || read)) && unconfirmed === 0) {
+    return null;
+  }
   return (
-    <Stack component="span" direction="row" sx={{ flexWrap: "wrap", columnGap: 1, typography: "caption" }}>
+    <Stack component="span" direction="row" sx={{ flexWrap: "wrap", columnGap: 1, mt: 0.5, typography: "caption" }}>
       {lacking && (warn
         ? (
           <Fact tone="warning" icon={<ErrorOutlineIcon sx={{ fontSize: "0.9rem" }} />}>
@@ -96,7 +99,8 @@ function Facts({ part, current, left, editable, running, read }: Omit<ContentsPr
   );
 }
 
-// The part shown is white, as a tab of the page beside it
+// Each entry is a link: its name in the link colour, a tint under the pointer, an arrow at its end. The part
+// shown is white, as a tab of the page beside it, with a bar down its side.
 function getEntryStyle(theme: Theme) {
   return {
     alignItems: "flex-start",
@@ -105,14 +109,54 @@ function getEntryStyle(theme: Theme) {
     boxShadow: `inset 0 -1px 0 ${(theme.vars ?? theme).palette.divider}`,
     "& .part-name": { color: "primary.main", fontWeight: "fontWeightMedium" },
     "&:hover": { bgcolor: theme.alpha((theme.vars ?? theme).palette.background.paper, 0.5) },
+    "& .part-go": { opacity: 0, transition: theme.transitions.create("opacity") },
+    "&:hover .part-go, &:focus-visible .part-go": { opacity: 1 },
     "&&.Mui-selected, &&.Mui-selected:hover": { bgcolor: "background.paper", borderColor: "primary.main" },
     "&.Mui-selected .part-name": { fontWeight: "fontWeightBold" },
+    "&.Mui-disabled": { opacity: 1 },
   };
 }
 
-// The parts of a submission as a list, the sections of a form under the form's name
+// A section of a form, indented under it. While one of its form's sections is shown, the bar runs down them all.
+function getSectionStyle(inShownForm: boolean) {
+  return (theme: Theme) => ({
+    ...getEntryStyle(theme),
+    pl: `${16 + ICON_ROOM}px`,
+    py: 0.75,
+    ...inShownForm && { borderColor: "primary.main" },
+    "& .part-name": { color: "primary.main", fontWeight: "fontWeightRegular" },
+    "&.Mui-selected .part-name": { fontWeight: "fontWeightMedium" },
+  });
+}
+
+// What a part is: a form a clipboard, a document a page
+function PartIcon({ part }: { part: Part }) {
+  const Icon = isFormRequirement(part.requirement) ? AssignmentIcon : InsertDriveFileIcon;
+  return <Icon aria-hidden sx={{ fontSize: "1rem", color: "text.secondary" }} />;
+}
+
+// Where an entry leads, shown under the pointer
+function GoArrow({ hidden }: { hidden: boolean }) {
+  return (
+    <ChevronRightIcon
+      className="part-go"
+      fontSize="small"
+      sx={{ color: "primary.main", ml: 1, flexShrink: 0, alignSelf: "center", visibility: hidden ? "hidden" : undefined }}
+    />
+  );
+}
+
+// The parts of a submission as a list. A form with sections is an entry of its own, going to its first
+// section with something left to do, and its sections are indented under it.
 export function ContentsList({ parts, onGo, ...state }: ContentsProps) {
-  const { current, running } = state;
+  const { current, running, editable } = state;
+  const goToForm = (form: string) => {
+    const sections = parts.filter(part => part.form === form);
+    const next = (editable ? sections.find(isIncomplete) : undefined) ?? sections.at(0);
+    if (next) {
+      onGo(next);
+    }
+  };
   return (
     <List
       dense
@@ -122,35 +166,57 @@ export function ContentsList({ parts, onGo, ...state }: ContentsProps) {
       sx={running ? { opacity: 0.5 } : undefined}
     >
       {parts.map((part, index) => {
-        const section = part.form !== undefined;
+        const { form } = part;
+        const shown = part === current;
+        const inShownForm = form !== undefined && current.form === form;
         return (
           <Fragment key={part.name}>
-            {section && parts[index - 1]?.form !== part.form && (
-              <Stack component="li" direction="row" sx={{ alignItems: "center", px: 2, pt: 1.5, pb: 0.5 }}>
-                <AssignmentIcon sx={{ fontSize: "1rem", color: "text.secondary", width: ICON_ROOM, ml: "-2px" }} />
-                <Typography variant="subtitle2" component="span">{part.form}</Typography>
-              </Stack>
+            {form !== undefined && parts[index - 1]?.form !== form && (
+              <ListItem disablePadding>
+                <ListItemButton
+                  component="button"
+                  disabled={running}
+                  onClick={() => goToForm(form)}
+                  sx={getEntryStyle}
+                >
+                  <ListItemIcon sx={{ minWidth: ICON_ROOM, mt: 0.5 }}>
+                    <AssignmentIcon aria-hidden sx={{ fontSize: "1rem", color: "text.secondary" }} />
+                  </ListItemIcon>
+                  <ListItemText
+                    primary={<span className="part-name">{form}</span>}
+                    slotProps={{ primary: { variant: "body2" } }}
+                    sx={{ my: 0.25 }}
+                  />
+                  <GoArrow hidden={inShownForm} />
+                </ListItemButton>
+              </ListItem>
             )}
             <ListItem disablePadding>
               <ListItemButton
                 component="button"
-                selected={part === current}
-                aria-current={part === current ? "step" : undefined}
+                selected={shown}
+                aria-current={shown ? "step" : undefined}
                 disabled={running}
                 onClick={() => onGo(part)}
-                sx={[ getEntryStyle, { "&.Mui-disabled": { opacity: 1 }, ...section && { pl: `${16 + ICON_ROOM}px` } } ]}
+                sx={form === undefined ? getEntryStyle : getSectionStyle(inShownForm)}
               >
-                {!section && (
+                {form === undefined && (
                   <ListItemIcon sx={{ minWidth: ICON_ROOM, mt: 0.5 }}>
-                    <InsertDriveFileIcon sx={{ fontSize: "1rem" }} />
+                    <PartIcon part={part} />
                   </ListItemIcon>
                 )}
                 <ListItemText
                   primary={<span className="part-name">{part.label}</span>}
-                  secondary={<Facts part={part} {...state} />}
-                  slotProps={{ primary: { variant: "body2" }, secondary: { component: "div" } }}
-                  sx={{ my: 0.25 }}
+                  secondary={(
+                    <>
+                      {shown && form === undefined && part.description}
+                      <Facts part={part} {...state} />
+                    </>
+                  )}
+                  slotProps={{ primary: { variant: "body2" }, secondary: { variant: "caption", component: "div" } }}
+                  sx={{ my: form === undefined ? 0.25 : 0 }}
                 />
+                {form === undefined && <GoArrow hidden={shown} />}
               </ListItemButton>
             </ListItem>
           </Fragment>
