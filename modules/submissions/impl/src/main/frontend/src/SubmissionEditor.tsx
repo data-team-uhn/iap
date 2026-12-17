@@ -16,7 +16,7 @@
  * limitations under the License.
  */
 
-import { createElement, useCallback, useEffect, useRef, useState } from "react";
+import { type ReactNode, createElement, useCallback, useEffect, useRef, useState } from "react";
 
 import { Alert, CircularProgress, Stack, Typography } from "@mui/material";
 
@@ -66,11 +66,13 @@ function RequirementBody(props: RequirementComponentProps) {
 // loses.
 //
 // `onChanged` hears that a save or an attachment went through, so that the page can read the
-// submission again.
-function SubmissionEditor({ path, queue, onChanged }: {
+// submission again. `finish`, such as the button that sends the request, is shown below everything,
+// where filling it in ends.
+function SubmissionEditor({ path, queue, onChanged, finish }: {
   path: string;
   queue: WorkQueue;
   onChanged?: () => void;
+  finish?: ReactNode;
 }) {
   const [ form, setForm ] = useState<SubmissionForm>();
   const [ error, setError ] = useState<string>();
@@ -162,6 +164,7 @@ function SubmissionEditor({ path, queue, onChanged }: {
       { form.requirements.length === 0 && (
         <Typography variant="placeholder">This request asks nothing yet.</Typography>
       ) }
+      { finish && <Stack direction="row" sx={{ justifyContent: "flex-end" }}>{finish}</Stack> }
     </Stack>
   );
 }

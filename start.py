@@ -415,11 +415,12 @@ def main(argv):
         # The data study demo needs the optional data requirement module, which the launched
         # distribution leaves out. Without it, the demo's content names node types nobody registered.
         for feature in ('iap-demo-time-off-request', 'iap-data-requirement-impl',
-                        'iap-demo-data-study'):
+                        'iap-demo-data-study', 'iap-demo-dhp-intake'):
             launcher_args += ['-f', 'mvn:io.uhndata.iap/%s/%s/slingosgifeature' % (feature, platform_version)]
-    # The document daemon runs beside a local instance, not as the compose service the aggregated
-    # feature names by default
-    launcher_args += ['-V', 'docling.url=http://localhost:18765']
+    # The default docling.url/generation.url assume Docker compose's service names
+    # and should instead point to localhost on a local instance
+    launcher_args += ['-V', 'docling.url=http://localhost:18765',
+                      '-V', 'generation.url=http://localhost:18766']
     if options['keycloak']:
         launcher_args += ['-f', 'mvn:io.uhndata.iap/iap-oidc-support/%s/slingosgifeature' % platform_version,
                           '-f', 'mvn:io.uhndata.iap/iap-keycloak/%s/slingosgifeature' % platform_version]

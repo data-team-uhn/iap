@@ -22,7 +22,7 @@ import userEvent from "@testing-library/user-event";
 import { NoticeProvider } from "@iap/frontend-commons/components/NoticeSnackbar";
 import { jsonResponse, stubFetch, type FetchRoute } from "@iap/frontend-commons/fetch.fixture";
 import type { Enqueue } from "@iap/frontend-commons/useWorkQueue";
-import SubmissionTasks from "@iap/submissions/SubmissionTasks";
+import SubmissionTasks, { useTaskCompletion } from "@iap/submissions/SubmissionTasks";
 
 import { SEND, SEND_LABEL, waitingOn } from "./workflowTasks.fixture";
 import { aQueue, settle } from "./workQueue.fixture";
@@ -49,14 +49,23 @@ function repositoryFailingRereads(container: unknown) {
   });
 }
 
-const renderTasks = ({ readinessNote, queue = aQueue().enqueue, checkReady, onCompleted }: {
+interface TasksProps {
   readinessNote?: string;
-  queue?: Enqueue;
   checkReady?: () => Promise<void>;
   onCompleted?: () => void;
-} = {}) => render(
-  <SubmissionTasks path={PATH} readinessNote={readinessNote} queue={queue} checkReady={checkReady}
-    onCompleted={onCompleted} />,
+  // How many places show the buttons, all of them sharing one completion
+  copies?: number;
+}
+
+function Tasks({ readinessNote, queue, checkReady, onCompleted, copies = 1 }: TasksProps & { queue: Enqueue }) {
+  const completion = useTaskCompletion(PATH, { queue, checkReady, onCompleted });
+  return Array.from({ length: copies }, (_, copy) => (
+    <SubmissionTasks key={copy} completion={completion} readinessNote={readinessNote} />
+  ));
+}
+
+const renderTasks = ({ queue = aQueue().enqueue, ...props }: TasksProps & { queue?: Enqueue } = {}) => render(
+  <Tasks queue={queue} {...props} />,
   { wrapper: NoticeProvider },
 );
 
@@ -129,6 +138,22 @@ describe("SubmissionTasks", () => {
     await userEvent.click(await screen.findByRole("button", { name: SEND_LABEL }));
 
     await waitFor(() => expect(fetchMock.mock.calls.filter(call => call[1]?.method !== "POST")).toHaveLength(2));
+  });
+
+  it("turns every copy of the step off while one of them is completing it", async () => {
+    const fetchMock = repository(waitingOn(PATH, { fillIn: SEND }));
+    const queue = aQueue().enqueue;
+    const saving = Promise.withResolvers<undefined>();
+    void queue(() => saving.promise);
+
+    renderTasks({ queue, copies: 2 });
+    const [ top, bottom ] = await screen.findAllByRole("button", { name: SEND_LABEL });
+    await userEvent.click(bottom);
+
+    expect(top).toBeDisabled();
+    expect(bottom).toBeDisabled();
+    saving.resolve(undefined);
+    await waitFor(() => expect(posted(fetchMock)).toHaveLength(1));
   });
 
   it("checks and completes the step once the work queued before it has settled", async () => {

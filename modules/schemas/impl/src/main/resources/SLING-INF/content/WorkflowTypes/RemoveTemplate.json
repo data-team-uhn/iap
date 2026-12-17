@@ -1,0 +1,17 @@
+{
+  "jcr:primaryType": "wf:ActivityType",
+  "label": "Remove Template",
+  "category": ["Service Task", "Schemas"],
+  "description": "Removes one of the two files of the document requirement this request is about: the blank its submitters download, or the Word document the platform fills in.",
+  "priority": 10,
+  "xmlElement": "bpmn:serviceTask",
+  "xmlExtensionElement": "removeTemplate",
+  "jcrNodeType": "wf:Activity",
+  "jcrProperties": "{\"handler\": \"removeTemplate\"}",
+  "child": {
+    "jcr:primaryType": "wf:Parameter",
+    "label": "File",
+    "description": "Which file to remove: \"template\" for the blank, or \"generationTemplate\" for the .docx the document is generated from.",
+    "minValues": 1
+  }
+}
