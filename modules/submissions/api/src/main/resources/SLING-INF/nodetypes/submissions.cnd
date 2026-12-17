@@ -50,6 +50,37 @@
   + * (nt:base) = nt:unstructured
 
 //-----------------------------------------------------------------------------
+// The /Dossiers homepage.
+[sub:DossiersHomepage] > data:EntityHomepage
+  - sling:resourceType (STRING) = "sub/DossiersHomepage" mandatory autocreated protected
+  - sling:resourceSuperType (STRING) = "data/EntityHomepage" mandatory autocreated protected
+
+  // Allow any other properties for extensibility
+  - * (UNDEFINED)
+  - * (UNDEFINED) multiple
+
+  // The dossiers. They are filed in the sling:Folder buckets of a prefix tree,
+  // and one can also be placed here directly.
+  + * (sub:Dossier) = sub:Dossier
+
+  // Allow any other children for extensibility
+  + * (nt:base) = nt:unstructured
+
+//-----------------------------------------------------------------------------
+// A group of related submissions, such as a study and its renewals and
+// amendments. Each submission names the dossier it belongs to; the dossier
+// stores nothing about them.
+[sub:Dossier] > data:Entity
+  - sling:resourceType (STRING) = "sub/Dossier" mandatory autocreated protected
+
+  // Allow any other properties for extensibility
+  - * (UNDEFINED)
+  - * (UNDEFINED) multiple
+
+  // Allow any other children for extensibility
+  + * (nt:base) = nt:unstructured
+
+//-----------------------------------------------------------------------------
 // What a submitter files against one schema version. The workflow instances
 // it goes through live inside it, in the wf:instances child that the
 // wf:WorkflowAttachable mixin autocreates.
