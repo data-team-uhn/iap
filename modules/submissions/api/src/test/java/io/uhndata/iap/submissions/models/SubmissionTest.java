@@ -84,6 +84,8 @@ class SubmissionTest
 
     private static final String SUBMISSION_PATH = "/Submissions/submission";
 
+    private static final String ORIGINAL_ID = "5e4d3c2b-1a09-4f8e-9d7c-6b5a49382716";
+
     private static final String SCHEMA_VERSION_ID = "schema-version-uuid";
 
     private static final String QUESTION_1_ID = "q1-uuid";
@@ -204,6 +206,50 @@ class SubmissionTest
         assertNull(submission.getDossier());
         assertEquals(List.of(SUBMISSION_PATH), submission.getRelatedSubmissions().stream()
             .map(Submission::getPath).collect(Collectors.toList()));
+    }
+
+    @Test
+    void readsWhatItFollowsAndItsKind()
+        throws RepositoryException
+    {
+        this.context.create().resource("/Submissions/original", SLING_RESOURCE_TYPE, Submission.RESOURCE_TYPE);
+        final Session session = Mockito.mock(Session.class);
+        this.mockNode(session, ORIGINAL_ID, "/Submissions/original");
+        this.context.registerAdapter(ResourceResolver.class, Session.class, session);
+        final Resource resource = this.context.create().resource(SUBMISSION_PATH, Map.of(
+            SLING_RESOURCE_TYPE, Submission.RESOURCE_TYPE,
+            "follows", ORIGINAL_ID,
+            "followUpKind", "Amendment"));
+        final Submission submission = resource.adaptTo(Submission.class);
+
+        assertEquals("/Submissions/original", submission.getFollows().getPath());
+        assertEquals("Amendment", submission.getFollowUpKind());
+    }
+
+    @Test
+    void followsNothingByDefault()
+    {
+        final Resource resource = this.context.create().resource(SUBMISSION_PATH,
+            SLING_RESOURCE_TYPE, Submission.RESOURCE_TYPE);
+        final Submission submission = resource.adaptTo(Submission.class);
+
+        assertNull(submission.getFollows());
+        assertNull(submission.getFollowUpKind());
+    }
+
+    @Test
+    void followsNothingOnceTheFollowedSubmissionIsGone()
+        throws RepositoryException
+    {
+        final Session session = Mockito.mock(Session.class);
+        Mockito.when(session.getNodeByIdentifier(ORIGINAL_ID)).thenThrow(new RepositoryException());
+        this.context.registerAdapter(ResourceResolver.class, Session.class, session);
+        final Resource resource = this.context.create().resource(SUBMISSION_PATH, Map.of(
+            SLING_RESOURCE_TYPE, Submission.RESOURCE_TYPE,
+            "follows", ORIGINAL_ID,
+            "followUpKind", "Renewal"));
+
+        assertNull(resource.adaptTo(Submission.class).getFollows());
     }
 
     @Test

@@ -85,6 +85,12 @@ public class Submission extends Entity
     @ValueMapValue
     private String dossier;
 
+    @ValueMapValue
+    private String follows;
+
+    @ValueMapValue
+    private String followUpKind;
+
     /**
      * The submission's title, as people read it.
      *
@@ -155,6 +161,29 @@ public class Submission extends Entity
     {
         final Dossier group = this.getDossier();
         return group == null ? List.of(this) : group.getSubmissions();
+    }
+
+    /**
+     * The submission this one follows, such as the study an amendment changes.
+     *
+     * @return the followed submission; {@code null} if this is not a follow-up, or if this session cannot resolve the
+     *         reference
+     */
+    @Nullable
+    public Submission getFollows()
+    {
+        return this.getReference(this.follows, Submission.class);
+    }
+
+    /**
+     * What kind of follow-up this is, as the schema that offered it names the kind.
+     *
+     * @return the kind, such as "Amendment"; {@code null} if this is not a follow-up
+     */
+    @Nullable
+    public String getFollowUpKind()
+    {
+        return this.followUpKind;
     }
 
     /**

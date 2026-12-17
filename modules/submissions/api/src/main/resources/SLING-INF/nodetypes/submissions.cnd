@@ -101,6 +101,12 @@
   // renewals and amendments. A submission that stands alone has none.
   - dossier (REFERENCE)
 
+  // The sub:Submission this one follows, such as the study an amendment
+  // changes, and what kind of follow-up it is, as the schema that offered it
+  // names the kind
+  - follows (REFERENCE)
+  - followUpKind (STRING)
+
   // Its state is its `lifecycle` tag, such as `draft`, `submitted`,
   // `in-review`, `approved` or `rejected`. A submission is created as a
   // draft, and its workflow moves it on.

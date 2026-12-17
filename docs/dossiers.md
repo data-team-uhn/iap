@@ -22,6 +22,8 @@ each submission names the dossier it belongs to.
 | Property on `sub:Submission` | Type | Notes |
 |---|---|---|
 | `dossier` | Reference | The `sub:Dossier` it belongs to. Unset on a submission that stands alone. |
+| `follows` | Reference | The `sub:Submission` this one follows, such as the study an amendment changes. |
+| `followUpKind` | String | What kind of follow-up it is, such as `Amendment`, as the schema that offered it names it. |
 
 ## Java API
 
@@ -31,6 +33,8 @@ each submission names the dossier it belongs to.
 
 // Submission
 @Nullable Dossier getDossier();                    // null when it stands alone
+@Nullable Submission getFollows();                 // null unless it is a follow-up
+@Nullable String getFollowUpKind();
 @NotNull  List<Submission> getRelatedSubmissions(); // the dossier's, or just itself
 ```
 
