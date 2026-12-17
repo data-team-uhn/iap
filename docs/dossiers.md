@@ -46,6 +46,19 @@ lookup is a query, so it sees only saved content: a submission given its `dossie
 an unsaved session is not yet among the dossier's submissions. A deleted submission
 keeps its reference in the archive, and is left out.
 
+## Follow-up link types
+
+A follow-up is filed against a schema of its own, and links between schema parts say
+how it relates to the original's. The schemas module ships these types under
+`/LinkTypes`. Nothing reads them yet.
+
+| Type | From | To | Behaviour |
+|---|---|---|---|
+| `carriesOver` | any `sch:SchemaPart` of the follow-up's schema version, such as a question or a requirement | the part of the original's version whose answer it starts with | Weak, ignored on delete: the original's version may be discarded |
+
+A link points at one part of one version, so a new version of either schema needs its
+links made again.
+
 ## Access
 
 The module's repoinit creates `/Dossiers` and grants `everyone` `jcr:read` on the
