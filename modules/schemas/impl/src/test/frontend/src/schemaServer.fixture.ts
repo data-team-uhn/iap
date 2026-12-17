@@ -16,6 +16,7 @@
  * limitations under the License.
  */
 
+import { CATALOGUE } from "@iap/conditions/conditionTypes.fixture";
 import { jsonResponse, stubFetch } from "@iap/frontend-commons/fetch.fixture";
 
 // A stand-in server for the schema tool's tests. It serves the schemas and the lifecycle tag
@@ -227,6 +228,37 @@ const LIFECYCLE = {
   ],
 };
 
+// The candidates the server lists for the answer source: a version's questions, each with its jcr:uuid, its path in
+// the version, its identifier and what its answers hold. Asked about the version, it lists every question; asked
+// about a part, every question outside that part.
+const DATA_TYPES: Record<string, string | undefined> = { text: "text", long: "long", double: "double",
+  boolean: "boolean", date: "date" };
+function candidatesIn(version: Record<string, unknown>, versionPath: string, part: string): unknown[] {
+  const found: unknown[] = [];
+  const visit = (node: Record<string, unknown>, path: string) => Object.entries(node)
+    .filter((entry): entry is [ string, Record<string, unknown> ] =>
+      typeof entry[1] === "object" && entry[1] !== null && !Array.isArray(entry[1]))
+    .forEach(([ name, child ]) => {
+      const at = `${path}/${name}`;
+      if (child["sling:resourceType"] === "sch/Question" && typeof child["jcr:uuid"] === "string"
+        && (part === versionPath || (at !== part && !at.startsWith(`${part}/`)))) {
+        const options = Object.values(child).filter((value): value is Record<string, unknown> =>
+          typeof value === "object" && value !== null && (value as Record<string, unknown>)["sling:resourceType"]
+            === "sch/AnswerOption");
+        found.push({
+          value: child["jcr:uuid"], aliases: [ at.slice(versionPath.length + 1) ], detail: name,
+          label: child.text ?? name, type: DATA_TYPES[String(child.dataType ?? "text")],
+          multiple: (child.maxAnswers ?? 1) !== 1,
+          ...options.length > 0 && { choices: options.map(option =>
+            ({ value: option.value, label: option.label ?? option.value })) },
+        });
+      }
+      visit(child, at);
+    });
+  visit(version, versionPath);
+  return found;
+}
+
 // A node as the serializer identifies it, with its children identified too
 export function withPaths(path: string, node: Record<string, unknown>): Record<string, unknown> {
   const identified: Record<string, unknown> = { "@path": path, "@name": path.split("/").at(-1) };
@@ -278,6 +310,20 @@ export function serveSchemas(
   stubFetch(({ url, method, params }) => {
     if (url.startsWith("/Tags.search.json")) {
       return jsonResponse(LIFECYCLE);
+    }
+    if (url === "/ConditionTypes.doc.json") {
+      return jsonResponse(CATALOGUE);
+    }
+    if (url === "/Tags.doc.json") {
+      return jsonResponse({ items: { lifecycle: LIFECYCLE.tags } });
+    }
+    const asked = /^\/Schemas\/([^./]+)\/([^./]+)((?:\/[^.]+)?)\.conditionCandidates\.json\?source=answer$/.exec(url);
+    if (asked) {
+      const [ , schema, name, rest ] = asked;
+      const node = (homepage[schema] as Record<string, Record<string, unknown>> | undefined)?.[name];
+      const versionPath = `/Schemas/${schema}/${name}`;
+      return node ? jsonResponse(candidatesIn({ ...node, ...CONTENT[`${schema}/${name}`] }, versionPath,
+        `${versionPath}${rest}`)) : jsonResponse([]);
     }
     if (url.startsWith("/search.json")) {
       return jsonResponse({ rows: WORKFLOWS });
