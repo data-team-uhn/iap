@@ -56,7 +56,7 @@ The links module ships the link types whose meaning is the same everywhere, unde
 | `copiedFrom` | The content this started as a copy of, such as a schema version made from another | Internal and weak, ignored on delete: the source can be deleted, and the copy stays as it is. No backlink, so adding the link writes nothing on the source |
 
 Other modules ship the types that relate their own content. The schemas module ships
-the types of [dossiers](dossiers.md): `carriesOver`.
+the types of [dossiers](dossiers.md): `followUp` and `carriesOver`.
 
 Workflows link content with the `addLink` service task ([workflows](workflows.md)).
 
