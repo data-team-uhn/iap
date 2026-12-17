@@ -72,7 +72,7 @@ function TreeCell({ params, tree }: { params: GridRenderCellParams<EntityRow>; t
   );
 }
 
-interface EntityDataGridProps {
+export interface EntityDataGridProps {
   // The entity type to list, such as "sub/Submission", which registerEntityType has registered
   entityType: string;
   // The path of the homepage to list from, when it is not the type's registered one. Several
@@ -154,6 +154,14 @@ function EntityDataGrid(props: EntityDataGridProps) {
   // Children show as a tree in the regular view only; a card lists them itself
   const tree = compactList ? undefined : config?.children;
   const [paginationModel, setPaginationModel] = useState<GridPaginationModel>({ page: 0, pageSize });
+  // Other conditions from the caller make another list, which starts on its first page. Changed during the render, so
+  // that the old page is never read from the new list.
+  const listKey = JSON.stringify([ homepage, filters, childFilter ]);
+  const [shownListKey, setShownListKey] = useState(listKey);
+  if (shownListKey !== listKey) {
+    setShownListKey(listKey);
+    setPaginationModel(current => ({ ...current, page: 0 }));
+  }
   const [sortModel, setSortModel] = useState<GridSortModel>(
     config?.defaultSort ? [{ field: config.defaultSort.field, sort: config.defaultSort.sort }] : []
   );
