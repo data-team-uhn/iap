@@ -39,9 +39,13 @@ import org.mockito.Mockito;
 
 import io.uhndata.iap.autodoc.api.AutoDocumentable;
 import io.uhndata.iap.autodoc.api.DocumentedItem;
+import io.uhndata.iap.conditions.models.Condition;
+import io.uhndata.iap.conditions.models.SingleCondition;
 import io.uhndata.iap.content.models.Content;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -152,6 +156,25 @@ class OptionCatalogTest
             assertEquals(List.of(path + "/child"),
                 OptionCatalog.read(resolver, path).stream().map(OfferedOption::value).toList());
         }
+    }
+
+    // A leaf may say when a submission is offered it; a child that is no condition says nothing
+    @Test
+    void readsTheConditionALeafHolds()
+    {
+        this.context.addModelsForClasses(SingleCondition.class);
+        this.context.create().resource("/Choices/trial", Map.of("label", "Clinical trial"));
+        this.context.create().resource("/Choices/trial/cond:condition", Map.of(
+            "sling:resourceType", SingleCondition.RESOURCE_TYPE, "sling:resourceSuperType", Condition.RESOURCE_TYPE));
+        this.context.create().resource("/Choices/data", Map.of("label", "Chart review"));
+        this.context.create().resource("/Choices/data/cond:condition", Map.of("note", "not a condition"));
+        this.context.create().resource("/Choices/registry", Map.of("label", "Registry"));
+
+        final List<OfferedOption> options = OptionCatalog.read(this.context.resourceResolver(), "/Choices");
+
+        assertInstanceOf(SingleCondition.class, options.get(0).condition());
+        assertNull(options.get(1).condition());
+        assertNull(options.get(2).condition());
     }
 
     @Test

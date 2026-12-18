@@ -32,11 +32,13 @@ import org.jetbrains.annotations.Nullable;
 
 import io.uhndata.iap.autodoc.api.AutoDocumentable;
 import io.uhndata.iap.autodoc.api.DocumentedItem;
+import io.uhndata.iap.conditions.models.Condition;
 import io.uhndata.iap.content.models.Content;
 
 /**
  * Reads the answers a choice question offers when they live at a content path instead of in child nodes. Each
- * item gives a value, a label and a description.
+ * item gives a value, a label and a description, and a labeled leaf may hold a {@code cond:condition} child saying
+ * when a submission is offered it.
  *
  * <p>A path that documents itself ({@link AutoDocumentable}) is read through its documented items, so
  * {@code /Categories} gives the live leaf categories, without the retired ones. A path inside such a catalogue,
@@ -48,6 +50,8 @@ import io.uhndata.iap.content.models.Content;
  */
 final class OptionCatalog
 {
+    private static final String CONDITION_NODE = "cond:condition";
+
     private OptionCatalog()
     {
         // Utility
@@ -137,7 +141,20 @@ final class OptionCatalog
             return labeled.stream().flatMap(OptionCatalog::getLeaves);
         }
         return Stream.of(new OfferedOption(node.getPath(), Objects.requireNonNull(getLabel(node),
-            "Only labeled nodes are walked"), getDescription(node)));
+            "Only labeled nodes are walked"), getDescription(node), getCondition(node)));
+    }
+
+    /**
+     * An item of a catalogue as an option, whether or not the catalogue still offers it: its path, its label, or its
+     * name when it has none, and its description.
+     *
+     * @param item the item
+     * @return the option
+     */
+    static OfferedOption asOption(@NotNull final Resource item)
+    {
+        return new OfferedOption(item.getPath(), Objects.requireNonNullElse(getLabel(item), item.getName()),
+            getDescription(item));
     }
 
     private static Stream<Resource> getLabeledChildren(final Resource node)
@@ -149,6 +166,13 @@ final class OptionCatalog
     {
         final String label = node.getValueMap().get("label", String.class);
         return label == null || label.isBlank() ? null : label;
+    }
+
+    private static Condition getCondition(final Resource node)
+    {
+        final Resource condition = node.getChild(CONDITION_NODE);
+        return condition == null || !condition.isResourceType(Condition.RESOURCE_TYPE) ? null
+            : condition.adaptTo(Condition.class);
     }
 
     private static String getDescription(final Resource node)

@@ -19,6 +19,7 @@ package io.uhndata.iap.submissions.models;
 
 import java.util.Calendar;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.stream.Collectors;
@@ -38,6 +39,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mockito;
 
 import io.uhndata.iap.conditions.api.ConditionEvaluator;
+import io.uhndata.iap.conditions.models.Condition;
 import io.uhndata.iap.conditions.models.Conditionable;
 import io.uhndata.iap.conditions.models.SingleCondition;
 import io.uhndata.iap.content.models.Content;
@@ -47,6 +49,7 @@ import io.uhndata.iap.schemas.models.ApprovalRequirement;
 import io.uhndata.iap.schemas.models.DocumentRequirement;
 import io.uhndata.iap.schemas.models.FormItem;
 import io.uhndata.iap.schemas.models.FormRequirement;
+import io.uhndata.iap.schemas.models.OfferedOption;
 import io.uhndata.iap.schemas.models.Question;
 import io.uhndata.iap.schemas.models.Requirement;
 import io.uhndata.iap.schemas.models.Schema;
@@ -90,6 +93,8 @@ class SubmissionTest
     private static final String QUESTION_2_PATH = "/Schemas/schema/1.0/form/q2";
 
     private static final String QUESTION_2_ID = "q2-uuid";
+
+    private static final String SITES = "/Vocabularies/sites";
 
     private static final String CONSENT_ID = "consent-uuid";
 
@@ -798,11 +803,9 @@ class SubmissionTest
         throws RepositoryException
     {
         // Registered before the submission is adapted, since the model keeps the service it was given
-        final ConditionEvaluator conditions = Mockito.mock(ConditionEvaluator.class);
-        Mockito.when(conditions.applies(Mockito.any(), Mockito.any())).thenAnswer(
-            call -> !(call.getArgument(0) instanceof final AnswerOption option) || !"extra".equals(option.getValue()));
-        this.context.registerService(ConditionEvaluator.class, conditions);
+        this.registerConditionsThatNeverHold();
         final Submission submission = this.submissionLimitingQ2To("form/section/q1", "a");
+        this.condition(QUESTION_2_PATH + "/extra");
 
         // b is left out by the limit, and extra by its condition
         assertEquals(List.of("a"), offeredValues(submission, QUESTION_2_PATH));
@@ -828,6 +831,112 @@ class SubmissionTest
         assertEquals(List.of("a", "b", "extra"), offeredValues(unversioned, QUESTION_2_PATH));
     }
 
+    @Test
+    void limitsTheOptionsAtAPathByTheAnswerToAQuestionOfferingThemToo()
+        throws RepositoryException
+    {
+        final Submission submission = this.submissionChoosingSites();
+        this.optionsFrom(QUESTION_2_PATH, SITES);
+        this.limit(QUESTION_2_PATH, "form/section/q1");
+
+        assertEquals(List.of(SITES + "/uhn"), offeredValues(submission, QUESTION_2_PATH));
+        assertEquals(List.of(SITES + "/uhn", SITES + "/sinai", SITES + "/sick"),
+            offeredValues(submission, QUESTION_1_PATH));
+    }
+
+    @Test
+    void offersAnOptionAtAPathOnlyWhileItsConditionHolds()
+        throws RepositoryException
+    {
+        this.registerConditionsThatNeverHold();
+        final Submission submission = this.submissionChoosingSites();
+        this.condition(SITES + "/sick");
+
+        assertEquals(List.of(SITES + "/uhn", SITES + "/sinai"), offeredValues(submission, QUESTION_1_PATH));
+    }
+
+    @Test
+    void listsARetiredItemOnlyWhileTheAnswerPicksIt()
+        throws RepositoryException
+    {
+        this.submissionChoosingSites();
+        final Question question = Mockito.mock(Question.class);
+        Mockito.when(question.getPath()).thenReturn(QUESTION_1_PATH);
+        final OfferedOption sinai = new OfferedOption(SITES + "/sinai", "Sinai", "");
+        final OfferedOption uhn = new OfferedOption(SITES + "/uhn", "UHN", "");
+        Mockito.when(question.getOfferedOptions()).thenReturn(List.of(sinai));
+        // Retired since the answer picked it, so the catalogue no longer offers it
+        Mockito.when(question.findWithdrawnOption(uhn.value())).thenReturn(uhn);
+
+        assertEquals(List.of(SITES + "/sinai", SITES + "/uhn"), offeredValues(this.submission(), question));
+
+        Objects.requireNonNull(this.context.resourceResolver().getResource("/Submissions/submission/a1")
+            .adaptTo(ModifiableValueMap.class)).put("value", new String[] { SITES + "/sinai" });
+
+        assertEquals(List.of(SITES + "/sinai"), offeredValues(this.submission(), question));
+    }
+
+    private Submission submission()
+    {
+        return Objects.requireNonNull(this.context.resourceResolver().getResource(SUBMISSION_PATH)
+            .adaptTo(Submission.class));
+    }
+
+    private static List<String> offeredValues(final Submission submission, final Question question)
+    {
+        return submission.getOfferedOptions(question).stream().map(OfferedOption::value).toList();
+    }
+
+    /**
+     * A submission whose Q1 offers the sites at {@link #SITES} and picked UHN.
+     */
+    private Submission submissionChoosingSites()
+        throws RepositoryException
+    {
+        this.createSchemaVersionWithRequirements();
+        for (final String site : List.of("uhn", "sinai", "sick")) {
+            this.context.create().resource(SITES + "/" + site, "label", site.toUpperCase(Locale.ROOT));
+        }
+        this.optionsFrom(QUESTION_1_PATH, SITES);
+        final Resource resource = this.context.create().resource(SUBMISSION_PATH, Map.of(
+            SLING_RESOURCE_TYPE, Submission.RESOURCE_TYPE, "schemaVersion", SCHEMA_VERSION_ID));
+        this.context.create().resource("/Submissions/submission/a1", Map.of(
+            SLING_RESOURCE_TYPE, Answer.RESOURCE_TYPE, "question", QUESTION_1_ID, "value",
+            new String[] { SITES + "/uhn" }));
+        return Objects.requireNonNull(resource.adaptTo(Submission.class));
+    }
+
+    /**
+     * Has every condition fail, and an item with no condition apply. Registered before a submission is adapted, since
+     * the model keeps the service it was given.
+     */
+    private void registerConditionsThatNeverHold()
+    {
+        final ConditionEvaluator conditions = Mockito.mock(ConditionEvaluator.class);
+        Mockito.when(conditions.applies(Mockito.any(), Mockito.any()))
+            .thenAnswer(call -> call.<Conditionable>getArgument(0).getCondition() == null);
+        this.context.registerService(ConditionEvaluator.class, conditions);
+    }
+
+    /** Gives an option a condition, whatever it says. */
+    private void condition(final String optionPath)
+    {
+        this.context.create().resource(optionPath + "/cond:condition", Map.of(
+            SLING_RESOURCE_TYPE, SingleCondition.RESOURCE_TYPE, "sling:resourceSuperType", Condition.RESOURCE_TYPE));
+    }
+
+    private void optionsFrom(final String questionPath, final String path)
+    {
+        Objects.requireNonNull(this.context.resourceResolver().getResource(questionPath)
+            .adaptTo(ModifiableValueMap.class)).put("optionsFrom", path);
+    }
+
+    private void limit(final String questionPath, final String limitedTo)
+    {
+        Objects.requireNonNull(this.context.resourceResolver().getResource(questionPath)
+            .adaptTo(ModifiableValueMap.class)).put("limitedTo", limitedTo);
+    }
+
     /**
      * A submission whose Q1 offers {@code a} and {@code b}, answered with the given values, and whose Q2 offers
      * {@code a}, {@code b} and {@code extra}, limited to the question at the given path.
@@ -841,8 +950,7 @@ class SubmissionTest
         this.option(QUESTION_2_PATH, "a");
         this.option(QUESTION_2_PATH, "b");
         this.option(QUESTION_2_PATH, "extra");
-        Objects.requireNonNull(this.context.resourceResolver().getResource(QUESTION_2_PATH)
-            .adaptTo(ModifiableValueMap.class)).put("limitedTo", limitedTo);
+        this.limit(QUESTION_2_PATH, limitedTo);
         final Resource resource = this.context.create().resource(SUBMISSION_PATH, Map.of(
             SLING_RESOURCE_TYPE, Submission.RESOURCE_TYPE, "schemaVersion", SCHEMA_VERSION_ID));
         this.context.create().resource("/Submissions/submission/a1", Map.of(
@@ -859,8 +967,6 @@ class SubmissionTest
     private List<String> offeredValues(final Submission submission, final String questionPath)
     {
         final Question question = this.context.resourceResolver().getResource(questionPath).adaptTo(Question.class);
-        return submission.getOfferedOptions(Objects.requireNonNull(question)).stream()
-            .map(AnswerOption::getValue)
-            .toList();
+        return offeredValues(submission, Objects.requireNonNull(question));
     }
 }
