@@ -42,6 +42,7 @@ export const type = (name: string, overrides: Partial<FlowNodeType> = {}): FlowN
   label: name,
   category: [ "Service Task" ],
   priority: 10,
+  abstract: false,
   xmlElement: "bpmn:serviceTask",
   jcrNodeType: "wf:Activity",
   parameters: [],

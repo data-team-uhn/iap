@@ -4,6 +4,7 @@
   "description": "A point mid-process where the workflow announces that something happened, without pausing.",
   "category": ["Intermediate Event"],
   "priority": 0,
+  "abstract": true,
   "xmlElement": "bpmn:intermediateThrowEvent",
   "jcrNodeType": "wf:IntermediateThrowingEvent"
 }

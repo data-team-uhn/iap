@@ -21,7 +21,7 @@
 import { entryEdits } from "./elementEdits";
 import { bpmnChildren, businessObjectOf, elementName, localName } from "./moddle";
 import { PANEL_EDITS_COMMAND } from "./panelEdits";
-import { isReachable, replaceTargetOf } from "./workflowTypes";
+import { isOffered, replaceTargetOf } from "./workflowTypes";
 
 import type { Moddle, ModdleElement } from "./moddle";
 import type { PanelEditsContext } from "./panelEdits";
@@ -77,7 +77,7 @@ const isEventBased = (name: string): boolean => name === "eventBasedGateway";
 // The entries that can be added there.
 export function stepsFor(place: StepPlace, types: readonly FlowNodeType[]): FlowNodeType[] {
   if ("on" in place) {
-    return types.filter(type => isBoundaryEvent(type) && isReachable(type, types));
+    return types.filter(type => isBoundaryEvent(type) && isOffered(type, types));
   }
   const followsEventBased = isEventBased(elementName(businessObjectOf(sourceOf(place))));
   const next = "into" in place ? businessObjectOf(place.into.target as Element) : undefined;
@@ -88,7 +88,7 @@ export function stepsFor(place: StepPlace, types: readonly FlowNodeType[]): Flow
     return !NEVER_ADDED.includes(name) && !(name === "endEvent" && next !== undefined)
       && (!followsEventBased || isWait(name, [ localName(type.xmlChildElement ?? "") ]))
       && (!isEventBased(name) || waitsNext)
-      && isReachable(type, types);
+      && isOffered(type, types);
   });
 }
 

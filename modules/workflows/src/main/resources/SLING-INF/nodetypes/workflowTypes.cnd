@@ -89,6 +89,11 @@
   // Higher priorities overrule lower priorities
   - priority (LONG) mandatory
 
+  // Whether the editor keeps this entry out of what it offers to add, or to change
+  // an element to, e.g. true for the plain Task, which does nothing until it is
+  // given another type. An element already drawn as it is still read as it.
+  - abstract (BOOLEAN)
+
 
   // XML properties to be used when parsing for this type
   // The XML element that this node type matches

@@ -31,10 +31,12 @@ import org.junit.jupiter.api.function.Executable;
 
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Unit tests for the flow-node types the module ships: which attributes of a diagram's element are kept on the node it
- * becomes.
+ * Unit tests for the flow-node types the module ships: which attributes of an element are kept on its node, and which
+ * entries the editor never offers.
  *
  * @version $Id$
  * @since 0.1.0
@@ -61,6 +63,15 @@ class ShippedFlowNodeTypesTest
             "AssignSerialNumber")
             .map(type -> (Executable) () -> assertEquals("attribute",
                 readEntry(type).getJsonObject("subject").getString("xmlLocation"), type)));
+    }
+
+    @Test
+    void marksAbstractTheEntriesThatDoNothingUntilGivenAnotherType()
+    {
+        assertAll(Stream.of("Task", "ServiceTask", "IntermediateCatchEvent", "IntermediateThrowEvent")
+            .map(type -> (Executable) () -> assertTrue(readEntry(type).getBoolean("abstract"), type)));
+        assertAll(Stream.of("UserTask", "CreateContent", "TimerIntermediateCatchEvent", "ExclusiveGateway")
+            .map(type -> (Executable) () -> assertFalse(readEntry(type).getBoolean("abstract", false), type)));
     }
 
     private static JsonObject readEntry(final String type) throws IOException

@@ -47,6 +47,7 @@ const SERVICE_TASK = documentedEntry("ServiceTask", {
   description: "Anything the platform does on its own",
   group: "General",
   priority: 0,
+  abstract: true,
   parameters: [ documentedParameter("handler", { label: "Handler" }) ],
 });
 
@@ -128,6 +129,12 @@ describe("parseWorkflowTypes", () => {
     expect(type?.parameters).toEqual([]);
     expect(type?.xmlChildElement).toBeUndefined();
     expect(type?.xmlExtensionElement).toBeUndefined();
+  });
+
+  it("reads which entries are abstract", () => {
+    const flagged = documented().filter(candidate => candidate.abstract).map(candidate => candidate.name);
+
+    expect(flagged).toEqual([ "ServiceTask" ]);
   });
 
   it("fills in what a parameter leaves out", () => {
@@ -477,6 +484,13 @@ describe("element types and switching between them", () => {
     expect(switchableNames(FLOW)).toEqual([ "SequenceFlow" ]);
   });
 
+  it("offers the element its own entry even when abstract, but no other abstract entry", () => {
+    const generic = { ...TASK, abstract: true };
+
+    expect(switchableEntries(generic, [ generic, SERVICE ]).map(entry => entry.name)).toEqual([ "Task", "ServiceTask" ]);
+    expect(switchableEntries(SERVICE, [ generic, SERVICE ]).map(entry => entry.name)).toEqual([ "ServiceTask" ]);
+  });
+
   it("offers the element its own entry, but no other entry a change cannot reach", () => {
     const outranked = drawnEntry("Generic", "serviceTask", [ "Service Task" ], { priority: -1 });
 
@@ -572,5 +586,17 @@ describe("isImplemented", () => {
     const unread = drawnEntry("Review", "userTask", [ "User Task" ], { jcrNodeType: " " });
 
     expect(isImplemented({ type: "bpmn:UserTask" }, [ unread ])).toBe(false);
+  });
+
+  it("passes over an entry needing an extension element, which bpmn-js never adds", () => {
+    const tagging = drawnEntry("AddTag", "serviceTask", [ "Service Task" ], { xmlExtensionElement: "addTag" });
+
+    expect(isImplemented({ type: "bpmn:ServiceTask" }, [ tagging ])).toBe(false);
+  });
+
+  it("passes over an abstract entry", () => {
+    const generic = drawnEntry("Task", "task", [ "Task" ], { abstract: true });
+
+    expect(isImplemented({ type: "bpmn:Task" }, [ generic ])).toBe(false);
   });
 });

@@ -491,13 +491,17 @@ depends on.
 An entry's `category` is `[element type, group]`. The catalogue lists the entry once,
 under its element type, and serves the group as `group`. An entry declaring no category
 falls under the element type its `xmlElement` names, so `bpmn:serviceTask` gives Service
-Task. The panel's **Type** field holds the entry the element means. Opened, it lists
-every entry the element can be changed to, under the entry's group, or its element type
-when it has none. Service tasks are grouped by domain, such as Content or Workflows.
-Events and gateways have no group: their label names what tells them apart, such as
-Message or Timer. The list offers only entries of the element's family: activities,
-start events, intermediate events, end events or gateways. It leaves out an entry that
-another always outranks, since an element changed to it would read as the other.
+Task. The panel's **Type** field holds the entry the element means. Opened, it lists every
+entry the element can be changed to, under the entry's group, or its element type when
+it has none. Service tasks are grouped by domain, such as Content or Workflows. Events
+and gateways have no group: their label names what tells them apart, such as Message or
+Timer. The list offers only entries of the element's family: activities, start events,
+intermediate events, end events or gateways. It leaves out an entry that another always
+outranks, since an element changed to it would read as the other. An entry flagged
+`abstract` is offered nowhere: not in this list, the step picker, the palette or the
+replace menu. It stands for an element that does nothing until it is given another type:
+the plain Task, the generic Service Task, and the plain intermediate catch and throw
+events. An element already drawn as one still reads as it.
 
 Picking an entry of another element type replaces the BPMN element, in one undo step.
 Replacing an element keeps its IAP attributes and the extension elements of other
