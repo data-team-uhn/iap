@@ -82,6 +82,9 @@ public class Question extends FormItem implements Referenceable
     private String optionsFrom;
 
     @ValueMapValue
+    private String limitedTo;
+
+    @ValueMapValue
     private String displayMode;
 
     @ValueMapValue
@@ -237,6 +240,19 @@ public class Question extends FormItem implements Referenceable
         final Resource item = value.startsWith(root) ? this.resource.getResourceResolver().getResource(value) : null;
         final Taggable tags = item == null ? null : item.adaptTo(Taggable.class);
         return tags != null && tags.hasTag(RETIRED_TAG);
+    }
+
+    /**
+     * The question whose answer limits the options this one offers. An option of this question whose value that
+     * question also offers is offered only if its answer picked it. Any other option is offered regardless.
+     *
+     * @return the path of that question relative to the schema version, such as {@code study/institutions};
+     *         {@code null} if nothing limits the options
+     */
+    @Nullable
+    public String getLimitedTo()
+    {
+        return this.limitedTo;
     }
 
     /**

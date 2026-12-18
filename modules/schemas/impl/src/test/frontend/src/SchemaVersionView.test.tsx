@@ -155,6 +155,9 @@ describe("SchemaVersionView", () => {
     expect(screen.getByText("Otherwise the submitter reads “Capitals only”.")).toBeInTheDocument();
     await expand("Site");
     expect(await screen.findByText("The options are the items under /Sites.")).toBeInTheDocument();
+    await expand("Lead");
+    expect(await screen.findByText("Of the options basics/site also offers, only those its answer picked are offered."))
+      .toBeInTheDocument();
     // Nothing more to say about a bare question, so nothing to open
     expect(screen.queryByRole("button", { name: "Expand Anything else?" })).not.toBeInTheDocument();
   });

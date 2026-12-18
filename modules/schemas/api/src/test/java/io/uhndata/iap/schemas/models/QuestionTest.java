@@ -151,6 +151,13 @@ class QuestionTest
     }
 
     @Test
+    void exposesTheQuestionItsOptionsAreLimitedTo()
+    {
+        assertEquals("study/institutions",
+            this.question("funded", Map.of("limitedTo", "study/institutions")).getLimitedTo());
+    }
+
+    @Test
     void toleratesMissingOptionalProperties()
     {
         final Resource resource = this.context.create().resource("/Schemas/schema/1.0/bare",
@@ -170,6 +177,7 @@ class QuestionTest
         assertNull(question.getPattern());
         assertNull(question.getPatternMessage());
         assertNull(question.getOptionsFrom());
+        assertNull(question.getLimitedTo());
         assertTrue(question.getOptions().isEmpty());
         assertNull(question.getDisplayMode());
         assertNull(question.getPurpose());

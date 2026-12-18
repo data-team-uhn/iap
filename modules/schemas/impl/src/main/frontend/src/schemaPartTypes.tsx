@@ -125,13 +125,15 @@ function questionDetails(part: SerializedNode): ReactNode {
   const bounds = boundsOf(part);
   const pattern = textOf(part, "pattern");
   const optionsFrom = textOf(part, "optionsFrom");
-  if (options.length === 0 && !bounds && !pattern && !optionsFrom) {
+  const limitedTo = textOf(part, "limitedTo");
+  if (options.length === 0 && !bounds && !pattern && !optionsFrom && !limitedTo) {
     return null;
   }
   return (
     <>
       { options.length > 0 && <OptionList options={options} question={part} /> }
       { optionsFrom && <Detail>{`The options are the items under ${optionsFrom}.`}</Detail> }
+      { limitedTo && <Detail>{`Of the options ${limitedTo} also offers, only those its answer picked are offered.`}</Detail> }
       { bounds && <Detail>{`${bounds}.`}</Detail> }
       { pattern && <Detail>{`Must match ${pattern}.`}</Detail> }
       { pattern && textOf(part, "patternMessage") && (

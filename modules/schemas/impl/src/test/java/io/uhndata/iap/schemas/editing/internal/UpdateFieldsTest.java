@@ -118,7 +118,7 @@ class UpdateFieldsTest
             }
         }
         // The update workflows' fields, then those of the requirement and the part create workflows
-        assertEquals(34 + 5 + 15, checked);
+        assertEquals(35 + 5 + 16, checked);
     }
 
     @Test

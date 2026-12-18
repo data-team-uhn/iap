@@ -42,6 +42,7 @@ import io.uhndata.iap.conditions.models.Conditionable;
 import io.uhndata.iap.conditions.models.SingleCondition;
 import io.uhndata.iap.content.models.Content;
 import io.uhndata.iap.entities.models.Entity;
+import io.uhndata.iap.schemas.models.AnswerOption;
 import io.uhndata.iap.schemas.models.ApprovalRequirement;
 import io.uhndata.iap.schemas.models.DocumentRequirement;
 import io.uhndata.iap.schemas.models.FormItem;
@@ -104,7 +105,7 @@ class SubmissionTest
         this.context.addModelsForClasses(Content.class, Entity.class, Submission.class, Answer.class,
             Document.class, Review.class, Discussion.class, Comment.class, SchemaVersion.class, FormRequirement.class,
             DocumentRequirement.class, ApprovalRequirement.class, Section.class, Question.class,
-            SingleCondition.class, WorkflowInstance.class, WorkflowInstances.class, Schema.class);
+            SingleCondition.class, WorkflowInstance.class, WorkflowInstances.class, Schema.class, AnswerOption.class);
         this.created = Calendar.getInstance();
         this.created.set(2026, Calendar.APRIL, 5, 16, 20, 0);
     }
@@ -768,5 +769,98 @@ class SubmissionTest
             SLING_RESOURCE_TYPE, WorkflowInstance.RESOURCE_TYPE, "status", "in-review"));
 
         assertTrue(resource.adaptTo(Submission.class).getWorkflowInstances().isEmpty());
+    }
+
+    @Test
+    void offersOnlyTheOptionsTheLimitingAnswerPickedBesideItsOwn()
+        throws RepositoryException
+    {
+        final Submission submission = this.submissionLimitingQ2To("form/section/q1", "a");
+
+        assertEquals(List.of("a", "extra"), offeredValues(submission, QUESTION_2_PATH));
+        // Nothing limits the limiting question itself
+        assertEquals(List.of("a", "b"), offeredValues(submission, QUESTION_1_PATH));
+    }
+
+    @Test
+    void keepsOfferingAnOptionTheAnswerAlreadyPicked()
+        throws RepositoryException
+    {
+        final Submission submission = this.submissionLimitingQ2To("form/section/q1", "a");
+        this.context.create().resource("/Submissions/submission/a2", Map.of(
+            SLING_RESOURCE_TYPE, Answer.RESOURCE_TYPE, "question", QUESTION_2_ID, "value", new String[]{ "b" }));
+
+        assertEquals(List.of("a", "b", "extra"), offeredValues(submission, QUESTION_2_PATH));
+    }
+
+    @Test
+    void offersOnlyTheOptionsWhoseConditionHolds()
+        throws RepositoryException
+    {
+        // Registered before the submission is adapted, since the model keeps the service it was given
+        final ConditionEvaluator conditions = Mockito.mock(ConditionEvaluator.class);
+        Mockito.when(conditions.applies(Mockito.any(), Mockito.any())).thenAnswer(
+            call -> !(call.getArgument(0) instanceof final AnswerOption option) || !"extra".equals(option.getValue()));
+        this.context.registerService(ConditionEvaluator.class, conditions);
+        final Submission submission = this.submissionLimitingQ2To("form/section/q1", "a");
+
+        // b is left out by the limit, and extra by its condition
+        assertEquals(List.of("a"), offeredValues(submission, QUESTION_2_PATH));
+    }
+
+    @Test
+    void offersEveryOptionWhereTheLimitNamesNoQuestion()
+        throws RepositoryException
+    {
+        final Submission submission = this.submissionLimitingQ2To("form/nothing", "a");
+
+        assertEquals(List.of("a", "b", "extra"), offeredValues(submission, QUESTION_2_PATH));
+    }
+
+    @Test
+    void offersEveryOptionWhereTheSchemaVersionCannotBeReached()
+        throws RepositoryException
+    {
+        this.submissionLimitingQ2To("form/section/q1", "a");
+        final Submission unversioned = Objects.requireNonNull(this.context.create().resource("/Submissions/other",
+            SLING_RESOURCE_TYPE, Submission.RESOURCE_TYPE).adaptTo(Submission.class));
+
+        assertEquals(List.of("a", "b", "extra"), offeredValues(unversioned, QUESTION_2_PATH));
+    }
+
+    /**
+     * A submission whose Q1 offers {@code a} and {@code b}, answered with the given values, and whose Q2 offers
+     * {@code a}, {@code b} and {@code extra}, limited to the question at the given path.
+     */
+    private Submission submissionLimitingQ2To(final String limitedTo, final String... q1Answer)
+        throws RepositoryException
+    {
+        this.createSchemaVersionWithRequirements();
+        this.option(QUESTION_1_PATH, "a");
+        this.option(QUESTION_1_PATH, "b");
+        this.option(QUESTION_2_PATH, "a");
+        this.option(QUESTION_2_PATH, "b");
+        this.option(QUESTION_2_PATH, "extra");
+        Objects.requireNonNull(this.context.resourceResolver().getResource(QUESTION_2_PATH)
+            .adaptTo(ModifiableValueMap.class)).put("limitedTo", limitedTo);
+        final Resource resource = this.context.create().resource(SUBMISSION_PATH, Map.of(
+            SLING_RESOURCE_TYPE, Submission.RESOURCE_TYPE, "schemaVersion", SCHEMA_VERSION_ID));
+        this.context.create().resource("/Submissions/submission/a1", Map.of(
+            SLING_RESOURCE_TYPE, Answer.RESOURCE_TYPE, "question", QUESTION_1_ID, "value", q1Answer));
+        return Objects.requireNonNull(resource.adaptTo(Submission.class));
+    }
+
+    private void option(final String questionPath, final String value)
+    {
+        this.context.create().resource(questionPath + "/" + value, Map.of(
+            SLING_RESOURCE_TYPE, AnswerOption.RESOURCE_TYPE, "value", value));
+    }
+
+    private List<String> offeredValues(final Submission submission, final String questionPath)
+    {
+        final Question question = this.context.resourceResolver().getResource(questionPath).adaptTo(Question.class);
+        return submission.getOfferedOptions(Objects.requireNonNull(question)).stream()
+            .map(AnswerOption::getValue)
+            .toList();
     }
 }

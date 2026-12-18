@@ -191,6 +191,12 @@
   // sch:AnswerOption nodes, such as /Vocabularies/sites
   - optionsFrom (STRING)
 
+  // Another question of the version, by its path relative to the version,
+  // such as study/institutions. An option whose value that question also
+  // offers is offered only if its answer picked it; any other option is
+  // offered regardless
+  - limitedTo (STRING)
+
   // Allow any other properties for extensibility
   - * (UNDEFINED)
   - * (UNDEFINED) multiple
@@ -205,8 +211,8 @@
 // One of the answers a question offers. The value is what an answer stores
 // and what a condition compares against, so changing it changes the meaning
 // of every answer already recorded. The label is only what the submitter
-// reads.
-[sch:AnswerOption] > data:EntityPart
+// reads. A condition on it limits when it is offered.
+[sch:AnswerOption] > data:EntityPart, cond:Conditionable
   - sling:resourceType (STRING) = "sch/AnswerOption" mandatory autocreated protected
 
   // What an answer that picks this option stores

@@ -51,7 +51,8 @@ class SchemaVersionChecksTest
     private final SlingContext context = new SlingContext(ResourceResolverType.JCR_OAK);
 
     private final List<ValidityCheck> checks = List.of(new QuestionBoundsCheck(), new QuestionPatternCheck(),
-        new AnswerOptionsCheck(), new ConditionOperationsCheck(), new ConditionQuestionsCheck());
+        new AnswerOptionsCheck(), new ConditionOperationsCheck(), new ConditionQuestionsCheck(),
+        new LimitedOptionsCheck());
 
     private SchemaFixture fixture;
 
@@ -81,6 +82,9 @@ class SchemaVersionChecksTest
         this.fixture.create(draft.getPath() + "/form", "age", "sch:Question", Map.of("text", "Age",
             "dataType", "long", "minAnswers", 1L, "maxAnswers", 1L, "minValue", 0.0d, "maxValue", 120.0d,
             "pattern", "[0-9]+"));
+        this.fixture.create(draft.getPath() + "/form", "sites", "sch:Question", Map.of("text", "Sites"));
+        this.fixture.create(draft.getPath() + "/form", "lead", "sch:Question", Map.of("text", "Lead site",
+            "limitedTo", "form/sites"));
 
         assertEquals("", problems(draft));
     }
@@ -94,7 +98,11 @@ class SchemaVersionChecksTest
             "label", "Form"));
         final Resource counts = resolver.create(form, "counts", Map.of("jcr:primaryType", "sch:Question",
             "text", "Counts", "minAnswers", 3L, "maxAnswers", 2L, "minValue", 5.0d, "maxValue", 1.0d,
-            "pattern", "(unclosed", "optionsFrom", "/Vocabularies/counts"));
+            "pattern", "(unclosed", "optionsFrom", "/Vocabularies/counts", "limitedTo", "form/gone"));
+        resolver.create(form, "self", Map.of("jcr:primaryType", "sch:Question", "text", "Self",
+            "limitedTo", "form/self"));
+        resolver.create(form, "sectional", Map.of("jcr:primaryType", "sch:Question", "text", "Sectional",
+            "limitedTo", "form/section"));
         resolver.create(counts, "a", Map.of("jcr:primaryType", "sch:AnswerOption", "value", "same"));
         resolver.create(counts, "b", Map.of("jcr:primaryType", "sch:AnswerOption", "value", "same"));
         resolver.create(counts, "c", Map.of("jcr:primaryType", "sch:AnswerOption", "value", " "));
@@ -123,6 +131,11 @@ class SchemaVersionChecksTest
         assertTrue(message.contains("\"Counts\" both lists its options and takes them from /Vocabularies/counts"),
             message);
         assertTrue(message.contains("\"Counts\" has an option without a value"), message);
+        assertTrue(message.contains("\"Counts\" is limited to form/gone, which is no question of this version"),
+            message);
+        assertTrue(message.contains("\"Self\" is limited to its own answer"), message);
+        assertTrue(message.contains("\"Sectional\" is limited to form/section, which is no question of this version"),
+            message);
         assertTrue(message.contains("\"Details\" has a condition comparing with \"sometimes\""), message);
         assertTrue(message.contains("\"Details\" has a condition aggregating with \"median\""), message);
         assertTrue(message.contains("\"Details\" has a condition on a question that is not in this version"),
