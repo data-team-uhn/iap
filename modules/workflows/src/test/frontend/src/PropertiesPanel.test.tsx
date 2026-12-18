@@ -208,8 +208,8 @@ describe("PropertiesPanel", () => {
       businessObject: { $type: "bpmn:userTask", name: "Review" },
     } as unknown as Element ] });
 
-    expect(screen.getByText("Element Type")).toBeInTheDocument();
-    expect(screen.getByText("User Task")).toBeInTheDocument();
+    expect(screen.getByText("Type")).toBeInTheDocument();
+    expect(screen.getByText("User task")).toBeInTheDocument();
   });
 
   it("ignores changes when nothing is selected, or when nothing changed", async () => {

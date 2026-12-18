@@ -98,7 +98,7 @@ class SystemWorkflowDefinitionsTest
     @Test
     void everyDefinitionIsActiveReachableAdministrativeAndPerformable()
     {
-        assertEquals(9, this.shipped.names().size());
+        assertEquals(10, this.shipped.names().size());
         for (final String name : this.shipped.names()) {
             assertEquals(List.of("active"),
                 this.shipped.firstVersion(name).getJsonArray("tags").getValuesAs(JsonString::getString), name);
@@ -128,6 +128,7 @@ class SystemWorkflowDefinitionsTest
     void aDraftIsEditedTriedOrActivated() throws WorkflowException, PersistenceException
     {
         assertEquals("saveWorkflowDiagram", answering(VERSION, "save", "draft"));
+        assertEquals("saveWorkflowVersion", answering(VERSION, "saveProperties", "draft"));
         assertEquals("startWorkflowVersionTrial", answering(VERSION, "startTrial", "draft"));
         assertEquals("activateWorkflowVersion", answering(VERSION, "activate", "draft"));
         assertNull(answering(VERSION, "returnToDraft", "draft"));
@@ -141,6 +142,7 @@ class SystemWorkflowDefinitionsTest
         assertEquals("returnWorkflowVersionToDraft", answering(VERSION, "returnToDraft", "trial"));
         // Frozen like anything past drafting
         assertNull(answering(VERSION, "save", "trial"));
+        assertNull(answering(VERSION, "saveProperties", "trial"));
         assertNull(answering(VERSION, "startTrial", "trial"));
         assertNull(answering(VERSION, "retire", "trial"));
     }
@@ -151,6 +153,7 @@ class SystemWorkflowDefinitionsTest
         assertEquals("retireWorkflowVersion", answering(VERSION, "retire", "active"));
         assertNull(answering(VERSION, "activate", "active"));
         assertNull(answering(VERSION, "save", "active"));
+        assertNull(answering(VERSION, "saveProperties", "active"));
         assertNull(answering(VERSION, "returnToDraft", "active"));
     }
 
@@ -170,6 +173,7 @@ class SystemWorkflowDefinitionsTest
         assertEquals("activateWorkflowVersion", answering(VERSION, "activate", "retired"));
         assertNull(answering(VERSION, "retire", "retired"));
         assertNull(answering(VERSION, "save", "retired"));
+        assertNull(answering(VERSION, "saveProperties", "retired"));
     }
 
     @Test

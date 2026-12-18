@@ -23,7 +23,7 @@ import type { ModdleElement } from "@iap/workflows/moddle";
 import {
   applicableTypes,
   elementTypeOf,
-  entriesOf,
+  isImplemented,
   isMultiple,
   isReachable,
   isRequired,
@@ -32,7 +32,7 @@ import {
   matchFlowNodeType,
   parseWorkflowTypes,
   replacementFor,
-  switchableTypes,
+  switchableEntries,
   typeGroupOf,
 } from "@iap/workflows/workflowTypes";
 import type { FlowNodeType } from "@iap/workflows/workflowTypes";
@@ -47,6 +47,7 @@ const SERVICE_TASK = documentedEntry("ServiceTask", {
   description: "Anything the platform does on its own",
   group: "General",
   priority: 0,
+  abstract: true,
   parameters: [ documentedParameter("handler", { label: "Handler" }) ],
 });
 
@@ -72,7 +73,6 @@ const START_EVENT = documentedEntry("StartEvent", {
   priority: 0,
   xmlElement: "bpmn:startEvent",
   jcrNodeType: "wf:StartEvent",
-  elementTypeDefault: true,
 });
 
 const MESSAGE_START_EVENT = documentedEntry("MessageStartEvent", {
@@ -131,10 +131,10 @@ describe("parseWorkflowTypes", () => {
     expect(type?.xmlExtensionElement).toBeUndefined();
   });
 
-  it("reads whether an entry is its element type's default", () => {
-    const flagged = documented().filter(candidate => candidate.elementTypeDefault).map(candidate => candidate.name);
+  it("reads which entries are abstract", () => {
+    const flagged = documented().filter(candidate => candidate.abstract).map(candidate => candidate.name);
 
-    expect(flagged).toEqual([ "StartEvent" ]);
+    expect(flagged).toEqual([ "ServiceTask" ]);
   });
 
   it("fills in what a parameter leaves out", () => {
@@ -231,8 +231,7 @@ describe("parseWorkflowTypes", () => {
   it("falls back on the entry's own name, no categories, no group and no priority when it documents none", () => {
     const types = parseWorkflowTypes({ items: { Activities: [ { name: "Odd", xmlElement: "bpmn:task" } ] } });
 
-    expect(types[0]).toMatchObject({ name: "Odd", label: "Odd", category: [], priority: 0,
-      elementTypeDefault: false, parameters: [] });
+    expect(types[0]).toMatchObject({ name: "Odd", label: "Odd", category: [], priority: 0, parameters: [] });
     expect(types[0].group).toBeUndefined();
   });
 
@@ -443,8 +442,7 @@ describe("element types and switching between them", () => {
   const EXCLUSIVE = drawnEntry("ExclusiveGateway", "exclusiveGateway", [ "Gateway" ]);
   const PARALLEL = drawnEntry("ParallelGateway", "parallelGateway", [ "Gateway" ]);
   const CATCH = drawnEntry("IntermediateCatchEvent", "intermediateCatchEvent", [ "Intermediate Event" ]);
-  const THROW = drawnEntry("IntermediateThrowEvent", "intermediateThrowEvent", [ "Intermediate Event" ],
-    { elementTypeDefault: true });
+  const THROW = drawnEntry("IntermediateThrowEvent", "intermediateThrowEvent", [ "Intermediate Event" ]);
   const BOUNDARY = drawnEntry("TimerBoundary", "boundaryEvent", [ "Boundary Event" ],
     { xmlChildElement: "bpmn:timerEventDefinition" });
   const MESSAGE_BOUNDARY = drawnEntry("MessageBoundary", "boundaryEvent", [ "Boundary Event" ],
@@ -455,7 +453,7 @@ describe("element types and switching between them", () => {
   const ALL = [ COUNT, SERVICE, TASK, CALL, START, TIMER, END, EXCLUSIVE, PARALLEL, CATCH, THROW, BOUNDARY,
     MESSAGE_BOUNDARY, FLOW, ONLY_EXTENDED, UNLISTED ];
 
-  const switchableNames = (matched: FlowNodeType) => [ ...switchableTypes(matched, ALL).keys() ];
+  const switchableNames = (matched: FlowNodeType) => switchableEntries(matched, ALL).map(entry => entry.name).sort();
 
   it("lists an entry under its first category, or else under its element's name", () => {
     expect(elementTypeOf(TIMER)).toBe("Start Event");
@@ -467,42 +465,38 @@ describe("element types and switching between them", () => {
     expect(typeGroupOf(START)).toBe("Start Event");
   });
 
-  it("lists the entries of an element type by label", () => {
-    expect(entriesOf(ALL, "Service Task").map(found => found.name)).toEqual([ "Count", "ServiceTask" ]);
-    expect(entriesOf(ALL, "Nothing")).toEqual([]);
+  it("offers an activity every entry of activity", () => {
+    expect(switchableNames(TASK)).toEqual([ "CallActivity", "Count", "Notify", "ServiceTask", "Task", "Unlisted" ]);
   });
 
-  it("offers an activity every element type of activity, each with the entry it becomes", () => {
-    const switchable = switchableTypes(TASK, ALL);
-
-    expect([ ...switchable.keys() ]).toEqual([ "Call Activity", "Service Task", "Task", "manualTask" ]);
-    // The first entry needing neither an extension element nor an event definition
-    expect(switchable.get("Service Task")?.name).toBe("ServiceTask");
+  it("offers each kind of event only the entries of its own kind", () => {
+    expect(switchableNames(TIMER)).toEqual([ "StartEvent", "TimerStart" ]);
+    expect(switchableNames(END)).toEqual([ "EndEvent" ]);
+    expect(switchableNames(CATCH)).toEqual([ "IntermediateCatchEvent", "IntermediateThrowEvent" ]);
   });
 
-  it("offers each kind of event only the element types of its own kind", () => {
-    expect(switchableNames(TIMER)).toEqual([ "Start Event" ]);
-    expect(switchableNames(END)).toEqual([ "End Event" ]);
-    expect(switchableNames(CATCH)).toEqual([ "Intermediate Event" ]);
+  it("offers a gateway only the entries of gateway", () => {
+    expect(switchableNames(PARALLEL)).toEqual([ "ExclusiveGateway", "ParallelGateway" ]);
   });
 
-  it("offers a gateway only the element types of gateway", () => {
-    expect(switchableNames(PARALLEL)).toEqual([ "Gateway" ]);
+  it("offers a boundary event or a sequence flow only the entries of its own element type", () => {
+    expect(switchableNames(BOUNDARY)).toEqual([ "MessageBoundary", "TimerBoundary" ]);
+    expect(switchableNames(FLOW)).toEqual([ "SequenceFlow" ]);
   });
 
-  it("changes an element to the flagged entry of an element type, even when another plain one comes first", () => {
-    expect(switchableTypes(CATCH, ALL).get("Intermediate Event")?.name).toBe("IntermediateThrowEvent");
+  it("offers the element its own entry even when abstract, but no other abstract entry", () => {
+    const generic = { ...TASK, abstract: true };
+
+    expect(switchableEntries(generic, [ generic, SERVICE ]).map(entry => entry.name)).toEqual([ "Task", "ServiceTask" ]);
+    expect(switchableEntries(SERVICE, [ generic, SERVICE ]).map(entry => entry.name)).toEqual([ "ServiceTask" ]);
   });
 
-  it("changes an element to the first plain entry of an element type, passing over one with an event", () => {
-    const earlyTimer = { ...TIMER, label: "At a set time" };
+  it("offers the element its own entry, but no other entry a change cannot reach", () => {
+    const outranked = drawnEntry("Generic", "serviceTask", [ "Service Task" ], { priority: -1 });
 
-    expect(switchableTypes(START, [ earlyTimer, START ]).get("Start Event")?.name).toBe("StartEvent");
-  });
-
-  it("offers no change for a boundary event or a sequence flow", () => {
-    expect(switchableTypes(FLOW, ALL).size).toBe(0);
-    expect(switchableTypes(BOUNDARY, ALL).size).toBe(0);
+    expect(switchableEntries(outranked, [ outranked, SERVICE ]).map(entry => entry.name))
+      .toEqual([ "Generic", "ServiceTask" ]);
+    expect(switchableEntries(SERVICE, [ outranked, SERVICE ]).map(entry => entry.name)).toEqual([ "ServiceTask" ]);
   });
 
   it("reaches an entry when an element changed to it reads as that entry", () => {
@@ -565,5 +559,44 @@ describe("element types and switching between them", () => {
 
     expect(replacementFor(bpmnElement("ServiceTask"), looped))
       .toEqual({ type: "bpmn:ServiceTask", eventDefinitionType: undefined });
+  });
+});
+
+describe("isImplemented", () => {
+  const timerStart = { type: "bpmn:StartEvent", eventDefinitionType: "bpmn:TimerEventDefinition" };
+
+  it("finds an entry for an element named the way bpmn-js names it", () => {
+    const types = [ drawnEntry("Review", "userTask", [ "User Task" ]) ];
+
+    expect(isImplemented({ type: "bpmn:UserTask" }, types)).toBe(true);
+    expect(isImplemented({ type: "bpmn:ManualTask" }, types)).toBe(false);
+  });
+
+  it("finds an event carrying a definition only through an entry asking for that definition", () => {
+    const plain = drawnEntry("Start", "startEvent", [ "Start Event" ]);
+    const timer = drawnEntry("Timer start", "startEvent", [ "Start Event" ],
+      { xmlChildElement: "bpmn:timerEventDefinition" });
+
+    expect(isImplemented(timerStart, [ plain ])).toBe(false);
+    expect(isImplemented(timerStart, [ timer ])).toBe(true);
+    expect(isImplemented({ type: "bpmn:StartEvent" }, [ timer ])).toBe(false);
+  });
+
+  it("passes over an entry naming no node type, as matching does", () => {
+    const unread = drawnEntry("Review", "userTask", [ "User Task" ], { jcrNodeType: " " });
+
+    expect(isImplemented({ type: "bpmn:UserTask" }, [ unread ])).toBe(false);
+  });
+
+  it("passes over an entry needing an extension element, which bpmn-js never adds", () => {
+    const tagging = drawnEntry("AddTag", "serviceTask", [ "Service Task" ], { xmlExtensionElement: "addTag" });
+
+    expect(isImplemented({ type: "bpmn:ServiceTask" }, [ tagging ])).toBe(false);
+  });
+
+  it("passes over an abstract entry", () => {
+    const generic = drawnEntry("Task", "task", [ "Task" ], { abstract: true });
+
+    expect(isImplemented({ type: "bpmn:Task" }, [ generic ])).toBe(false);
   });
 });

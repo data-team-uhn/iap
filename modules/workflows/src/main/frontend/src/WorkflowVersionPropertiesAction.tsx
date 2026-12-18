@@ -16,21 +16,30 @@
  * limitations under the License.
  */
 
-import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
+import { useState } from "react";
+
+import DriveFileRenameOutlineIcon from "@mui/icons-material/DriveFileRenameOutline";
 
 import { ActionIcon } from "@iap/frontend-commons/components/EventAction";
 import { offers } from "@iap/frontend-commons/workflowEvents";
 
-import { adminUrl } from "./workflowModel";
+import WorkflowVersionPropertiesDialog from "./WorkflowVersionPropertiesDialog";
 
 import type { WorkflowVersionActionProps } from "./WorkflowVersionActions";
 
-// Opens a draft's diagram in the editor, which saves it as the version's own `save` event.
-function WorkflowVersionEditAction({ version }: WorkflowVersionActionProps) {
-  if (!offers(version, "save")) {
+function WorkflowVersionPropertiesAction({ version, reload }: WorkflowVersionActionProps) {
+  const [ editing, setEditing ] = useState(false);
+  if (!offers(version, "saveProperties")) {
     return null;
   }
-  return <ActionIcon label="Edit" icon={<EditOutlinedIcon fontSize="small" />} to={adminUrl(version.path, "edit")} />;
+  return (
+    <>
+      <ActionIcon label="Edit properties" icon={<DriveFileRenameOutlineIcon fontSize="small" />} onClick={() => setEditing(true)} />
+      { editing && (
+        <WorkflowVersionPropertiesDialog version={version} onClose={() => setEditing(false)} onSaved={reload} />
+      ) }
+    </>
+  );
 }
 
-export default WorkflowVersionEditAction;
+export default WorkflowVersionPropertiesAction;

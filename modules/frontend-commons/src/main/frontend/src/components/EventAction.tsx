@@ -16,7 +16,7 @@
  * limitations under the License.
  */
 
-import { use, useState, type ReactNode, type Ref } from "react";
+import { createContext, use, useState, type ReactNode, type Ref } from "react";
 
 import { Box, DialogContentText, IconButton, ListItemIcon, ListItemText, MenuItem, Tooltip } from "@mui/material";
 import { Link as RouterLink } from "react-router";
@@ -28,6 +28,9 @@ import { sendEvent } from "../workflowEvents";
 import { ActionsMenuContext } from "./ActionsMenu";
 import ConfirmActionDialog from "./ConfirmActionDialog";
 import { useNotice } from "./NoticeSnackbar";
+
+// Disables every ActionIcon inside it, such as the actions of a page holding unsaved changes
+export const ActionsDisabledContext = createContext(false);
 
 interface EventActionProps {
   // The path of the node the event is sent to
@@ -104,6 +107,7 @@ export function ActionIcon({
   edge?: "start" | "end" | false;
 }) {
   const menu = use(ActionsMenuContext);
+  const off = use(ActionsDisabledContext) || disabled === true;
   const named = (
     <>
       <ListItemIcon>{icon}</ListItemIcon>
@@ -115,7 +119,7 @@ export function ActionIcon({
   }
   if (menu) {
     return (
-      <MenuItem disabled={disabled} onClick={() => {
+      <MenuItem disabled={off} onClick={() => {
         menu.close();
         onClick?.(menu.trigger);
       }}>
@@ -137,7 +141,7 @@ export function ActionIcon({
       {/* A disabled button fires no events, so the tooltip listens on what holds it */}
       <Box component="span" sx={{ display: "inline-flex" }}>
         <IconButton ref={ref} size={size} edge={edge} aria-label={label} aria-pressed={pressed}
-          color={pressed ? "primary" : color} disabled={disabled} loading={loading}
+          color={pressed ? "primary" : color} disabled={off} loading={loading}
           onClick={event => onClick?.(event.currentTarget)} sx={TOUCH_TARGET}>
           {icon}
         </IconButton>

@@ -91,8 +91,8 @@ public abstract class FlowNodeType extends Entity implements DocumentedItem
     @ValueMapValue
     private String jcrProperties;
 
-    @ValueMapValue
-    private boolean elementTypeDefault;
+    @ValueMapValue(name = "abstract")
+    private boolean abstractEntry;
 
     /**
      * How specific this entry is, used to pick a winner when several entries match the same XML element: a message
@@ -183,14 +183,14 @@ public abstract class FlowNodeType extends Entity implements DocumentedItem
     }
 
     /**
-     * Whether an element changed to this entry's element type in the editor becomes this entry, e.g. Exclusive
-     * Gateway among the gateways.
+     * Whether the editor offers this entry only for an element already drawn as it, e.g. the plain Task, which does
+     * nothing until it is given another type.
      *
-     * @return {@code true} if this entry is its element type's default
+     * @return {@code true} if the editor never offers this entry for a new element or a change of type
      */
-    public boolean isElementTypeDefault()
+    public boolean isAbstract()
     {
-        return this.elementTypeDefault;
+        return this.abstractEntry;
     }
 
     /**
@@ -279,7 +279,7 @@ public abstract class FlowNodeType extends Entity implements DocumentedItem
      * and to offer a field for each of its parameters. That is the {@code priority} and the {@code xmlElement},
      * {@code xmlChildElement} and {@code xmlExtensionElement} it is written as. Then come the {@code jcrNodeType}
      * it is stored as and its {@code jcrProperties}, the {@code group} it is listed under within its element type,
-     * {@code elementTypeDefault} when true, and its {@code parameters}.</p>
+     * and its {@code parameters}. An abstract entry also carries {@code abstract}, true.</p>
      *
      * <p>Every one of them is added only once there is something to add, the mandatory ones included: an entry
      * missing them is malformed, and the catalogue serving the rest of the vocabulary without it is a better
@@ -300,8 +300,8 @@ public abstract class FlowNodeType extends Entity implements DocumentedItem
             json.add("jcrProperties", fixedProperties);
         }
         addIfPresent(json, "group", this.getGroup());
-        if (this.elementTypeDefault) {
-            json.add("elementTypeDefault", true);
+        if (this.abstractEntry) {
+            json.add("abstract", true);
         }
         final List<Parameter> parameters = this.getParameters();
         if (!parameters.isEmpty()) {

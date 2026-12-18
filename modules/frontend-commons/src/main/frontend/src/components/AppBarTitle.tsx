@@ -189,6 +189,8 @@ function AppBarTitle({
               sx={{
                 display: "flex", flexWrap: "wrap", alignItems: "center", columnGap: 1, flex: 1, minInlineSize: 0,
                 blockSize: LINE, overflow: "hidden",
+                // A chip tints its color over the paper. The bar is a tinted surface instead, so the chips tint over that
+                "--mui-palette-background-paper": "var(--mui-palette-background-tinted)",
               }}
             >
               { items.map(({ key, node }) => (

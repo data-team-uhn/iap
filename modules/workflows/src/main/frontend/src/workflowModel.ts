@@ -193,27 +193,14 @@ export const STARTING_BPMN = `<?xml version="1.0" encoding="UTF-8"?>
   </bpmndi:BPMNDiagram>
 </bpmn:definitions>`;
 
-// Where a workflow, a version, or a version's editor lives in the console — the repository path rides
-// along in the URL, letting one page serve any homepage's workflows, e.g.
-// /admin/workflows/Workflows/review or /admin/workflows/SystemWorkflows/newEntity/v1.
+// Where a workflow or a version lives in the console. The repository path rides along in the URL, letting one
+// page serve any homepage's workflows, e.g. /admin/workflows/Workflows/review or
+// /admin/workflows/SystemWorkflows/newEntity/v1.
 export const ADMIN_ROOT = "/admin/workflows";
 
-// The page a console URL opens on top of a repository path — only the editor names itself, since
-// viewing a workflow or version is just what its own path means. It is a suffix rather than a path
-// segment because viewing and editing a version are the same thing seen two ways, not one nested in
-// the other: a segment would have made the breadcrumb trail show the editor as a page below the
-// viewer, which it isn't, and would have been read as a version named `edit`.
-export type WorkflowPage = "edit";
-
-// The suffix the editor is asked for by. Kept beside the URL builder that writes it and the reader that
-// takes it off again, so the two cannot drift.
-export const EDIT_SUFFIX = ".edit";
-
-// The console URL opening a repository path, e.g. /Workflows/review -> /admin/workflows/Workflows/review,
-// and its editor -> /admin/workflows/Workflows/review/v2.edit.
-export function adminUrl(repositoryPath: string, page?: WorkflowPage): string {
-  const url = `${ADMIN_ROOT}${repositoryPath}`;
-  return page === undefined ? url : `${url}${EDIT_SUFFIX}`;
+// The console URL opening a repository path, e.g. /Workflows/review -> /admin/workflows/Workflows/review.
+export function adminUrl(repositoryPath: string): string {
+  return `${ADMIN_ROOT}${repositoryPath}`;
 }
 
 // What a console URL below ADMIN_ROOT is about — not decidable from the repository path alone, since
@@ -224,30 +211,19 @@ export type ConsoleTarget =
   | { kind: "homepage"; path: string }
   // A workflow and a version, with the homepage they are stored in, which their pages lead back to
   | { kind: "workflow"; path: string; homepage: WorkflowHomepage }
-  // Editing is a mode of the version's own page rather than a page below it.
-  | { kind: "version"; path: string; homepage: WorkflowHomepage; editing: boolean }
+  | { kind: "version"; path: string; homepage: WorkflowHomepage }
   | { kind: "unknown" };
 
 const UNKNOWN: ConsoleTarget = { kind: "unknown" };
 
 const ROOT: ConsoleTarget = { kind: "root" };
 
-// What a console URL addresses, resolved against the homepages workflows are stored in. Depth is
-// counted from the homepage rather than the root — the only fixed part of the shape, since below a
-// homepage it's always homepage/workflow/version — found as the longest homepage the URL starts with
-// (in case one is nested inside another), with what remains saying which of the three it is about.
-// Nothing below a version is a page, since the one page that opens on a version is asked for by the
-// .edit suffix — so no path segment is reserved and every one is repository content.
+// What a console URL addresses, resolved against the homepages workflows are stored in. Below a homepage the shape
+// is always homepage/workflow/version, so depth is counted from the longest homepage the URL starts with. A homepage
+// may be nested inside another. Nothing below a version is a page, so no path segment is reserved and every one is
+// repository content.
 export function consoleTarget(url: string, homepages: readonly WorkflowHomepage[]): ConsoleTarget {
   const address = url.replace(/\.html$/, "").replace(/\/+$/, "");
-  // The editor is asked for on top of the URL of what it edits, so the rest is read by taking the
-  // suffix off and asking what is left. It asks for a mode of a page, so it means something only
-  // where there is a mode to ask for: anywhere but on a version it names nothing, rather than being
-  // quietly ignored on a URL the console would otherwise never produce.
-  if (address.endsWith(EDIT_SUFFIX)) {
-    const edited = consoleTarget(address.slice(0, -EDIT_SUFFIX.length), homepages);
-    return edited.kind === "version" ? { ...edited, editing: true } : UNKNOWN;
-  }
   if (address !== ADMIN_ROOT && !address.startsWith(`${ADMIN_ROOT}/`)) {
     return UNKNOWN;
   }
@@ -274,7 +250,7 @@ export function consoleTarget(url: string, homepages: readonly WorkflowHomepage[
     case 1:
       return { kind: "workflow", path: `${homepage.path}/${below[0]}`, homepage };
     case 2:
-      return { kind: "version", path: `${homepage.path}/${below[0]}/${below[1]}`, homepage, editing: false };
+      return { kind: "version", path: `${homepage.path}/${below[0]}/${below[1]}`, homepage };
     default:
       return UNKNOWN;
   }

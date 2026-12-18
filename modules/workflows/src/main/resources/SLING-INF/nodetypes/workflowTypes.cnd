@@ -89,11 +89,10 @@
   // Higher priorities overrule lower priorities
   - priority (LONG) mandatory
 
-  // Whether an element the editor changes to this entry's element type, its first
-  // category, becomes this entry, e.g. Exclusive Gateway among the gateways. Set
-  // it where an element type has several entries with neither an extension
-  // element nor an event definition.
-  - elementTypeDefault (BOOLEAN)
+  // Whether the editor keeps this entry out of what it offers to add, or to change
+  // an element to, e.g. true for the plain Task, which does nothing until it is
+  // given another type. An element already drawn as it is still read as it.
+  - abstract (BOOLEAN)
 
 
   // XML properties to be used when parsing for this type

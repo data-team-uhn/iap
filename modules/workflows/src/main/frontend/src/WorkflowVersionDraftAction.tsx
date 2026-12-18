@@ -53,7 +53,7 @@ function WorkflowVersionDraftAction({ version, workflow, reload }: WorkflowVersi
           onCreated={created => {
             // Straight into the editor: a draft that was just copied exists to be changed
             reload();
-            void navigate(adminUrl(created, "edit"));
+            void navigate(adminUrl(created));
           }}
         />
       ) }

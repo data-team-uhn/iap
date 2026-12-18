@@ -26,7 +26,7 @@ import ValueText from "@iap/frontend-commons/inputs/ValueText";
 
 import { commaSeparated } from "./bpmnParameters";
 import { entryEdits, finished, nameEdits, reconciled, snapshotOf, valueEdits } from "./elementEdits";
-import ElementTypeFields from "./ElementTypeFields";
+import ElementTypeField from "./ElementTypeField";
 import { businessObjectOf, elementName } from "./moddle";
 import { PANEL_EDITS_COMMAND } from "./panelEdits";
 import ParameterField from "./ParameterField";
@@ -66,7 +66,7 @@ interface ElementPropertiesProps {
 function UnrecognizedElementType({ name }: { name: string }) {
   return (
     <>
-      <ValueText label="Element Type" values={[ `Not recognized (${name})` ]} />
+      <ValueText label="Type" values={[ `Not recognized (${name})` ]} />
       <Alert severity="error">The process cannot be activated while it holds this element.</Alert>
     </>
   );
@@ -76,7 +76,7 @@ function UnrecognizedElementType({ name }: { name: string }) {
 // on purpose, that is the name of its BPMN element.
 function UnmatchedElementType({ name, types }: { name: string; types: readonly FlowNodeType[] }) {
   return types.length === 0 || isSkippedElement(name)
-    ? <ValueText label="Element Type" values={[ name ]} />
+    ? <ValueText label="Type" values={[ name ]} />
     : <UnrecognizedElementType name={name} />;
 }
 
@@ -195,7 +195,7 @@ export default function ElementProperties(props: ElementPropertiesProps) {
       {
         type === undefined
           ? <UnmatchedElementType name={elementName(edited.businessObject)} types={types} />
-          : <ElementTypeFields type={type} types={types} readOnly={readOnly} onSwitch={switchTo} />
+          : <ElementTypeField type={type} types={types} readOnly={readOnly} onSwitch={switchTo} />
       }
 
       { type && parameterFields(type) }

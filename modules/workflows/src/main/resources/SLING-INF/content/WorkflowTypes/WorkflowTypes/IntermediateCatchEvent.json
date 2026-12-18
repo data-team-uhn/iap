@@ -4,6 +4,7 @@
   "description": "A point mid-process where the workflow waits for something to happen before continuing.",
   "category": ["Intermediate Event"],
   "priority": 0,
+  "abstract": true,
   "xmlElement": "bpmn:intermediateCatchEvent",
   "jcrNodeType": "wf:IntermediateCatchingEvent"
 }

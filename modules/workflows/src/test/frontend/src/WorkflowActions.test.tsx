@@ -173,7 +173,7 @@ describe("the new-version action", () => {
     expect(within(dialog).getByRole("textbox", { name: /Version/ })).toHaveValue("4.0");
   });
 
-  it("creates a version and opens its editor", async () => {
+  it("creates a version and opens it", async () => {
     const user = userEvent.setup();
     const fetchMock = stubEngine();
     renderAction(WorkflowNewVersionAction, { workflow: workflow(), reload: vi.fn() });
@@ -185,8 +185,7 @@ describe("the new-version action", () => {
     await user.type(within(dialog).getByRole("textbox", { name: /Description/ }), "With an escalation");
     await user.click(within(dialog).getByRole("button", { name: "Create" }));
 
-    // Straight into the editor: a version that was just opened exists to be drawn
-    expect(await screen.findByText(`went to /admin/workflows${WORKFLOW_PATH}/created.edit`)).toBeInTheDocument();
+    expect(await screen.findByText(`went to /admin/workflows${WORKFLOW_PATH}/created`)).toBeInTheDocument();
     const create = fetchMock.mock.calls.find(call => call[0] === `${WORKFLOW_PATH}.createVersion.json`);
     const body = create?.[1]?.body as FormData;
     expect(body.get("version")).toBe("4.0");

@@ -19,7 +19,7 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 
-import { ActionIcon, EventAction } from "@iap/frontend-commons/components/EventAction";
+import { ActionIcon, ActionsDisabledContext, EventAction } from "@iap/frontend-commons/components/EventAction";
 import { NoticeProvider } from "@iap/frontend-commons/components/NoticeSnackbar";
 import { jsonResponse, stubFetch } from "@iap/frontend-commons/fetch.fixture";
 
@@ -141,5 +141,15 @@ describe("ActionIcon", () => {
     render(<MemoryRouter><ActionIcon label="Edit" icon={<span />} to="/admin/workflows/review/v2" /></MemoryRouter>);
 
     expect(screen.getByRole("link", { name: "Edit" })).toHaveAttribute("href", "/admin/workflows/review/v2");
+  });
+
+  it("is disabled inside a context that disables actions", () => {
+    render(
+      <ActionsDisabledContext value>
+        <ActionIcon label="Retire" icon={<span />} onClick={vi.fn()} />
+      </ActionsDisabledContext>
+    );
+
+    expect(screen.getByRole("button", { name: "Retire" })).toBeDisabled();
   });
 });

@@ -25,7 +25,7 @@ import type { Choice } from "@iap/frontend-commons/inputs/choices";
 import { isNode, stringsOf } from "@iap/frontend-commons/serializedNode";
 import { capitalize } from "@iap/frontend-commons/words";
 
-import { bpmnChildren, elementName, iapExtensionNames, localName, text } from "./moddle";
+import { bpmnChildren, bpmnElementName, elementName, iapExtensionNames, localName, text } from "./moddle";
 
 import type { ModdleElement } from "./moddle";
 import type { ReplaceTarget } from "./panelEdits";
@@ -73,6 +73,9 @@ export interface FlowNodeType {
   group?: string;
   // Highest priority among the matching entries is selected.
   priority: number;
+  // Whether the entry is never offered to add an element or change one to, such as the plain Task. A drawn element
+  // still matches it.
+  abstract: boolean;
   // The BPMN element the entry is drawn as, such as `"serviceTask"`.
   xmlElement: string;
   // A BPMN child element the drawn element must also have, such as `"timerEventDefinition"`.
@@ -80,8 +83,6 @@ export interface FlowNodeType {
   // The IAP element under `bpmn:extensionElements` that names the entry, such as `"notify"`.
   xmlExtensionElement?: string;
   jcrNodeType?: string;
-  // Whether the Element Type field switches to this entry, as it does to Exclusive Gateway for Gateway.
-  elementTypeDefault: boolean;
   parameters: Parameter[];
 }
 
@@ -165,11 +166,11 @@ function parseEntry(raw: unknown): FlowNodeType | undefined {
     category: strings(raw.category),
     group: optionalText(raw.group),
     priority: count(raw.priority, 0),
+    abstract: raw.abstract === true,
     xmlElement,
     xmlChildElement: optionalText(raw.xmlChildElement),
     xmlExtensionElement: bareName(raw.xmlExtensionElement),
     jcrNodeType: optionalText(raw.jcrNodeType),
-    elementTypeDefault: raw.elementTypeDefault === true,
     parameters: Array.isArray(raw.parameters)
       ? raw.parameters.flatMap(parameter => parseParameter(parameter) ?? [])
       : [],
@@ -213,6 +214,20 @@ function entriesDrawnAs(drawn: DrawnElement, types: readonly FlowNodeType[]): Fl
     .sort((one, other) => other.priority - one.priority || byName(one.name, other.name));
 }
 
+// Whether an entry gives a meaning to an element bpmn-js adds, such as a `bpmn:StartEvent` carrying a
+// `bpmn:TimerEventDefinition`. An event definition counts only where an entry asks for it. Otherwise the entry for a
+// plain event would stand in for every kind. An abstract entry does not count, nor one needing an IAP extension
+// element, which bpmn-js never adds: a plain `bpmn:ServiceTask` means only the generic, abstract Service Task.
+export function isImplemented(target: Pick<ReplaceTarget, "type" | "eventDefinitionType">,
+  types: readonly FlowNodeType[]): boolean {
+  const name = bpmnElementName(target.type);
+  const definition = target.eventDefinitionType === undefined ? undefined : bpmnElementName(target.eventDefinitionType);
+  const asksFor = (type: FlowNodeType) =>
+    type.xmlChildElement === undefined ? definition === undefined : localName(type.xmlChildElement) === definition;
+  return types.some(type => hasNodeType(type) && !type.abstract && type.xmlExtensionElement === undefined
+    && localName(type.xmlElement) === name && asksFor(type));
+}
+
 // The most specific of them whose extension element is either not asked for or present.
 const matchDrawn = (drawn: DrawnElement, types: readonly FlowNodeType[]): FlowNodeType | undefined =>
   entriesDrawnAs(drawn, types)
@@ -240,6 +255,10 @@ export function isReachable(entry: FlowNodeType, types: readonly FlowNodeType[])
   };
   return matchDrawn(changed, types)?.name === entry.name;
 }
+
+// Whether the editor offers the entry to add an element or to change one to.
+export const isOffered = (entry: FlowNodeType, types: readonly FlowNodeType[]): boolean =>
+  !entry.abstract && isReachable(entry, types);
 
 // The BPMN elements the server's parser passes over on purpose: notes, groups, data, lanes and pools. They
 // mean nothing to a workflow.
@@ -289,27 +308,14 @@ function familyOf(type: FlowNodeType): string | undefined {
   return element.endsWith("Gateway") ? "gateway" : element;
 }
 
-// The entries of an element type, in label order.
-export const entriesOf = (types: readonly FlowNodeType[], elementType: string): FlowNodeType[] =>
-  types.filter(type => elementTypeOf(type) === elementType)
-    .sort((one, other) => one.label.localeCompare(other.label) || byName(one.name, other.name));
-
-// What an element changed to this element type becomes: the type's flagged default, else its first entry that
-// needs neither an extension element nor an event definition.
-function defaultEntry(types: readonly FlowNodeType[], elementType: string): FlowNodeType | undefined {
-  const entries = entriesOf(types, elementType);
-  return entries.find(type => type.elementTypeDefault)
-    ?? entries.find(type => type.xmlExtensionElement === undefined && type.xmlChildElement === undefined);
-}
-
-// The element types an element meaning this entry can be changed to, by name, each with the entry it becomes.
-// Only those in the entry's family are, its own included. None for a fixed element.
-export function switchableTypes(matched: FlowNodeType, types: readonly FlowNodeType[]): Map<string, FlowNodeType> {
+// The entries an element meaning this entry can be changed to, its own among them. A fixed
+// element offers the entries of its own element type, and any other the entries of its family.
+export function switchableEntries(matched: FlowNodeType, types: readonly FlowNodeType[]): FlowNodeType[] {
   const family = familyOf(matched);
-  return new Map([ ...new Set(types.map(elementTypeOf)) ].sort()
-    .flatMap(elementType => defaultEntry(types, elementType) ?? [])
-    .filter(entry => family !== undefined && familyOf(entry) === family)
-    .map(entry => [ elementTypeOf(entry), entry ]));
+  const isKin = (entry: FlowNodeType) => family === undefined
+    ? elementTypeOf(entry) === elementTypeOf(matched)
+    : familyOf(entry) === family;
+  return types.filter(entry => isKin(entry) && (entry.name === matched.name || isOffered(entry, types)));
 }
 
 const isEventDefinition = (name: string): boolean => name.endsWith("EventDefinition");
@@ -323,6 +329,15 @@ const interruptionOf = (businessObject: ModdleElement): Record<string, boolean> 
     .map(name => [ name, businessObject[name] as boolean ])
 );
 
+// What bpmn-js is asked to draw for an element to mean the entry, its extension element aside.
+export function replaceTargetOf(entry: FlowNodeType): ReplaceTarget {
+  const child = localName(entry.xmlChildElement ?? "");
+  return {
+    type: `bpmn:${capitalize(localName(entry.xmlElement))}`,
+    eventDefinitionType: isEventDefinition(child) ? `bpmn:${capitalize(child)}` : undefined,
+  };
+}
+
 // What the element has to be redrawn as to mean the entry, or nothing if it already is drawn as it. Choosing
 // an entry that adds only an extension element leaves the shape as it is.
 export function replacementFor(businessObject: ModdleElement, entry: FlowNodeType): ReplaceTarget | undefined {
@@ -333,10 +348,5 @@ export function replacementFor(businessObject: ModdleElement, entry: FlowNodeTyp
   if (drawn.name === localName(entry.xmlElement) && sameEvent) {
     return undefined;
   }
-  return {
-    type: `bpmn:${capitalize(localName(entry.xmlElement))}`,
-    eventDefinitionType: entry.xmlChildElement !== undefined && isEventDefinition(wanted)
-      ? `bpmn:${capitalize(wanted)}` : undefined,
-    ...interruptionOf(businessObject),
-  };
+  return { ...replaceTargetOf(entry), ...interruptionOf(businessObject) };
 }

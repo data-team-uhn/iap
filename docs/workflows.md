@@ -491,27 +491,27 @@ depends on.
 An entry's `category` is `[element type, group]`. The catalogue lists the entry once,
 under its element type, and serves the group as `group`. An entry declaring no category
 falls under the element type its `xmlElement` names, so `bpmn:serviceTask` gives Service
-Task. The element type is what the panel's **Element Type** field lists, and the field
-offers only element types of the same family: activities, start events, intermediate
-events, end events or gateways. The **"{Element Type} Type"** field appears when the
-element type has more than one entry the element can be made to match. It lists them
-under group headings when they fall in more than one group, and an entry with no group
-falls under its element type. Service tasks are grouped by domain, such as Content or
-Workflows. Events and gateways have no group: their label names what tells them apart,
-such as Message or Timer.
+Task. The panel's **Type** field holds the entry the element means. Opened, it lists every
+entry the element can be changed to, under the entry's group, or its element type when
+it has none. Service tasks are grouped by domain, such as Content or Workflows. Events
+and gateways have no group: their label names what tells them apart, such as Message or
+Timer. The list offers only entries of the element's family: activities, start events,
+intermediate events, end events or gateways. It leaves out an entry that another always
+outranks, since an element changed to it would read as the other. An entry flagged
+`abstract` is offered nowhere: not in this list, the step picker, the palette or the
+replace menu. It stands for an element that does nothing until it is given another type:
+the plain Task, the generic Service Task, and the plain intermediate catch and throw
+events. An element already drawn as one still reads as it.
 
-Changing Element Type replaces the BPMN element, in one undo step, with the entry of
-that type flagged `elementTypeDefault`. With none flagged, it is the first entry by
-label that needs neither an extension element nor an event definition. A deployment that
-adds an element type with several plain entries flags one in its own content. Replacing
-an element keeps its IAP attributes and the extension elements of other namespaces, such
-as a start condition, and an event's `cancelActivity` or `isInterrupting`. A boundary
-event or a sequence flow keeps its element type, though a boundary event's type field
-can swap the event definition it carries. An element no entry describes says that the
-process cannot be activated with it; a note, group, data object or lane is named
-plainly, since the parse skips those. The type field is a search, and so is a parameter
-with more than eight options. [`/WorkflowTypes.doc.json`](#self-documentation) lists
-what the running system offers.
+Picking an entry of another element type replaces the BPMN element, in one undo step.
+Replacing an element keeps its IAP attributes and the extension elements of other
+namespaces, such as a start condition, and an event's `cancelActivity` or
+`isInterrupting`. A boundary event or a sequence flow keeps its element type, though a
+boundary event's Type field can swap the event definition it carries. An element no
+entry describes says that the process cannot be activated with it; a note, group, data
+object or lane is named plainly, since the parse skips those. A parameter with more than
+eight options is a search. [`/WorkflowTypes.doc.json`](#self-documentation) lists what
+the running system offers.
 
 ### Runtime
 
@@ -826,41 +826,64 @@ the workflows of any homepage:
 | `/admin/workflows` | Redirects to `/admin/workflows/Workflows`, the default homepage's listing |
 | `/admin/workflows/SystemWorkflows` | The workflows stored in one homepage, a tab per homepage beside it |
 | `/admin/workflows/Workflows/review` | One workflow: its properties, and its versions with their actions |
-| `/admin/workflows/Workflows/review/v2` | That version's diagram, read-only |
-| `/admin/workflows/Workflows/review/v2.edit` | The same diagram, editable — drafts only |
+| `/admin/workflows/Workflows/review/v2` | That version's diagram, editable on a draft and read-only otherwise |
 
 **Every prefix down to the homepage is a page**, so dropping a segment moves up to what
 contained it. Since homepages are found by node type at any depth, a path's meaning is
 counted from its homepage — below one it is always homepage, workflow, version — so
 resolving a URL needs the list of homepages, which `GET /Workflows.homepages.json` gives
 and the console fetches once per page load. Nothing below a homepage is a reserved name,
-so a version named `edit` is read as itself, and a URL that places nowhere names
-nothing.
+and a URL that places nowhere names nothing.
 
 The console registers a single view, `/admin/workflows/*`, whose page works out what a
 URL addresses and names its breadcrumbs with `usePageCrumbs`: a trail reads
 `Administration / Workflows / Time off requests`. A workflow's page is headed by its
 title and whether it runs; a version's by its label after its workflow's title, its
-lifecycle and its description. A version's page is a [workspace page](ui-extensions.md#page-shell), with its
-heading and buttons in the app bar, and a back arrow to the workflow in place of the breadcrumb trail.
+lifecycle and its description. A draft's description is edited in its row of the
+workflow's version list, or through its Edit properties action.
 
-**The read-only view is a different bpmn-js class**, a `NavigatedViewer` rather than a
-`Modeler`: it pans and zooms with no palette, context pad or editing behaviour.
-**Editing is refused for anything but a draft**, in the page as well as in the URL. The
-editor offers **Save**, **Save and view** and **Save and close**, the same save
-differing only in where it leaves the user; a save the engine refuses navigates nowhere,
-since leaving would lose what was drawn. Beside the canvas (at the `xl` breakpoint) the
-properties panel is as tall as the canvas and scrolls on its own; below it the panel
-stacks under the canvas and the page scrolls.
+**A version's page edits it where the server offers its `save` event**, which is on a
+draft, and shows it read-only otherwise. The page is a [workspace
+page](ui-extensions.md#page-shell): its heading, with the lifecycle chip, the
+description and the version's actions, is in the app bar, and a back arrow to the
+workflow stands in for the breadcrumb trail. The read-only view is a different bpmn-js
+class, a `NavigatedViewer` rather than a `Modeler`: it pans and zooms with no palette,
+context pad or editing behaviour, and has no controls. In the editor, **Save** sits in
+the canvas's bottom left corner, under the palette, and Ctrl+S (Cmd+S) also saves.
+Leaving with unsaved changes asks first. The version's actions are disabled while there
+are unsaved changes, because a lifecycle change rebuilds the canvas.
+
+**The properties panel** opens when an element is selected. From the `lg` breakpoint it
+sits beside the canvas, as tall as it, and scrolls on its own. On a narrower screen it
+lies over the canvas's right edge, stopping above the bpmn.io logo, and a tab folds it
+away. Its **Type** field changes what the element means, as [the
+vocabulary](#the-vocabulary) describes, and the fields below it hold that entry's
+parameters.
+
+**The modeler offers to add only what the vocabulary gives a meaning**, plus text
+annotations, and never an `abstract` entry. The palette holds the hand, lasso and
+connect tools and a start event. Every other step is added from one already drawn: the
+**+** beside a selected step appends after it, and the one beside a selected sequence
+flow inserts between the two steps it joins. Both open a searchable list of the
+vocabulary's entries under their groups. Inserting moves what lies beyond the flow along
+when the step would not fit. The list leaves out what cannot go there, such as an end
+event inside a flow, or anything but a wait after an event-based gateway. A selected
+task also has **Attach event**, which opens the same list cut to the boundary events,
+such as a timer deadline. The event goes on the task's bottom edge, in the first free
+place from the right.
+
+The replace menu drops every element without a meaning. An event counts only in the
+kinds an entry names, such as a timer start event. A conditional flow is never offered,
+since the server refuses a `conditionExpression`.
 
 The buttons are extensions, not part of the pages: a workflow's own on
 **`WorkflowActions`** (`wf/workflow/actions`), beside its title, and each version's on
 **`WorkflowVersionActions`** (`wf/workflowVersion/actions`), in its row and beside its
-title on its own page. Six ship with the module — edit, start trial, activate, return to
-draft, retire, and draft a copy — each offered exactly where the server offers its
-event. Another needs an `ext:Extension` and an asset built by its own module's
-`assets.config`; an extension naming an asset that was never built is dropped without a
-word.
+title on its own page. Six ship with the module: edit properties, start trial, activate,
+return to draft, retire, and draft a copy. Each is offered exactly where the server
+offers its event. Another needs an `ext:Extension` and an asset built by its own
+module's `assets.config`; an extension naming an asset that was never built is dropped
+without a word.
 
 **Every action is a system workflow, not a write.** Each is a domain event posted at the
 thing it concerns and run to an end event in one commit, so the console writes no node
@@ -873,6 +896,7 @@ itself:
 | `POST <workflow>` | `save` | `saveWorkflow` |
 | `POST <workflow>.createVersion.json` | `createVersion` | `createWorkflowVersion` |
 | `POST <version>` | `save` | `saveWorkflowDiagram` |
+| `POST <version>.saveProperties.json` | `saveProperties` | `saveWorkflowVersion` |
 | `POST <version>.activate.json` | `activate` | `activateWorkflowVersion` |
 | `POST <version>.startTrial.json` | `startTrial` | `startWorkflowVersionTrial` |
 | `POST <version>.returnToDraft.json` | `returnToDraft` | `returnWorkflowVersionToDraft` |
@@ -933,7 +957,8 @@ come from. A copy takes the flag and `bpmnXmlParsedHash` from its source, so the
 leaves a copied graph as it is rather than reparsing it, and a hand-written graph stays
 hand-written.
 
-Saving a workflow's own properties goes through `saveProperties`, which writes only what
+Saving a workflow's title, or a draft version's description, goes through the
+`saveProperties` handler, which writes only what
 the activity's `editable` list names and refuses what its `required` list says must
 arrive with a value. That listing is the whole of its safety: without it the handler
 would write whatever a caller named, `jcr:primaryType` included.
@@ -1209,7 +1234,7 @@ content, a deployment can change what requesting a workflow does — add a valid
 step, a notification — by editing it.
 
 **Everything else that authors a workflow works the same way.** `createSystemWorkflow`,
-`createWorkflowVersion`, `saveWorkflow`, `saveWorkflowDiagram`,
+`createWorkflowVersion`, `saveWorkflow`, `saveWorkflowDiagram`, `saveWorkflowVersion`,
 `activateWorkflowVersion`, `startWorkflowVersionTrial`, `returnWorkflowVersionToDraft`
 and `retireWorkflowVersion` ship beside it, over four handlers of their own —
 `createWorkflowVersion`, `saveProperties`, `saveWorkflowDiagram` and

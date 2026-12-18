@@ -19,6 +19,7 @@
 import type { ReactNode } from "react";
 
 import type { EntityRow } from "./pagination";
+import type { AuthenticatedFetch } from "../reLogin";
 import type { GridColDef, GridSortDirection } from "@mui/x-data-grid-pro";
 
 // Where a column's content goes on the card that stands for a row on a narrow screen:
@@ -68,6 +69,15 @@ export interface EntityGridChildren {
   countLabel?: (count: number) => string;
 }
 
+// Edits made in the grid's own cells. A column takes part by setting `editable: true`, and a click on its cell
+// starts editing it rather than opening the entity.
+export interface EntityGridEdits {
+  // Whether a row's cell may be edited, such as only a draft's description; every row's if absent
+  allowed?: (row: EntityRow, field: string) => boolean;
+  // Stores a cell's new value. A rejection puts the old value back and shows the error above the grid.
+  save: (fetchUtil: AuthenticatedFetch, row: EntityRow, field: string, value: unknown) => Promise<void>;
+}
+
 // How one entity type shows in a data grid: where its entities live, the columns to show, and the
 // initial sort. A module defining an entity type registers it with registerEntityType, and any grid
 // can then list that type by name.
@@ -89,6 +99,8 @@ export interface EntityGridConfig {
   // composed card ends with the children, each named by its tree field, and linked where rowLink
   // gives it a page. A listItem shows them itself.
   children?: EntityGridChildren;
+  // How its editable columns are saved; no cell can be edited if absent
+  edits?: EntityGridEdits;
 }
 
 const configs = new Map<string, EntityGridConfig>();
