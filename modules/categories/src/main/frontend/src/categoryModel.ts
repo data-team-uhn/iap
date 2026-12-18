@@ -16,7 +16,7 @@
  * limitations under the License.
  */
 
-import { childrenOfPrimaryType, type SerializedNode } from "@iap/frontend-commons/serializedNode";
+import { childrenOfPrimaryType, nameOf, type SerializedNode } from "@iap/frontend-commons/serializedNode";
 
 // The category tree as the administrative UI works with it: parsed out of the JSON of /Categories,
 // with the computations on it that the UI needs. Nothing here renders or fetches.
@@ -89,7 +89,7 @@ const parseSchemaVersion = (value: unknown): SchemaVersionRef | undefined => {
 };
 
 const parseCategory = (node: SerializedNode, parentPath: string): CategoryNode => {
-  const name = node["@name"] as string;
+  const name = nameOf(node);
   const path = `${parentPath}/${name}`;
   const retiredHere = hasTag(node, OWN_TAGS, RETIRED_TAG);
   return {

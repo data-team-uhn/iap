@@ -39,7 +39,9 @@ import Panel from "@iap/frontend-commons/components/Panel";
 import { formatDate } from "@iap/frontend-commons/dates";
 import { useAuthenticatedFetch } from "@iap/frontend-commons/reLogin";
 import { describeRequestFailure, readJson, RequestError } from "@iap/frontend-commons/requestFailure";
-import { type SerializedNode, childrenOfType, isNode } from "@iap/frontend-commons/serializedNode";
+import {
+  childrenOfType, isNode, nameOf, pathOf, textOf, titleOf, type SerializedNode,
+} from "@iap/frontend-commons/serializedNode";
 import { useNode } from "@iap/frontend-commons/useNode";
 import { useWorkQueue } from "@iap/frontend-commons/useWorkQueue";
 import { carriesTag } from "@iap/tags/carriesTag";
@@ -91,11 +93,11 @@ function labelled(question: SerializedNode, value: unknown): unknown {
 // One question with its answer, or with a placeholder when it is unanswered.
 function QuestionRow({ question, answers }: { question: SerializedNode; answers: SerializedNode[] }) {
   const answer = answers.find(candidate =>
-    isNode(candidate.question) && candidate.question["@path"] === question["@path"]);
+    isNode(candidate.question) && pathOf(candidate.question) === pathOf(question));
   const value = answer && formatValue(labelled(question, answer.value));
   return (
     <Box>
-      <Typography variant="subtitle2">{String(question.text ?? question["@name"])}</Typography>
+      <Typography variant="subtitle2">{textOf(question, "text") ?? nameOf(question)}</Typography>
       {value
         ? <Typography>{value}</Typography>
         : <Typography variant="placeholder">Not answered yet</Typography>}
@@ -118,7 +120,7 @@ function FormItems(
           return (
             <Box key={"item-" + index}>
               <Typography variant={level === 0 ? "subtitle1" : "subtitle2"} sx={{ fontWeight: "bold", mb: 1 }}>
-                {String(item.title ?? item["@name"])}
+                {titleOf(item)}
               </Typography>
               {item.description
                 ? <Typography variant="description">{formatValue(item.description)}</Typography>
@@ -144,7 +146,7 @@ function currentFile(document: SerializedNode): SerializedNode | undefined {
 // says which requirement it fulfills.
 function Attachment({ document, named }: { document: SerializedNode; named: boolean }) {
   const requirement = isNode(document.fulfills) ? document.fulfills : undefined;
-  const title = String(document.title ?? document["@name"]);
+  const title = titleOf(document);
   const file = currentFile(document);
   // A requirement need not carry a label
   const fulfills = named && typeof requirement?.label === "string" ? requirement.label : undefined;
@@ -153,7 +155,7 @@ function Attachment({ document, named }: { document: SerializedNode; named: bool
       <Typography variant="subtitle2">
         {/* The stored file is always called `uploadedFile`, so the download is named after the title */}
         {file
-          ? <Link href={toFileUrl(`${String(file["@path"])}/uploadedFile`)} download={title}>{title}</Link>
+          ? <Link href={toFileUrl(`${pathOf(file)}/uploadedFile`)} download={title}>{title}</Link>
           : title}
         {fulfills ? ` — fulfills "${fulfills}"` : ""}
       </Typography>
@@ -195,12 +197,12 @@ function Documents({ form, loading, documents }: {
   }
   const requirements = (form?.requirements ?? []).filter(isDocumentRequirement);
   const fulfilling = (requirement: DocumentRequirement) => documents.filter(document =>
-    isNode(document.fulfills) && document.fulfills["@path"] === requirement.path);
+    isNode(document.fulfills) && pathOf(document.fulfills) === requirement.path);
   // A document fulfilling no requirement listed here, such as one that does not apply now, is still
   // shown, after the requirements
   const claimed = new Set(requirements.flatMap(requirement =>
-    fulfilling(requirement).map(document => document["@path"])));
-  const unattributed = documents.filter(document => !claimed.has(document["@path"]));
+    fulfilling(requirement).map(pathOf)));
+  const unattributed = documents.filter(document => !claimed.has(pathOf(document)));
 
   if (requirements.length === 0 && documents.length === 0) {
     return (
@@ -501,7 +503,7 @@ function SubmissionView() {
       {header}
       <Box>
         <Stack direction="row" spacing={2} sx={{ alignItems: "center" }}>
-          <Typography variant="h4">{String(submission.title ?? submission["@name"])}</Typography>
+          <Typography variant="h4">{titleOf(submission)}</Typography>
           <TagChip tags={submission.tags} category="lifecycle" />
         </Stack>
         <Typography variant="description">
@@ -515,7 +517,7 @@ function SubmissionView() {
       {forms.map((form, index) => (
         <Panel
           key={"form-" + index}
-          title={String(form.label ?? form["@name"])}
+          title={textOf(form, "label") ?? nameOf(form)}
           subtitle={form.description ? formatValue(form.description) : undefined}
         >
           <FormItems container={form} answers={answers} level={0} />

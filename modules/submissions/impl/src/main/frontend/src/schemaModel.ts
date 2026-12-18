@@ -17,10 +17,7 @@
  */
 
 import {
-  childrenOfPrimaryType,
-  isTagged,
-  type SerializedNode,
-  textOf,
+  childrenOfPrimaryType, isTagged, pathOf, textOf, type SerializedNode,
 } from "@iap/frontend-commons/serializedNode";
 
 // Reading the schemas a submitter may choose from out of a `/Schemas` listing. No React, no fetch.
@@ -78,7 +75,7 @@ export function schemaChoices(tree: SerializedNode): SchemaChoice[] {
         return [];
       }
       return [ {
-        path: version["@path"] as string,
+        path: pathOf(version),
         title: textOf(schema, "title") ?? textOf(schema, "@name") ?? "",
         version: textOf(version, "version") ?? "",
         description: textOf(version, "description"),

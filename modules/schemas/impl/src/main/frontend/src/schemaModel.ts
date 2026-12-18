@@ -58,7 +58,7 @@ export const latestVersion = (schema: SerializedNode): SerializedNode | undefine
 
 // The label the server gives a new version when none is asked for
 export const nextVersionLabel = (schema: SerializedNode): string =>
-  labelAfter(versionsOf(schema).map(version => String(version["@name"])));
+  labelAfter(versionsOf(schema).map(version => nameOf(version)));
 
 export const schemasOf = (homepage: SerializedNode): SerializedNode[] =>
   Object.values(homepage).filter(value => isOfType(value, "sch:Schema"));

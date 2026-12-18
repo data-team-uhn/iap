@@ -21,7 +21,7 @@ import type { ReactNode } from "react";
 import { dateValue, dayOf } from "@iap/frontend-commons/entityGrid/columns";
 import { type EntityGridColumn, registerEntityType } from "@iap/frontend-commons/entityGrid/registry";
 import { RowLink } from "@iap/frontend-commons/entityGrid/RowControls";
-import { nameOf, tagsOf, type SerializedNode } from "@iap/frontend-commons/serializedNode";
+import { nameOf, pathOf, tagsOf, type SerializedNode } from "@iap/frontend-commons/serializedNode";
 import { versionLabelOf } from "@iap/frontend-commons/versionNumbers";
 import LifecycleChip from "@iap/tags/LifecycleChip";
 
@@ -31,7 +31,7 @@ import { versionPageUrl } from "./useSchemaList";
 export const SCHEMA_VERSION_TYPE = "sch/SchemaVersion";
 
 // The name of the schema a version belongs to, read from the version's path
-const schemaNameOf = (version: SerializedNode): string => String(version["@path"]).split("/").at(-2) ?? "";
+const schemaNameOf = (version: SerializedNode): string => pathOf(version).split("/").at(-2) ?? "";
 
 // A version's label displayed as a link to its page
 function VersionLink({ row, children }: { row: SerializedNode; children: ReactNode }) {

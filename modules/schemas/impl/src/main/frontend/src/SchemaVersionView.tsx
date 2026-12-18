@@ -54,7 +54,7 @@ function SchemaVersionView(
   const navigate = useNavigate();
   const schemaPage = schemaPageUrl(nameOf(schema));
   usePageCrumbs([ { path: schemaPage, label: titleOf(schema) } ]);
-  const version = versionsOf(schema).find(candidate => candidate["@name"] === versionName);
+  const version = versionsOf(schema).find(candidate => nameOf(candidate) === versionName);
   const { tree, loading, loadError, reload } = useSchemaVersionTree(`${pathOf(schema)}/${versionName}`);
 
   if (!version) {
