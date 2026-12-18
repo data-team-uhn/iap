@@ -63,11 +63,12 @@ function groupsOf(choices: readonly DescribedChoice[]): ChoiceGroup[] {
     .map(name => ({ name, choices: choices.filter(choice => choice.group === name) }));
 }
 
+const hasWords = (text: string, words: readonly string[]): boolean =>
+  words.every(word => text.toLowerCase().includes(word));
+
 // Whether every word is somewhere in the choice's label, description or group.
-function matches(choice: DescribedChoice, words: readonly string[]): boolean {
-  const said = [ choice.label, choice.description, choice.group ].join(" ").toLowerCase();
-  return words.every(word => said.includes(word));
-}
+const matches = (choice: DescribedChoice, words: readonly string[]): boolean =>
+  hasWords([ choice.label, choice.description, choice.group ].join(" "), words);
 
 // The groups open before the user opens or closes any: the current choice's, or the only one there is.
 function initiallyOpen(choices: readonly DescribedChoice[], current?: string): string[] {
@@ -110,7 +111,11 @@ export default function ChoiceTree({
     ...searching ? [] : [ { key: groupKey(index), group: group.name } ],
     ...isOpen(group.name) ? group.choices.map(choice => ({ key: choiceKey(choice), choice })) : [],
   ]);
-  const active = lines.find(line => line.key === reached) ?? (searching ? lines.at(0) : undefined);
+  // Until the arrow keys are used, a search is on its first match by label, or else its first match
+  const found = searching
+    ? lines.find(line => line.choice && hasWords(line.choice.label, words)) ?? lines.at(0)
+    : undefined;
+  const active = lines.find(line => line.key === reached) ?? found;
   const activeKey = active?.key;
 
   useEffect(() => input.current?.focus(), []);

@@ -138,6 +138,16 @@ describe("ChoiceTree", () => {
     expect(onPick).toHaveBeenCalledExactlyOnceWith("addTag");
   });
 
+  it("picks a match by label on Enter ahead of one by description or group", async () => {
+    const addLink = { value: "addLink", label: "Add Link", group: "Links and tags" };
+    const addTag = { value: "addTag", label: "Add Tag", group: "Links and tags" };
+    const { search, onPick } = renderTree({ choices: [ addLink, addTag ] });
+
+    await userEvent.type(search, "add tag{Enter}");
+
+    expect(onPick).toHaveBeenCalledExactlyOnceWith("addTag");
+  });
+
   it("opens a heading and picks under it from the keyboard", async () => {
     const { search, onPick } = renderTree();
 

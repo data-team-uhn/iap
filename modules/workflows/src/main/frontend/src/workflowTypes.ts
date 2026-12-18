@@ -335,6 +335,15 @@ const interruptionOf = (businessObject: ModdleElement): Record<string, boolean> 
     .map(name => [ name, businessObject[name] as boolean ])
 );
 
+// What bpmn-js is asked to draw for an element to mean the entry, its extension element aside.
+export function replaceTargetOf(entry: FlowNodeType): ReplaceTarget {
+  const child = localName(entry.xmlChildElement ?? "");
+  return {
+    type: `bpmn:${capitalize(localName(entry.xmlElement))}`,
+    eventDefinitionType: isEventDefinition(child) ? `bpmn:${capitalize(child)}` : undefined,
+  };
+}
+
 // What the element has to be redrawn as to mean the entry, or nothing if it already is drawn as it. Choosing
 // an entry that adds only an extension element leaves the shape as it is.
 export function replacementFor(businessObject: ModdleElement, entry: FlowNodeType): ReplaceTarget | undefined {
@@ -345,10 +354,5 @@ export function replacementFor(businessObject: ModdleElement, entry: FlowNodeTyp
   if (drawn.name === localName(entry.xmlElement) && sameEvent) {
     return undefined;
   }
-  return {
-    type: `bpmn:${capitalize(localName(entry.xmlElement))}`,
-    eventDefinitionType: entry.xmlChildElement !== undefined && isEventDefinition(wanted)
-      ? `bpmn:${capitalize(wanted)}` : undefined,
-    ...interruptionOf(businessObject),
-  };
+  return { ...replaceTargetOf(entry), ...interruptionOf(businessObject) };
 }

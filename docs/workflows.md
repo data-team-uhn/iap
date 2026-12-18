@@ -858,9 +858,14 @@ On a narrower screen it lies over the canvas's right edge, stopping above the bp
 away. It opens when an element is selected.
 
 The modeler offers to add only what the [vocabulary](#the-vocabulary) gives a meaning, plus text annotations.
-Its palette, context pad and replace menu drop every other element. A vocabulary entry for a sub-process would
-bring the sub-process tool back. An event counts only in the kinds an entry names, such as a timer start event. A
-conditional flow is never offered, since the server refuses a `conditionExpression`.
+The palette holds the hand, lasso and connect tools and a start event. Every other step is added from one already
+drawn: the **+** beside a selected step appends after it, and the one beside a selected sequence flow inserts between
+the two steps it joins. Both open a searchable list of the vocabulary's entries under their categories. Inserting
+moves what lies beyond the flow along when the step would not fit. The list leaves out what cannot go there, such as
+an end event inside a flow, or anything but a wait after an event-based gateway.
+
+The replace menu drops every element without a meaning. An event counts only in the kinds an entry names, such as a
+timer start event. A conditional flow is never offered, since the server refuses a `conditionExpression`.
 
 The buttons are extensions, not part of the pages: a workflow's own on
 **`WorkflowActions`** (`wf/workflow/actions`), beside its title, and each version's on
