@@ -3,6 +3,10 @@
   "title": "Demo Study Authorization",
   "v1": {
     "jcr:primaryType": "sch:SchemaVersion",
+    "propertyTemplates": {
+      "jcr:primaryType": "sch:PropertyTemplates",
+      "title": "#if($answers.BasicInformation.StudyTitle)$answers.BasicInformation.StudyTitle#{else}New study#end"
+    },
     "version": "1.0",
     "description": "Initial demo version",
     "tags": ["active"],
