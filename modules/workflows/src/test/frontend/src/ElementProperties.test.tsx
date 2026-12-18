@@ -16,10 +16,9 @@
  * limitations under the License.
  */
 
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import { listedOptions } from "@iap/frontend-commons/inputs/valueInput.fixture";
 import ElementProperties from "@iap/workflows/ElementProperties";
 import { IAP_NS, businessObjectOf } from "@iap/workflows/moddle";
 import type { ModdleElement } from "@iap/workflows/moddle";
@@ -81,6 +80,24 @@ const task = (name: string, extras: Partial<ModdleElement> = {}) =>
 const field = (label: string) => screen.getByLabelText(new RegExp(`^${label}`));
 
 const noField = (label: string) => screen.queryByLabelText(new RegExp(`^${label}`));
+
+// Opens the Type field and every heading in it, and gives the labels of the choices it lists
+async function typeChoices(user: ReturnType<typeof userEvent.setup>): Promise<string[]> {
+  await user.click(field("Type"));
+  for (const heading of screen.queryAllByRole("treeitem", { expanded: false })) {
+    await user.click(document.getElementById(`${heading.id}-line`)!);
+  }
+  // A heading is the only line that opens
+  return screen.getAllByRole("treeitem").filter(item => !item.hasAttribute("aria-expanded"))
+    .map(item => document.getElementById(`${item.id}-label`)?.textContent ?? "")
+    .sort();
+}
+
+// Opens the Type field and picks the choice the search finds first
+async function pickType(user: ReturnType<typeof userEvent.setup>, search: string) {
+  await user.click(field("Type"));
+  await user.type(screen.getByRole("combobox", { name: "Type" }), `${search}{Enter}`);
+}
 
 // Rendered for an element on the canvas, as a selected one always is.
 const renderProperties = (
@@ -196,7 +213,7 @@ describe("ElementProperties", () => {
     expect(screen.getByText("Identifier")).toBeInTheDocument();
     expect(screen.getByText("Flow_1")).toBeInTheDocument();
     expect(screen.getAllByRole("textbox")).toHaveLength(1);
-    expect(noField("Element Type")).not.toBeInTheDocument();
+    expect(noField("Type")).not.toBeInTheDocument();
   });
 
   it("offers the name alone while the vocabulary has not arrived", () => {
@@ -223,27 +240,27 @@ describe("ElementProperties", () => {
     expect(screen.getByText("TRIAL")).toBeInTheDocument();
   });
 
-  it("reports the element type as text when there is only one it could be", () => {
+  it("reports the type as text when there is only one it could be", () => {
     const { viewer } = createViewer();
 
     renderProperties({ id: "start", businessObject: bpmnElement("StartEvent", { name: "Kick off" }) } as unknown as Element,
-      viewer, { types: [ type("StartEvent", { xmlElement: "bpmn:startEvent", category: [ "Start Event" ] }) ] });
+      viewer, { types: [ type("StartEvent", { label: "Start", xmlElement: "bpmn:startEvent", category: [ "Start Event" ] }) ] });
 
-    expect(screen.getByText("Element Type")).toBeInTheDocument();
-    expect(screen.getByText("Start Event")).toBeInTheDocument();
-    expect(noField("Element Type")).not.toBeInTheDocument();
-    expect(noField("Start Event Type")).not.toBeInTheDocument();
+    expect(screen.getByText("Type")).toBeInTheDocument();
+    expect(screen.getByText("Start")).toBeInTheDocument();
+    expect(noField("Type")).not.toBeInTheDocument();
   });
 
-  it("lists the entries of an element type under their groups when there are several", async () => {
+  it("lists the types under their groups", async () => {
     const user = userEvent.setup();
     const { viewer } = createViewer();
     const grouped = { ...SET_STATE, group: "Workflows" };
     renderProperties(task("Promote", carrying(setState("ACTIVE", []))), viewer, { types: [ SERVICE_TASK, grouped ] });
 
-    await user.click(field("Service Task Type"));
+    await user.click(field("Type"));
 
-    expect(within(screen.getByRole("listbox")).getByText("Workflows")).toBeInTheDocument();
+    expect(screen.getByRole("treeitem", { name: "Workflows" })).toBeInTheDocument();
+    expect(screen.getByRole("treeitem", { name: "Service Task" })).toBeInTheDocument();
   });
 
   it("offers a choice of entries within the element type when the element could be read as several", async () => {
@@ -251,10 +268,9 @@ describe("ElementProperties", () => {
     const { viewer, updateModdleProperties, moddle, bpmnReplace } = createViewer();
     const element = task("Promote", carrying(setState("ACTIVE", [])));
     renderProperties(element, viewer, { types: VOCABULARY });
-    expect(field("Service Task Type")).toHaveValue("Set state");
+    expect(field("Type")).toHaveValue("Set state");
 
-    await user.click(field("Service Task Type"));
-    await user.click(screen.getByRole("option", { name: "Retire active versions" }));
+    await pickType(user, "retire");
 
     // The element naming the entry being taken over arrives; the one naming the entry left behind goes
     expect(bpmnReplace.replaceElement).not.toHaveBeenCalled();
@@ -275,7 +291,7 @@ describe("ElementProperties", () => {
 
     expect(screen.getByText("Not recognized (serviceTask)")).toBeInTheDocument();
     expect(screen.getByRole("alert")).toHaveTextContent("The process cannot be activated while it holds this element.");
-    expect(noField("Service Task Type")).not.toBeInTheDocument();
+    expect(noField("Type")).not.toBeInTheDocument();
     expect(noField("To state")).not.toBeInTheDocument();
   });
 
@@ -294,7 +310,7 @@ describe("ElementProperties", () => {
 
     renderProperties(task("Promote"), viewer);
 
-    expect(screen.getByText("Element Type")).toBeInTheDocument();
+    expect(screen.getByText("Type")).toBeInTheDocument();
     expect(screen.getByText("serviceTask")).toBeInTheDocument();
     expect(screen.queryByText(/Not recognized/)).not.toBeInTheDocument();
   });
@@ -311,7 +327,7 @@ describe("ElementProperties", () => {
     const taskElement = () =>
       ({ id: "t", businessObject: bpmnElement("Task", { name: "Do" }) }) as unknown as Element;
 
-    it("redraws the element as the default entry of the element type chosen", async () => {
+    it("redraws the element as the entry chosen from another element type", async () => {
       const user = userEvent.setup();
       const { viewer, bpmnReplace, updateModdleProperties } = createViewer();
       const replaced = { id: "t", businessObject: bpmnElement("ServiceTask", { name: "Do" }) } as unknown as Element;
@@ -319,19 +335,18 @@ describe("ElementProperties", () => {
       const element = taskElement();
       renderProperties(element, viewer, { types: ENTRIES });
 
-      await user.click(field("Element Type"));
-      await user.click(screen.getByRole("option", { name: "Service Task" }));
+      await pickType(user, "service task");
 
       expect(bpmnReplace.replaceElement)
         .toHaveBeenCalledWith(element, { type: "bpmn:ServiceTask", eventDefinitionType: undefined });
       expect(updateModdleProperties).toHaveBeenCalledWith(replaced, replaced.businessObject, expect.anything());
     });
 
-    it("lists the element types of its own family, and none other", async () => {
+    it("offers the entries of its own family, and none other", async () => {
       const { viewer } = createViewer();
       renderProperties(taskElement(), viewer, { types: ENTRIES });
 
-      expect(await listedOptions(field("Element Type"))).toEqual([ "Service Task", "Task" ]);
+      expect(await typeChoices(userEvent.setup())).toEqual([ "Service task", "Set state", "Task" ]);
     });
 
     it("keeps the IAP markup of an element it redraws", async () => {
@@ -344,8 +359,7 @@ describe("ElementProperties", () => {
       }) } as unknown as Element;
       renderProperties(element, viewer, { types: ENTRIES });
 
-      await user.click(field("Start Event Type"));
-      await user.click(screen.getByRole("option", { name: "TimerStart" }));
+      await pickType(user, "timerstart");
 
       const replaced = businessObjectOf(bpmnReplace.replaceElement.mock.results[0].value as Element);
       expect(replaced.$attrs).toEqual({ "iap:performers": "authors" });
@@ -358,8 +372,7 @@ describe("ElementProperties", () => {
       renderProperties(task("Promote", carrying(setState("ACTIVE", []))), viewer,
         { types: [ ...VOCABULARY, outranked ] });
 
-      expect(await listedOptions(field("Service Task Type")))
-        .toEqual([ "Retire active versions", "Service task", "Set state" ]);
+      expect(await typeChoices(userEvent.setup())).toEqual([ "Retire active versions", "Service task", "Set state" ]);
     });
 
     it("redraws the element, with its event, when the entry chosen needs one", async () => {
@@ -369,34 +382,21 @@ describe("ElementProperties", () => {
       const element = { id: "s", businessObject: bpmnElement("StartEvent") } as unknown as Element;
       renderProperties(element, viewer, { types: ENTRIES });
 
-      await user.click(field("Start Event Type"));
-      await user.click(screen.getByRole("option", { name: "TimerStart" }));
+      await pickType(user, "timerstart");
 
       expect(bpmnReplace.replaceElement).toHaveBeenCalledWith(element,
         { type: "bpmn:StartEvent", eventDefinitionType: "bpmn:TimerEventDefinition" });
     });
 
-    it("lists the entries of an element type with one group under no heading", async () => {
-      const user = userEvent.setup();
-      const { viewer } = createViewer();
-      renderProperties({ id: "s", businessObject: bpmnElement("StartEvent") } as unknown as Element, viewer,
-        { types: ENTRIES });
-
-      await user.click(field("Start Event Type"));
-
-      expect(within(screen.getByRole("listbox")).getAllByRole("option")).toHaveLength(2);
-      expect(within(screen.getByRole("listbox")).queryByText("Start Event")).not.toBeInTheDocument();
-    });
-
-    it("offers a boundary event no other element type", () => {
+    it("offers a boundary event only the boundary events", () => {
       const { viewer } = createViewer();
       const element = { id: "b", businessObject: bpmnElement("BoundaryEvent", {
         eventDefinitions: [ bpmnElement("TimerEventDefinition") ],
       }) } as unknown as Element;
       renderProperties(element, viewer, { types: ENTRIES });
 
-      expect(screen.getByText("Boundary Event")).toBeInTheDocument();
-      expect(noField("Element Type")).not.toBeInTheDocument();
+      expect(screen.getByText("TimerBoundary")).toBeInTheDocument();
+      expect(noField("Type")).not.toBeInTheDocument();
     });
   });
 
@@ -451,7 +451,7 @@ describe("ElementProperties", () => {
       ...carrying(setState("ACTIVE", [ "DRAFT", "TRIAL" ])),
     }), viewer, { types: VOCABULARY, readOnly: true });
 
-    expect(screen.getByText("Service Task Type")).toBeInTheDocument();
+    expect(screen.getByText("Type")).toBeInTheDocument();
     expect(screen.getByText("Set state")).toBeInTheDocument();
     expect(screen.getByText("Colour")).toBeInTheDocument();
     expect(screen.getByText("promoted")).toBeInTheDocument();

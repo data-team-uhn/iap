@@ -27,18 +27,16 @@ const USER_TASK = drawnEntry("UserTask", "userTask", [ "User Task" ], { label: "
 const RENAME = type("Rename", { label: "Rename Content", group: "Content", description: "Renames the item." });
 const COPY = type("Copy", { label: "Copy Content", group: "Content" });
 
-const renderPicker = (current?: typeof COPY) => {
+const renderPicker = () => {
   const onPick = vi.fn();
-  render(
-    <StepPicker label="Append after Review" types={[ USER_TASK, RENAME, COPY ]} current={current} onPick={onPick}
-      onClose={vi.fn()} />
-  );
+  render(<StepPicker label="Append after Review" types={[ USER_TASK, RENAME, COPY ]} onPick={onPick} onClose={vi.fn()} />);
   return onPick;
 };
 
 describe("StepPicker", () => {
-  it("lists entries by label under their group, or their element type if they have none", () => {
-    renderPicker(COPY);
+  it("lists entries by label under their group, or their element type if they have none", async () => {
+    renderPicker();
+    await userEvent.click(screen.getByText("Content"));
 
     const content = screen.getByRole("treeitem", { name: "Content" });
     expect(within(content).getAllByRole("treeitem"))

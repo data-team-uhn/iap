@@ -491,27 +491,23 @@ depends on.
 An entry's `category` is `[element type, group]`. The catalogue lists the entry once,
 under its element type, and serves the group as `group`. An entry declaring no category
 falls under the element type its `xmlElement` names, so `bpmn:serviceTask` gives Service
-Task. The element type is what the panel's **Element Type** field lists, and the field
-offers only element types of the same family: activities, start events, intermediate
-events, end events or gateways. The **"{Element Type} Type"** field appears when the
-element type has more than one entry the element can be made to match. It lists them
-under group headings when they fall in more than one group, and an entry with no group
-falls under its element type. Service tasks are grouped by domain, such as Content or
-Workflows. Events and gateways have no group: their label names what tells them apart,
-such as Message or Timer.
+Task. The panel's **Type** field holds the entry the element means. Opened, it lists
+every entry the element can be changed to, under the entry's group, or its element type
+when it has none. Service tasks are grouped by domain, such as Content or Workflows.
+Events and gateways have no group: their label names what tells them apart, such as
+Message or Timer. The list offers only entries of the element's family: activities,
+start events, intermediate events, end events or gateways. It leaves out an entry that
+another always outranks, since an element changed to it would read as the other.
 
-Changing Element Type replaces the BPMN element, in one undo step, with the entry of
-that type flagged `elementTypeDefault`. With none flagged, it is the first entry by
-label that needs neither an extension element nor an event definition. A deployment that
-adds an element type with several plain entries flags one in its own content. Replacing
-an element keeps its IAP attributes and the extension elements of other namespaces, such
-as a start condition, and an event's `cancelActivity` or `isInterrupting`. A boundary
-event or a sequence flow keeps its element type, though a boundary event's type field
-can swap the event definition it carries. An element no entry describes says that the
-process cannot be activated with it; a note, group, data object or lane is named
-plainly, since the parse skips those. The type field is a search, and so is a parameter
-with more than eight options. [`/WorkflowTypes.doc.json`](#self-documentation) lists
-what the running system offers.
+Picking an entry of another element type replaces the BPMN element, in one undo step.
+Replacing an element keeps its IAP attributes and the extension elements of other
+namespaces, such as a start condition, and an event's `cancelActivity` or
+`isInterrupting`. A boundary event or a sequence flow keeps its element type, though a
+boundary event's Type field can swap the event definition it carries. An element no
+entry describes says that the process cannot be activated with it; a note, group, data
+object or lane is named plainly, since the parse skips those. A parameter with more than
+eight options is a search. [`/WorkflowTypes.doc.json`](#self-documentation) lists what
+the running system offers.
 
 ### Runtime
 

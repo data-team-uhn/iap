@@ -213,7 +213,7 @@ Before writing a dialog or an error state, check `frontend-commons/components`:
 | `ActionBar`, `EventAction` | The actions registered on an [action point](ui-extensions.md#action-points), and an icon button that confirms and sends one workflow event |
 | `ErrorDialog`, `ErrorPage`, `LoadError`, `GenericErrorPage`, `PageNotFound` | Failure states |
 | `LoadingOverlay` | Waiting |
-| `ChoiceTree` | Picking one of many described choices, searched and listed under headings that open and close |
+| `ChoiceTree`, `ChoiceTreeField` | Picking one of many described choices, searched and listed under headings that open and close, in a popover or in a field that holds one |
 | `StepProgress` | Work moving through named steps, as a full stepper or on one compact line |
 | `NoticeBanner` | A full-width announcement, registered as a data-only extension |
 | `useNotice` (`NoticeSnackbar.tsx`) | A notice an action raises over the screen. `NoticeProvider` is mounted once, at the top of the page |

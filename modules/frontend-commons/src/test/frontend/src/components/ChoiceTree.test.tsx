@@ -191,4 +191,42 @@ describe("ChoiceTree", () => {
 
     expect(onPick).not.toHaveBeenCalled();
   });
+
+  describe("drawn as a field", () => {
+    const FIELD = { label: "Type", icon: <svg data-testid="type-icon" /> };
+
+    it("labels the search, with the icon at its start", () => {
+      renderTree({ field: FIELD, placeholder: "Create" });
+
+      expect(screen.getByLabelText("Type", { selector: "input" })).toHaveAttribute("placeholder", "Create");
+      expect(screen.getByTestId("type-icon")).toBeInTheDocument();
+    });
+
+    it("hangs the list from the field, as wide as it", () => {
+      const { search } = renderTree({ field: FIELD });
+
+      const list = screen.getByRole("tree");
+      expect(list.closest(".MuiPopper-root")).not.toBeNull();
+      expect(search.closest(".MuiPopper-root")).toBeNull();
+    });
+
+    it("closes on its arrow, keeping the focus in the search until then", async () => {
+      const { search, onClose } = renderTree({ field: FIELD });
+
+      await userEvent.click(screen.getByRole("button", { name: "Close" }));
+
+      expect(onClose).toHaveBeenCalledOnce();
+      expect(search).toHaveFocus();
+    });
+
+    it("keeps the focus in the search when the list is clicked", async () => {
+      const { search, onPick } = renderTree({ field: FIELD });
+
+      await userEvent.click(screen.getByText("Tags"));
+      await userEvent.click(screen.getByText("Add Tag"));
+
+      expect(onPick).toHaveBeenCalledExactlyOnceWith("addTag");
+      expect(search).toHaveFocus();
+    });
+  });
 });
