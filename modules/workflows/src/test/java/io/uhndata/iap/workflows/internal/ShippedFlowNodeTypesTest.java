@@ -66,6 +66,16 @@ class ShippedFlowNodeTypesTest
     }
 
     @Test
+    void requiresTheDurationOfATimerThatWaitsOrStarts() throws IOException
+    {
+        assertAll(Stream.of("TimerIntermediateCatchEvent", "TimerStartEvent")
+            .map(type -> (Executable) () -> assertEquals(1,
+                readEntry(type).getJsonObject("timeDuration").getInt("minValues"), type)));
+        // A deadline without one is still fired by hand, by its performers
+        assertFalse(readEntry("TimerBoundaryEvent").getJsonObject("timeDuration").containsKey("minValues"));
+    }
+
+    @Test
     void marksAbstractTheEntriesThatDoNothingUntilGivenAnotherType()
     {
         assertAll(Stream.of("Task", "ServiceTask", "IntermediateCatchEvent", "IntermediateThrowEvent")
