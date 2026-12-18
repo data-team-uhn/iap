@@ -62,7 +62,11 @@ content. The homepage serves their catalogue at `/DossierTypes.doc.json` and
 | `description` | String | What such dossiers hold, for whoever picks the type. |
 | `creation` | String | `always`: as soon as the submission is created. `whenNeeded`: once a follow-up of it is started. Anything else, or nothing, reads as `always`. |
 
+A schema version names the type its submissions are filed in, in `dossierType`. A
+version naming none files them in no dossier, as a time-off request is.
+
 ```java
+@Nullable DossierType getDossierType();       // SchemaVersion: null means no dossier
 @NotNull  DossierCreation getCreation();      // DossierType: ALWAYS or WHEN_NEEDED
 @NotNull  List<DossierType> getDossierTypes(); // DossierTypesHomepage, stored order
 ```

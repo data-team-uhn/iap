@@ -54,6 +54,8 @@ class SchemaVersionTest
 {
     private static final String WORKFLOW_ID = "6f1c1e6a-9d2b-4a7e-8c3f-abcdef012345";
 
+    private static final String DOSSIER_TYPE_ID = "0d0551e7-7a9e-4b5c-8d1e-2f3a4b5c6d7e";
+
     private final SlingContext context = new SlingContext();
 
     @BeforeEach
@@ -106,6 +108,34 @@ class SchemaVersionTest
             "sling:resourceType", SchemaVersion.RESOURCE_TYPE);
 
         assertNull(resource.adaptTo(SchemaVersion.class).getSchema());
+    }
+
+    @Test
+    void resolvesItsDossierType()
+        throws RepositoryException
+    {
+        this.context.addModelsForClasses(DossierType.class);
+        this.context.create().resource("/DossierTypes/study", Map.of(
+            "sling:resourceType", DossierType.RESOURCE_TYPE, "label", "Study"));
+        final Node targetNode = Mockito.mock(Node.class);
+        Mockito.when(targetNode.getPath()).thenReturn("/DossierTypes/study");
+        final Session session = Mockito.mock(Session.class);
+        Mockito.when(session.getNodeByIdentifier(DOSSIER_TYPE_ID)).thenReturn(targetNode);
+        this.context.registerAdapter(ResourceResolver.class, Session.class, session);
+
+        final Resource resource = this.context.create().resource("/Schemas/schema/1.0", Map.of(
+            "sling:resourceType", SchemaVersion.RESOURCE_TYPE, "dossierType", DOSSIER_TYPE_ID));
+
+        assertEquals("Study", resource.adaptTo(SchemaVersion.class).getDossierType().getLabel());
+    }
+
+    @Test
+    void hasNoDossierTypeUnlessItNamesOne()
+    {
+        final Resource resource = this.context.create().resource("/Schemas/schema/1.0",
+            "sling:resourceType", SchemaVersion.RESOURCE_TYPE);
+
+        assertNull(resource.adaptTo(SchemaVersion.class).getDossierType());
     }
 
     @Test

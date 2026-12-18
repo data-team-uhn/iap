@@ -137,6 +137,10 @@
   // go through. Only a draft can change it.
   - workflow (REFERENCE)
 
+  // The sch:DossierType its submissions are filed in; none files them in no
+  // dossier
+  - dossierType (REFERENCE)
+
   // Allow any other properties for extensibility
   - * (UNDEFINED)
   - * (UNDEFINED) multiple
