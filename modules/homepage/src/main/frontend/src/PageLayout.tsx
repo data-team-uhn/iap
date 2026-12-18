@@ -389,7 +389,8 @@ interface PageLayoutProps {
 // theme's `iapShell` sets each region's threshold.
 //
 // A workspace page has no PageBottom region, and from `md` up nothing scrolls. The shell is as high as the
-// screen, and the main content gets the height the regions leave it. Below `md` the main content scrolls.
+// screen, and the main content gets the height the regions leave it. It is a flex column, so the page fills
+// that height by growing a child with `flex: 1`. Below `md` the main content scrolls.
 //
 // The shell's styles place things with logical properties, such as `inset-inline-start`, rather
 // than left and right.
@@ -460,7 +461,12 @@ function PageLayout({ children }: PageLayoutProps) {
               flexGrow: 1,
               p: "var(--iap-content-gutter)",
               // Below `md`, a page stacks its panels and grows past the screen, so the content scrolls
-              ...(workspace && { minBlockSize: 0, overflow: { xs: "auto", md: "hidden" } }),
+              ...(workspace && {
+                display: "flex",
+                flexDirection: "column",
+                minBlockSize: 0,
+                overflow: { xs: "auto", md: "hidden" },
+              }),
             }}
           >
             {children}

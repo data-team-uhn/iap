@@ -112,8 +112,6 @@ export default function BpmnEditor({
   const types = vocabulary.value ?? NO_TYPES;
   const vocabularyFailure = vocabulary.loadError === undefined ? undefined
     : `The workflow node types could not be loaded. ${vocabulary.loadError}`;
-  // The canvas's height, once measured, which the properties panel takes as its own where it sits beside it
-  const [ height, setHeight ] = useState<string>();
   const sideBySide = useMediaQuery(useTheme().breakpoints.up("lg"));
   // Over the canvas, how far the panel stops short of the canvas's bottom edge to leave the bpmn.io logo showing
   const [ logoClearance, setLogoClearance ] = useState(0);
@@ -126,9 +124,7 @@ export default function BpmnEditor({
     if (!container) {
       return undefined;
     }
-    const top = Math.round(container.getBoundingClientRect().top);
-    const options = { container, height: `calc(100vh - ${top}px - 100px)`, bpmnRenderer: SHAPE_COLORS };
-    setHeight(options.height);
+    const options = { container, height: "100%", bpmnRenderer: SHAPE_COLORS };
     const instance: BaseViewer = editable
       ? new Modeler({
         ...options,
@@ -247,9 +243,10 @@ export default function BpmnEditor({
   const showDiagram = !loading && error === undefined;
 
   return (
-    <Stack>
+    // The editor fills the height its page leaves it. Below `md` the page scrolls, and the canvas keeps a usable height
+    <Stack sx={{ flex: 1, minBlockSize: 0 }}>
       { !editable && vocabularyFailure !== undefined && <Alert severity="warning">{vocabularyFailure}</Alert> }
-      <Box sx={{ display: "flex", position: "relative" }}>
+      <Box sx={{ display: "flex", position: "relative", flex: 1, minBlockSize: { xs: 480, md: 0 } }}>
         {/* The canvas keeps its place even while covered: bpmn-js sizes itself against the element it is
             given, so taking that element out of the layout would leave it measured against nothing. Its own
             stacking context keeps the context pad's z-index from rising above the panel */}
@@ -258,6 +255,7 @@ export default function BpmnEditor({
             ref={bpmnContainerRef}
             aria-hidden={!showDiagram}
             sx={(theme) => ({
+              blockSize: "100%",
               bgcolor: "background.paper",
               "& .djs-parent": CANVAS_TOKENS,
               // Panning past the canvas would otherwise select the text it passes over
@@ -313,7 +311,7 @@ export default function BpmnEditor({
                 boxShadow: 4,
                 display: panelOpen ? "block" : "none",
               }
-              : { height, width: { lg: "25%", xl: `${100 / 6}%` }, flexShrink: 0 }),
+              : { width: { lg: "25%", xl: `${100 / 6}%` }, flexShrink: 0 }),
           }}
         >
           <PropertiesPanel viewer={viewer} types={types} readOnly={!editable} onDraft={drafted} />
