@@ -18,23 +18,21 @@
 package io.uhndata.iap.workflows.internal;
 
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
 import javax.jcr.Node;
-import javax.jcr.NodeIterator;
-import javax.jcr.Property;
-import javax.jcr.PropertyIterator;
 import javax.jcr.RepositoryException;
-import javax.jcr.Session;
 import javax.jcr.Value;
 
+import org.apache.jackrabbit.oak.spi.state.NodeState;
+
+import io.uhndata.iap.utils.NodeTypeRegistry;
 import io.uhndata.iap.workflows.ElementSignature;
 import io.uhndata.iap.workflows.FlowNodeTypeCandidate;
 import io.uhndata.iap.workflows.FlowNodeTypeMatcher;
+import io.uhndata.iap.workflows.VocabularyEntries;
 
 /**
  * The vocabulary as it is installed now, for telling whether a version's last parse still stands. A parse stands
@@ -45,58 +43,17 @@ import io.uhndata.iap.workflows.FlowNodeTypeMatcher;
  */
 final class InstalledVocabulary
 {
-    private static final String ROOT_PATH = BpmnXmlReconciler.WORKFLOW_TYPES_PATH;
-
-    private static final String FLOW_NODE_TYPE_TYPE = "wf:FlowNodeType";
-
-    private static final String PRIORITY_PROPERTY = "priority";
-
     private final FlowNodeTypeMatcher matcher;
 
     /**
-     * Reads every {@code wf:FlowNodeType} under {@code /WorkflowTypes}.
+     * Reads the vocabulary as one state of Oak holds it.
      *
-     * @param session a session that can read all of them
-     * @throws RepositoryException if the vocabulary cannot be read
+     * @param root the repository root to read from
+     * @param nodeTypes the node types registered in that same state
      */
-    InstalledVocabulary(final Session session) throws RepositoryException
+    InstalledVocabulary(final NodeState root, final NodeTypeRegistry nodeTypes)
     {
-        final List<FlowNodeTypeCandidate> entries = new ArrayList<>();
-        if (session.nodeExists(ROOT_PATH)) {
-            collect(session.getNode(ROOT_PATH), entries);
-        }
-        this.matcher = new FlowNodeTypeMatcher(entries);
-    }
-
-    /** Collects the entries under a node, at any depth. Everything under an entry is part of it. */
-    private static void collect(final Node parent, final List<FlowNodeTypeCandidate> entries)
-        throws RepositoryException
-    {
-        for (final NodeIterator children = parent.getNodes(); children.hasNext();) {
-            final Node child = children.nextNode();
-            if (!child.isNodeType(FLOW_NODE_TYPE_TYPE)) {
-                collect(child, entries);
-                continue;
-            }
-            final FlowNodeTypeCandidate entry =
-                FlowNodeTypeCandidate.of(child.getPath().substring(ROOT_PATH.length() + 1), texts(child)::get,
-                    child.hasProperty(PRIORITY_PROPERTY) ? child.getProperty(PRIORITY_PROPERTY).getLong() : 0);
-            if (entry != null) {
-                entries.add(entry);
-            }
-        }
-    }
-
-    private static Map<String, String> texts(final Node entry) throws RepositoryException
-    {
-        final Map<String, String> texts = new HashMap<>();
-        for (final PropertyIterator properties = entry.getProperties(); properties.hasNext();) {
-            final Property property = properties.nextProperty();
-            if (!property.isMultiple()) {
-                texts.put(property.getName(), property.getString());
-            }
-        }
-        return texts;
+        this.matcher = new VocabularyEntries(root, nodeTypes).matcher();
     }
 
     /**

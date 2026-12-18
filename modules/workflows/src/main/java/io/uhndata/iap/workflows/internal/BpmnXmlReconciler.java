@@ -17,22 +17,17 @@
  */
 package io.uhndata.iap.workflows.internal;
 
-import java.io.IOException;
-import java.io.InputStream;
-import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
-import javax.jcr.Binary;
-import javax.jcr.Node;
-import javax.jcr.NodeIterator;
 import javax.jcr.RepositoryException;
 import javax.jcr.Session;
 
-import org.apache.commons.codec.digest.DigestUtils;
 import org.apache.jackrabbit.oak.spi.commit.EditorProvider;
+import org.apache.jackrabbit.oak.spi.state.NodeState;
+import org.apache.jackrabbit.oak.spi.state.NodeStore;
 import org.apache.sling.api.resource.LoginException;
 import org.apache.sling.api.resource.PersistenceException;
 import org.apache.sling.api.resource.ResourceResolver;
@@ -52,6 +47,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
+import io.uhndata.iap.utils.NodeTypeRegistries;
 import io.uhndata.iap.utils.VersioningUtils;
 import io.uhndata.iap.workflows.api.WorkflowFailedException;
 
@@ -98,6 +94,10 @@ public final class BpmnXmlReconciler implements ResourceChangeListener, Framewor
 
     private final ResourceResolverFactory resolverFactory;
 
+    private final NodeStore nodeStore;
+
+    private final NodeTypeRegistries nodeTypes;
+
     private final Scheduler scheduler;
 
     private int retries;
@@ -110,6 +110,8 @@ public final class BpmnXmlReconciler implements ResourceChangeListener, Framewor
      * @param resolverFactory opens the workflow engine's service session
      * @param syncEditor the provider of {@link BpmnXmlSyncEditor}, required only so that this component waits for it
      * @param scheduler runs the next scan when the editor did not parse a diagram
+     * @param nodeStore Oak's store, where the vocabulary is read as the editor reads it
+     * @param nodeTypes gives the node types registered in a state of the store
      * @param context the bundle context, to hear when the framework has started
      */
     @Activate
@@ -117,10 +119,13 @@ public final class BpmnXmlReconciler implements ResourceChangeListener, Framewor
         justification = "An OSGi service, shared by design; SpotBugs takes it for mutable state from its method names")
     public BpmnXmlReconciler(@Reference final ResourceResolverFactory resolverFactory,
         @Reference(target = "(component.name=io.uhndata.iap.workflows.internal.BpmnXmlSyncEditorProvider)")
-        final EditorProvider syncEditor, @Reference final Scheduler scheduler, final BundleContext context)
+        final EditorProvider syncEditor, @Reference final Scheduler scheduler, @Reference final NodeStore nodeStore,
+        @Reference final NodeTypeRegistries nodeTypes, final BundleContext context)
     {
         this.resolverFactory = resolverFactory;
         this.scheduler = scheduler;
+        this.nodeStore = nodeStore;
+        this.nodeTypes = nodeTypes;
         context.addFrameworkListener(this);
         scan();
     }
@@ -164,98 +169,11 @@ public final class BpmnXmlReconciler implements ResourceChangeListener, Framewor
         try (ResourceResolver resolver = this.resolverFactory.getServiceResourceResolver(
             Map.of(ResourceResolverFactory.SUBSERVICE, WorkflowEngineImpl.SUBSERVICE_NAME))) {
             final Session session = Objects.requireNonNull(resolver.adaptTo(Session.class));
-            final InstalledVocabulary vocabulary = new InstalledVocabulary(session);
-            final List<String> stale = new ArrayList<>();
-            for (final NodeIterator children = session.getRootNode().getNodes(); children.hasNext();) {
-                collectStaleUnderHomepage(children.nextNode(), vocabulary, stale);
-            }
-            requestReparses(resolver, session, stale);
+            final NodeState root = this.nodeStore.getRoot();
+            requestReparses(resolver, session, new StaleVersions(root, this.nodeTypes.of(root)).in(session));
         } catch (final LoginException | RepositoryException | RuntimeException e) {
             LOGGER.error("Failed to look for workflow diagrams that need parsing: {}", e.getMessage(), e);
         }
-    }
-
-    private static void collectStaleUnderHomepage(final Node node, final InstalledVocabulary vocabulary,
-        final List<String> stale)
-        throws RepositoryException
-    {
-        final String path = node.getPath();
-        try {
-            if (node.hasProperty(BpmnXmlSyncEditor.CHILD_NODE_TYPE_PROPERTY)
-                && BpmnXmlSyncEditor.WORKFLOW_DEFINITION_TYPE.equals(
-                    node.getProperty(BpmnXmlSyncEditor.CHILD_NODE_TYPE_PROPERTY).getString())) {
-                collectStale(node, vocabulary, stale);
-            }
-        } catch (final RepositoryException | RuntimeException e) {
-            LOGGER.warn("Skipped {} while looking for workflow diagrams that need parsing: {}", path, e.getMessage(),
-                e);
-        }
-    }
-
-    /**
-     * Finds the stale versions under a node, at any depth. A version's own children are not searched.
-     *
-     * @param node the node to search under
-     * @param vocabulary the vocabulary the versions should have been parsed against
-     * @param stale receives the paths of the stale versions
-     */
-    private static void collectStale(final Node node, final InstalledVocabulary vocabulary, final List<String> stale)
-        throws RepositoryException
-    {
-        for (final NodeIterator children = node.getNodes(); children.hasNext();) {
-            final Node child = children.nextNode();
-            final String path = child.getPath();
-            try {
-                if (!child.isNodeType(BpmnXmlSyncEditor.WORKFLOW_VERSION_TYPE)) {
-                    collectStale(child, vocabulary, stale);
-                } else if (isStale(child, vocabulary)) {
-                    stale.add(path);
-                }
-            } catch (final RepositoryException | IOException | RuntimeException e) {
-                LOGGER.warn("Skipped {} while looking for workflow diagrams that need parsing: {}", path,
-                    e.getMessage(), e);
-            }
-        }
-    }
-
-    /**
-     * Whether a version has a diagram the editor would parse and its flow nodes may not be what parsing it now would
-     * give.
-     */
-    private static boolean isStale(final Node version, final InstalledVocabulary vocabulary)
-        throws RepositoryException, IOException
-    {
-        final String dataPath = BpmnXmlSyncEditor.BPMN_XML_FILE_NAME + "/" + BpmnXmlSyncEditor.JCR_CONTENT_NODE_NAME
-            + "/" + BpmnXmlSyncEditor.JCR_DATA_PROPERTY;
-        if (!isAuthoritative(version) || !version.hasProperty(dataPath)) {
-            return false;
-        }
-        final Binary data = version.getProperty(dataPath).getBinary();
-        try {
-            if (data.getSize() == 0) {
-                return false;
-            }
-            if (!vocabulary.stillAnswers(version)) {
-                return true;
-            }
-            try (InputStream contents = data.getStream()) {
-                return !DigestUtils.sha256Hex(contents).equals(parsedHash(version));
-            }
-        } finally {
-            data.dispose();
-        }
-    }
-
-    private static boolean isAuthoritative(final Node version) throws RepositoryException
-    {
-        return !version.hasProperty(BpmnXmlSyncEditor.BPMN_AUTHORITATIVE_PROPERTY)
-            || version.getProperty(BpmnXmlSyncEditor.BPMN_AUTHORITATIVE_PROPERTY).getBoolean();
-    }
-
-    private static String parsedHash(final Node version) throws RepositoryException
-    {
-        return version.hasProperty(BpmnXmlSyncEditor.PARSED_HASH_PROPERTY)
-            ? version.getProperty(BpmnXmlSyncEditor.PARSED_HASH_PROPERTY).getString() : null;
     }
 
     /**
