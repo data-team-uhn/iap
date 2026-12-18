@@ -18,8 +18,9 @@
 
 import { expect, test, type APIRequestContext } from '@playwright/test';
 
-import { adminAuth } from '../../support/auth';
+import { adminAuth, basicAuth, type Credentials } from '../../support/auth';
 import { childrenOfType, type SerializedChild } from '../../support/nodes';
+import { ensureUser } from '../../support/users';
 
 async function versionsOf(request: APIRequestContext, path: string, selectors: string): Promise<SerializedChild[]> {
   const response = await request.get(`${path}.1.${selectors}.json`, { headers: adminAuth });
@@ -82,4 +83,15 @@ test.describe('the link types schemas ship', () => {
       requiredDestinationTypes: parts,
     });
   });
+});
+
+test('the dossier types have a home any signed-in person may read', async ({ request }) => {
+  const reader: Credentials = { username: 'dossier-reader', password: 'dossier-reader' };
+  await ensureUser(request, reader);
+  const response = await request.get('/DossierTypes.json', { headers: basicAuth(reader) });
+  expect(response.status()).toBe(200);
+  expect(await response.json()).toMatchObject({ 'jcr:primaryType': 'sch:DossierTypesHomepage' });
+  const catalogue = await request.get('/DossierTypes.doc.json', { headers: basicAuth(reader) });
+  expect(catalogue.status()).toBe(200);
+  expect(await catalogue.json()).toMatchObject({ title: 'Dossier types' });
 });

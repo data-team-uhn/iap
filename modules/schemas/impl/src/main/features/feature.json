@@ -33,7 +33,10 @@
         "create path (sch:SchemasHomepage) /Schemas",
         // Everyone may read the schemas. A person chooses what to submit against from them, and reads a submission
         // through its schema version. Every change still goes through the workflow engine.
-        "set ACL on /Schemas \n allow jcr:read for everyone \n end"
+        "set ACL on /Schemas \n allow jcr:read for everyone \n end",
+        // The dossier types, which everyone reads to label a dossier, and nobody changes but through the engine
+        "create path (sch:DossierTypesHomepage) /DossierTypes",
+        "set ACL on /DossierTypes \n allow jcr:read for everyone \n end"
       ]
     }
   }

@@ -73,6 +73,9 @@
 [sub:Dossier] > data:Entity
   - sling:resourceType (STRING) = "sub/Dossier" mandatory autocreated protected
 
+  // The sch:DossierType this dossier is, which says what it is called
+  - dossierType (REFERENCE)
+
   // Allow any other properties for extensibility
   - * (UNDEFINED)
   - * (UNDEFINED) multiple
