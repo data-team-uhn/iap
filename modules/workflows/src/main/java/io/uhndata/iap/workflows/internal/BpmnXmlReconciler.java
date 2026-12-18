@@ -33,6 +33,8 @@ import javax.jcr.Session;
 
 import org.apache.commons.codec.digest.DigestUtils;
 import org.apache.jackrabbit.oak.spi.commit.EditorProvider;
+import org.apache.jackrabbit.oak.spi.state.NodeState;
+import org.apache.jackrabbit.oak.spi.state.NodeStore;
 import org.apache.sling.api.resource.LoginException;
 import org.apache.sling.api.resource.PersistenceException;
 import org.apache.sling.api.resource.ResourceResolver;
@@ -52,6 +54,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
+import io.uhndata.iap.utils.NodeTypeRegistries;
 import io.uhndata.iap.workflows.api.WorkflowFailedException;
 
 /**
@@ -97,6 +100,10 @@ public final class BpmnXmlReconciler implements ResourceChangeListener, Framewor
 
     private final ResourceResolverFactory resolverFactory;
 
+    private final NodeStore nodeStore;
+
+    private final NodeTypeRegistries nodeTypes;
+
     private final Scheduler scheduler;
 
     private int retries;
@@ -109,6 +116,8 @@ public final class BpmnXmlReconciler implements ResourceChangeListener, Framewor
      * @param resolverFactory opens the workflow engine's service session
      * @param syncEditor the provider of {@link BpmnXmlSyncEditor}, required only so that this component waits for it
      * @param scheduler runs the next scan when the editor did not parse a diagram
+     * @param nodeStore Oak's store, where the vocabulary is read as the editor reads it
+     * @param nodeTypes gives the node types registered in a state of the store
      * @param context the bundle context, to hear when the framework has started
      */
     @Activate
@@ -116,10 +125,13 @@ public final class BpmnXmlReconciler implements ResourceChangeListener, Framewor
         justification = "An OSGi service, shared by design; SpotBugs takes it for mutable state from its method names")
     public BpmnXmlReconciler(@Reference final ResourceResolverFactory resolverFactory,
         @Reference(target = "(component.name=io.uhndata.iap.workflows.internal.BpmnXmlSyncEditorProvider)")
-        final EditorProvider syncEditor, @Reference final Scheduler scheduler, final BundleContext context)
+        final EditorProvider syncEditor, @Reference final Scheduler scheduler, @Reference final NodeStore nodeStore,
+        @Reference final NodeTypeRegistries nodeTypes, final BundleContext context)
     {
         this.resolverFactory = resolverFactory;
         this.scheduler = scheduler;
+        this.nodeStore = nodeStore;
+        this.nodeTypes = nodeTypes;
         context.addFrameworkListener(this);
         scan();
     }
@@ -163,7 +175,8 @@ public final class BpmnXmlReconciler implements ResourceChangeListener, Framewor
         try (ResourceResolver resolver = this.resolverFactory.getServiceResourceResolver(
             Map.of(ResourceResolverFactory.SUBSERVICE, WorkflowEngineImpl.SUBSERVICE_NAME))) {
             final Session session = Objects.requireNonNull(resolver.adaptTo(Session.class));
-            final InstalledVocabulary vocabulary = new InstalledVocabulary(session);
+            final NodeState root = this.nodeStore.getRoot();
+            final InstalledVocabulary vocabulary = new InstalledVocabulary(root, this.nodeTypes.of(root));
             final List<String> stale = new ArrayList<>();
             for (final NodeIterator children = session.getRootNode().getNodes(); children.hasNext();) {
                 collectStaleUnderHomepage(children.nextNode(), vocabulary, stale);
