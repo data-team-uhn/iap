@@ -181,7 +181,7 @@
     <felix.framework.version>7.0.5</felix.framework.version>
     <felix.healthcheck.api.version>2.0.4</felix.healthcheck.api.version>
     <jackson.annotations.version>2.23</jackson.annotations.version>
-    <jackson.version>2.23.0</jackson.version>
+    <jackson.version>2.23.1</jackson.version>
     <jakarta.activation.version>2.1.4</jakarta.activation.version>
     <jcr.version>2.0</jcr.version>
     <osgi.service.component.version>1.5.1</osgi.service.component.version>
@@ -2842,7 +2842,7 @@
           <groupId>org.apache.maven.plugins</groupId>
           <artifactId>maven-surefire-plugin</artifactId>
           <!-- Lock down plugin version for build reproducibility -->
-          <version>3.6.1</version>
+          <version>3.7.0</version>
           <!-- Rule is to put tests in *Test classes -->
           <configuration>
             <includes>
