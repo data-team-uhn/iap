@@ -839,44 +839,51 @@ The console registers a single view, `/admin/workflows/*`, whose page works out 
 URL addresses and names its breadcrumbs with `usePageCrumbs`: a trail reads
 `Administration / Workflows / Time off requests`. A workflow's page is headed by its
 title and whether it runs; a version's by its label after its workflow's title, its
-lifecycle and its description. A version's page is a [workspace page](ui-extensions.md#page-shell), with its
-heading and buttons in the app bar, and a back arrow to the workflow in place of the breadcrumb trail.
-A draft's description is edited in its row of the workflow's version list, or through its
-Edit properties action.
+lifecycle and its description. A draft's description is edited in its row of the
+workflow's version list, or through its Edit properties action.
 
 **A version's page edits it where the server offers its `save` event**, which is on a
-draft, and shows it read-only otherwise. The page is a [workspace page](ui-extensions.md#page-shell), and
-its heading, with the lifecycle chip, the description and the version's actions, is in the app bar. The read-only view is a
-different bpmn-js class, a `NavigatedViewer` rather than a `Modeler`: it pans and zooms
-with no palette, context pad or editing behaviour. **Save** sits in the
-canvas's bottom left corner, under the palette, with Ctrl+S (Cmd+S) also saving. A read-only
-version has no controls, and leaving is by the breadcrumb trail, which asks first when there are unsaved
-changes. The version's actions are disabled while there are unsaved changes, because a
-lifecycle change rebuilds the canvas.
-From the `lg` breakpoint the properties panel sits beside the canvas, as tall as it, and scrolls on its own.
-On a narrower screen it lies over the canvas's right edge, stopping above the bpmn.io logo, and a tab folds it
-away. It opens when an element is selected.
+draft, and shows it read-only otherwise. The page is a [workspace
+page](ui-extensions.md#page-shell): its heading, with the lifecycle chip, the
+description and the version's actions, is in the app bar, and a back arrow to the
+workflow stands in for the breadcrumb trail. The read-only view is a different bpmn-js
+class, a `NavigatedViewer` rather than a `Modeler`: it pans and zooms with no palette,
+context pad or editing behaviour, and has no controls. In the editor, **Save** sits in
+the canvas's bottom left corner, under the palette, and Ctrl+S (Cmd+S) also saves.
+Leaving with unsaved changes asks first. The version's actions are disabled while there
+are unsaved changes, because a lifecycle change rebuilds the canvas.
 
-The modeler offers to add only what the [vocabulary](#the-vocabulary) gives a meaning, plus text annotations.
-The palette holds the hand, lasso and connect tools and a start event. Every other step is added from one already
-drawn: the **+** beside a selected step appends after it, and the one beside a selected sequence flow inserts between
-the two steps it joins. Both open a searchable list of the vocabulary's entries under their categories. Inserting
-moves what lies beyond the flow along when the step would not fit. The list leaves out what cannot go there, such as
-an end event inside a flow, or anything but a wait after an event-based gateway. A selected task also has **Attach
-event**, which opens the same list cut to the boundary events, such as a timer deadline. The event goes on the task's
-bottom edge, in the first free place from the right.
+**The properties panel** opens when an element is selected. From the `lg` breakpoint it
+sits beside the canvas, as tall as it, and scrolls on its own. On a narrower screen it
+lies over the canvas's right edge, stopping above the bpmn.io logo, and a tab folds it
+away. Its **Type** field changes what the element means, as [the
+vocabulary](#the-vocabulary) describes, and the fields below it hold that entry's
+parameters.
 
-The replace menu drops every element without a meaning. An event counts only in the kinds an entry names, such as a
-timer start event. A conditional flow is never offered, since the server refuses a `conditionExpression`.
+**The modeler offers to add only what the vocabulary gives a meaning**, plus text
+annotations, and never an `abstract` entry. The palette holds the hand, lasso and
+connect tools and a start event. Every other step is added from one already drawn: the
+**+** beside a selected step appends after it, and the one beside a selected sequence
+flow inserts between the two steps it joins. Both open a searchable list of the
+vocabulary's entries under their groups. Inserting moves what lies beyond the flow along
+when the step would not fit. The list leaves out what cannot go there, such as an end
+event inside a flow, or anything but a wait after an event-based gateway. A selected
+task also has **Attach event**, which opens the same list cut to the boundary events,
+such as a timer deadline. The event goes on the task's bottom edge, in the first free
+place from the right.
+
+The replace menu drops every element without a meaning. An event counts only in the
+kinds an entry names, such as a timer start event. A conditional flow is never offered,
+since the server refuses a `conditionExpression`.
 
 The buttons are extensions, not part of the pages: a workflow's own on
 **`WorkflowActions`** (`wf/workflow/actions`), beside its title, and each version's on
 **`WorkflowVersionActions`** (`wf/workflowVersion/actions`), in its row and beside its
-title on its own page. Six ship with the module: edit properties, start trial,
-activate, return to draft, retire, and draft a copy. Each is offered exactly where the server offers its
-event. Another needs an `ext:Extension` and an asset built by its own module's
-`assets.config`; an extension naming an asset that was never built is dropped without a
-word.
+title on its own page. Six ship with the module: edit properties, start trial, activate,
+return to draft, retire, and draft a copy. Each is offered exactly where the server
+offers its event. Another needs an `ext:Extension` and an asset built by its own
+module's `assets.config`; an extension naming an asset that was never built is dropped
+without a word.
 
 **Every action is a system workflow, not a write.** Each is a domain event posted at the
 thing it concerns and run to an end event in one commit, so the console writes no node
