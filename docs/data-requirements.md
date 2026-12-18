@@ -40,9 +40,14 @@ such as `2026-08`.
 from the three `identifier`s by `Field.getKey()`. A reference would have to be rewritten
 for each new version, while a key stays the same and is what an export outside the
 platform carries. The server sends each field with its key, the browser sends back the
-keys chosen, and the save refuses a key the version does not offer. `phi` has no
-default: absent means nobody assessed the field, and `false` means it holds no personal
-health information.
+keys chosen, and the save refuses a key the version does not offer.
+
+The models read `identifier` with `getSourceName()`, since `Content` already keeps a
+node's `jcr:uuid` under that name, and `getLabel()` falls back on it when a database,
+collection or field has no `label`.
+
+`phi` has no default: absent means nobody assessed the field, and `false` means it holds
+no personal health information.
 
 `/Catalogues` is created by the module's repoinit and is readable by everyone. A
 submitter has to see what is on offer, and a reviewer has to read a filed selection's
@@ -57,20 +62,24 @@ takes a new schema version, as offering a new workflow version does. Copying a s
 version keeps the reference, and an author points the copy at a newer version in the
 draft.
 
-`Content.getReference` adapts whatever node a reference leads to, so the model checks
-the type itself:
+The node type does not say what the reference may lead to, and `Content.getReference`
+adapts whatever node it finds, so the model checks the type itself:
 
 ```java
-CatalogueVersion getCatalogueVersion();  // the version; NullPointerException if it leads elsewhere
-CatalogueVersion findCatalogueVersion(); // the same, or null if missing, unreadable or not a version
-Selection findSelectionIn(Content submission);  // the selection answering it, or null
+// The version; NullPointerException if the reference leads elsewhere
+CatalogueVersion getCatalogueVersion();
+// The same, or null if it is missing, unreadable or not a version
+CatalogueVersion findCatalogueVersion();
+// The selection answering this requirement in a submission, or null
+Selection findSelectionIn(Content submission);
 ```
 
 `DataRequirementCatalogueCheck`, a `ValidityCheck` on `sch/SchemaVersion`, refuses to
-publish a schema version whose data requirement names a catalogue version that is not
-open. Open means tagged `active` while neither the version nor its catalogue carries
-`retired`, which is what `CatalogueVersion.isActive()` answers. A schema version already
-published keeps the version it names, whatever happens to it later.
+publish a schema version whose data requirement names no catalogue version, or one that
+is not open ([`checkValid`](workflows.md#built-in-service-tasks) runs it). Open means
+tagged `active` while neither the version nor its catalogue carries `retired`, which is
+what `CatalogueVersion.isActive()` answers. A schema version already published keeps the
+version it names, whatever happens to it later.
 
 ## Answering a data requirement
 
@@ -82,33 +91,55 @@ published keeps the version it names, whatever happens to it later.
 | `SelectionCompletenessEvaluator` | Marks a selection with nothing chosen as missing |
 | `DataRequirementDescriber` | Adds `fields`, `catalogueVersion` (its path) and `catalogueVersionLabel` to the requirement on the submission's `.form.json` |
 
-The form component, `DataRequirement.tsx`, loads the version with `useNode(path, "3",
-readCatalogue)` and saves each change through the editor's queue. It registers through
-the `RequirementComponent` extension point that `submissions` declares, so its asset is
-not lazy.
+The workflow runs three steps: `createParts`, the handler, then `markCompleteness`, the
+first and last
+[as in any save](workflows.md#the-bootstrap-creating-workflows-is-itself-a-workflow).
+So the selection exists by the time the handler looks for it, and the submission is
+marked again after every save.
+
+The handler finds `requirement` among the data requirements that apply to the
+submission, and answers 400 for any other name, as it does when `requirement` is left
+out. Blank and repeated keys are dropped, and a save with no `fields` clears the
+selection. The describer always writes `fields`, as an empty list while nothing is
+chosen, and sends the version's path rather than its fields: a version is hundreds of
+fields, too many to copy into every requirement on a form.
+
+The form component, `DataRequirement.tsx`, loads the version from the path the describer
+sent, with `useNode(path, CATALOGUE_SELECTORS, readCatalogue)`. `CATALOGUE_SELECTORS` is
+`"3"`: the version's databases, collections and fields. It saves each change through the
+editor's queue, so a step that completes the submission waits for the save.
+
+It registers on the `RequirementComponent` point that `submissions` declares
+(`iap/submissions/requirementComponent`), by calling `registerRequirementComponent` when
+its asset loads. **Its asset must therefore not be `?lazy`**, or nothing would ever load
+it.
 
 `catalogue/` holds `DataCatalogue`, the browser itself. It owns no catalogue and no
 selection: both arrive as props, and `readOnly` disables every control that would change
-the selection. An ESLint rule keeps `catalogue/` free of imports from other modules, so
-the browser can be shown anywhere.
+the selection. An ESLint rule lets `catalogue/` import only from itself and from
+`frontend-commons`, so the browser can be shown anywhere.
 
 ## Serialization
 
-| Processor | Default | What it does |
+Two [processors](json-serialization.md#the-processors), both on by default:
+
+| Processor | Priority | What it does |
 |---|---|---|
-| `catalogueSummary` | on | Writes a data requirement's `catalogue` as `{"@path", "version", "catalogue": {"@path", "title"}}`, instead of the whole version `dereference` would inline |
-| `dataCatalogueFieldKey` | on | Adds each field's `key` |
+| `catalogueSummary` | 50 | Writes a data requirement's `catalogue` as `{"@path", "version", "catalogue": {"@path", "title"}}`, instead of the whole version `dereference` would inline |
+| `dataCatalogueFieldKey` | 50 | Adds each field's `key`. A field the reader cannot reach gets none, and cannot be chosen |
+
+`catalogueSummary` runs after `dereference` (10), since it replaces what that inlined.
 
 ## The catalogue lifecycle
 
-A catalogue version carries one tag in the `lifecycle` category: `draft`, `active` or
-`retired`. A catalogue may carry `retired` too. That tag is inheritable, so retiring a
-catalogue closes every version under it without touching them, and reopening it brings
-each back as it was. The tags are defined in `modules/lifecycle`.
+A catalogue version carries one [tag](tags.md) in the `lifecycle` category: `draft`,
+`active` or `retired`. A catalogue may carry `retired` too. That tag is inheritable, so
+retiring a catalogue closes every version under it without touching them, and reopening
+it brings each back as it was. The tags are defined in `modules/lifecycle`.
 
 Every change is an event handled by a system workflow shipped with the api bundle
-(`content/SystemWorkflows/`). Each admits only `iap-administrators`, and uses generic
-steps from `modules/workflows`.
+(`content/SystemWorkflows/`). Each of the five admits only `iap-administrators`, and
+uses generic steps from `modules/workflows`.
 
 | Definition | Target | Event | Guard | Steps |
 |---|---|---|---|---|
@@ -119,7 +150,8 @@ steps from `modules/workflows`.
 | `reopenCatalogue` | a catalogue | `activate` | `retired` | remove `retired` |
 
 Two definitions catch `activate` on a version, and their guards exclude each other,
-since the engine refuses an event that starts two workflows. The guards read
+since the engine refuses an event that
+[starts two workflows](workflows.md#what-an-executable-graph-carries). The guards read
 `inheritedTags` for whether the catalogue is retired. An event no guard admits is
 refused with a 409. `CatalogueLifecycleTest` asks the engine which workflow each event
 starts in each state, and `DataRequirementWorkflowsTest` checks that each diagram draws
@@ -135,23 +167,28 @@ The Catalogues tool (`/admin/catalogues`) lists every catalogue with its version
 under it. Each catalogue has a page, `/admin/catalogues/<catalogue>`, listing its
 versions, and each version a page, `/admin/catalogues/<catalogue>/<version>`, showing
 its fields in `DataCatalogue` with `readOnly` set. The dashboard widget reads
-`/Catalogues.adminSummary.json`, which the search module answers for any homepage.
+`/Catalogues.adminSummary.json`, which the search module answers for any homepage. The
+tool is registered as [administration.md](administration.md#contributing-a-tool)
+describes.
 
-The actions are extensions on two points the module declares, so another module can add
-its own:
+The actions are extensions on two [points](ui-extensions.md) the module declares, so
+another module can add its own:
 
 | Point | `ext:pointId` | Actions |
 |---|---|---|
 | `CatalogueActions` | `datareq/catalogue/actions` | Retire, Reopen |
 | `CatalogueVersionActions` | `datareq/catalogueVersion/actions` | Activate, Retire |
 
-Each action shows only when the node's `@events` offers its event.
+Each action shows only when the node's `@events` offers its event. The listings ask for
+them with the `events` selector, as
+[Asking without sending](workflows.md#asking-without-sending) describes.
 
 ## What is still missing
 
 - **Publishing a version through the engine.** Catalogues and versions arrive as initial
-  content. Creating a version, editing a draft and discarding one need workflows, and
-  checks a version must pass before it is published, such as unique keys.
+  content, as `demos/data-study` ships `/Catalogues/demoRegistry`. Creating a version,
+  editing a draft and discarding one need workflows, and checks a version must pass
+  before it is published, such as unique keys.
 - **Choosing a data requirement in the schema editor.** The editor cannot add a data
   requirement or change the version it names, since the schemas module lists the
   requirement types it creates and the fields it edits.
