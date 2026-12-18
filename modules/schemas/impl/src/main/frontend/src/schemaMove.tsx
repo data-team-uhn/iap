@@ -27,11 +27,10 @@ import { visuallyHidden } from "@mui/utils";
 import { useNotice } from "@iap/frontend-commons/components/NoticeSnackbar";
 import { replaying } from "@iap/frontend-commons/keyframes";
 import { messageOf } from "@iap/frontend-commons/requestFailure";
-import type { SerializedNode } from "@iap/frontend-commons/serializedNode";
+import { nameOf, pathOf, type SerializedNode } from "@iap/frontend-commons/serializedNode";
 import { useKeepInPlace } from "@iap/frontend-commons/useKeepInPlace";
 import { usePhone } from "@iap/frontend-commons/usePhone";
 
-import { nameOf, pathOf } from "./schemaModel";
 import { isMoveSpot } from "./schemaMoveModel";
 import { useTreeEvent } from "./schemaTree";
 import { resourceTypeOf, shownNameOf } from "./schemaVersionTreeModel";

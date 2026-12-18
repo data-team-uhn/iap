@@ -16,9 +16,9 @@
  * limitations under the License.
  */
 
-import { childrenOf, isNode, type SerializedNode } from "@iap/frontend-commons/serializedNode";
+import { childrenOf, isNode, nameOf, pathOf, tagsOf, type SerializedNode } from "@iap/frontend-commons/serializedNode";
 
-import { createdOf, nameOf, pathOf, tagsOf } from "./schemaModel";
+import { createdOf } from "./schemaModel";
 
 // Which version of a schema another is compared with when nobody has named one. No React, no fetch.
 

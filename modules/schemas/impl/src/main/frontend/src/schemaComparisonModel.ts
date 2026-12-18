@@ -19,9 +19,8 @@
 import { diffArrays } from "diff";
 
 import { compareFields, type FieldDifference } from "@iap/frontend-commons/diff/contentDiffModel";
-import type { SerializedNode } from "@iap/frontend-commons/serializedNode";
+import { nameOf, type SerializedNode } from "@iap/frontend-commons/serializedNode";
 
-import { nameOf } from "./schemaModel";
 import { headingOf, optionLabelOf, optionsOf, partsOf, resourceTypeOf } from "./schemaVersionTreeModel";
 
 // What changed between two versions of a schema, as one outline of one version, with what the other held put back

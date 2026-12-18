@@ -26,12 +26,13 @@ import AdminScreen from "@iap/admin-console/AdminScreen";
 import LoadError from "@iap/frontend-commons/components/LoadError";
 import LoadingOverlay from "@iap/frontend-commons/components/LoadingOverlay";
 import { usePageCrumbs } from "@iap/frontend-commons/pageCrumbs";
-import type { SerializedNode } from "@iap/frontend-commons/serializedNode";
+import { nameOf, pathOf, titleOf, type SerializedNode } from "@iap/frontend-commons/serializedNode";
+import { versionLabelOf } from "@iap/frontend-commons/versionNumbers";
 import { listed } from "@iap/frontend-commons/words";
 
 import { type ComparisonSummary, type LabelledDifference } from "./schemaComparisonModel";
 import PartList, { FieldChanges } from "./SchemaComparisonOutline";
-import { labelOf, nameOf, pathOf, titleOf, versionsOf } from "./schemaModel";
+import { versionsOf } from "./schemaModel";
 import { comparisonPageUrl, schemaPageUrl } from "./useSchemaList";
 import {
   type ComparedFields, type ComparedFieldSources, useComparedFields, useReferenceNames, useVersionComparison,
@@ -131,14 +132,14 @@ function SchemaVersionComparison({ schema, names, definitions, pageNotices }: Sc
       sx={{ minWidth: 160 }}>
       { versions.map(version => (
         <MenuItem key={nameOf(version)} value={nameOf(version)} disabled={nameOf(version) === other}>
-          {`Version ${labelOf(version)}`}
+          {`Version ${versionLabelOf(version)}`}
         </MenuItem>
       )) }
     </TextField>
   );
 
   return (
-    <AdminScreen title={`Version ${labelOf(after)} compared with ${labelOf(before)}`} titlePrefix={titleOf(schema)}
+    <AdminScreen title={`Version ${versionLabelOf(after)} compared with ${versionLabelOf(before)}`} titlePrefix={titleOf(schema)}
       disablePanel>
       <Stack spacing={2}>
         {pageNotices}

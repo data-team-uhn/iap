@@ -16,10 +16,11 @@
  * limitations under the License.
  */
 
-import { childrenOf, isNode, type SerializedNode, unescapedName } from "@iap/frontend-commons/serializedNode";
+import {
+  childrenOf, isNode, nameOf, tagsOf, unescapedName, type SerializedNode,
+} from "@iap/frontend-commons/serializedNode";
 
 import { type NamedField } from "./schemaComparisonModel";
-import { nameOf, tagsOf } from "./schemaModel";
 
 // The fields a comparison looks at, as the workflows editing drafts describe them: the names they are edited under,
 // and how their values read. No React, no fetch.

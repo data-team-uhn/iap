@@ -41,6 +41,7 @@
             <Include-Resource>{maven-resources}</Include-Resource>
             <Sling-Initial-Content>
               SLING-INF/content/Extensions/;path:=/Extensions/;overwriteProperties:=true;uninstall:=true,
+              SLING-INF/content/apps/iap/ExtensionPoints/;path:=/apps/iap/ExtensionPoints/;overwriteProperties:=true;uninstall:=true,
             </Sling-Initial-Content>
           </instructions>
         </configuration>
@@ -94,6 +95,11 @@
     <dependency>
       <groupId>${project.groupId}</groupId>
       <artifactId>iap-workflows</artifactId>
+      <version>${project.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>${project.groupId}</groupId>
+      <artifactId>iap-validation</artifactId>
       <version>${project.version}</version>
     </dependency>
     <!-- A Selection is an EntityPart is a Content: the hierarchy has to be on the compile classpath even

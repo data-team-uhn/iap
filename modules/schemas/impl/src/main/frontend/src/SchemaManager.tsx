@@ -27,13 +27,14 @@ import { ActionsMenu } from "@iap/frontend-commons/components/ActionsMenu";
 import EntityDataGrid from "@iap/frontend-commons/entityGrid/EntityDataGrid";
 import type { EntityGridColumn } from "@iap/frontend-commons/entityGrid/registry";
 import { useAuthenticatedFetch } from "@iap/frontend-commons/reLogin";
-import type { SerializedNode } from "@iap/frontend-commons/serializedNode";
+import { titleOf, type SerializedNode } from "@iap/frontend-commons/serializedNode";
+import { versionLabelOf } from "@iap/frontend-commons/versionNumbers";
 import { sendEvent } from "@iap/frontend-commons/workflowEvents";
 
 import NewSchemaDialog from "./NewSchemaDialog";
 import SchemaActions from "./SchemaActions";
 import { SCHEMA_OF, SCHEMA_TYPE } from "./schemaGrid";
-import { labelOf, schemaNameFromRoute, SCHEMAS_ROOT, titleOf } from "./schemaModel";
+import { schemaNameFromRoute, SCHEMAS_ROOT } from "./schemaModel";
 import SchemaVersionActions from "./SchemaVersionActions";
 import { schemaPageUrl } from "./useSchemaList";
 
@@ -62,7 +63,7 @@ function SchemaManager() {
       };
       return version
         ? (
-          <ActionsMenu label={`Actions for version ${labelOf(version)}`}>
+          <ActionsMenu label={`Actions for version ${versionLabelOf(version)}`}>
             <SchemaVersionActions place="versionList" version={version} {...shared} />
           </ActionsMenu>
         )

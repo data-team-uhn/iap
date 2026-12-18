@@ -21,10 +21,11 @@ import type { ReactNode } from "react";
 import { dateValue, dayOf } from "@iap/frontend-commons/entityGrid/columns";
 import { type EntityGridColumn, registerEntityType } from "@iap/frontend-commons/entityGrid/registry";
 import { RowLink } from "@iap/frontend-commons/entityGrid/RowControls";
-import type { SerializedNode } from "@iap/frontend-commons/serializedNode";
+import { nameOf, tagsOf, type SerializedNode } from "@iap/frontend-commons/serializedNode";
+import { versionLabelOf } from "@iap/frontend-commons/versionNumbers";
 import LifecycleChip from "@iap/tags/LifecycleChip";
 
-import { labelOf, nameOf, SCHEMAS_ROOT, tagsOf } from "./schemaModel";
+import { SCHEMAS_ROOT } from "./schemaModel";
 import { versionPageUrl } from "./useSchemaList";
 
 export const SCHEMA_VERSION_TYPE = "sch/SchemaVersion";
@@ -45,11 +46,11 @@ const COLUMNS: EntityGridColumn[] = [
     field: "version",
     headerName: "Version",
     width: 120,
-    valueGetter: (_value, row) => labelOf(row),
+    valueGetter: (_value, row) => versionLabelOf(row),
     sortComparator: (one: string, other: string) => one.localeCompare(other, undefined, { numeric: true }),
-    renderCell: params => <VersionLink row={params.row}>{labelOf(params.row)}</VersionLink>,
+    renderCell: params => <VersionLink row={params.row}>{versionLabelOf(params.row)}</VersionLink>,
     cardSlot: "title",
-    cardValue: row => <VersionLink row={row}>{`Version ${labelOf(row)}`}</VersionLink>,
+    cardValue: row => <VersionLink row={row}>{`Version ${versionLabelOf(row)}`}</VersionLink>,
   },
   {
     field: "state",

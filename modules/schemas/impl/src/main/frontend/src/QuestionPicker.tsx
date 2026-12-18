@@ -21,9 +21,8 @@ import { Autocomplete, Box, TextField, Typography } from "@mui/material";
 import type { OperandEditorProps } from "@iap/conditions/ConditionBuilder";
 import CodePill from "@iap/frontend-commons/components/CodePill";
 import { withCurrent } from "@iap/frontend-commons/inputs/choices";
-import type { SerializedNode } from "@iap/frontend-commons/serializedNode";
+import { nameOf, type SerializedNode } from "@iap/frontend-commons/serializedNode";
 
-import { nameOf } from "./schemaModel";
 import { headingOf } from "./schemaVersionTreeModel";
 import { useVersionConditions } from "./versionConditions";
 

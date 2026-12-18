@@ -20,10 +20,10 @@ import type { ReactNode } from "react";
 
 import { ListSubheader, MenuItem, Stack, TextField } from "@mui/material";
 
-import type { SerializedNode } from "@iap/frontend-commons/serializedNode";
+import { nameOf, pathOf, tagsOf, titleOf, type SerializedNode } from "@iap/frontend-commons/serializedNode";
 import { useNode } from "@iap/frontend-commons/useNode";
-import { labelOf, nameOf, pathOf, schemasOf, SCHEMAS_ROOT, tagsOf, titleOf, versionsOf }
-  from "@iap/schemas/schemaModel";
+import { versionLabelOf } from "@iap/frontend-commons/versionNumbers";
+import { schemasOf, SCHEMAS_ROOT, versionsOf } from "@iap/schemas/schemaModel";
 import TagChip from "@iap/tags/TagChip";
 
 interface SchemaVersionSelectProps {
@@ -62,7 +62,7 @@ function SchemaVersionSelect({ value, onChange }: SchemaVersionSelectProps) {
       items.push(
         <MenuItem key={pathOf(version)} value={pathOf(version)}>
           <Stack direction="row" sx={{ gap: 1, alignItems: "center" }}>
-            <span>Version {labelOf(version)}</span>
+            <span>Version {versionLabelOf(version)}</span>
             <TagChip tags={tagsOf(version)} category="lifecycle" />
           </Stack>
         </MenuItem>

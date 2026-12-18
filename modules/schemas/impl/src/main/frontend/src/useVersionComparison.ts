@@ -24,13 +24,12 @@ import { readReferences } from "@iap/frontend-commons/inputs/referenceChoices";
 import { type ReferenceCandidate, type ReferenceTarget } from "@iap/frontend-commons/inputs/referenceTargets";
 import { useAuthenticatedFetch } from "@iap/frontend-commons/reLogin";
 import { messageOf } from "@iap/frontend-commons/requestFailure";
-import type { SerializedNode } from "@iap/frontend-commons/serializedNode";
+import { pathOf, type SerializedNode } from "@iap/frontend-commons/serializedNode";
 import { readNode, useNode } from "@iap/frontend-commons/useNode";
 
 import { type ComparedField, fieldsOfDefinitions } from "./comparisonFields";
 import { conditionKeyOf, schemaSources } from "./conditionModel";
 import { compareVersions, type ConditionSaid, type VersionComparison } from "./schemaComparisonModel";
-import { pathOf } from "./schemaModel";
 import { conditionOf, indexQuestions } from "./schemaVersionTreeModel";
 import { useOptionsFrom } from "./useOptionsFrom";
 

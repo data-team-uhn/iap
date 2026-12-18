@@ -17,8 +17,8 @@
  */
 
 import {
-  childrenOf, childrenOfPrimaryType, childrenOfType, isNode, isTagged, lastSegmentOf, stringsOf, textOf,
-  textValuesOf, unescapedName,
+  childrenOf, childrenOfPrimaryType, childrenOfType, descriptionOf, isNode, isTagged, lastSegmentOf, nameOf,
+  namesInPath, pathOf, stringsOf, tagsOf, textOf, textValuesOf, titleOf, unescapedName, versionNameFromRoute,
 } from "@iap/frontend-commons/serializedNode";
 
 describe("isNode", () => {
@@ -121,5 +121,47 @@ describe("unescapedName", () => {
     expect(unescapedName("application%2Fpdf")).toBe("application/pdf");
     expect(unescapedName("100%25")).toBe("100%");
     expect(unescapedName("plain")).toBe("plain");
+  });
+});
+
+describe("what a node says about itself", () => {
+  const study = { "@path": "/Schemas/study", "@name": "study", "title": "Clinical study", "description": "Current",
+    "tags": [ "active", 3 ] };
+
+  it("reads its path, name, title, description and own tags", () => {
+    expect(pathOf(study)).toBe("/Schemas/study");
+    expect(nameOf(study)).toBe("study");
+    expect(titleOf(study)).toBe("Clinical study");
+    expect(descriptionOf(study)).toBe("Current");
+    expect(tagsOf(study)).toEqual([ "active" ]);
+  });
+
+  it("names a node without a title by its name, and says nothing it does not hold", () => {
+    const bare = { "@name": "bare", "title": " " };
+    expect(titleOf(bare)).toBe("bare");
+    expect(descriptionOf(bare)).toBeUndefined();
+    expect(tagsOf(bare)).toEqual([]);
+  });
+});
+
+describe("namesInPath", () => {
+  it("reads the names below a homepage, decoded", () => {
+    expect(namesInPath("/Catalogues/my%20registry/v2")).toEqual([ "my registry", "v2" ]);
+    expect(namesInPath("/Catalogues")).toEqual([]);
+  });
+
+  it("reads an administration page's path below its tool the same way", () => {
+    expect(namesInPath("/admin/catalogues/registry/v2/")).toEqual([ "registry", "v2" ]);
+    expect(namesInPath("/admin/catalogues")).toEqual([]);
+  });
+
+  it("reads a node by its path", () => {
+    expect(namesInPath({ "@path": "/Schemas/study/v2" })).toEqual([ "study", "v2" ]);
+  });
+
+  it("finds the version a path leads to, if any", () => {
+    expect(versionNameFromRoute("/admin/schemas/study/v2")).toBe("v2");
+    expect(versionNameFromRoute("/Schemas/study/v2")).toBe("v2");
+    expect(versionNameFromRoute("/admin/schemas/study")).toBeUndefined();
   });
 });

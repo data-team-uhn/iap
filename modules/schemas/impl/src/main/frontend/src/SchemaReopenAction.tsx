@@ -19,9 +19,9 @@
 import RestoreOutlinedIcon from "@mui/icons-material/RestoreOutlined";
 
 import { EventAction } from "@iap/frontend-commons/components/EventAction";
+import { pathOf, titleOf } from "@iap/frontend-commons/serializedNode";
 import { offers } from "@iap/frontend-commons/workflowEvents";
 
-import { pathOf, titleOf } from "./schemaModel";
 
 import type { SchemaActionProps } from "./SchemaActions";
 

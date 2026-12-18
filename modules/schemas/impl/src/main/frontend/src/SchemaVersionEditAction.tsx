@@ -20,9 +20,9 @@ import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
 import { useNavigate } from "react-router";
 
 import { ActionIcon } from "@iap/frontend-commons/components/EventAction";
+import { nameOf } from "@iap/frontend-commons/serializedNode";
 import { offers } from "@iap/frontend-commons/workflowEvents";
 
-import { nameOf } from "./schemaModel";
 import { versionPageUrl } from "./useSchemaList";
 
 import type { SchemaVersionActionProps } from "./SchemaVersionActions";
