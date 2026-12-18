@@ -17,8 +17,9 @@
  */
 
 import {
-  childrenOfPrimaryType, isNode, nameOf, pathOf, titleOf, type SerializedNode,
+  childrenOfPrimaryType, descriptionOf, isNode, isTagged, nameOf, pathOf, textOf, titleOf, type SerializedNode,
 } from "@iap/frontend-commons/serializedNode";
+import { carriesTag } from "@iap/tags/carriesTag";
 
 // The category tree as the administrative UI works with it: parsed out of the JSON of /Categories,
 // with the computations on it that the UI needs. Nothing here renders or fetches.
@@ -58,18 +59,9 @@ export interface CategoryNode {
 
 const CATEGORY_PRIMARY_TYPE = "cat:Category";
 
-// The tag that closes a category to new submissions. A category's own tags are in `tags`. The tag is
-// inheritable, and the tags module copies it into `inheritedTags` on every node below its carrier.
+// The tag that closes a category to new submissions. It is inheritable, so it retires every category
+// below its carrier too.
 const RETIRED_TAG = "retired";
-
-const OWN_TAGS = "tags";
-
-const INHERITED_TAGS = "inheritedTags";
-
-const hasTag = (node: SerializedNode, property: string, tag: string): boolean => {
-  const tags = node[property];
-  return Array.isArray(tags) && tags.includes(tag);
-};
 
 // The `dereference` processor serializes a REFERENCE as the node it points at. Anything else, such as
 // the raw `jcr:uuid` when dereferencing is off, is ignored.
@@ -79,14 +71,13 @@ const parseSchema = (value: unknown): SchemaRef | undefined =>
 const parseCategory = (node: SerializedNode, parentPath: string): CategoryNode => {
   const name = nameOf(node);
   const path = `${parentPath}/${name}`;
-  const retiredHere = hasTag(node, OWN_TAGS, RETIRED_TAG);
   return {
     name,
     path,
-    label: (node.label as string | undefined) ?? name,
-    description: node.description as string | undefined,
-    retired: retiredHere || hasTag(node, INHERITED_TAGS, RETIRED_TAG),
-    retiredHere,
+    label: textOf(node, "label") ?? name,
+    description: descriptionOf(node),
+    retired: carriesTag(node, RETIRED_TAG),
+    retiredHere: isTagged(node, RETIRED_TAG),
     schema: parseSchema(node.schema),
     "@events": node["@events"],
     children: parseCategoryChildren(node, path),

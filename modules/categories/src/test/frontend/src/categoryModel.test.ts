@@ -151,6 +151,15 @@ describe("parseCategoryTree", () => {
     expect(tree[0].children[1].label).toBe("Unnamed");
   });
 
+  it("falls back to the node name when a category's label is blank", () => {
+    const tree = parseCategoryTree({
+      "jcr:primaryType": "cat:CategoriesHomepage",
+      "Pilot": { "jcr:primaryType": "cat:Category", "@name": "Pilot", "label": "  " },
+    });
+
+    expect(tree[0].label).toBe("Pilot");
+  });
+
   it("parses an inlined schema, titled by its node name when it has no title", () => {
     const tree = parseCategoryTree(homepageJson);
 

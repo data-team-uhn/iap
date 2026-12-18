@@ -44,7 +44,7 @@ finding every retired category is a query. The tag's definition ships with
 `modules/lifecycle` (`content/Tags/retired.json`).
 
 The property the tag arrives in tells the two states apart, in Java
-(`hasTag`/`hasOwnTag`) and in the frontend (`inheritedTags`/`tags`):
+(`hasTag`/`hasOwnTag`) and in the frontend (`carriesTag`/`isTagged`):
 
 ```java
 public boolean isRetired()     { return as(Taggable.class).hasTag(RETIRED_TAG); }
