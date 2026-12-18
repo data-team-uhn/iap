@@ -20,8 +20,9 @@
 
 import { type KeyboardEvent, type ReactNode, useEffect, useId, useMemo, useRef, useState } from "react";
 
+import ArrowDropUp from "@mui/icons-material/ArrowDropUp";
 import ChevronRightOutlined from "@mui/icons-material/ChevronRightOutlined";
-import { Box, TextField, Tooltip, Typography } from "@mui/material";
+import { Box, IconButton, InputAdornment, Paper, Popper, TextField, Tooltip, Typography } from "@mui/material";
 
 import { keepInView } from "../scrollWithin";
 import { TOUCH_TARGET } from "../touchTarget";
@@ -36,6 +37,13 @@ export interface DescribedChoice extends Choice {
   icon?: ReactNode;
 }
 
+/** How the search looks when it stands in for a field, such as the field of the value being changed. */
+export interface FieldLook {
+  label: string;
+  /** Shown at the start of the field. */
+  icon?: ReactNode;
+}
+
 export interface ChoiceTreeProps {
   /** Names the search field and the list, such as "Append after Review". */
   label: string;
@@ -44,8 +52,10 @@ export interface ChoiceTreeProps {
   /** The value held now. Its group starts open. */
   current?: string;
   onPick: (value: string) => void;
-  /** Called on Escape. */
+  /** Called on Escape, and on the close arrow of a field. */
   onClose: () => void;
+  /** Draws the search as the open field, with the list hanging from its bottom edge in one border. */
+  field?: FieldLook;
 }
 
 interface ChoiceGroup {
@@ -77,6 +87,22 @@ function initiallyOpen(choices: readonly DescribedChoice[], current?: string): s
     : choices.filter(choice => choice.value === current).map(choice => choice.group);
 }
 
+// The open field and its list are drawn as one box: the field loses its bottom corners, and the list its top border.
+const FIELD_OPEN_STYLE = {
+  "& .MuiOutlinedInput-root": { borderBottomLeftRadius: 0, borderBottomRightRadius: 0 },
+};
+const FIELD_LIST_STYLE = {
+  display: "flex",
+  flexDirection: "column",
+  maxHeight: "min(400px, 60vh)",
+  pt: 1,
+  border: 2,
+  borderTop: 0,
+  borderColor: "primary.main",
+  borderTopLeftRadius: 0,
+  borderTopRightRadius: 0,
+} as const;
+
 /**
  * A search field over choices listed under headings that open and close. A search shows every match, whether or not
  * its group is open. The arrow keys move through the list while the focus stays in the field, Enter picks a choice
@@ -89,15 +115,18 @@ export default function ChoiceTree({
   current,
   onPick,
   onClose,
+  field,
 }: ChoiceTreeProps) {
   const id = useId();
+  const [ anchor, setAnchor ] = useState<HTMLDivElement | null>(null);
   const [ query, setQuery ] = useState("");
   const [ open, setOpen ] = useState(() => initiallyOpen(choices, current));
   const keys = useMemo(() => new Map(choices.map((choice, index) => [ choice.value, `${id}-choice-${index}` ])),
     [ choices, id ]);
   const [ reached, setReached ] = useState(() => current === undefined ? undefined : keys.get(current));
   const input = useRef<HTMLInputElement>(null);
-  const list = useRef<HTMLUListElement>(null);
+  // State, so a list mounting later in a popper still brings the active line into view
+  const [ list, setList ] = useState<HTMLUListElement | null>(null);
 
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
   const searching = words.length > 0;
@@ -122,10 +151,10 @@ export default function ChoiceTree({
 
   useEffect(() => {
     const line = activeKey === undefined ? null : document.getElementById(`${activeKey}-line`);
-    if (line && list.current) {
-      keepInView(list.current, line);
+    if (line && list) {
+      keepInView(list, line);
     }
-  }, [ activeKey ]);
+  }, [ activeKey, list ]);
 
   const toggle = (group: string) =>
     setOpen(open.includes(group) ? open.filter(name => name !== group) : [ ...open, group ]);
@@ -174,37 +203,52 @@ export default function ChoiceTree({
     "&:hover": { bgcolor: "action.hover" },
   });
 
-  return (
-    <Box sx={{ display: "flex", flexDirection: "column", minHeight: 0 }}>
-      <Box sx={{ px: 2, pb: 1 }}>
-        <TextField
-          fullWidth
-          size="small"
-          value={query}
-          placeholder={placeholder}
-          inputRef={input}
-          onChange={event => {
-            setQuery(event.target.value);
-            setReached(undefined);
-          }}
-          onKeyDown={onKeyDown}
-          slotProps={{
-            htmlInput: {
-              role: "combobox",
-              autoComplete: "off",
-              "aria-label": label,
-              "aria-autocomplete": "list",
-              "aria-haspopup": "tree",
-              "aria-expanded": true,
-              "aria-controls": `${id}-list`,
-              "aria-activedescendant": activeKey,
-            },
-          }}
-        />
-      </Box>
+  const search = (
+    <TextField
+      ref={setAnchor}
+      fullWidth
+      size={field ? "medium" : "small"}
+      label={field?.label}
+      value={query}
+      placeholder={placeholder}
+      inputRef={input}
+      onChange={event => {
+        setQuery(event.target.value);
+        setReached(undefined);
+      }}
+      onKeyDown={onKeyDown}
+      sx={field && FIELD_OPEN_STYLE}
+      slotProps={{
+        inputLabel: { shrink: true },
+        input: field && {
+          startAdornment: field.icon && <InputAdornment position="start">{field.icon}</InputAdornment>,
+          endAdornment: (
+            <InputAdornment position="end">
+              <IconButton edge="end" aria-label="Close" onMouseDown={event => event.preventDefault()} onClick={onClose}>
+                <ArrowDropUp />
+              </IconButton>
+            </InputAdornment>
+          ),
+        },
+        htmlInput: {
+          role: "combobox",
+          autoComplete: "off",
+          "aria-label": label,
+          "aria-autocomplete": "list",
+          "aria-haspopup": "tree",
+          "aria-expanded": true,
+          "aria-controls": `${id}-list`,
+          "aria-activedescendant": activeKey,
+        },
+      }}
+    />
+  );
+
+  const tree = (
+    <>
       <Box
         component="ul"
-        ref={list}
+        ref={setList}
         id={`${id}-list`}
         role="tree"
         aria-label={label}
@@ -263,7 +307,30 @@ export default function ChoiceTree({
       <Typography role="status" variant="body2" sx={{ px: 2, pb: groups.length === 0 ? 2 : 0, color: "text.secondary" }}>
         { groups.length === 0 && "Nothing matches." }
       </Typography>
-    </Box>
+    </>
+  );
+
+  if (!field) {
+    return (
+      <Box sx={{ display: "flex", flexDirection: "column", minHeight: 0 }}>
+        <Box sx={{ px: 2, pb: 1 }}>{search}</Box>
+        {tree}
+      </Box>
+    );
+  }
+  return (
+    <>
+      {search}
+      <Popper open={anchor !== null} anchorEl={anchor} placement="bottom-start" sx={{ zIndex: "modal" }}>
+        <Paper
+          elevation={8}
+          onMouseDown={event => event.preventDefault()}
+          sx={[ FIELD_LIST_STYLE, { width: anchor?.offsetWidth } ]}
+        >
+          {tree}
+        </Paper>
+      </Popper>
+    </>
   );
 }
 

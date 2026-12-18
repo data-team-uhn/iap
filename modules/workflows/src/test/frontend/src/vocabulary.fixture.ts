@@ -44,7 +44,6 @@ export const type = (name: string, overrides: Partial<FlowNodeType> = {}): FlowN
   priority: 10,
   xmlElement: "bpmn:serviceTask",
   jcrNodeType: "wf:Activity",
-  elementTypeDefault: false,
   parameters: [],
   ...overrides,
 });

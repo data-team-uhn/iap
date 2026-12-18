@@ -80,8 +80,6 @@ export interface FlowNodeType {
   // The IAP element under `bpmn:extensionElements` that names the entry, such as `"notify"`.
   xmlExtensionElement?: string;
   jcrNodeType?: string;
-  // Whether the Element Type field switches to this entry, as it does to Exclusive Gateway for Gateway.
-  elementTypeDefault: boolean;
   parameters: Parameter[];
 }
 
@@ -169,7 +167,6 @@ function parseEntry(raw: unknown): FlowNodeType | undefined {
     xmlChildElement: optionalText(raw.xmlChildElement),
     xmlExtensionElement: bareName(raw.xmlExtensionElement),
     jcrNodeType: optionalText(raw.jcrNodeType),
-    elementTypeDefault: raw.elementTypeDefault === true,
     parameters: Array.isArray(raw.parameters)
       ? raw.parameters.flatMap(parameter => parseParameter(parameter) ?? [])
       : [],
@@ -301,27 +298,14 @@ function familyOf(type: FlowNodeType): string | undefined {
   return element.endsWith("Gateway") ? "gateway" : element;
 }
 
-// The entries of an element type, in label order.
-export const entriesOf = (types: readonly FlowNodeType[], elementType: string): FlowNodeType[] =>
-  types.filter(type => elementTypeOf(type) === elementType)
-    .sort((one, other) => one.label.localeCompare(other.label) || byName(one.name, other.name));
-
-// What an element changed to this element type becomes: the type's flagged default, else its first entry that
-// needs neither an extension element nor an event definition.
-function defaultEntry(types: readonly FlowNodeType[], elementType: string): FlowNodeType | undefined {
-  const entries = entriesOf(types, elementType);
-  return entries.find(type => type.elementTypeDefault)
-    ?? entries.find(type => type.xmlExtensionElement === undefined && type.xmlChildElement === undefined);
-}
-
-// The element types an element meaning this entry can be changed to, by name, each with the entry it becomes.
-// Only those in the entry's family are, its own included. None for a fixed element.
-export function switchableTypes(matched: FlowNodeType, types: readonly FlowNodeType[]): Map<string, FlowNodeType> {
+// The entries an element meaning this entry can be changed to, its own among them. A fixed
+// element offers the entries of its own element type, and any other the entries of its family.
+export function switchableEntries(matched: FlowNodeType, types: readonly FlowNodeType[]): FlowNodeType[] {
   const family = familyOf(matched);
-  return new Map([ ...new Set(types.map(elementTypeOf)) ].sort()
-    .flatMap(elementType => defaultEntry(types, elementType) ?? [])
-    .filter(entry => family !== undefined && familyOf(entry) === family)
-    .map(entry => [ elementTypeOf(entry), entry ]));
+  const isKin = (entry: FlowNodeType) => family === undefined
+    ? elementTypeOf(entry) === elementTypeOf(matched)
+    : familyOf(entry) === family;
+  return types.filter(entry => isKin(entry) && (entry.name === matched.name || isReachable(entry, types)));
 }
 
 const isEventDefinition = (name: string): boolean => name.endsWith("EventDefinition");

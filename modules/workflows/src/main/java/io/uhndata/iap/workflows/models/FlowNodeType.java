@@ -91,9 +91,6 @@ public abstract class FlowNodeType extends Entity implements DocumentedItem
     @ValueMapValue
     private String jcrProperties;
 
-    @ValueMapValue
-    private boolean elementTypeDefault;
-
     /**
      * How specific this entry is, used to pick a winner when several entries match the same XML element: a message
      * start event and a plain start event both match {@code bpmn:startEvent}, and the higher priority of the former
@@ -183,17 +180,6 @@ public abstract class FlowNodeType extends Entity implements DocumentedItem
     }
 
     /**
-     * Whether an element changed to this entry's element type in the editor becomes this entry, e.g. Exclusive
-     * Gateway among the gateways.
-     *
-     * @return {@code true} if this entry is its element type's default
-     */
-    public boolean isElementTypeDefault()
-    {
-        return this.elementTypeDefault;
-    }
-
-    /**
      * The values a node of this kind carries beyond the ones every flow node has, in the order they are declared.
      * Each says what it is called, what may be put in it and where a diagram writes it.
      *
@@ -279,7 +265,7 @@ public abstract class FlowNodeType extends Entity implements DocumentedItem
      * and to offer a field for each of its parameters. That is the {@code priority} and the {@code xmlElement},
      * {@code xmlChildElement} and {@code xmlExtensionElement} it is written as. Then come the {@code jcrNodeType}
      * it is stored as and its {@code jcrProperties}, the {@code group} it is listed under within its element type,
-     * {@code elementTypeDefault} when true, and its {@code parameters}.</p>
+     * and its {@code parameters}.</p>
      *
      * <p>Every one of them is added only once there is something to add, the mandatory ones included: an entry
      * missing them is malformed, and the catalogue serving the rest of the vocabulary without it is a better
@@ -300,9 +286,6 @@ public abstract class FlowNodeType extends Entity implements DocumentedItem
             json.add("jcrProperties", fixedProperties);
         }
         addIfPresent(json, "group", this.getGroup());
-        if (this.elementTypeDefault) {
-            json.add("elementTypeDefault", true);
-        }
         final List<Parameter> parameters = this.getParameters();
         if (!parameters.isEmpty()) {
             final JsonArrayBuilder declared = Json.createArrayBuilder();

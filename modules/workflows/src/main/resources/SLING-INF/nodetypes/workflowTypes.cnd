@@ -89,12 +89,6 @@
   // Higher priorities overrule lower priorities
   - priority (LONG) mandatory
 
-  // Whether an element the editor changes to this entry's element type, its first
-  // category, becomes this entry, e.g. Exclusive Gateway among the gateways. Set
-  // it where an element type has several entries with neither an extension
-  // element nor an event definition.
-  - elementTypeDefault (BOOLEAN)
-
 
   // XML properties to be used when parsing for this type
   // The XML element that this node type matches
