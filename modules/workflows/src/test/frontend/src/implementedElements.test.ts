@@ -23,8 +23,9 @@ import implementedElementsModule, { ImplementedElements } from "@iap/workflows/i
 import { drawnEntry } from "./vocabulary.fixture";
 
 // The menus bpmn-js would fill, standing in for diagram-js's own: each records the provider it is given, and the
-// context pad says whether it is open. The palette and the pad lay out a DOM jsdom cannot measure.
-function createMenus(selected: unknown[] = [], padOpen = false) {
+// context pad says whether it is open. The palette and the pad lay out a DOM jsdom cannot measure. The rules attach
+// an event to the tasks given.
+function createMenus(selected: unknown[] = [], padOpen = false, hosts: unknown[] = []) {
   const providers: Record<string, { priority: number; provider: unknown }> = {};
   const record = (menu: string) => vi.fn((...rest: unknown[]) => {
     providers[menu] = { priority: rest.at(-2) as number, provider: rest.at(-1) };
@@ -34,9 +35,11 @@ function createMenus(selected: unknown[] = [], padOpen = false) {
   const popupMenu = { registerProvider: record("popupMenu") };
   const selection = { get: () => selected };
   const eventBus = { fire: vi.fn() };
+  const rules = { allowed: vi.fn((_action: string, { target }: { target: unknown }) => hosts.includes(target) && "attach") };
+  const moddle = { create: (name: string) => ({ $type: name }) };
   const elements = new ImplementedElements(palette as never, contextPad as never, popupMenu as never,
-    selection as never, eventBus as never);
-  return { elements, palette, contextPad, popupMenu, eventBus, providers };
+    selection as never, eventBus as never, rules as never, moddle as never);
+  return { elements, palette, contextPad, popupMenu, eventBus, rules, providers };
 }
 
 // The ids of the entries left once the filter has run over entries of the given ids
@@ -49,6 +52,8 @@ const TIMER_START = drawnEntry("Timer start", "startEvent", [ "Start Event" ],
   { xmlChildElement: "bpmn:timerEventDefinition" });
 const TASK = drawnEntry("Task", "task", [ "Task" ]);
 const FLOW = drawnEntry("Flow", "sequenceFlow", [ "Sequence Flow" ]);
+const DEADLINE = drawnEntry("Deadline", "boundaryEvent", [ "Boundary Event" ],
+  { xmlChildElement: "bpmn:timerEventDefinition" });
 
 const PALETTE = [ "hand-tool", "lasso-tool", "space-tool", "global-connect-tool", "tool-separator", "create.start-event",
   "create.task", "create.group" ];
@@ -116,13 +121,37 @@ describe("ImplementedElements", () => {
     expect(kept(elements.getContextPadEntries(REVIEW), [ "append.compensation-activity" ])).toEqual([]);
   });
 
+  it("offers to attach an event to a task bpmn-js would attach one to", () => {
+    const { elements, rules } = createMenus([], false, [ REVIEW ]);
+
+    elements.setTypes([ TASK, DEADLINE ]);
+
+    expect(kept(elements.getContextPadEntries(REVIEW), STEP_PAD))
+      .toEqual([ "pick-step", "attach-event", "append.text-annotation", "delete", "connect" ]);
+    expect(rules.allowed).toHaveBeenCalledWith("shape.attach",
+      { shape: { businessObject: { $type: "bpmn:BoundaryEvent" } }, target: REVIEW });
+  });
+
   it.each([
-    [ "append", REVIEW, STEP_PAD, "Append step", { after: REVIEW } ],
-    [ "insert", FLOW_ELEMENT, [ "delete" ], "Insert step", { into: FLOW_ELEMENT } ],
-  ])("asks which step to %s, saying where the entry clicked is", (_verb, element, ids, title, place) => {
-    const { elements, eventBus } = createMenus();
-    elements.setTypes([ TASK ]);
-    const entry = elements.getContextPadEntries(element)(Object.fromEntries(ids.map(id => [ id, {} as never ])))["pick-step"];
+    [ "a task bpmn-js would attach none to", [], [ DEADLINE ] ],
+    [ "a vocabulary with no boundary event", [ REVIEW ], [ TASK ] ],
+  ])("offers no event to attach for %s", (_case, hosts, types) => {
+    const { elements } = createMenus([], false, hosts);
+
+    elements.setTypes(types);
+
+    expect(kept(elements.getContextPadEntries(REVIEW), [ "delete" ])).toEqual([ "delete" ]);
+  });
+
+  it.each([
+    [ "append", REVIEW, STEP_PAD, "pick-step", "Append step", { after: REVIEW } ],
+    [ "insert", FLOW_ELEMENT, [ "delete" ], "pick-step", "Insert step", { into: FLOW_ELEMENT } ],
+    [ "attach", REVIEW, [ "delete" ], "attach-event", "Attach event", { on: REVIEW } ],
+  ])("asks which step to %s, saying where the entry clicked is", (_verb, element, ids, entryId, title, place) => {
+    const { elements, eventBus } = createMenus([], false, [ REVIEW ]);
+    elements.setTypes([ TASK, DEADLINE ]);
+    const entries = elements.getContextPadEntries(element)(Object.fromEntries(ids.map(id => [ id, {} as never ])));
+    const entry = entries[entryId];
     const button = document.createElement("div");
 
     (entry.action as { click: (event: unknown) => void }).click({ target: button });

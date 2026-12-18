@@ -37,13 +37,14 @@ const TIMER_CATCH = event("Wait", "intermediateCatchEvent", "timer");
 const PLAIN_CATCH = event("Catch", "intermediateCatchEvent");
 const EVENT_GATEWAY = drawnEntry("EventGateway", "eventBasedGateway", [ "Gateway" ]);
 const ADD_TAG = type("AddTag", { xmlExtensionElement: "addTag" });
-const NOT_ADDED = [ event("Start", "startEvent"), event("Deadline", "boundaryEvent", "timer"),
-  drawnEntry("Flow", "sequenceFlow", [ "Flow" ]) ];
+const DEADLINE = event("Deadline", "boundaryEvent", "timer");
+const NOT_ADDED = [ event("Start", "startEvent"), DEADLINE, drawnEntry("Flow", "sequenceFlow", [ "Flow" ]) ];
 const TYPES = [ TASK, RECEIVE, END, TIMER_CATCH, PLAIN_CATCH, EVENT_GATEWAY, ...NOT_ADDED ];
 
 const drawn = (modelName: string, extra = {}) => ({ id: modelName, businessObject: bpmnElement(modelName), ...extra });
 const after = (source: object) => ({ after: source }) as StepPlace;
 const into = (source: object, target: object, extra = {}) => ({ into: { source, target, ...extra } }) as StepPlace;
+const on = (task: object) => ({ on: task }) as StepPlace;
 const offered = (place: StepPlace) => stepsFor(place, TYPES).map(entry => entry.name);
 
 describe("stepsFor", () => {
@@ -65,6 +66,17 @@ describe("stepsFor", () => {
       { eventDefinitions: [ bpmnElement("TimerEventDefinition") ] }) } ],
   ])("inserts an event-based gateway before %s", (_what, target) => {
     expect(offered(into(drawn("Task"), target))).toContain("EventGateway");
+  });
+
+  it("attaches only boundary events to a task", () => {
+    expect(offered(on(drawn("Task")))).toEqual([ "Deadline" ]);
+  });
+
+  it("leaves out a boundary event another one always outranks", () => {
+    const outranked = event("Outranked", "boundaryEvent", "timer");
+
+    expect(stepsFor(on(drawn("Task")), [ { ...outranked, priority: 1 }, DEADLINE ]).map(entry => entry.name))
+      .toEqual([ "Deadline" ]);
   });
 
   it("leaves out an entry another one always outranks", () => {
@@ -174,5 +186,25 @@ describe("StepAdditions", () => {
 
     expect(spaceTool.calculateAdjustments).toHaveBeenCalledWith([ parent, child ], axis, distance, 25);
     expect(spaceTool.makeSpace).toHaveBeenCalledWith([ "moved" ], [], delta, direction, 25);
+  });
+
+  // A task 200 wide with its bottom edge at y 180, the events on it centred on that edge
+  const task = (...centres: number[]) => drawn("Task", {
+    x: 100, y: 100, width: 200, height: 80,
+    attachers: centres.map(x => ({ x: x - 18, y: 162, width: 36, height: 36 })),
+  });
+
+  it.each([
+    [ "at the right of a task with no events", task(), 280 ],
+    [ "beside the events already there", task(280, 240), 200 ],
+    [ "past an event on the top edge", { ...task(), attachers: [ { x: 262, y: 82, width: 36, height: 36 } ] }, 280 ],
+    [ "at the right when the bottom edge is full", task(280, 240, 200, 160), 280 ],
+  ])("attaches the event %s", (_where, host, x) => {
+    const { additions, modeling } = createAdditions();
+
+    additions.add(on(host), DEADLINE, [ DEADLINE ]);
+
+    expect(modeling.createShape).toHaveBeenCalledWith(expect.objectContaining({ type: "bpmn:BoundaryEvent" }),
+      { x, y: 180 }, host, { attach: true });
   });
 });
