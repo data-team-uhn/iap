@@ -19,27 +19,47 @@
 import { Box, type SxProps } from '@mui/material';
 import { useColorScheme, type Theme } from '@mui/material/styles';
 
+// The start of the paths of IAP's own logos, such as "/libs/iap/resources/media/default/logo-light.svg"
+const IAP_LOGO = "/libs/iap/resources/media/default/logo-";
+
 interface LogoProps {
   // Which image: the application's logo, by default, or the logo of the institution the
   // deployment belongs to
   source?: "app" | "affiliation";
+  // For the application's logo, its compact mark, such as for a phone's app bar
+  variant?: "full" | "compact";
   // The image's size and placement
   sx?: SxProps<Theme>;
 }
 
-// A branding image configured under /libs/iap/conf, in the variant for the current colour scheme.
+// A branding image configured under /libs/iap/conf, in the image for the current colour scheme.
 // The page's `<meta>` tags carry it. The application's logo is `logoLight` or `logoDark`, named by
 // `title`. The institution's is `affiliationLogoLight` or `affiliationLogoDark`, named by
 // `affiliationName`. Renders nothing if the deployment configures no such image.
-export default function Logo({ source = "app", sx }: LogoProps) {
+//
+// The compact mark is `logoCompactLight` or `logoCompactDark`, or IAP's own beside IAP's own full logo. Without
+// one, the full logo stands in, and its `data-variant` attribute says so, for the caller to size it.
+export default function Logo({ source = "app", variant = "full", sx }: LogoProps) {
   const { mode, systemMode } = useColorScheme();
   const resolvedMode = (mode === "system" ? systemMode : mode) ?? "light";
-  const variant = resolvedMode === "dark" ? "Dark" : "Light";
+  const scheme = resolvedMode === "dark" ? "Dark" : "Light";
   const meta = (name: string) => document.querySelector<HTMLMetaElement>(`meta[name="${name}"]`)?.content;
 
-  const src = meta(`${source === "app" ? "logo" : "affiliationLogo"}${variant}`);
+  const full = meta(`${source === "app" ? "logo" : "affiliationLogo"}${scheme}`);
+  const suffix = scheme.toLowerCase();
+  const iapMark = full === `${IAP_LOGO}${suffix}.svg` ? `${IAP_LOGO}compact-${suffix}.svg` : undefined;
+  const compact = source === "app" && variant === "compact" ? meta(`logoCompact${scheme}`) ?? iapMark : undefined;
+  const src = compact ?? full;
   if (!src) {
     return null;
   }
-  return <Box component="img" src={src} alt={meta(source === "app" ? "title" : "affiliationName") ?? ""} sx={sx} />;
+  return (
+    <Box
+      component="img"
+      src={src}
+      alt={meta(source === "app" ? "title" : "affiliationName") ?? ""}
+      data-variant={compact ? "compact" : "full"}
+      sx={sx}
+    />
+  );
 }

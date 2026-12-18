@@ -22,6 +22,7 @@ import { ThemeProvider } from "@mui/material/styles";
 import { render, screen } from "@testing-library/react";
 
 import AdminScreen from "@iap/admin-console/AdminScreen";
+import { AppBarSlot } from "@iap/frontend-commons/appBarSlot";
 import { appTheme } from "@iap/frontend-commons/appTheme";
 
 // The heading level comes from the app theme's `pageTitle` variant mapping.
@@ -90,5 +91,65 @@ describe("AdminScreen", () => {
     const row = screen.getByRole("heading", { name: "Some tool" }).parentElement?.parentElement;
     expect(row).toContainElement(screen.getByRole("button", { name: "New thing" }));
     expect(row).not.toContainElement(screen.getByText("content"));
+  });
+
+  describe("with its heading in the app bar", () => {
+    // A screen \`md\` wide or wider, where the app bar shows the page's tools
+    beforeEach(() => vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: query.includes("min-width"), media: query, onchange: null,
+      addEventListener: () => undefined, removeEventListener: () => undefined,
+      addListener: () => undefined, removeListener: () => undefined, dispatchEvent: () => false,
+    })));
+
+    const bar = (
+      <header>
+        <AppBarSlot name="heading" />
+        <AppBarSlot name="tools" />
+      </header>
+    );
+
+    it("puts what the page is of as the title, its title as the version, and its status in the bar", () => {
+      renderScreen(
+        <>
+          {bar}
+          <AdminScreen
+            heading="appBar"
+            title="Version 1.0"
+            titlePrefix="Time off"
+            status={<span>Draft</span>}
+            description="The first try"
+          >
+            content
+          </AdminScreen>
+        </>
+      );
+
+      const header = screen.getByRole("banner");
+      expect(header).toContainElement(screen.getByRole("heading", { level: 1, name: "Time off" }));
+      for (const text of [ "Version 1.0", "Draft" ]) {
+        expect(header).toContainElement(screen.getByText(text));
+      }
+      expect(header).not.toHaveTextContent("Admin");
+      expect(header).not.toHaveTextContent("content");
+    });
+
+    it("puts the main action at the end of the bar, leaving no row for it in the page", () => {
+      const { container } = renderScreen(
+        <>
+          {bar}
+          <AdminScreen heading="appBar" title="Some tool" action={<button>New thing</button>}>content</AdminScreen>
+        </>
+      );
+
+      expect(screen.getByRole("banner")).toContainElement(screen.getByRole("button", { name: "New thing" }));
+      expect(container.querySelector(".MuiStack-root:empty")).not.toBeVisible();
+    });
+
+    it("titles the landing page Administration, without the Admin chip", () => {
+      renderScreen(<AdminScreen heading="appBar">content</AdminScreen>);
+
+      expect(screen.getByRole("heading", { level: 1, name: "Administration" })).toBeInTheDocument();
+      expect(screen.queryByText("Admin")).not.toBeInTheDocument();
+    });
   });
 });
