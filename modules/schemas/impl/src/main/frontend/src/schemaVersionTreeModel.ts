@@ -22,7 +22,7 @@
 
 import { fieldsOf } from "@iap/frontend-commons/fields/fieldsModel";
 import {
-  childrenOf, isNode, nameOf, textOf, textValuesOf, type SerializedNode,
+  childrenOf, isNode, nameOf, pathOf, textOf, textValuesOf, type SerializedNode,
 } from "@iap/frontend-commons/serializedNode";
 
 
@@ -120,14 +120,14 @@ export interface QuestionIndex {
 }
 
 export function indexQuestions(version: SerializedNode): QuestionIndex {
-  const root = `${String(version["@path"])}/`;
+  const root = `${pathOf(version)}/`;
   const byReference = new Map<string, SerializedNode>();
   const questions: SerializedNode[] = [];
   const visit = (node: SerializedNode) => partsOf(node).forEach(part => {
     if (isQuestion(part)) {
       questions.push(part);
       byReference.set(String(part["jcr:uuid"]), part);
-      byReference.set(String(part["@path"]).replace(root, ""), part);
+      byReference.set(pathOf(part).replace(root, ""), part);
     }
     visit(part);
   });

@@ -21,7 +21,7 @@ import { useEffect, useState } from "react";
 import { type Choice } from "@iap/conditions/conditionModel";
 import { useAuthenticatedFetch } from "@iap/frontend-commons/reLogin";
 import { readJson } from "@iap/frontend-commons/requestFailure";
-import { textValuesOf } from "@iap/frontend-commons/serializedNode";
+import { pathOf, textValuesOf } from "@iap/frontend-commons/serializedNode";
 
 import { type ItemChoices } from "./conditionModel";
 
@@ -39,7 +39,7 @@ export function useOptionsFrom(index: QuestionIndex): ItemChoices {
   const [ items, setItems ] = useState<ItemChoices>({});
   // One "path, question" line per path, so the effect runs again only when they change
   const sources = [ ...new Map(index.questions.flatMap(question => textValuesOf(question.optionsFrom)
-    .slice(0, 1).map(path => [ path, String(question["@path"]) ] as const))) ]
+    .slice(0, 1).map(path => [ path, pathOf(question) ] as const))) ]
     .map(([ path, question ]) => `${path}\t${question}`).sort().join("\n");
   useEffect(() => {
     let cancelled = false;

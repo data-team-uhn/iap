@@ -20,6 +20,7 @@
 // requests are in useNotifications.
 
 import { type EntityRow } from "@iap/frontend-commons/entityGrid/pagination";
+import { pathOf } from "@iap/frontend-commons/serializedNode";
 
 /** Where the stored notifications live. */
 export const NOTIFICATIONS_PATH = "/Notifications";
@@ -58,7 +59,7 @@ export interface Notification {
  */
 export function parseNotification(row: EntityRow): Notification {
   return {
-    path: String(row["@path"]),
+    path: pathOf(row),
     message: typeof row.message === "string" ? row.message : "",
     // Accepts the read marker as a boolean or as the string "true"
     read: row.read === true || row.read === "true",
