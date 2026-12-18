@@ -79,6 +79,11 @@ describe("stepsFor", () => {
       .toEqual([ "Deadline" ]);
   });
 
+  it("leaves out an abstract entry", () => {
+    expect(stepsFor(after(drawn("Task")), [ { ...TASK, abstract: true }, END ]).map(entry => entry.name))
+      .toEqual([ "End" ]);
+  });
+
   it("leaves out an entry another one always outranks", () => {
     const outranked = type("Outranked", { priority: 1 });
     const offers = stepsFor(after(drawn("Task")), [ outranked, type("Winner") ]);
