@@ -229,8 +229,8 @@ public final class WorkflowDefinitionUtils
      *
      * @since 0.1.0
      */
-    private record ParseContext(NodeBuilder workflowVersion, ParseScope scope, String author, Calendar created,
-        Map<String, NodeBuilder> createdNodes, Map<String, String> messageNames)
+    private record ParseContext(NodeBuilder workflowVersion, ParseScope scope, ParseVocabulary vocabulary,
+        String author, Calendar created, Map<String, NodeBuilder> createdNodes, Map<String, String> messageNames)
     {
         /**
          * The context of a new parse. One timestamp serves the whole batch: every node in it was created by the same
@@ -239,8 +239,8 @@ public final class WorkflowDefinitionUtils
         ParseContext(final NodeBuilder workflowVersion, final NodeState root, final NodeTypeRegistry nodeTypes,
             final ParseProblems problems, final String author, final Map<String, String> messageNames)
         {
-            this(workflowVersion, new ParseScope(root, nodeTypes, problems), author, Calendar.getInstance(),
-                new LinkedHashMap<>(), messageNames);
+            this(workflowVersion, new ParseScope(root, nodeTypes, problems), new ParseVocabulary(root, nodeTypes),
+                author, Calendar.getInstance(), new LinkedHashMap<>(), messageNames);
         }
 
         String path()
@@ -317,7 +317,6 @@ public final class WorkflowDefinitionUtils
         clear(workflowVersion, nodeTypes);
         final ParseContext context =
             new ParseContext(workflowVersion, root, nodeTypes, problems, author, messageNames(process));
-        final ParseVocabulary vocabulary = new ParseVocabulary(root, nodeTypes);
         final Map<String, Element> elementsById = new LinkedHashMap<>();
         final List<Element> sequenceFlows = new ArrayList<>();
         final List<Element> boundaryEvents = new ArrayList<>();
@@ -340,20 +339,20 @@ public final class WorkflowDefinitionUtils
                 boundaryEvents.add(element);
                 continue;
             }
-            createFlowNode(element, id, vocabulary, context);
+            createFlowNode(element, id, context);
         }
 
         // Both of these are stored relative to a node named by one of their attributes, so they can only be placed
         // once every node that may be named is in the tree.
         for (final Element boundaryEvent : boundaryEvents) {
-            createBoundaryEvent(boundaryEvent, vocabulary, context);
+            createBoundaryEvent(boundaryEvent, context);
         }
         for (final Element sequenceFlow : sequenceFlows) {
-            createSequenceFlow(sequenceFlow, elementsById, vocabulary, context);
+            createSequenceFlow(sequenceFlow, elementsById, context);
         }
         // Last, so that nothing the diagram wrote is overwritten by a default
         context.fillDefaults();
-        return vocabulary.result(problems);
+        return context.vocabulary().result(problems);
     }
 
     /**
@@ -459,14 +458,14 @@ public final class WorkflowDefinitionUtils
         return colon < 0 ? qualifiedName : qualifiedName.substring(colon + 1);
     }
 
-    private static void createFlowNode(final Element element, final String id, final ParseVocabulary vocabulary,
-        final ParseContext context)
+    private static void createFlowNode(final Element element, final String id, final ParseContext context)
     {
-        final FlowNodeTypeInfo flowNodeType = matchFlowNodeType(element, vocabulary, context);
+        final FlowNodeTypeMatcher.Match match = context.vocabulary().match(element);
+        final FlowNodeTypeInfo flowNodeType = resolveMatchedEntry(element, match, context);
         if (flowNodeType == null) {
             return;
         }
-        reportHandlerByAttribute(element, vocabulary, context);
+        reportHandlerByAttribute(element, match, context);
         final NodeBuilder node = createNode(context.workflowVersion(), id, flowNodeType.jcrNodeType(), context);
         if (node == null) {
             return;
@@ -479,10 +478,10 @@ public final class WorkflowDefinitionUtils
      * Only that entry reads and checks the handler's parameters, and it matches the handler's element, not the
      * attribute, so the handler would run unconfigured.
      */
-    private static void reportHandlerByAttribute(final Element element, final ParseVocabulary vocabulary,
+    private static void reportHandlerByAttribute(final Element element, final FlowNodeTypeMatcher.Match match,
         final ParseContext context)
     {
-        if (vocabulary.match(element).namedByHandler().isEmpty()) {
+        if (match.namedByHandler().isEmpty()) {
             return;
         }
         final String handler = element.getAttributeNS(IAP_NS, HANDLER_ATTRIBUTE);
@@ -808,8 +807,7 @@ public final class WorkflowDefinitionUtils
      * event whose {@code attachedToRef} is missing or names a node that was not created is dropped rather than
      * silently demoted to the other kind.
      */
-    private static void createBoundaryEvent(final Element element, final ParseVocabulary vocabulary,
-        final ParseContext context)
+    private static void createBoundaryEvent(final Element element, final ParseContext context)
     {
         final String id = element.getAttribute(ID_ATTRIBUTE);
         final String attachedToRef = element.getAttribute(ATTACHED_TO_REF_ATTRIBUTE);
@@ -830,7 +828,8 @@ public final class WorkflowDefinitionUtils
                     .with(ELEMENT_DETAIL, id).with("attachedTo", attachedToRef));
             return;
         }
-        final FlowNodeTypeInfo flowNodeType = matchFlowNodeType(element, vocabulary, context);
+        final FlowNodeTypeInfo flowNodeType =
+            resolveMatchedEntry(element, context.vocabulary().match(element), context);
         if (flowNodeType == null) {
             return;
         }
@@ -900,17 +899,16 @@ public final class WorkflowDefinitionUtils
     }
 
     /**
-     * Finds the vocabulary entry an element matches. A matching entry that could not produce a valid node is reported
+     * Gives the vocabulary entry an element matched. A matching entry that could not produce a valid node is reported
      * and passed over for the next one, so one half-authored vocabulary entry cannot break every save.
      *
-     * @return the entry, or {@code null} when none matches, which is reported
+     * @return the entry, or {@code null} when none matched, which is reported
      */
-    private static FlowNodeTypeInfo matchFlowNodeType(final Element element, final ParseVocabulary vocabulary,
+    private static FlowNodeTypeInfo resolveMatchedEntry(final Element element, final FlowNodeTypeMatcher.Match match,
         final ParseContext context)
     {
         final String id = element.getAttribute(ID_ATTRIBUTE);
         final String localName = element.getLocalName();
-        final FlowNodeTypeMatcher.Match match = vocabulary.match(element);
         for (final FlowNodeTypeCandidate candidate : match.passedOver()) {
             LOGGER.warn("FlowNodeType {} matching BPMN element {} in {} declares no jcrNodeType or is not"
                 + " referenceable, passing it over", candidate.name(), id, context.path());
@@ -926,7 +924,7 @@ public final class WorkflowDefinitionUtils
                 context.problems().context().with("bpmnElement", localName).with(ELEMENT_DETAIL, id));
             return null;
         }
-        return vocabulary.entry(match.winner());
+        return context.vocabulary().entry(match.winner());
     }
 
     /**
@@ -967,7 +965,7 @@ public final class WorkflowDefinitionUtils
     }
 
     private static void createSequenceFlow(final Element element, final Map<String, Element> elementsById,
-        final ParseVocabulary vocabulary, final ParseContext context)
+        final ParseContext context)
     {
         final String id = element.getAttribute(ID_ATTRIBUTE);
         final String sourceRef = element.getAttribute(SOURCE_REF_ATTRIBUTE);
@@ -1006,7 +1004,7 @@ public final class WorkflowDefinitionUtils
         }
         // An arc is stored the same way whichever entry it matches, so an entry only adds to it. The engine would
         // lose its way through a graph where one did more.
-        final FlowNodeTypeInfo flowType = matchFlowNodeType(element, vocabulary, context);
+        final FlowNodeTypeInfo flowType = resolveMatchedEntry(element, context.vocabulary().match(element), context);
         if (flowType != null) {
             applyParameters(flowType, element, flow, context);
             FixedProperties.apply(flowType, flow, context.problems());

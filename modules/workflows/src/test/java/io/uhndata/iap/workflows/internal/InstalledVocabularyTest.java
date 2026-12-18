@@ -44,8 +44,8 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Unit tests for {@link InstalledVocabulary}: it reads through JCR the same vocabulary the parser reads from Oak's
- * node states. One node store backs both.
+ * Unit tests for {@link InstalledVocabulary}: whether a version's recorded parse still matches the vocabulary in a
+ * node store. The versions are written through JCR on the same store.
  *
  * @version $Id$
  * @since 0.1.0
@@ -101,21 +101,26 @@ class InstalledVocabularyTest
                 + "<bpmn:serviceTask id=\"two\" iap:handler=\"setState\"/>");
 
         assertEquals(5, parse.vocabulary().size(), "every entry but the unmatchable one is consulted");
-        assertTrue(new InstalledVocabulary(this.session).stillAnswers(versionParsedAs(parse)));
+        assertTrue(installed().stillAnswers(versionParsedAs(parse)));
     }
 
     @Test
     void agreesWithAParseThatFoundNoVocabulary() throws Exception
     {
-        assertTrue(new InstalledVocabulary(this.session).stillAnswers(
+        assertTrue(installed().stillAnswers(
             versionParsedAs(new ParseResult(List.of(), List.of(START_EVENT), List.of()))));
     }
 
     @Test
     void disagreesWithAnEarlierParseOnceTheVocabularyIsGone() throws Exception
     {
-        assertFalse(new InstalledVocabulary(this.session).stillAnswers(
+        assertFalse(installed().stillAnswers(
             versionParsedAs(new ParseResult(List.of(), List.of(START_EVENT), List.of("StartEvent@start-id@")))));
+    }
+
+    private InstalledVocabulary installed()
+    {
+        return new InstalledVocabulary(this.store.getRoot(), NodeTypesFixture.nodeTypesOf(this.store.getRoot()));
     }
 
     private Node versionParsedAs(final ParseResult parse) throws Exception

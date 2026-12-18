@@ -22,10 +22,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.SortedSet;
 import java.util.TreeSet;
-import java.util.function.UnaryOperator;
 
-import org.apache.jackrabbit.oak.api.PropertyState;
-import org.apache.jackrabbit.oak.api.Type;
 import org.apache.jackrabbit.oak.spi.state.NodeState;
 import org.w3c.dom.Element;
 
@@ -40,14 +37,6 @@ import io.uhndata.iap.utils.NodeTypeRegistry;
  */
 final class ParseVocabulary
 {
-    private static final String ROOT_NAME = "WorkflowTypes";
-
-    private static final String JCR_PRIMARY_TYPE = "jcr:primaryType";
-
-    private static final String FLOW_NODE_TYPE_NODETYPE = "wf:FlowNodeType";
-
-    private static final String PRIORITY_PROPERTY = "priority";
-
     private final Map<FlowNodeTypeCandidate, FlowNodeTypeInfo> entries = new LinkedHashMap<>();
 
     private final FlowNodeTypeMatcher matcher;
@@ -57,47 +46,17 @@ final class ParseVocabulary
     private final SortedSet<String> consulted = new TreeSet<>();
 
     /**
-     * Loads every {@code wf:FlowNodeType} under {@code /WorkflowTypes}.
+     * Loads the vocabulary, each entry in full.
      *
      * @param root the committed repository root
      * @param nodeTypes the committed node types
      */
     ParseVocabulary(final NodeState root, final NodeTypeRegistry nodeTypes)
     {
-        final NodeState types = root.getChildNode(ROOT_NAME);
-        for (final String child : types.getChildNodeNames()) {
-            collect(child, types.getChildNode(child), root, nodeTypes);
-        }
-        this.matcher = new FlowNodeTypeMatcher(this.entries.keySet());
-    }
-
-    /**
-     * Collects the entries in a subtree. An entry is recognized by its node type rather than by carrying an
-     * {@code xmlElement}, which a parameter or any other unstructured child may carry too. Everything under an
-     * entry is part of it, so the walk does not descend into one.
-     */
-    private void collect(final String path, final NodeState node, final NodeState root,
-        final NodeTypeRegistry nodeTypes)
-    {
-        if (nodeTypes.isOrExtends(node.getName(JCR_PRIMARY_TYPE), FLOW_NODE_TYPE_NODETYPE)) {
-            final FlowNodeTypeCandidate candidate =
-                FlowNodeTypeCandidate.of(path, textOf(node), node.getLong(PRIORITY_PROPERTY));
-            if (candidate != null) {
-                this.entries.put(candidate, FlowNodeTypeInfo.from(candidate, node, root, nodeTypes));
-            }
-            return;
-        }
-        for (final String child : node.getChildNodeNames()) {
-            collect(path + "/" + child, node.getChildNode(child), root, nodeTypes);
-        }
-    }
-
-    private static UnaryOperator<String> textOf(final NodeState node)
-    {
-        return name -> {
-            final PropertyState property = node.getProperty(name);
-            return property == null || property.isArray() ? null : property.getValue(Type.STRING);
-        };
+        final VocabularyEntries installed = new VocabularyEntries(root, nodeTypes);
+        installed.nodes().forEach((candidate, node) ->
+            this.entries.put(candidate, FlowNodeTypeInfo.from(candidate, node, root, nodeTypes)));
+        this.matcher = installed.matcher();
     }
 
     /**
