@@ -35,9 +35,9 @@ import org.slf4j.LoggerFactory;
 import io.uhndata.iap.conditions.api.ConditionEvaluator;
 import io.uhndata.iap.errortracking.api.ErrorContext;
 import io.uhndata.iap.errortracking.api.ErrorLogger;
-import io.uhndata.iap.schemas.models.AnswerOption;
 import io.uhndata.iap.schemas.models.FormItem;
 import io.uhndata.iap.schemas.models.FormRequirement;
+import io.uhndata.iap.schemas.models.OfferedOption;
 import io.uhndata.iap.schemas.models.Question;
 import io.uhndata.iap.schemas.models.Requirement;
 import io.uhndata.iap.schemas.models.Section;
@@ -211,15 +211,15 @@ public class FormRequirementDescriber implements RequirementDescriber
      * The answers a question offers this submission, as the editor shows them. They are stated even when empty, for a
      * question answered freely.
      *
-     * @param offered the options offered, in stored order
+     * @param offered the options offered, in the order the question offers them
      * @return them, as the editor reads them
      */
-    private static JsonArrayBuilder options(final List<AnswerOption> offered)
+    private static JsonArrayBuilder options(final List<OfferedOption> offered)
     {
         final JsonArrayBuilder options = Json.createArrayBuilder();
         offered.forEach(option -> options.add(Json.createObjectBuilder()
-            .add(VALUE_KEY, option.getValue())
-            .add(FormKeys.LABEL_KEY, option.getLabel())));
+            .add(VALUE_KEY, option.value())
+            .add(FormKeys.LABEL_KEY, option.label())));
         return options;
     }
 

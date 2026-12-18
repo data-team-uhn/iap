@@ -28,12 +28,14 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 
+import io.uhndata.iap.conditions.models.SingleCondition;
 import io.uhndata.iap.content.models.Content;
 import io.uhndata.iap.entities.models.EntityPart;
 import io.uhndata.iap.tags.testing.PropertyTagging;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -240,6 +242,21 @@ class QuestionTest
 
         assertEquals(List.of("first", "second", "small", "large"),
             offered.stream().map(OfferedOption::value).toList());
+    }
+
+    @Test
+    void offersADeclaredOptionWithItsCondition()
+    {
+        this.context.addModelsForClasses(SingleCondition.class);
+        final Resource resource = this.context.create().resource("/Schemas/schema/1.0/size",
+            "sling:resourceType", Question.RESOURCE_TYPE);
+        this.option(resource, "small", "small", "Small");
+        this.context.create().resource(resource.getPath() + "/small/cond:condition",
+            "sling:resourceType", SingleCondition.RESOURCE_TYPE);
+
+        final OfferedOption small = resource.adaptTo(Question.class).getOfferedOptions().get(0);
+
+        assertInstanceOf(SingleCondition.class, small.condition());
     }
 
     // When optionsFrom is set, the options come from that path and any declared child is ignored

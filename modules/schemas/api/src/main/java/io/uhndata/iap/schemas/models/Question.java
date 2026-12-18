@@ -324,7 +324,7 @@ public class Question extends FormItem implements Referenceable
         return getOptions().stream()
             .sorted(Comparator.comparingLong(AnswerOption::getDefaultOrder))
             .map(option -> new OfferedOption(option.getValue(), option.getLabel(),
-                Objects.requireNonNullElse(option.getDescription(), "")))
+                Objects.requireNonNullElse(option.getDescription(), ""), option.getCondition()))
             .toList();
     }
 }

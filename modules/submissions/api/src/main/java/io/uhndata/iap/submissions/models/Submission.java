@@ -37,7 +37,7 @@ import org.jetbrains.annotations.Nullable;
 import io.uhndata.iap.conditions.api.ConditionEvaluator;
 import io.uhndata.iap.conditions.models.Conditionable;
 import io.uhndata.iap.entities.models.Entity;
-import io.uhndata.iap.schemas.models.AnswerOption;
+import io.uhndata.iap.schemas.models.OfferedOption;
 import io.uhndata.iap.schemas.models.Question;
 import io.uhndata.iap.schemas.models.Requirement;
 import io.uhndata.iap.schemas.models.Schema;
@@ -312,17 +312,20 @@ public class Submission extends Entity
      * another one's answer, none of that question's options which its answer did not pick. An option this
      * submission's answer already picked stays offered, since the answer keeps counting until it is changed.
      *
+     * <p>The options are those the question offers every submission ({@link Question#getOfferedOptions()}), its own
+     * or those at its {@code optionsFrom} path, so a limit or a condition applies to either kind.</p>
+     *
      * @param question a question of this submission's schema version
-     * @return the options offered, in stored order; empty if the question offers none
+     * @return the options offered, in the order the question offers them; empty if it offers none
      */
     @NotNull
-    public List<AnswerOption> getOfferedOptions(@NotNull final Question question)
+    public List<OfferedOption> getOfferedOptions(@NotNull final Question question)
     {
         final Predicate<String> withinLimit = this.withinLimitOf(question.getLimitedTo());
         final List<String> picked = this.getAnswersByQuestion().getOrDefault(question.getPath(), List.of());
-        return question.getOptions().stream()
-            .filter(option -> picked.contains(option.getValue())
-                || this.isApplicable(option) && withinLimit.test(option.getValue()))
+        return question.getOfferedOptions().stream()
+            .filter(option -> picked.contains(option.value())
+                || this.isApplicable(option::condition) && withinLimit.test(option.value()))
             .collect(Collectors.toList());
     }
 
@@ -342,7 +345,7 @@ public class Submission extends Entity
             return value -> true;
         }
         final Set<String> limited =
-            limiting.getOptions().stream().map(AnswerOption::getValue).collect(Collectors.toSet());
+            limiting.getOfferedOptions().stream().map(OfferedOption::value).collect(Collectors.toSet());
         final List<String> picked = this.getAnswersTo(limitingPath);
         return value -> !limited.contains(value) || picked.contains(value);
     }

@@ -72,21 +72,22 @@ list it.
 | `limitedTo` | Another question of the version, by its path relative to the version, whose answer limits the options this one offers. |
 | `purpose`, `extractionPrompt` | What answer extraction needs. |
 
-A question with `sch:AnswerOption` children is answered only with their values. The
-**value** is what an answer stores and what a condition compares against, so changing it
-changes the meaning of every answer already recorded. The **label** is only what the
-submitter reads.
+A question with `sch:AnswerOption` children, or an `optionsFrom` path, is answered only
+with its options' values. The **value** is what an answer stores and what a condition
+compares against, so changing it changes the meaning of every answer already recorded.
+The **label** is only what the submitter reads.
 
 **Not every option is offered to every submission.** An option may carry a condition,
-like a part, and is offered only while it holds. A question may be `limitedTo` another
+like a part, and is offered only while it holds; so may a labeled leaf at an
+`optionsFrom` path, as a `cond:condition` child. A question may be `limitedTo` another
 one, such as an institution picker limited to the institutions taking part: of the
-options both questions offer, only those the other one's answer picked are offered.
-An option the other question does not offer, such as "not decided yet", is offered
+options both questions offer, only those the other one's answer picked are offered. An
+option the other question does not offer, such as "not decided yet", is offered
 regardless. An answer keeps counting once the option it picked stops being offered, and
 that option stays among the ones offered to its submission until the answer changes.
-`Submission.getOfferedOptions` decides, and the form the editor receives lists only
-those. A draft whose `limitedTo` names no question of the version, or the question
-itself, is not published.
+`Submission.getOfferedOptions` decides, out of the options `Question.getOfferedOptions`
+gives, and the form the editor receives lists only those. A draft whose `limitedTo`
+names no question of the version, or the question itself, is not published.
 
 ### Document sections
 

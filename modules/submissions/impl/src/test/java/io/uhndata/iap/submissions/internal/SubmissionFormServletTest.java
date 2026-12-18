@@ -274,6 +274,21 @@ class SubmissionFormServletTest
     }
 
     @Test
+    void offersTheAnswersAtThePathAQuestionNames() throws IOException
+    {
+        this.context.create().resource("/Vocabularies/sites/uhn", Map.of("label", "UHN"));
+        this.context.create().resource("/Vocabularies/sites/sick", Map.of("label", "SickKids"));
+        this.context.create().resource(VERSION_PATH + "/" + DETAILS + "/site", Map.of(TYPE, Question.RESOURCE_TYPE,
+            SUPER_TYPE, FORM_ITEM, "text", "Which site?", "dataType", "text", "optionsFrom", "/Vocabularies/sites"));
+
+        final JsonArray offered = item(requirement(form(REQUESTER), DETAILS), "site").getJsonArray("options");
+
+        assertEquals(List.of("/Vocabularies/sites/uhn", "/Vocabularies/sites/sick"),
+            offered.getValuesAs(JsonObject.class).stream().map(option -> option.getString("value")).toList());
+        assertEquals("SickKids", offered.getJsonObject(1).getString("label"));
+    }
+
+    @Test
     void omitsABoundThatIsNotFinite() throws IOException
     {
         this.context.create().resource(VERSION_PATH + "/" + DETAILS + "/daysAway", Map.of(
