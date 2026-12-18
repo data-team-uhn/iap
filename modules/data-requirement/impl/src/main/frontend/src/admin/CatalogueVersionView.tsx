@@ -18,10 +18,11 @@
 
 import { lazy, type ReactNode, Suspense } from "react";
 
-import { CircularProgress, Typography } from "@mui/material";
+import { Typography } from "@mui/material";
 
 import AdminScreen from "@iap/admin-console/AdminScreen";
 import { ActionsMenu } from "@iap/frontend-commons/components/ActionsMenu";
+import DelayedSpinner from "@iap/frontend-commons/components/DelayedSpinner";
 import { usePageCrumbs } from "@iap/frontend-commons/pageCrumbs";
 import { descriptionOf, nameOf, pathOf, titleOf, type SerializedNode } from "@iap/frontend-commons/serializedNode";
 import { useNode } from "@iap/frontend-commons/useNode";
@@ -79,7 +80,7 @@ function CatalogueVersionView({ catalogue, versionName, pageNotices, reloadCatal
       disablePanel
     >
       {pageNotices}
-      <Suspense fallback={<CircularProgress aria-label="Loading the catalogue" />}>
+      <Suspense fallback={<DelayedSpinner label="Loading the catalogue" />}>
         <DataCatalogue catalogue={content} error={loadError} value={NOTHING_CHOSEN} onChange={ignoreChange}
           readOnly />
       </Suspense>

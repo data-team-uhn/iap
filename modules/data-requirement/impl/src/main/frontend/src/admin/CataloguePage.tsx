@@ -22,8 +22,8 @@ import { Alert } from "@mui/material";
 import { useLocation } from "react-router";
 
 import AdminScreen from "@iap/admin-console/AdminScreen";
+import DelayedSpinner from "@iap/frontend-commons/components/DelayedSpinner";
 import LoadError from "@iap/frontend-commons/components/LoadError";
-import LoadingOverlay from "@iap/frontend-commons/components/LoadingOverlay";
 import {
   descriptionOf, tagsOf, titleOf, versionNameFromRoute, type SerializedNode,
 } from "@iap/frontend-commons/serializedNode";
@@ -67,7 +67,7 @@ function CataloguePage() {
   if (!catalogue) {
     return (
       <AdminScreen title="Catalogue">
-        <LoadingOverlay open={loading} />
+        { loading && <DelayedSpinner label="Loading the catalogue" /> }
         { loadError && <LoadError title="The catalogue could not be loaded" message={loadError} onRetry={reload} /> }
       </AdminScreen>
     );

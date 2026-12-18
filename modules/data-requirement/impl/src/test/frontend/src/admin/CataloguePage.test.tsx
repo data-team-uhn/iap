@@ -123,6 +123,13 @@ describe("CataloguePage", () => {
     expect(await screen.findByText("This catalogue has no version v9.")).toBeInTheDocument();
   });
 
+  it("shows a spinner in the page's place while the catalogue loads", async () => {
+    vi.stubGlobal("fetch", () => new Promise<Response>(() => undefined));
+    renderPage("/admin/catalogues/registry");
+
+    expect(await screen.findByRole("progressbar", { name: "Loading the catalogue" })).toBeInTheDocument();
+  });
+
   it("says when the catalogue could not be loaded", async () => {
     serveCatalogues({ failReads: 500 });
     renderPage("/admin/catalogues/registry");
