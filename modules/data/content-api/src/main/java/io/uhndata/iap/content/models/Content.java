@@ -22,12 +22,14 @@ import java.util.Calendar;
 import java.util.List;
 
 import javax.jcr.Node;
+import javax.jcr.PropertyIterator;
 import javax.jcr.RepositoryException;
 import javax.jcr.Session;
 
 import jakarta.json.JsonObject;
 
 import org.apache.sling.api.resource.Resource;
+import org.apache.sling.api.resource.ResourceResolver;
 import org.apache.sling.models.annotations.DefaultInjectionStrategy;
 import org.apache.sling.models.annotations.Model;
 import org.apache.sling.models.annotations.injectorspecific.SlingObject;
@@ -233,6 +235,41 @@ public class Content
         } catch (RepositoryException e) {
             return null;
         }
+    }
+
+    /**
+     * The content whose {@code REFERENCE} property of the given name points at this content: the reverse of
+     * {@link #getReference}. Only hard references are followed. A relation stored on one side is read from the other
+     * this way, so it never has to be stored twice.
+     *
+     * @param <T> the model type
+     * @param property the name of the referring property, such as {@code dossier}
+     * @param type the model class to adapt each referring node to; a node that does not adapt is left out
+     * @return the referring content this session can read, as last saved, in no particular order; empty if there is
+     *         none, or if the resource resolver has no JCR session or the references cannot be read
+     */
+    @NotNull
+    public <T extends Content> List<T> getReferrers(@NotNull final String property, @NotNull final Class<T> type)
+    {
+        final ResourceResolver resolver = this.resource.getResourceResolver();
+        final Session session = resolver.adaptTo(Session.class);
+        if (session == null) {
+            return List.of();
+        }
+        final List<T> result = new ArrayList<>();
+        try {
+            final PropertyIterator references = session.getNode(getPath()).getReferences(property);
+            while (references.hasNext()) {
+                final Resource referrer = resolver.getResource(references.nextProperty().getParent().getPath());
+                final T model = referrer == null ? null : referrer.adaptTo(type);
+                if (model != null) {
+                    result.add(model);
+                }
+            }
+        } catch (final RepositoryException e) {
+            return List.of();
+        }
+        return result;
     }
 
     /**

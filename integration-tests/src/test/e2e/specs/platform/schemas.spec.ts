@@ -54,3 +54,32 @@ test.describe('the schemas', () => {
     expect(childrenOfType(row, 'sch:SchemaVersion').map(version => version.tags)).toEqual([['draft']]);
   });
 });
+
+test.describe('the link types schemas ship', () => {
+  const linkType = async (request: APIRequestContext, name: string): Promise<Record<string, unknown>> => {
+    const response = await request.get(`/LinkTypes/${name}.json`, { headers: adminAuth });
+    expect(response.status(), `${name} is not shipped`).toBe(200);
+    return await response.json() as Record<string, unknown>;
+  };
+
+  test('include followUp, from a schema version to the schema a follow-up is filed against', async ({ request }) => {
+    expect(await linkType(request, 'followUp')).toMatchObject({
+      'jcr:primaryType': 'link:InternalDefinition',
+      weak: false,
+      onDelete: 'REMOVE_LINK',
+      requiredSourceTypes: ['sch:SchemaVersion'],
+      requiredDestinationTypes: ['sch:Schema'],
+    });
+  });
+
+  test('include carriesOver, from a part of a follow-up schema to the part of an earlier one', async ({ request }) => {
+    const parts = ['sch:SchemaPart'];
+    expect(await linkType(request, 'carriesOver')).toMatchObject({
+      'jcr:primaryType': 'link:InternalDefinition',
+      weak: true,
+      onDelete: 'IGNORE',
+      requiredSourceTypes: parts,
+      requiredDestinationTypes: parts,
+    });
+  });
+});

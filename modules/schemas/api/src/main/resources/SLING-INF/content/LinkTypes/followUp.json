@@ -1,0 +1,9 @@
+{
+  "jcr:primaryType": "link:InternalDefinition",
+  "label": "Follow-up",
+  "description": "A kind of follow-up this schema version offers, and the schema a follow-up of that kind is filed against. The label of the link names the kind.",
+  "jcr:name:requiredSourceTypes": ["sch:SchemaVersion"],
+  "jcr:name:requiredDestinationTypes": ["sch:Schema"],
+  "weak": false,
+  "onDelete": "REMOVE_LINK"
+}

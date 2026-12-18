@@ -50,6 +50,37 @@
   + * (nt:base) = nt:unstructured
 
 //-----------------------------------------------------------------------------
+// The /Dossiers homepage.
+[sub:DossiersHomepage] > data:EntityHomepage
+  - sling:resourceType (STRING) = "sub/DossiersHomepage" mandatory autocreated protected
+  - sling:resourceSuperType (STRING) = "data/EntityHomepage" mandatory autocreated protected
+
+  // Allow any other properties for extensibility
+  - * (UNDEFINED)
+  - * (UNDEFINED) multiple
+
+  // The dossiers. They are filed in the sling:Folder buckets of a prefix tree,
+  // and one can also be placed here directly.
+  + * (sub:Dossier) = sub:Dossier
+
+  // Allow any other children for extensibility
+  + * (nt:base) = nt:unstructured
+
+//-----------------------------------------------------------------------------
+// A group of related submissions, such as a study and its renewals and
+// amendments. Each submission names the dossier it belongs to; the dossier
+// stores nothing about them.
+[sub:Dossier] > data:Entity
+  - sling:resourceType (STRING) = "sub/Dossier" mandatory autocreated protected
+
+  // Allow any other properties for extensibility
+  - * (UNDEFINED)
+  - * (UNDEFINED) multiple
+
+  // Allow any other children for extensibility
+  + * (nt:base) = nt:unstructured
+
+//-----------------------------------------------------------------------------
 // What a submitter files against one schema version. The workflow instances
 // it goes through live inside it, in the wf:instances child that the
 // wf:WorkflowAttachable mixin autocreates.
@@ -65,6 +96,16 @@
   // The sch:Schema that version belongs to. It repeats the version's parent,
   // so that finding every submission against a schema needs no join.
   - schema (REFERENCE) mandatory
+
+  // The sub:Dossier grouping this submission with related ones, such as its
+  // renewals and amendments. A submission that stands alone has none.
+  - dossier (REFERENCE)
+
+  // The sub:Submission this one follows, such as the study an amendment
+  // changes, and what kind of follow-up it is, as the schema that offered it
+  // names the kind
+  - follows (REFERENCE)
+  - followUpKind (STRING)
 
   // Its state is its `lifecycle` tag, such as `draft`, `submitted`,
   // `in-review`, `approved` or `rejected`. A submission is created as a

@@ -35,4 +35,7 @@ public class SubmissionsHomepage extends EntityHomepage
 {
     /** The {@code sling:resourceType} of a {@code sub:SubmissionsHomepage} node. */
     public static final String RESOURCE_TYPE = "sub/SubmissionsHomepage";
+
+    /** Where the submissions live. */
+    public static final String HOMEPAGE_PATH = "/Submissions";
 }
