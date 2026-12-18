@@ -34,6 +34,8 @@ import { spelledOutBooleans } from "./bpmnBooleans";
 import implementedElementsModule from "./implementedElements";
 import panelEditsModule from "./panelEdits";
 import PropertiesPanel from "./PropertiesPanel";
+import StepAdder from "./StepAdder";
+import stepAdditionsModule from "./stepAdditions";
 import { BPMN_FILE, EMPTY_BPMN } from "./workflowModel";
 import { parseWorkflowTypes, WORKFLOW_TYPES_PATH } from "./workflowTypes";
 
@@ -128,7 +130,10 @@ export default function BpmnEditor({
     const options = { container, height: `calc(100vh - ${top}px - 100px)`, bpmnRenderer: SHAPE_COLORS };
     setHeight(options.height);
     const instance: BaseViewer = editable
-      ? new Modeler({ ...options, additionalModules: [ panelEditsModule, implementedElementsModule ] })
+      ? new Modeler({
+        ...options,
+        additionalModules: [ panelEditsModule, stepAdditionsModule, implementedElementsModule ],
+      })
       : new NavigatedViewer(options);
     setViewer(instance);
     const logo = container.querySelector(".bjs-powered-by");
@@ -282,6 +287,7 @@ export default function BpmnEditor({
                 : <Alert severity="error">{error}</Alert> }
             </Box>
           )}
+          { editable && <StepAdder viewer={viewer} types={types} /> }
           {/* Above the context pad (z-index 100), so a pad opened beside a node near the corner does not cover it */}
           { controls && <Box sx={{ position: "absolute", left: 16, bottom: 16, zIndex: 101 }}>{controls}</Box> }
         </Box>

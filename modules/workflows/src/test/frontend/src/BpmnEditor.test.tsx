@@ -26,6 +26,7 @@ import BpmnEditor from "@iap/workflows/BpmnEditor";
 import type { DiagramEditor } from "@iap/workflows/BpmnEditor";
 import implementedElementsModule from "@iap/workflows/implementedElements";
 import panelEditsModule from "@iap/workflows/panelEdits";
+import stepAdditionsModule from "@iap/workflows/stepAdditions";
 import { EMPTY_BPMN } from "@iap/workflows/workflowModel";
 import { WORKFLOW_TYPES_PATH } from "@iap/workflows/workflowTypes";
 
@@ -225,7 +226,7 @@ describe("BpmnEditor", () => {
     expect(instances[0].kind).toBe("modeler");
     // Taught the command that writes the panel's pending edits as one step to undo
     expect(instances[0].options)
-      .toMatchObject({ additionalModules: [ panelEditsModule, implementedElementsModule ] });
+      .toMatchObject({ additionalModules: [ panelEditsModule, stepAdditionsModule, implementedElementsModule ] });
   });
 
   it("tells the modeler which elements the vocabulary implements", async () => {

@@ -33,9 +33,10 @@ function createMenus(selected: unknown[] = [], padOpen = false) {
   const contextPad = { registerProvider: record("contextPad"), isOpen: vi.fn(() => padOpen), open: vi.fn() };
   const popupMenu = { registerProvider: record("popupMenu") };
   const selection = { get: () => selected };
+  const eventBus = { fire: vi.fn() };
   const elements = new ImplementedElements(palette as never, contextPad as never, popupMenu as never,
-    selection as never);
-  return { elements, palette, contextPad, popupMenu, providers };
+    selection as never, eventBus as never);
+  return { elements, palette, contextPad, popupMenu, eventBus, providers };
 }
 
 // The ids of the entries left once the filter has run over entries of the given ids
@@ -46,13 +47,19 @@ function kept<Entry>(filter: (entries: Record<string, Entry>) => Record<string, 
 const START = drawnEntry("Start", "startEvent", [ "Start Event" ]);
 const TIMER_START = drawnEntry("Timer start", "startEvent", [ "Start Event" ],
   { xmlChildElement: "bpmn:timerEventDefinition" });
-const TIMER_CATCH = drawnEntry("Wait", "intermediateCatchEvent", [ "Intermediate Event" ],
-  { xmlChildElement: "bpmn:timerEventDefinition" });
 const TASK = drawnEntry("Task", "task", [ "Task" ]);
 const FLOW = drawnEntry("Flow", "sequenceFlow", [ "Sequence Flow" ]);
 
-const PALETTE = [ "hand-tool", "tool-separator", "create.start-event", "create.task", "create.subprocess-expanded",
-  "create.group" ];
+const PALETTE = [ "hand-tool", "lasso-tool", "space-tool", "global-connect-tool", "tool-separator", "create.start-event",
+  "create.task", "create.group" ];
+const TOOLS = [ "hand-tool", "lasso-tool", "global-connect-tool", "tool-separator" ];
+
+// What bpmn-js offers on a step a flow can leave
+const STEP_PAD = [ "append.end-event", "append.append-task", "append.text-annotation", "delete", "connect" ];
+const REVIEW = { id: "review", type: "bpmn:Task", businessObject: { $type: "bpmn:Task" } } as never;
+const FLOW_ELEMENT = {
+  id: "flow", type: "bpmn:SequenceFlow", source: REVIEW, target: REVIEW, businessObject: { $type: "bpmn:SequenceFlow" },
+} as never;
 
 describe("ImplementedElements", () => {
   it("is a bpmn-js module that starts with the modeler", () => {
@@ -73,35 +80,56 @@ describe("ImplementedElements", () => {
   it("offers only the tools until the vocabulary arrives", () => {
     const { elements } = createMenus();
 
-    expect(kept(elements.getPaletteEntries(), PALETTE)).toEqual([ "hand-tool", "tool-separator" ]);
+    expect(kept(elements.getPaletteEntries(), PALETTE)).toEqual(TOOLS);
   });
 
-  it("offers in the palette only the elements the vocabulary gives a meaning", () => {
+  it("offers the tools and a start event in the palette, whatever else the vocabulary holds", () => {
     const { elements } = createMenus();
 
     elements.setTypes([ START, TASK ]);
 
-    expect(kept(elements.getPaletteEntries(), [ ...PALETTE, "create.end-event" ]))
-      .toEqual([ "hand-tool", "tool-separator", "create.start-event", "create.task" ]);
+    expect(kept(elements.getPaletteEntries(), PALETTE)).toEqual([ ...TOOLS, "create.start-event" ]);
   });
 
-  it("drops an entry adding an element it does not know, whatever the vocabulary holds", () => {
+  it("offers one entry for appending any step, beside the text annotation", () => {
     const { elements } = createMenus();
 
-    elements.setTypes([ START, TASK ]);
+    elements.setTypes([ TASK ]);
 
-    expect(kept(elements.getPaletteEntries(), [ "create.something-new" ])).toEqual([]);
+    expect(kept(elements.getContextPadEntries(REVIEW), STEP_PAD))
+      .toEqual([ "pick-step", "append.text-annotation", "delete", "connect" ]);
   });
 
-  it("appends only the events whose kind the vocabulary names, and always a text annotation", () => {
+  it("offers no step to append until the vocabulary arrives", () => {
     const { elements } = createMenus();
 
-    elements.setTypes([ TASK, TIMER_CATCH ]);
+    expect(kept(elements.getContextPadEntries(REVIEW), STEP_PAD)).toEqual([ "append.text-annotation", "delete", "connect" ]);
+  });
 
-    expect(kept(elements.getContextPadEntries(), [ "connect", "delete", "append.append-task",
-      "append.timer-intermediate-event", "append.message-intermediate-event", "append.text-annotation" ]))
-      .toEqual([ "connect", "delete", "append.append-task", "append.timer-intermediate-event",
-        "append.text-annotation" ]);
+  it("offers no step to append where bpmn-js offers none, as on an end event", () => {
+    const { elements } = createMenus();
+
+    elements.setTypes([ TASK ]);
+
+    expect(kept(elements.getContextPadEntries(REVIEW), [ "append.text-annotation", "delete" ]))
+      .toEqual([ "append.text-annotation", "delete" ]);
+    expect(kept(elements.getContextPadEntries(REVIEW), [ "append.compensation-activity" ])).toEqual([]);
+  });
+
+  it.each([
+    [ "append", REVIEW, STEP_PAD, "Append step", { after: REVIEW } ],
+    [ "insert", FLOW_ELEMENT, [ "delete" ], "Insert step", { into: FLOW_ELEMENT } ],
+  ])("asks which step to %s, saying where the entry clicked is", (_verb, element, ids, title, place) => {
+    const { elements, eventBus } = createMenus();
+    elements.setTypes([ TASK ]);
+    const entry = elements.getContextPadEntries(element)(Object.fromEntries(ids.map(id => [ id, {} as never ])))["pick-step"];
+    const button = document.createElement("div");
+
+    (entry.action as { click: (event: unknown) => void }).click({ target: button });
+
+    expect(entry.title).toBe(title);
+    expect(eventBus.fire)
+      .toHaveBeenCalledExactlyOnceWith("iap.step.pick", { place, anchor: button.getBoundingClientRect() });
   });
 
   it("offers as replacements only the elements the vocabulary gives a meaning", () => {
