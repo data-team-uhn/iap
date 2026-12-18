@@ -52,6 +52,9 @@ public class SchemaVersion extends Entity
     @ValueMapValue
     private String workflow;
 
+    @ValueMapValue
+    private String dossierType;
+
     /**
      * The version's label, such as "1.0".
      *
@@ -83,6 +86,18 @@ public class SchemaVersion extends Entity
     public Schema getSchema()
     {
         return this.getParent(Schema.RESOURCE_TYPE, Schema.class);
+    }
+
+    /**
+     * The kind of dossier the submissions filed against this version are grouped in.
+     *
+     * @return the dossier type; {@code null} if this version names none, so its submissions get no dossier, or if the
+     *         reference names nothing this session can read
+     */
+    @Nullable
+    public DossierType getDossierType()
+    {
+        return this.getReference(this.dossierType, DossierType.class);
     }
 
     /**

@@ -16,8 +16,9 @@ that will start a follow-up.
 a `sub:Dossier` (`data:Entity`), filed in the `sling:Folder` buckets of a prefix tree,
 as submissions are.
 
-A dossier has no properties of its own. It stores nothing about its submissions:
-each submission names the dossier it belongs to.
+A dossier stores nothing about its submissions: each submission names the dossier it
+belongs to. Its one property is `dossierType`, the [dossier type](#dossier-types) it is,
+which says what it is called.
 
 | Property on `sub:Submission` | Type | Notes |
 |---|---|---|
@@ -30,6 +31,7 @@ each submission names the dossier it belongs to.
 ```java
 // Dossier extends Entity
 @NotNull  List<Submission> getSubmissions();       // oldest first, readable ones only
+@Nullable DossierType getDossierType();            // null when it names none
 
 // Submission
 @Nullable Dossier getDossier();                    // null when it stands alone
@@ -45,6 +47,29 @@ the reverse lookup of their `dossier` references, through
 lookup is a query, so it sees only saved content: a submission given its `dossier` in
 an unsaved session is not yet among the dossier's submissions. A deleted submission
 keeps its reference in the archive, and is left out.
+
+## Dossier types
+
+A dossier type is a kind of dossier, such as a study. It names what such a dossier is
+called and when a submission gets one. The schemas module keeps the types under
+`/DossierTypes`, a `sch:DossierTypesHomepage`, and ships none: they are a deployment's
+content. The homepage serves their catalogue at `/DossierTypes.doc.json` and
+`.doc.md`, under its own `title` and `description`, which a deployment can change.
+
+| Property on `sch:DossierType` | Type | Notes |
+|---|---|---|
+| `label` | String | **Mandatory.** What a dossier of this type is called, such as `Study`. |
+| `description` | String | What such dossiers hold, for whoever picks the type. |
+| `creation` | String | `always`: as soon as the submission is created. `whenNeeded`: once a follow-up of it is started. Anything else, or nothing, reads as `always`. |
+
+A schema version names the type its submissions are filed in, in `dossierType`. A
+version naming none files them in no dossier, as a time-off request is.
+
+```java
+@Nullable DossierType getDossierType();       // SchemaVersion: null means no dossier
+@NotNull  DossierCreation getCreation();      // DossierType: ALWAYS or WHEN_NEEDED
+@NotNull  List<DossierType> getDossierTypes(); // DossierTypesHomepage, stored order
+```
 
 ## Follow-up link types
 
@@ -64,4 +89,5 @@ links made again.
 
 The module's repoinit creates `/Dossiers` and grants `everyone` `jcr:read` on the
 homepage node only, as it does for `/Submissions`. Who may read a dossier is the
-workflow's to grant.
+workflow's to grant. The schemas module's repoinit creates `/DossierTypes`, which
+`everyone` may read, as `/Schemas`.

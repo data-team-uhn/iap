@@ -25,9 +25,12 @@ import java.util.stream.Collectors;
 import org.apache.sling.api.resource.Resource;
 import org.apache.sling.models.annotations.DefaultInjectionStrategy;
 import org.apache.sling.models.annotations.Model;
+import org.apache.sling.models.annotations.injectorspecific.ValueMapValue;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import io.uhndata.iap.entities.models.Entity;
+import io.uhndata.iap.schemas.models.DossierType;
 
 /**
  * A Sling Model wrapping a {@code sub:Dossier} node: a group of related submissions, such as a study and its
@@ -45,6 +48,20 @@ public class Dossier extends Entity
 
     /** The property of a submission naming the dossier it belongs to. */
     private static final String DOSSIER_PROPERTY = "dossier";
+
+    @ValueMapValue
+    private String dossierType;
+
+    /**
+     * The kind of dossier this is, which says what it is called, such as "Study".
+     *
+     * @return the dossier type; {@code null} if it names none, or if the reference names nothing this session can read
+     */
+    @Nullable
+    public DossierType getDossierType()
+    {
+        return this.getReference(this.dossierType, DossierType.class);
+    }
 
     /**
      * The submissions that belong to this dossier, as last saved. Each names the dossier, and the dossier stores

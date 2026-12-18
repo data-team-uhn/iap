@@ -35,9 +35,11 @@ import org.junit.jupiter.api.extension.ExtendWith;
 
 import io.uhndata.iap.content.models.Content;
 import io.uhndata.iap.entities.models.Entity;
+import io.uhndata.iap.schemas.models.DossierType;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -61,7 +63,8 @@ class DossierTest
     @BeforeEach
     void setUp() throws RepositoryException
     {
-        this.context.addModelsForClasses(Content.class, Entity.class, Dossier.class, Submission.class);
+        this.context.addModelsForClasses(Content.class, Entity.class, Dossier.class, Submission.class,
+            DossierType.class);
         this.session = this.context.resourceResolver().adaptTo(Session.class);
         this.session.getRootNode().addNode("Submissions", "nt:unstructured");
         this.dossier = this.session.getRootNode().addNode("Dossiers", "nt:unstructured")
@@ -75,6 +78,26 @@ class DossierTest
     void adaptsResourceToModel()
     {
         assertNotNull(this.dossierModel());
+    }
+
+    @Test
+    void saysWhatTypeOfDossierItIs() throws RepositoryException
+    {
+        final Node study = this.session.getRootNode().addNode("DossierTypes", "nt:unstructured")
+            .addNode("study", "nt:unstructured");
+        study.setProperty("sling:resourceType", DossierType.RESOURCE_TYPE);
+        study.setProperty("label", "Study");
+        study.addMixin("mix:referenceable");
+        this.dossier.setProperty("dossierType", study);
+        this.session.save();
+
+        assertEquals("Study", this.dossierModel().getDossierType().getLabel());
+    }
+
+    @Test
+    void hasNoTypeUnlessItNamesOne()
+    {
+        assertNull(this.dossierModel().getDossierType());
     }
 
     @Test

@@ -18,6 +18,7 @@
 <tag = 'https://iap.uhndata.io/tag/'>
 <data = 'https://iap.uhndata.io/data/'>
 <cond = 'https://iap.uhndata.io/cond/'>
+<doc = 'https://iap.uhndata.io/doc/'>
 <sch = 'https://iap.uhndata.io/sch/'>
 
 //-----------------------------------------------------------------------------
@@ -30,6 +31,52 @@
 // can change. See docs/schemas.md.
 //
 //-----------------------------------------------------------------------------
+
+//-----------------------------------------------------------------------------
+// The /DossierTypes homepage, holding the kinds of dossier a schema version
+// may file its submissions in.
+[sch:DossierTypesHomepage] > data:Content, tag:Boundary, doc:Documented
+  - sling:resourceType (STRING) = "sch/DossierTypesHomepage" mandatory autocreated protected
+
+  // The title and introduction of the catalogue of dossier types, which a
+  // deployment can change
+  - title (STRING) = "Dossier types" autocreated
+  - description (STRING) = "All the kinds of dossier defined in this instance." autocreated
+
+  // Allow any other properties for extensibility
+  - * (UNDEFINED)
+  - * (UNDEFINED) multiple
+
+  // The dossier types
+  + * (sch:DossierType) = sch:DossierType
+
+  // Allow any other children for extensibility
+  + * (nt:base) = nt:unstructured
+
+//-----------------------------------------------------------------------------
+// A kind of dossier, such as a study, which groups a protocol with its
+// renewals and amendments. A schema version names the one its submissions are
+// filed in; a version naming none files them in no dossier.
+[sch:DossierType] > data:Content, mix:referenceable, mix:lastModified
+  - sling:resourceType (STRING) = "sch/DossierType" mandatory autocreated protected
+
+  // What a dossier of this type is called, such as "Study"
+  - label (STRING) mandatory
+
+  // What dossiers of this type hold, for whoever picks the type
+  - description (STRING)
+
+  // When a submission gets its dossier: "always", as soon as it is created,
+  // or "whenNeeded", once a follow-up of it is started. Anything else reads as
+  // "always".
+  - creation (STRING)
+
+  // Allow any other properties for extensibility
+  - * (UNDEFINED)
+  - * (UNDEFINED) multiple
+
+  // Allow any other children for extensibility
+  + * (nt:base) = nt:unstructured
 
 //-----------------------------------------------------------------------------
 // The /Schemas homepage.
@@ -89,6 +136,10 @@
   // The wf:WorkflowVersion that the submissions filed against this version
   // go through. Only a draft can change it.
   - workflow (REFERENCE)
+
+  // The sch:DossierType its submissions are filed in; none files them in no
+  // dossier
+  - dossierType (REFERENCE)
 
   // Allow any other properties for extensibility
   - * (UNDEFINED)
