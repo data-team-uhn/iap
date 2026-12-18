@@ -497,7 +497,7 @@ describe("BpmnEditor layout", () => {
     addEventListener: vi.fn(), removeEventListener: vi.fn(),
   }));
 
-  it("gives the panel the canvas's height, and a scroll of its own, where it sits beside the canvas", async () => {
+  it("fills its container with the canvas, and gives the panel beside it a scroll of its own", async () => {
     stubDiagram();
     wideScreen();
 
@@ -505,9 +505,7 @@ describe("BpmnEditor layout", () => {
 
     const column = await panelColumn();
     await waitFor(() => expect(getComputedStyle(column).overflowY).toBe("auto"));
-    // The canvas's calc(100vh - 0px - 100px), at the 768px viewport jsdom has
-    expect(getComputedStyle(column).height).toBe("668px");
-    expect(instances[0].options).toMatchObject({ height: "calc(100vh - 0px - 100px)" });
+    expect(instances[0].options).toMatchObject({ height: "100%" });
     expect(screen.queryByRole("button", { name: "Show the properties" })).not.toBeInTheDocument();
   });
 

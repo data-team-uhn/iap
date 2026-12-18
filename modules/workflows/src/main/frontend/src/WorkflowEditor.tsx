@@ -250,7 +250,7 @@ function WorkflowEditor({ path, homepage }: WorkflowEditorProps) {
         )
       }
     >
-      <Stack spacing={2}>
+      <Stack spacing={2} sx={{ flex: 1, minBlockSize: 0 }}>
         { loadError && (
           <LoadError title="This workflow version could not be loaded" message={loadError} onRetry={reload} />
         )}
