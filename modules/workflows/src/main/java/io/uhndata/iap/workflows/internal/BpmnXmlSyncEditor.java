@@ -46,6 +46,7 @@ import io.uhndata.iap.tags.spi.TagProcessor;
 import io.uhndata.iap.utils.NodeTypeRegistries;
 import io.uhndata.iap.utils.NodeTypeRegistry;
 import io.uhndata.iap.workflows.ParseProblems;
+import io.uhndata.iap.workflows.ParseResult;
 import io.uhndata.iap.workflows.WorkflowDefinitionUtils;
 import io.uhndata.iap.workflows.models.WorkflowVersion;
 
@@ -101,6 +102,10 @@ public class BpmnXmlSyncEditor extends DefaultEditor
     static final String JCR_DATA_PROPERTY = "jcr:data";
 
     static final String PARSED_HASH_PROPERTY = "bpmnXmlParsedHash";
+
+    static final String PARSED_ELEMENTS_PROPERTY = "bpmnXmlElements";
+
+    static final String PARSED_VOCABULARY_PROPERTY = "bpmnXmlVocabulary";
 
     static final String BPMN_AUTHORITATIVE_PROPERTY = "bpmnAuthoritative";
 
@@ -329,7 +334,7 @@ public class BpmnXmlSyncEditor extends DefaultEditor
             return;
         }
         WorkflowDefinitionUtils.clear(this.workflowVersion, this.context.nodeTypes());
-        this.workflowVersion.removeProperty(PARSED_HASH_PROPERTY);
+        forgetParse();
         recordProblems(List.of());
         LOGGER.debug("Cleared flow nodes for WorkflowVersion {}: {}", this.workflowVersionPath, reason);
     }
@@ -354,8 +359,10 @@ public class BpmnXmlSyncEditor extends DefaultEditor
      * authoritative. A version is synced at most once per commit, even when a commit changes both.</p>
      *
      * <p>The hash is stored after every parse, including one that throws, and removed only when the bytes cannot be
-     * read. Writing the same bytes again changes nothing Oak can see, so this editor does not run at all. A fix to
-     * the vocabulary therefore reaches a version only when its diagram or its revision next changes.</p>
+     * read. So is what the parse read from the vocabulary, which is nothing for a parse that throws. Writing the same
+     * bytes again changes nothing Oak can see, so this editor does not run at all. Nor does it run when only the
+     * vocabulary changes. {@link BpmnXmlReconciler} then removes the hash of each version affected and gives it a new
+     * revision.</p>
      *
      * @param data the diagram's {@code jcr:data}; absent, multi-valued or empty means there is nothing to parse
      */
@@ -386,13 +393,15 @@ public class BpmnXmlSyncEditor extends DefaultEditor
                     BPMN_AUTHORITATIVE_PROPERTY);
                 return;
             }
-            final ParseProblems problems;
+            final ParseResult result;
             try (InputStream reread = bpmnXml.getNewStream()) {
-                problems = WorkflowDefinitionUtils.parse(reread, this.workflowVersion, this.context.after(),
+                result = WorkflowDefinitionUtils.parse(reread, this.workflowVersion, this.context.after(),
                     this.context.nodeTypes(), this.context.author(), this.workflowVersionPath);
             }
-            recordProblems(problems.lines());
+            recordProblems(result.problems());
             this.workflowVersion.setProperty(PARSED_HASH_PROPERTY, hash);
+            this.workflowVersion.setProperty(PARSED_ELEMENTS_PROPERTY, result.elements(), Type.STRINGS);
+            this.workflowVersion.setProperty(PARSED_VOCABULARY_PROPERTY, result.vocabulary(), Type.STRINGS);
             LOGGER.debug("Synced flow nodes for WorkflowVersion {}", this.workflowVersionPath);
         } catch (final ParserConfigurationException | SAXException | IOException | RuntimeException e) {
             LOGGER.error("Failed to parse bpmnXml at {}: {}", this.workflowVersionPath, e.getMessage(), e);
@@ -400,14 +409,25 @@ public class BpmnXmlSyncEditor extends DefaultEditor
             // when the parse threw before clearing them.
             ErrorLogger.logError(e, ErrorContext.of(BpmnXmlSyncEditor.class, "syncFlowNodes")
                 .about(this.workflowVersionPath));
-            // Parsing the same bytes again fails the same way, and records the failure again
+            // Parsing the same bytes again fails the same way, and records the failure again. The parse consulted no
+            // entry, so no change to the vocabulary reparses them either.
             if (hash == null) {
-                this.workflowVersion.removeProperty(PARSED_HASH_PROPERTY);
+                forgetParse();
             } else {
                 this.workflowVersion.setProperty(PARSED_HASH_PROPERTY, hash);
+                this.workflowVersion.setProperty(PARSED_ELEMENTS_PROPERTY, List.of(), Type.STRINGS);
+                this.workflowVersion.setProperty(PARSED_VOCABULARY_PROPERTY, List.of(), Type.STRINGS);
             }
             recordProblems(ParseProblems.ofFailure(this.workflowVersionPath, e).lines());
         }
+    }
+
+    /** Removes what the last parse recorded about its source and the vocabulary it read. */
+    private void forgetParse()
+    {
+        this.workflowVersion.removeProperty(PARSED_HASH_PROPERTY);
+        this.workflowVersion.removeProperty(PARSED_ELEMENTS_PROPERTY);
+        this.workflowVersion.removeProperty(PARSED_VOCABULARY_PROPERTY);
     }
 
     /**

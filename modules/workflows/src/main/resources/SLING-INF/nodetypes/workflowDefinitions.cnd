@@ -123,6 +123,14 @@
   // SHA-256 hash of the bpmnXml file at its last parse into flow nodes, including one that failed
   - bpmnXmlParsedHash (STRING)
 
+  // The kinds of elements the last parse matched against /WorkflowTypes, e.g.
+  // "serviceTask|child:|ext:addTag|handler:"
+  - bpmnXmlElements (STRING) multiple
+
+  // The entries of /WorkflowTypes the last parse consulted, each as its path, jcr:uuid and
+  // jcr:lastModified, e.g. "AddTag@0f3c2a9e-...@2026-12-15T10:18:22.699-05:00"
+  - bpmnXmlVocabulary (STRING) multiple
+
   // What the last parse of the diagram complained about, one line each, e.g.
   // "boundary event has no attachedToRef (Event_1x2)". Absent when the diagram was stored as drawn.
   - parseProblems (STRING) multiple

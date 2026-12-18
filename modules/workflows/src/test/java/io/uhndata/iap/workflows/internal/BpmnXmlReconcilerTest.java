@@ -19,9 +19,11 @@ package io.uhndata.iap.workflows.internal;
 
 import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+import java.util.function.Consumer;
 import java.util.stream.Collectors;
 
 import javax.jcr.Node;
@@ -29,7 +31,15 @@ import javax.jcr.RepositoryException;
 import javax.jcr.Session;
 
 import org.apache.commons.codec.digest.DigestUtils;
+import org.apache.jackrabbit.oak.api.CommitFailedException;
+import org.apache.jackrabbit.oak.api.Type;
+import org.apache.jackrabbit.oak.plugins.memory.MemoryNodeStore;
+import org.apache.jackrabbit.oak.spi.commit.CommitInfo;
 import org.apache.jackrabbit.oak.spi.commit.EditorProvider;
+import org.apache.jackrabbit.oak.spi.commit.EmptyHook;
+import org.apache.jackrabbit.oak.spi.state.NodeBuilder;
+import org.apache.jackrabbit.oak.spi.state.NodeState;
+import org.apache.jackrabbit.oak.spi.state.NodeStore;
 import org.apache.sling.api.resource.PersistenceException;
 import org.apache.sling.api.resource.ResourceResolver;
 import org.apache.sling.api.resource.ResourceResolverFactory;
@@ -49,7 +59,10 @@ import org.osgi.framework.BundleContext;
 import org.osgi.framework.Constants;
 import org.osgi.framework.FrameworkEvent;
 
+import io.uhndata.iap.utils.NodeTypeRegistries;
 import io.uhndata.iap.utils.testing.TestResolverFactory;
+import io.uhndata.iap.workflows.testing.NodeTypesFixture;
+import io.uhndata.iap.workflows.testing.VocabularyFixture;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -60,6 +73,8 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 /**
  * Unit tests for {@link BpmnXmlReconciler}: which versions get a new revision, and when. Oak-backed, for the node
  * types and for checking a version in. No editor runs here, so a new revision is all a test sees.
+ *
+ * <p>The vocabulary is kept in a node store of its own, since the mock repository does not hand out its store.</p>
  *
  * @version $Id$
  * @since 0.1.0
@@ -77,17 +92,27 @@ class BpmnXmlReconcilerTest
 
     private static final String HASH = "bpmnXmlParsedHash";
 
-    private static final String INVALID = "invalid";
+    private static final String LAST_MODIFIED = "jcr:lastModified";
 
-    private static final String TAGS = "tags";
+    private static final String ADD_TAG = "AddTag";
 
-    private static final String PROBLEMS = "parseProblems";
+    private static final String SET_STATE = "SetState";
 
-    private static final String VOCABULARY_PROBLEM =
-        "no FlowNodeType configured for a BPMN element (task1, bpmnElement=serviceTask)."
-            + " Please contact an administrator";
+    /** An end event entry that names no node type to store it as. */
+    private static final String UNUSABLE = "EndEvent";
 
-    private static final String UNREADABLE_PROBLEM = "the process could not be read (exception=SAXParseException)";
+    private static final String ELEMENTS = "bpmnXmlElements";
+
+    private static final String VOCABULARY = "bpmnXmlVocabulary";
+
+    /** A version with one task, which the {@code AddTag} entry matches. */
+    private static final String TAGGING = "/Workflows/tagging/v1";
+
+    /** A version with one start event, which no entry matches. */
+    private static final String UNMATCHED = "/Workflows/unmatched/v1";
+
+    /** A version with one end event, whose only entry names no node type to store it as. */
+    private static final String DEFECTIVE = "/Workflows/defective/v1";
 
     private final SlingContext context = new SlingContext(ResourceResolverType.JCR_OAK);
 
@@ -97,10 +122,15 @@ class BpmnXmlReconcilerTest
 
     private final ScheduleOptions options = Mockito.mock(ScheduleOptions.class);
 
+    private final MemoryNodeStore store = new MemoryNodeStore(VocabularyFixture.repository().getNodeState());
+
     private Session session;
 
+    /** How many times the vocabulary was changed, which dates each change. */
+    private int changes;
+
     @BeforeEach
-    void setUp() throws RepositoryException
+    void setUp() throws RepositoryException, CommitFailedException
     {
         this.session = this.context.resourceResolver().adaptTo(Session.class);
         final Node root = this.session.getRootNode();
@@ -108,6 +138,12 @@ class BpmnXmlReconcilerTest
         root.addNode("SystemWorkflows", "wf:SystemWorkflowsHomepage");
         root.addNode("Elsewhere", "nt:unstructured").setProperty("childNodeType", "x:Other");
         this.session.save();
+        entry(ADD_TAG, "bpmn:serviceTask", "iap:addTag", 10);
+        entry(SET_STATE, "bpmn:serviceTask", "iap:setState", 10);
+        entry(UNUSABLE, "bpmn:endEvent", null, 0);
+        changeEntry(UNUSABLE, entry -> entry.setProperty("jcrNodeType", ""));
+        this.context.registerService(NodeStore.class, this.store);
+        this.context.registerService(NodeTypeRegistries.class, NodeTypesFixture.registries());
         this.context.registerService(ResourceResolverFactory.class,
             TestResolverFactory.serving(this.context.resourceResolver()), Constants.SERVICE_RANKING,
             Integer.MAX_VALUE - 1);
@@ -139,25 +175,89 @@ class BpmnXmlReconcilerTest
     }
 
     @Test
-    void retriesTheVersionsWhoseProblemsBlameTheVocabulary() throws Exception
+    void reparsesAVersionThatDoesNotSayWhatItsParseRead() throws Exception
     {
-        version("/Workflows/invalid/v1", DIAGRAM, CURRENT).setProperty(TAGS, new String[] { "active", INVALID });
-        withProblem(version("/Workflows/invalid/v1"), VOCABULARY_PROBLEM);
-        // Reloaded initial content replaced its tags
-        withProblem(version("/SystemWorkflows/retagged/v1", DIAGRAM, CURRENT), VOCABULARY_PROBLEM).setProperty(TAGS,
-            new String[] { "active" });
-        withProblem(version("/Workflows/malformed/v1", DIAGRAM, CURRENT), UNREADABLE_PROBLEM).setProperty(TAGS,
-            INVALID);
-        version("/Workflows/taggedOnly/v1", DIAGRAM, CURRENT).setProperty(TAGS, INVALID);
-        version("/Workflows/active/v1", DIAGRAM, CURRENT).setProperty(TAGS, new String[] { "active" });
+        version("/Workflows/noElements/v1", DIAGRAM, CURRENT).setProperty(ELEMENTS, (String[]) null);
+        version("/Workflows/noVocabulary/v1", DIAGRAM, CURRENT).setProperty(VOCABULARY, (String[]) null);
+        version("/Workflows/otherFormat/v1", DIAGRAM, CURRENT).setProperty(ELEMENTS, new String[] { "serviceTask" });
         this.session.save();
 
         activate();
 
-        assertEquals(Set.of("/Workflows/invalid/v1", "/SystemWorkflows/retagged/v1"), revised());
-        assertNull(this.context.resourceResolver().getResource("/Workflows/invalid/v1").getValueMap().get(HASH));
-        assertEquals(CURRENT,
-            this.context.resourceResolver().getResource("/Workflows/active/v1").getValueMap().get(HASH));
+        assertEquals(Set.of("/Workflows/noElements/v1", "/Workflows/noVocabulary/v1", "/Workflows/otherFormat/v1"),
+            revised());
+    }
+
+    @Test
+    void asksAgainForAVersionTheEditorDidNotReparse() throws Exception
+    {
+        version("/Workflows/asked/v1", DIAGRAM, CURRENT).setProperty(HASH, (String) null);
+        this.session.save();
+
+        activate();
+
+        assertEquals(Set.of("/Workflows/asked/v1"), revised());
+    }
+
+    @Test
+    void leavesAVersionAloneWhenAnEntryItDoesNotUseChanges() throws Exception
+    {
+        assertReparsedAfter(Set.of(), () -> touch(SET_STATE));
+    }
+
+    @Test
+    void reparsesTheVersionsThatUseAChangedEntry() throws Exception
+    {
+        assertReparsedAfter(Set.of(TAGGING), () -> touch(ADD_TAG));
+    }
+
+    @Test
+    void dropsTheHashOfAVersionWhoseEntryChanged() throws Exception
+    {
+        assertReparsedAfter(Set.of(TAGGING), () -> touch(ADD_TAG));
+
+        assertNull(hashOf(TAGGING));
+        assertEquals(CURRENT, hashOf(UNMATCHED));
+    }
+
+    @Test
+    void reparsesTheVersionsThatUseARemovedEntry() throws Exception
+    {
+        assertReparsedAfter(Set.of(TAGGING), () -> changeVocabulary(
+            root -> root.child(VocabularyFixture.WORKFLOW_TYPES).getChildNode(ADD_TAG).remove()));
+    }
+
+    @Test
+    void reparsesAVersionWhoseElementANewEntryMatchesBetter() throws Exception
+    {
+        assertReparsedAfter(Set.of(TAGGING), () -> entry("AddTagBetter", "bpmn:serviceTask", "iap:addTag", 20));
+    }
+
+    @Test
+    void leavesAVersionAloneWhenANewEntryMatchesItsElementWorse() throws Exception
+    {
+        assertReparsedAfter(Set.of(), () -> entry("ServiceTask", "bpmn:serviceTask", null, 0));
+    }
+
+    @Test
+    void reparsesAVersionWhoseMissingEntryArrives() throws Exception
+    {
+        assertReparsedAfter(Set.of(UNMATCHED), () -> entry("Timer", "bpmn:startEvent", null, 0));
+    }
+
+    @Test
+    void reparsesAVersionWhoseDefectiveEntryIsFixed() throws Exception
+    {
+        assertReparsedAfter(Set.of(DEFECTIVE),
+            () -> changeEntry(UNUSABLE, entry -> entry.setProperty("jcrNodeType", "wf:EndEvent")));
+    }
+
+    @Test
+    void doesNotRetryAVersionInvalidThroughItsDiagram() throws Exception
+    {
+        version("/Workflows/invalid/v1", DIAGRAM, CURRENT).setProperty("tags", new String[] { "invalid" });
+
+        assertReparsedAfter(Set.of(), () -> touch(SET_STATE));
     }
 
     @Test
@@ -270,7 +370,7 @@ class BpmnXmlReconcilerTest
         final BundleContext bundle = Mockito.mock(BundleContext.class);
 
         final BpmnXmlReconciler reconciler = new BpmnXmlReconciler(TestResolverFactory.withoutServiceUser(),
-            Mockito.mock(EditorProvider.class), this.scheduler, bundle);
+            Mockito.mock(EditorProvider.class), this.scheduler, this.store, NodeTypesFixture.registries(), bundle);
         reconciler.deactivate(bundle);
 
         Mockito.verify(bundle).addFrameworkListener(reconciler);
@@ -352,6 +452,99 @@ class BpmnXmlReconcilerTest
         assertEquals(Set.of(), revised());
     }
 
+    /** A change to the vocabulary. */
+    @FunctionalInterface
+    private interface VocabularyChange
+    {
+        void apply() throws CommitFailedException;
+    }
+
+    /**
+     * Checks which versions a vocabulary change has reparsed, out of one per case and any the test added.
+     *
+     * @param expected the paths of the versions reparsed
+     * @param change what happens to the vocabulary once the reconciler is active
+     */
+    private void assertReparsedAfter(final Set<String> expected, final VocabularyChange change)
+        throws RepositoryException, CommitFailedException
+    {
+        parsed(TAGGING, "serviceTask|child:|ext:addTag|handler:", ADD_TAG);
+        parsed(UNMATCHED, "startEvent|child:|ext:|handler:");
+        parsed(DEFECTIVE, "endEvent|child:|ext:|handler:", UNUSABLE);
+        this.session.save();
+        final BpmnXmlReconciler reconciler = activate();
+        assertEquals(Set.of(), revised());
+
+        change.apply();
+        this.session.save();
+        reconciler.onChange(List.of());
+        scheduledScan().run();
+
+        assertEquals(expected, revised());
+    }
+
+    /** Creates a version whose last parse matched one element and consulted the given entries. */
+    private void parsed(final String path, final String element, final String... consulted)
+        throws RepositoryException
+    {
+        final NodeState types = this.store.getRoot().getChildNode(VocabularyFixture.WORKFLOW_TYPES);
+        final List<String> fingerprints = new ArrayList<>();
+        for (final String name : consulted) {
+            final NodeState entry = types.getChildNode(name);
+            fingerprints.add(name + "@" + entry.getString("jcr:uuid") + "@"
+                + entry.getProperty(LAST_MODIFIED).getValue(Type.DATE));
+        }
+        final Node version = version(path, DIAGRAM, CURRENT);
+        version.setProperty(ELEMENTS, new String[] { element });
+        version.setProperty(VOCABULARY, fingerprints.toArray(String[]::new));
+    }
+
+    private void entry(final String name, final String xmlElement, final String extensionElement, final long priority)
+        throws CommitFailedException
+    {
+        changeVocabulary(root -> {
+            final NodeBuilder entry =
+                VocabularyFixture.entry(root, name, xmlElement, VocabularyFixture.ACTIVITY, priority);
+            if (extensionElement != null) {
+                entry.setProperty("xmlExtensionElement", extensionElement);
+            }
+            stamp(entry);
+        });
+    }
+
+    /** Changes an entry, and stamps it as changed later than it was, which the platform's own editor does. */
+    private void changeEntry(final String name, final Consumer<NodeBuilder> change) throws CommitFailedException
+    {
+        changeVocabulary(root -> {
+            final NodeBuilder entry = root.child(VocabularyFixture.WORKFLOW_TYPES).child(name);
+            change.accept(entry);
+            stamp(entry);
+        });
+    }
+
+    private void touch(final String name) throws CommitFailedException
+    {
+        changeEntry(name, entry -> { });
+    }
+
+    private void changeVocabulary(final Consumer<NodeBuilder> change) throws CommitFailedException
+    {
+        final NodeBuilder root = this.store.getRoot().builder();
+        change.accept(root);
+        this.store.merge(root, EmptyHook.INSTANCE, CommitInfo.EMPTY);
+    }
+
+    private void stamp(final NodeBuilder entry)
+    {
+        this.changes++;
+        entry.setProperty(LAST_MODIFIED, Instant.now().plusSeconds(this.changes).toString(), Type.DATE);
+    }
+
+    private String hashOf(final String path)
+    {
+        return this.context.resourceResolver().getResource(path).getValueMap().get(HASH, String.class);
+    }
+
     /** Registers the reconciler once the editor's provider is there, as the framework would. */
     private BpmnXmlReconciler activate()
     {
@@ -361,7 +554,7 @@ class BpmnXmlReconcilerTest
     }
 
     /**
-     * Creates a version, and the definition and folders above it.
+     * Creates a version whose diagram has no elements to match, and the definition and folders above it.
      *
      * @param path where, the last two segments naming the definition and the version
      * @param diagram the bytes of its {@code bpmn.xml}; {@code null} for none
@@ -384,19 +577,10 @@ class BpmnXmlReconcilerTest
         }
         if (hash != null) {
             version.setProperty(HASH, hash);
+            version.setProperty(ELEMENTS, new String[0]);
+            version.setProperty(VOCABULARY, new String[0]);
         }
         this.versions.add(path);
-        return version;
-    }
-
-    private Node version(final String path) throws RepositoryException
-    {
-        return this.session.getNode(path);
-    }
-
-    private static Node withProblem(final Node version, final String problem) throws RepositoryException
-    {
-        version.setProperty(PROBLEMS, new String[] { problem });
         return version;
     }
 
