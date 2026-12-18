@@ -16,7 +16,7 @@
  * limitations under the License.
  */
 
-// Adds a step to the diagram after another one or into a sequence flow, as one step to undo.
+// Adds a step to the diagram after another one, into a sequence flow or onto a task's border, as one step to undo.
 
 import { entryEdits } from "./elementEdits";
 import { bpmnChildren, businessObjectOf, elementName, localName } from "./moddle";
@@ -37,11 +37,16 @@ import type { Point } from "diagram-js/lib/util/Types";
 
 export const ADD_STEP_COMMAND = "iap.step.add";
 
-// Where a step is added: after another step, or between the two a sequence flow joins.
-export type StepPlace = { after: Shape } | { into: Connection };
+// Where a step is added: after another step, between the two a sequence flow joins, or on a task's border as a
+// boundary event.
+export type StepPlace = { after: Shape } | { into: Connection } | { on: Shape };
 
 // Fired to ask the user which step to add there.
 export const PICK_STEP_EVENT = "iap.step.pick";
+
+// The ids of the context pad entries that fire it
+export const PICK_STEP_ENTRY = "pick-step";
+export const ATTACH_EVENT_ENTRY = "attach-event";
 
 export interface PickStepRequest {
   place: StepPlace;
@@ -49,7 +54,14 @@ export interface PickStepRequest {
   anchor: DOMRect;
 }
 
-const sourceOf = (place: StepPlace): Element => "after" in place ? place.after : place.into.source as Element;
+function sourceOf(place: StepPlace): Element {
+  if ("into" in place) {
+    return place.into.source as Element;
+  }
+  return "after" in place ? place.after : place.on;
+}
+
+const isBoundaryEvent = (type: FlowNodeType): boolean => localName(type.xmlElement) === "boundaryEvent";
 
 // A start event has nothing before it, and a boundary event is attached to a task
 const NEVER_ADDED = [ "startEvent", "boundaryEvent", "sequenceFlow" ];
@@ -64,6 +76,9 @@ const isEventBased = (name: string): boolean => name === "eventBasedGateway";
 
 // The entries that can be added there.
 export function stepsFor(place: StepPlace, types: readonly FlowNodeType[]): FlowNodeType[] {
+  if ("on" in place) {
+    return types.filter(type => isBoundaryEvent(type) && isReachable(type, types));
+  }
   const followsEventBased = isEventBased(elementName(businessObjectOf(sourceOf(place))));
   const next = "into" in place ? businessObjectOf(place.into.target as Element) : undefined;
   const waitsNext = next === undefined || isWait(elementName(next), bpmnChildren(next).map(child => child.name));
@@ -86,6 +101,22 @@ interface AddStepContext {
 
 // The least distance left on either side of a step put into a flow.
 const CLEARANCE = 50;
+
+// How far apart the centres of two events on a task's border are kept, and the nearest the first comes to its corner.
+const EVENT_SPACING = 40;
+const EVENT_INSET = 20;
+
+// The first place along the bottom of the task, from its right, that no other event sits on. With none free, the
+// first place.
+function freeSpotOn(task: Shape): Point {
+  const y = task.y + task.height;
+  const taken = task.attachers.filter(event => Math.abs(event.y + event.height / 2 - y) < EVENT_SPACING)
+    .map(event => event.x + event.width / 2);
+  const spots = Array.from({ length: Math.max(1, Math.floor((task.width - EVENT_INSET) / EVENT_SPACING)) },
+    (_spot, index) => task.x + task.width - EVENT_INSET - index * EVENT_SPACING);
+  const x = spots.find(spot => taken.every(centre => Math.abs(centre - spot) >= EVENT_SPACING)) ?? spots[0];
+  return { x, y };
+}
 
 interface Segment {
   axis: "x" | "y";
@@ -132,7 +163,7 @@ class AddStepHandler {
   preExecute(context: AddStepContext) {
     const { place, entry, types } = context;
     const shape = this.elementFactory.createShape({ ...replaceTargetOf(entry) });
-    const added = "after" in place ? this.append(place.after, shape) : this.insert(place.into, shape);
+    const added = this.addAt(place, shape);
     context.added = added;
     const edits = entryEdits({
       element: added,
@@ -142,6 +173,13 @@ class AddStepHandler {
       moddle: () => this.moddle,
     }, undefined, entry);
     this.commandStack.execute(PANEL_EDITS_COMMAND, { edits } satisfies PanelEditsContext);
+  }
+
+  private addAt(place: StepPlace, shape: Shape): Shape {
+    if ("on" in place) {
+      return this.modeling.createShape(shape, freeSpotOn(place.on), place.on, { attach: true });
+    }
+    return "after" in place ? this.append(place.after, shape) : this.insert(place.into, shape);
   }
 
   private append(source: Shape, shape: Shape): Shape {

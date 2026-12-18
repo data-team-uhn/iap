@@ -16,14 +16,14 @@
  * limitations under the License.
  */
 
-// The popover that picks a step to add, opened from the context pad beside what the step is added to.
+// The popover that picks a step or boundary event to add, opened from the context pad beside where it goes.
 
 import { useEffect, useState } from "react";
 
 import { ClickAwayListener, Paper, Popper, Typography } from "@mui/material";
 
 import { businessObjectOf, nameOf } from "./moddle";
-import { PICK_STEP_EVENT, stepsFor } from "./stepAdditions";
+import { ATTACH_EVENT_ENTRY, PICK_STEP_ENTRY, PICK_STEP_EVENT, stepsFor } from "./stepAdditions";
 import StepPicker from "./StepPicker";
 import { matchFlowNodeType } from "./workflowTypes";
 
@@ -36,6 +36,14 @@ import type Canvas from "diagram-js/lib/core/Canvas";
 // What makes the popover out of date: the canvas moving under it, or something else being selected.
 const CLOSING_EVENTS = [ "selection.changed", "canvas.viewbox.changed" ];
 
+// The pad entries that open the popover. A click on one asks for a popover there, and must not close it again.
+const OPENING_ENTRIES = [ PICK_STEP_ENTRY, ATTACH_EVENT_ENTRY ]
+  .map(id => `.djs-context-pad [data-action="${id}"]`)
+  .join(", ");
+
+const opensPopover = (target: EventTarget | null): boolean =>
+  target instanceof globalThis.Element && target.closest(OPENING_ENTRIES) !== null;
+
 interface StepAdderProps {
   viewer: BaseViewer | null;
   types: readonly FlowNodeType[];
@@ -45,9 +53,14 @@ interface StepAdderProps {
 const called = (element: Element, types: readonly FlowNodeType[]): string =>
   nameOf(element) || (matchFlowNodeType(businessObjectOf(element), types)?.label ?? "this step");
 
-const titleOf = (place: StepPlace, types: readonly FlowNodeType[]): string => "after" in place
-  ? `Append after ${called(place.after, types)}`
-  : `Insert between ${called(place.into.source as Element, types)} and ${called(place.into.target as Element, types)}`;
+function titleOf(place: StepPlace, types: readonly FlowNodeType[]): string {
+  if ("on" in place) {
+    return `Attach to ${called(place.on, types)}`;
+  }
+  return "after" in place
+    ? `Append after ${called(place.after, types)}`
+    : `Insert between ${called(place.into.source as Element, types)} and ${called(place.into.target as Element, types)}`;
+}
 
 export default function StepAdder({ viewer, types }: StepAdderProps) {
   const [ request, setRequest ] = useState<PickStepRequest>();
@@ -70,6 +83,11 @@ export default function StepAdder({ viewer, types }: StepAdderProps) {
     return null;
   }
   const { place, anchor } = request;
+  const clickedAway = (event: MouseEvent | TouchEvent) => {
+    if (!opensPopover(event.target)) {
+      setRequest(undefined);
+    }
+  };
   const title = titleOf(place, types);
 
   return (
@@ -79,7 +97,7 @@ export default function StepAdder({ viewer, types }: StepAdderProps) {
       placement="right-start"
       sx={{ zIndex: "modal" }}
     >
-      <ClickAwayListener onClickAway={() => setRequest(undefined)}>
+      <ClickAwayListener onClickAway={clickedAway}>
         <Paper
           elevation={8}
           sx={{ display: "flex", flexDirection: "column", width: 380, maxWidth: "90vw", maxHeight: "min(500px, 80vh)", pt: 1.5 }}

@@ -862,7 +862,9 @@ The palette holds the hand, lasso and connect tools and a start event. Every oth
 drawn: the **+** beside a selected step appends after it, and the one beside a selected sequence flow inserts between
 the two steps it joins. Both open a searchable list of the vocabulary's entries under their categories. Inserting
 moves what lies beyond the flow along when the step would not fit. The list leaves out what cannot go there, such as
-an end event inside a flow, or anything but a wait after an event-based gateway.
+an end event inside a flow, or anything but a wait after an event-based gateway. A selected task also has **Attach
+event**, which opens the same list cut to the boundary events, such as a timer deadline. The event goes on the task's
+bottom edge, in the first free place from the right.
 
 The replace menu drops every element without a meaning. An event counts only in the kinds an entry names, such as a
 timer start event. A conditional flow is never offered, since the server refuses a `conditionExpression`.

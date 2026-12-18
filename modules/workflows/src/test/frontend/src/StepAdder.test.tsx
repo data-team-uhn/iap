@@ -55,6 +55,7 @@ describe("StepAdder", () => {
     [ "an unnamed step", { after: UNNAMED }, "Append after Plain task" ],
     [ "a step with no meaning", { after: UNKNOWN }, "Append after this step" ],
     [ "a flow", { into: { source: REVIEW, target: UNNAMED } }, "Insert between Review and Plain task" ],
+    [ "a task an event is attached to", { on: REVIEW }, "Attach to Review" ],
   ])("says where the step goes, for %s", async (_what, place, title) => {
     await openPicker(place);
 
@@ -94,5 +95,20 @@ describe("StepAdder", () => {
     await userEvent.click(document.body);
 
     expect(search()).not.toBeInTheDocument();
+  });
+
+  it("stays open for the pad entry that asks for it again, and closes for the pad's other entries", async () => {
+    const pad = document.createElement("div");
+    pad.className = "djs-context-pad";
+    pad.innerHTML = `<div class="entry" data-action="attach-event"><svg></svg></div><div class="entry" data-action="delete"></div>`;
+    document.body.append(pad);
+    await openPicker();
+
+    await userEvent.click(pad.querySelector("svg")!);
+    expect(search()).toBeInTheDocument();
+
+    await userEvent.click(pad.querySelector("[data-action=delete]")!);
+    expect(search()).not.toBeInTheDocument();
+    pad.remove();
   });
 });
