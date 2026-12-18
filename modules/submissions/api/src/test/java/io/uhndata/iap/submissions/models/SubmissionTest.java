@@ -855,6 +855,38 @@ class SubmissionTest
         assertEquals(List.of(SITES + "/uhn", SITES + "/sinai"), offeredValues(submission, QUESTION_1_PATH));
     }
 
+    @Test
+    void listsARetiredItemOnlyWhileTheAnswerPicksIt()
+        throws RepositoryException
+    {
+        this.submissionChoosingSites();
+        final Question question = Mockito.mock(Question.class);
+        Mockito.when(question.getPath()).thenReturn(QUESTION_1_PATH);
+        final OfferedOption sinai = new OfferedOption(SITES + "/sinai", "Sinai", "");
+        final OfferedOption uhn = new OfferedOption(SITES + "/uhn", "UHN", "");
+        Mockito.when(question.getOfferedOptions()).thenReturn(List.of(sinai));
+        // Retired since the answer picked it, so the catalogue no longer offers it
+        Mockito.when(question.findWithdrawnOption(uhn.value())).thenReturn(uhn);
+
+        assertEquals(List.of(SITES + "/sinai", SITES + "/uhn"), offeredValues(this.submission(), question));
+
+        Objects.requireNonNull(this.context.resourceResolver().getResource("/Submissions/submission/a1")
+            .adaptTo(ModifiableValueMap.class)).put("value", new String[] { SITES + "/sinai" });
+
+        assertEquals(List.of(SITES + "/sinai"), offeredValues(this.submission(), question));
+    }
+
+    private Submission submission()
+    {
+        return Objects.requireNonNull(this.context.resourceResolver().getResource(SUBMISSION_PATH)
+            .adaptTo(Submission.class));
+    }
+
+    private static List<String> offeredValues(final Submission submission, final Question question)
+    {
+        return submission.getOfferedOptions(question).stream().map(OfferedOption::value).toList();
+    }
+
     /**
      * A submission whose Q1 offers the sites at {@link #SITES} and picked UHN.
      */
@@ -935,8 +967,6 @@ class SubmissionTest
     private List<String> offeredValues(final Submission submission, final String questionPath)
     {
         final Question question = this.context.resourceResolver().getResource(questionPath).adaptTo(Question.class);
-        return submission.getOfferedOptions(Objects.requireNonNull(question)).stream()
-            .map(OfferedOption::value)
-            .toList();
+        return offeredValues(submission, Objects.requireNonNull(question));
     }
 }

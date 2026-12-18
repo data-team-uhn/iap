@@ -144,6 +144,19 @@ final class OptionCatalog
             "Only labeled nodes are walked"), getDescription(node), getCondition(node)));
     }
 
+    /**
+     * An item of a catalogue as an option, whether or not the catalogue still offers it: its path, its label, or its
+     * name when it has none, and its description.
+     *
+     * @param item the item
+     * @return the option
+     */
+    static OfferedOption asOption(@NotNull final Resource item)
+    {
+        return new OfferedOption(item.getPath(), Objects.requireNonNullElse(getLabel(item), item.getName()),
+            getDescription(item));
+    }
+
     private static Stream<Resource> getLabeledChildren(final Resource node)
     {
         return StreamSupport.stream(node.getChildren().spliterator(), false).filter(child -> getLabel(child) != null);

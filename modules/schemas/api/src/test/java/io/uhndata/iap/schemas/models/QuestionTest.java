@@ -317,6 +317,23 @@ class QuestionTest
         assertFalse(this.question("blank", Map.of("optionsFrom", " ")).isWithdrawnOption("/Choices/old"));
     }
 
+    // A request that picked a retired item still lists it, under its label, or its name when it has none
+    @Test
+    void givesARetiredItemOfItsCatalogueAsAnOption()
+    {
+        PropertyTagging.builder().inheritable(RETIRED).installIn(this.context);
+        this.context.create().resource("/Choices/old", Map.of("label", "Retired", "description", "Closed in 2025.",
+            "tags", new String[] { RETIRED }));
+        this.context.create().resource("/Choices/nameless", Map.of("tags", new String[] { RETIRED }));
+        final Question question = this.question("category", Map.of("optionsFrom", "/Choices"));
+
+        assertEquals(new OfferedOption("/Choices/old", "Retired", "Closed in 2025."),
+            question.findWithdrawnOption("/Choices/old"));
+        assertEquals(new OfferedOption("/Choices/nameless", "nameless", ""),
+            question.findWithdrawnOption("/Choices/nameless"));
+        assertNull(question.findWithdrawnOption("/Choices/gone"));
+    }
+
     private void option(final Resource question, final String name, final String value, final String label)
     {
         this.option(question, name, value, label, null);

@@ -223,23 +223,36 @@ public class Question extends FormItem implements Referenceable
     }
 
     /**
-     * Whether a value is an item of the question's catalogue that is retired, such as a retired category. Requests
-     * that already hold it keep it as a valid answer. An item of the catalogue that is not retired, such as a group of
-     * categories, which was never an option, is not withdrawn, and neither is a value naming nothing.
+     * The item of the question's catalogue a value names, when that item is retired, such as a retired category.
+     * Requests that already hold it keep it as a valid answer, and keep seeing it among their options until the answer
+     * changes. An item of the catalogue that is not retired, such as a group of categories, which was never an option,
+     * is not withdrawn, and neither is a value naming nothing.
      *
      * @param value an answer's value
-     * @return {@code true} when the value names an item under {@link #getOptionsFrom()} that carries the
-     *         {@code retired} tag, itself or through an ancestor
+     * @return the item as an option; {@code null} unless the value names an item under {@link #getOptionsFrom()} that
+     *         carries the {@code retired} tag, itself or through an ancestor
      */
-    public boolean isWithdrawnOption(@NotNull final String value)
+    @Nullable
+    public OfferedOption findWithdrawnOption(@NotNull final String value)
     {
         if (this.optionsFrom == null || this.optionsFrom.isBlank()) {
-            return false;
+            return null;
         }
         final String root = this.optionsFrom.replaceAll("/+$", "") + "/";
         final Resource item = value.startsWith(root) ? this.resource.getResourceResolver().getResource(value) : null;
         final Taggable tags = item == null ? null : item.adaptTo(Taggable.class);
-        return tags != null && tags.hasTag(RETIRED_TAG);
+        return tags != null && tags.hasTag(RETIRED_TAG) ? OptionCatalog.asOption(item) : null;
+    }
+
+    /**
+     * Whether a value names a retired item of the question's catalogue, as {@link #findWithdrawnOption} finds one.
+     *
+     * @param value an answer's value
+     * @return {@code true} when the value names a withdrawn option
+     */
+    public boolean isWithdrawnOption(@NotNull final String value)
+    {
+        return this.findWithdrawnOption(value) != null;
     }
 
     /**

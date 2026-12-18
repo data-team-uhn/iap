@@ -84,10 +84,11 @@ one, such as an institution picker limited to the institutions taking part: of t
 options both questions offer, only those the other one's answer picked are offered. An
 option the other question does not offer, such as "not decided yet", is offered
 regardless. An answer keeps counting once the option it picked stops being offered, and
-that option stays among the ones offered to its submission until the answer changes.
-`Submission.getOfferedOptions` decides, out of the options `Question.getOfferedOptions`
-gives, and the form the editor receives lists only those. A draft whose `limitedTo`
-names no question of the version, or the question itself, is not published.
+that option stays among the ones offered to its submission until the answer changes,
+even when it is a catalogue item retired since. `Submission.getOfferedOptions` decides,
+out of the options `Question.getOfferedOptions` gives, and the form the editor receives
+lists only those. A draft whose `limitedTo` names no question of the version, or the
+question itself, is not published.
 
 ### Document sections
 

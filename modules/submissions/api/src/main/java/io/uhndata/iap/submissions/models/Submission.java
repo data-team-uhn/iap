@@ -25,6 +25,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import org.apache.sling.api.resource.Resource;
 import org.apache.sling.models.annotations.DefaultInjectionStrategy;
@@ -310,7 +311,8 @@ public class Submission extends Entity
     /**
      * The options a question offers this submission: those whose condition holds, and, for a question limited to
      * another one's answer, none of that question's options which its answer did not pick. An option this
-     * submission's answer already picked stays offered, since the answer keeps counting until it is changed.
+     * submission's answer already picked stays offered, since the answer keeps counting until it is changed; so does
+     * an item of the question's catalogue retired since, listed after the others.
      *
      * <p>The options are those the question offers every submission ({@link Question#getOfferedOptions()}), its own
      * or those at its {@code optionsFrom} path, so a limit or a condition applies to either kind.</p>
@@ -323,10 +325,16 @@ public class Submission extends Entity
     {
         final Predicate<String> withinLimit = this.withinLimitOf(question.getLimitedTo());
         final List<String> picked = this.getAnswersByQuestion().getOrDefault(question.getPath(), List.of());
-        return question.getOfferedOptions().stream()
+        final List<OfferedOption> offered = question.getOfferedOptions().stream()
             .filter(option -> picked.contains(option.value())
                 || this.isApplicable(option::condition) && withinLimit.test(option.value()))
             .collect(Collectors.toList());
+        final Set<String> listed = offered.stream().map(OfferedOption::value).collect(Collectors.toSet());
+        final Stream<OfferedOption> withdrawn = picked.stream()
+            .filter(value -> !listed.contains(value))
+            .map(question::findWithdrawnOption)
+            .filter(Objects::nonNull);
+        return Stream.concat(offered.stream(), withdrawn).collect(Collectors.toList());
     }
 
     /**
