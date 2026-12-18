@@ -23,12 +23,13 @@ import { CircularProgress, Typography } from "@mui/material";
 import AdminScreen from "@iap/admin-console/AdminScreen";
 import { ActionsMenu } from "@iap/frontend-commons/components/ActionsMenu";
 import { usePageCrumbs } from "@iap/frontend-commons/pageCrumbs";
-import type { SerializedNode } from "@iap/frontend-commons/serializedNode";
+import { descriptionOf, nameOf, pathOf, titleOf, type SerializedNode } from "@iap/frontend-commons/serializedNode";
 import { useNode } from "@iap/frontend-commons/useNode";
+import { versionLabelOf } from "@iap/frontend-commons/versionNumbers";
 import TagChip from "@iap/tags/TagChip";
 
 import { CATALOGUE_SELECTORS, readCatalogue } from "../catalogueApi";
-import { cataloguePageUrl, descriptionOf, labelOf, nameOf, pathOf, titleOf, versionsOf } from "./catalogueModel";
+import { cataloguePageUrl, versionsOf } from "./catalogueModel";
 import CatalogueVersionActions from "./CatalogueVersionActions";
 
 // Loaded only when a version is shown, as on a submission's form
@@ -65,12 +66,12 @@ function CatalogueVersionView({ catalogue, versionName, pageNotices, reloadCatal
 
   return (
     <AdminScreen
-      title={`Version ${labelOf(version)}`}
+      title={`Version ${versionLabelOf(version)}`}
       titlePrefix={titleOf(catalogue)}
       status={<TagChip tags={version.tags} />}
       description={descriptionOf(version)}
       action={
-        <ActionsMenu label={`Actions for version ${labelOf(version)}`}>
+        <ActionsMenu label={`Actions for version ${versionLabelOf(version)}`}>
           <CatalogueVersionActions place="versionPage" version={version} catalogue={catalogue}
             reload={reloadCatalogue} />
         </ActionsMenu>

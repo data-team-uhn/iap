@@ -22,8 +22,9 @@ import { ActionsMenu } from "@iap/frontend-commons/components/ActionsMenu";
 import EntityDataGrid from "@iap/frontend-commons/entityGrid/EntityDataGrid";
 import type { EntityGridColumn } from "@iap/frontend-commons/entityGrid/registry";
 import type { SerializedNode } from "@iap/frontend-commons/serializedNode";
+import { versionLabelOf } from "@iap/frontend-commons/versionNumbers";
 
-import { labelOf, versionsOf } from "./catalogueModel";
+import { versionsOf } from "./catalogueModel";
 import CatalogueVersionActions from "./CatalogueVersionActions";
 import { CATALOGUE_VERSION_TYPE } from "./catalogueVersionGrid";
 
@@ -37,7 +38,7 @@ function CatalogueVersionList({ catalogue, reload }: { catalogue: SerializedNode
     // On a phone, one menu at the end of a version's card
     cardSlot: "actions",
     renderCell: params => (
-      <ActionsMenu label={`Actions for version ${labelOf(params.row)}`}>
+      <ActionsMenu label={`Actions for version ${versionLabelOf(params.row)}`}>
         <CatalogueVersionActions version={params.row} catalogue={catalogue} reload={reload} place="versionList" />
       </ActionsMenu>
     ),

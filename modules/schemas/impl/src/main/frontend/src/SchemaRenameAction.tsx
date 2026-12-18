@@ -24,9 +24,9 @@ import { ActionIcon } from "@iap/frontend-commons/components/EventAction";
 import FieldsDialog from "@iap/frontend-commons/fields/FieldsDialog";
 import { fieldsOf } from "@iap/frontend-commons/fields/fieldsModel";
 import { useAuthenticatedFetch } from "@iap/frontend-commons/reLogin";
+import { pathOf } from "@iap/frontend-commons/serializedNode";
 import { offers, patch, sendEvent } from "@iap/frontend-commons/workflowEvents";
 
-import { pathOf } from "./schemaModel";
 
 import type { SchemaActionProps } from "./SchemaActions";
 

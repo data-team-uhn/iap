@@ -51,8 +51,11 @@ export function stringsOf(value: unknown): string[] {
   return valuesOf(value).filter((entry): entry is string => typeof entry === "string");
 }
 
-// Whether a node carries a tag of its own, such as a lifecycle state: one its `tags` property lists
-export const isTagged = (node: SerializedNode, tag: string): boolean => stringsOf(node.tags).includes(tag);
+// The tags a node carries itself, such as its lifecycle state: those its `tags` property lists
+export const tagsOf = (node: SerializedNode): string[] => stringsOf(node.tags);
+
+// Whether a node carries a tag of its own
+export const isTagged = (node: SerializedNode, tag: string): boolean => tagsOf(node).includes(tag);
 
 // A property's string and number values, as strings: the number 3 becomes "3". Other values are left out.
 export const textValuesOf = (value: unknown): string[] => valuesOf(value)
@@ -64,6 +67,29 @@ export function textOf(node: SerializedNode, key: string): string | undefined {
   const value = node[key];
   return typeof value === "string" && value.trim() !== "" ? value : undefined;
 }
+
+// A node's path, as the serialization gives it in `@path`
+export const pathOf = (node: SerializedNode): string => String(node["@path"]);
+
+// A node's name, as the serialization gives it in `@name`
+export const nameOf = (node: SerializedNode): string => String(node["@name"]);
+
+// What a node is called: its title, or its name when it has none
+export const titleOf = (node: SerializedNode): string => textOf(node, "title") ?? nameOf(node);
+
+// A node's description; undefined if it has none
+export const descriptionOf = (node: SerializedNode): string | undefined => textOf(node, "description");
+
+// The names a path holds below the homepage it starts from: /Schemas/study/v2 gives study, then v2. An
+// administration page's path has the same shape below its tool, /admin/schemas/study/v2. A node is read
+// by its own path.
+export function namesInPath(path: string | SerializedNode): string[] {
+  const segments = (typeof path === "string" ? path : pathOf(path)).split("/").filter(Boolean).map(decodeURIComponent);
+  return segments.slice(segments[0] === "admin" ? 2 : 1);
+}
+
+// The name of the version a path leads to, if it leads to one, such as v2 in /admin/schemas/study/v2
+export const versionNameFromRoute = (path: string): string | undefined => namesInPath(path)[1];
 
 // The last segment of a path, which is the name of the node it leads to
 export const lastSegmentOf = (path: string): string => path.slice(path.lastIndexOf("/") + 1);

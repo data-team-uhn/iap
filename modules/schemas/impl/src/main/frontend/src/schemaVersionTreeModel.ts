@@ -21,9 +21,10 @@
 // resolves to sch/SchemaPart through sch/Requirement or sch/FormItem. No React, no fetch.
 
 import { fieldsOf } from "@iap/frontend-commons/fields/fieldsModel";
-import { childrenOf, isNode, textOf, textValuesOf, type SerializedNode } from "@iap/frontend-commons/serializedNode";
+import {
+  childrenOf, isNode, nameOf, textOf, textValuesOf, type SerializedNode,
+} from "@iap/frontend-commons/serializedNode";
 
-import { nameOf } from "./schemaModel";
 
 const PART_SUPERTYPES = [ "sch/Requirement", "sch/FormItem" ];
 

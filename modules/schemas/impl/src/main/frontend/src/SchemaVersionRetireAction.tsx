@@ -19,9 +19,10 @@
 import ArchiveOutlinedIcon from "@mui/icons-material/ArchiveOutlined";
 
 import { EventAction } from "@iap/frontend-commons/components/EventAction";
+import { pathOf } from "@iap/frontend-commons/serializedNode";
+import { versionLabelOf } from "@iap/frontend-commons/versionNumbers";
 import { offers } from "@iap/frontend-commons/workflowEvents";
 
-import { labelOf, pathOf } from "./schemaModel";
 
 import type { SchemaVersionActionProps } from "./SchemaVersionActions";
 
@@ -39,9 +40,9 @@ function SchemaVersionRetireAction(props: SchemaVersionActionProps) {
       label="Retire"
       event="retire"
       color="warning"
-      title={`Retire version ${labelOf(version)}`}
+      title={`Retire version ${versionLabelOf(version)}`}
       explanation="No new submissions will be possible against it. Existing submissions keep using it."
-      done={`Version ${labelOf(version)} is retired`}
+      done={`Version ${versionLabelOf(version)} is retired`}
     />
   );
 }

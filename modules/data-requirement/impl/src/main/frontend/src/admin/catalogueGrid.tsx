@@ -18,12 +18,11 @@
 
 import { dateValue, dayOf } from "@iap/frontend-commons/entityGrid/columns";
 import { type EntityGridColumn, registerEntityType } from "@iap/frontend-commons/entityGrid/registry";
-import type { SerializedNode } from "@iap/frontend-commons/serializedNode";
+import { nameOf, tagsOf, type SerializedNode } from "@iap/frontend-commons/serializedNode";
+import { versionLabelOf } from "@iap/frontend-commons/versionNumbers";
 import LifecycleChip from "@iap/tags/LifecycleChip";
 
-import {
-  cataloguePageUrl, CATALOGUES_ROOT, labelOf, listing, nameOf, tagsOf, versionPageUrl, versionsOf,
-} from "./catalogueModel";
+import { cataloguePageUrl, CATALOGUES_ROOT, listing, versionPageUrl, versionsOf } from "./catalogueModel";
 
 export const CATALOGUE_TYPE = "datareq/Catalogue";
 
@@ -33,7 +32,7 @@ export const CATALOGUE_OF = "@catalogue";
 const isVersion = (row: SerializedNode): boolean => row["jcr:primaryType"] === "datareq:CatalogueVersion";
 
 const versionRows = (row: SerializedNode): SerializedNode[] =>
-  versionsOf(row).map(version => ({ ...version, title: `Version ${labelOf(version)}`, [CATALOGUE_OF]: row }));
+  versionsOf(row).map(version => ({ ...version, title: `Version ${versionLabelOf(version)}`, [CATALOGUE_OF]: row }));
 
 // On a phone, a catalogue's card leads with its title and lifecycle tags, the day it last changed under them, and
 // closes with its versions

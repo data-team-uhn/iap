@@ -19,9 +19,10 @@
 import ArchiveOutlinedIcon from "@mui/icons-material/ArchiveOutlined";
 
 import { EventAction } from "@iap/frontend-commons/components/EventAction";
+import { pathOf } from "@iap/frontend-commons/serializedNode";
+import { versionLabelOf } from "@iap/frontend-commons/versionNumbers";
 import { offers } from "@iap/frontend-commons/workflowEvents";
 
-import { labelOf, pathOf } from "./catalogueModel";
 
 import type { CatalogueVersionActionProps } from "./CatalogueVersionActions";
 
@@ -38,10 +39,10 @@ function CatalogueVersionRetireAction({ version, reload }: CatalogueVersionActio
       label="Retire"
       event="retire"
       color="warning"
-      title={`Retire version ${labelOf(version)}`}
+      title={`Retire version ${versionLabelOf(version)}`}
       explanation={"New schema versions will no longer be able to offer it. Schema versions that already offer "
         + "it keep it."}
-      done={`Version ${labelOf(version)} is retired`}
+      done={`Version ${versionLabelOf(version)} is retired`}
     />
   );
 }

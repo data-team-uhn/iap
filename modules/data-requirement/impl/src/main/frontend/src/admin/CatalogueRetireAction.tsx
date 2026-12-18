@@ -19,9 +19,9 @@
 import ArchiveOutlinedIcon from "@mui/icons-material/ArchiveOutlined";
 
 import { EventAction } from "@iap/frontend-commons/components/EventAction";
+import { pathOf, titleOf } from "@iap/frontend-commons/serializedNode";
 import { offers } from "@iap/frontend-commons/workflowEvents";
 
-import { pathOf, titleOf } from "./catalogueModel";
 
 import type { CatalogueActionProps } from "./CatalogueActions";
 

@@ -25,9 +25,10 @@ import { useNavigate } from "react-router";
 import { ActionsMenu } from "@iap/frontend-commons/components/ActionsMenu";
 import EntityDataGrid from "@iap/frontend-commons/entityGrid/EntityDataGrid";
 import type { EntityGridColumn } from "@iap/frontend-commons/entityGrid/registry";
-import type { SerializedNode } from "@iap/frontend-commons/serializedNode";
+import { nameOf, type SerializedNode } from "@iap/frontend-commons/serializedNode";
+import { versionLabelOf } from "@iap/frontend-commons/versionNumbers";
 
-import { createdOf, labelOf, nameOf, versionsOf } from "./schemaModel";
+import { createdOf, versionsOf } from "./schemaModel";
 import SchemaVersionActions from "./SchemaVersionActions";
 import { SCHEMA_VERSION_TYPE } from "./schemaVersionGrid";
 import { comparisonPageUrl } from "./useSchemaList";
@@ -47,7 +48,7 @@ function SchemaVersionList({ schema, reload, comparisonDefaults }: {
     // On a phone, one menu at the end of a version's card
     cardSlot: "actions",
     renderCell: params => (
-      <ActionsMenu label={`Actions for version ${labelOf(params.row)}`}>
+      <ActionsMenu label={`Actions for version ${versionLabelOf(params.row)}`}>
         <SchemaVersionActions version={params.row} schema={schema} reload={reload}
           comparisonDefaults={comparisonDefaults} place="versionList" />
       </ActionsMenu>
@@ -71,7 +72,7 @@ function SchemaVersionList({ schema, reload, comparisonDefaults }: {
       const checked = picked.includes(name);
       return (
         <Checkbox size="small" checked={checked} disabled={!checked && ticked.length === 2}
-          slotProps={{ input: { "aria-label": `Compare version ${labelOf(params.row)}` } }}
+          slotProps={{ input: { "aria-label": `Compare version ${versionLabelOf(params.row)}` } }}
           onChange={event => setPicked(current => (event.target.checked
             ? [ ...current, name ] : current.filter(other => other !== name)))} />
       );

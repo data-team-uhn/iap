@@ -23,9 +23,8 @@ import {
   type Choice, type OperandShape, type OperandSource, ownPropertySource, propertySource, tagsSource,
   type ValueType,
 } from "@iap/conditions/conditionModel";
-import { isNode, type SerializedNode, textValuesOf } from "@iap/frontend-commons/serializedNode";
+import { isNode, nameOf, pathOf, textValuesOf, type SerializedNode } from "@iap/frontend-commons/serializedNode";
 
-import { nameOf, pathOf } from "./schemaModel";
 import { headingOf, optionLabelOf, optionsOf, type QuestionIndex } from "./schemaVersionTreeModel";
 
 // The comparison type of each question data type

@@ -19,9 +19,10 @@
 import DeleteOutlinedIcon from "@mui/icons-material/DeleteOutlined";
 
 import { EventAction } from "@iap/frontend-commons/components/EventAction";
+import { pathOf } from "@iap/frontend-commons/serializedNode";
+import { versionLabelOf } from "@iap/frontend-commons/versionNumbers";
 import { offers } from "@iap/frontend-commons/workflowEvents";
 
-import { labelOf, pathOf } from "./schemaModel";
 
 import type { SchemaVersionActionProps } from "./SchemaVersionActions";
 
@@ -39,9 +40,9 @@ function SchemaVersionDiscardAction(props: SchemaVersionActionProps) {
       label="Discard"
       event="discard"
       color="error"
-      title={`Discard version ${labelOf(version)}`}
+      title={`Discard version ${versionLabelOf(version)}`}
       explanation="This version and everything in it will be deleted, unless something refers to it."
-      done={`Version ${labelOf(version)} is discarded`}
+      done={`Version ${versionLabelOf(version)} is discarded`}
     />
   );
 }

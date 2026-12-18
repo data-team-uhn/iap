@@ -19,9 +19,11 @@
 import PublishOutlinedIcon from "@mui/icons-material/PublishOutlined";
 
 import { EventAction } from "@iap/frontend-commons/components/EventAction";
+import { pathOf, tagsOf } from "@iap/frontend-commons/serializedNode";
+import { versionLabelOf } from "@iap/frontend-commons/versionNumbers";
 import { offers } from "@iap/frontend-commons/workflowEvents";
 
-import { labelOf, pathOf, tagsOf, versionsOf } from "./catalogueModel";
+import { versionsOf } from "./catalogueModel";
 
 import type { CatalogueVersionActionProps } from "./CatalogueVersionActions";
 
@@ -39,13 +41,13 @@ function CatalogueVersionActivateAction({ version, catalogue, reload }: Catalogu
       icon={<PublishOutlinedIcon fontSize="small" />}
       label="Activate"
       event="activate"
-      title={`Activate version ${labelOf(version)}`}
+      title={`Activate version ${versionLabelOf(version)}`}
       explanation={"New schema versions will be able to offer this version. A draft is checked first."
         + (outgoing
-          ? ` Version ${labelOf(outgoing)} is retired in the same step: schema versions that already offer it`
+          ? ` Version ${versionLabelOf(outgoing)} is retired in the same step: schema versions that already offer it`
             + " keep it, but new ones cannot."
           : " Nothing is retired: this catalogue has no active version at the moment.")}
-      done={`Version ${labelOf(version)} is active`}
+      done={`Version ${versionLabelOf(version)} is active`}
     />
   );
 }

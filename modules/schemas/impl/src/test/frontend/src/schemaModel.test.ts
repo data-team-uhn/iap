@@ -16,10 +16,9 @@
  * limitations under the License.
  */
 
-import {
-  descriptionOf, labelOf, latestVersion, nextVersionLabel, pathOf, schemaNameFromRoute, schemasOf, tagsOf,
-  titleOf, versionNameFromRoute, versionsOf,
-} from "@iap/schemas/schemaModel";
+import { descriptionOf, pathOf, tagsOf, titleOf } from "@iap/frontend-commons/serializedNode";
+import { versionLabelOf } from "@iap/frontend-commons/versionNumbers";
+import { latestVersion, nextVersionLabel, schemaNameFromRoute, schemasOf, versionsOf } from "@iap/schemas/schemaModel";
 
 import { HOMEPAGE, withPaths } from "./schemaServer.fixture";
 
@@ -29,7 +28,7 @@ describe("schemaModel", () => {
 
     expect(schemas.map(titleOf)).toEqual([ "Clinical study", "Idea", "Legacy" ]);
     expect(pathOf(schemas[0])).toBe("/Schemas/study");
-    expect(versionsOf(schemas[0]).map(version => [ labelOf(version), tagsOf(version) ])).toEqual([
+    expect(versionsOf(schemas[0]).map(version => [ versionLabelOf(version), tagsOf(version) ])).toEqual([
       [ "1.0", [ "retired" ] ],
       [ "2.0", [ "active" ] ],
       [ "3.0", [ "draft" ] ],
@@ -50,7 +49,7 @@ describe("schemaModel", () => {
 
     expect(titleOf(schema)).toBe("bare");
     const [ version ] = versionsOf(schema);
-    expect(labelOf(version)).toBe("v9");
+    expect(versionLabelOf(version)).toBe("v9");
     expect(tagsOf(version)).toEqual([ "draft" ]);
   });
 
@@ -62,7 +61,7 @@ describe("schemaModel", () => {
       "c": { "jcr:primaryType": "sch:SchemaVersion", "version": "1.1" },
     };
 
-    expect(versionsOf(schema).map(labelOf)).toEqual([ "1.1", "2.0", "10.0" ]);
+    expect(versionsOf(schema).map(versionLabelOf)).toEqual([ "1.1", "2.0", "10.0" ]);
   });
 
   it("proposes the label the server would give a new version", () => {
@@ -80,11 +79,11 @@ describe("schemaModel", () => {
   it("finds the version made last, or the last by label when it cannot tell", () => {
     const version = (label: string, created?: string) =>
       ({ "jcr:primaryType": "sch:SchemaVersion", "version": label, "jcr:created": created });
-    expect(labelOf(latestVersion({
+    expect(versionLabelOf(latestVersion({
       a: version("1.0", "2026-01-01T00:00:00.000-05:00"),
       b: version("2.0", "2025-01-01T00:00:00.000-05:00"),
     })!)).toBe("1.0");
-    expect(labelOf(latestVersion({ a: version("1.0"), b: version("2.0") })!)).toBe("2.0");
+    expect(versionLabelOf(latestVersion({ a: version("1.0"), b: version("2.0") })!)).toBe("2.0");
     expect(latestVersion({})).toBeUndefined();
   });
 
@@ -94,14 +93,8 @@ describe("schemaModel", () => {
     expect(schemaNameFromRoute("")).toBe("");
   });
 
-  it("reads a version's page as its schema's name, then its own", () => {
+  it("reads the schema name out of a version's page, and out of a path in the repository", () => {
     expect(schemaNameFromRoute("/admin/schemas/study/v2")).toBe("study");
-    expect(versionNameFromRoute("/admin/schemas/study/v2")).toBe("v2");
-    expect(versionNameFromRoute("/admin/schemas/study")).toBeUndefined();
-  });
-
-  it("reads a path in the repository the same way", () => {
     expect(schemaNameFromRoute("/Schemas/study")).toBe("study");
-    expect(versionNameFromRoute("/Schemas/study/v2")).toBe("v2");
   });
 });

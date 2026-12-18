@@ -19,10 +19,9 @@
 import { createContext, useCallback, useContext } from "react";
 
 import { useAuthenticatedFetch } from "@iap/frontend-commons/reLogin";
-import type { SerializedNode } from "@iap/frontend-commons/serializedNode";
+import { pathOf, type SerializedNode } from "@iap/frontend-commons/serializedNode";
 import { sendEvent } from "@iap/frontend-commons/workflowEvents";
 
-import { pathOf } from "./schemaModel";
 
 // Reads a version's tree again after a change made anywhere in it
 export const ReloadTree = createContext<() => void | Promise<void>>(() => undefined);

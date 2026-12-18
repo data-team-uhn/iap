@@ -16,8 +16,8 @@
  * limitations under the License.
  */
 
-import { childrenOf, stringsOf, textOf, type SerializedNode } from "@iap/frontend-commons/serializedNode";
-import { nextVersionLabel as labelAfter, versionLabel } from "@iap/frontend-commons/versionNumbers";
+import { childrenOf, nameOf, namesInPath, textOf, type SerializedNode } from "@iap/frontend-commons/serializedNode";
+import { nextVersionLabel as labelAfter, versionLabelOf } from "@iap/frontend-commons/versionNumbers";
 
 // Reading schemas and their versions from their JSON serialization. Where each stands is its lifecycle
 // tags. What may be done with it is the `@events` the server offers on it, and what may be edited is its
@@ -34,14 +34,8 @@ export const listing = (depth: number): string => `${depth}.simple.events.fields
 const isOfType = (value: unknown, primaryType: string): value is SerializedNode =>
   typeof value === "object" && value !== null && (value as SerializedNode)["jcr:primaryType"] === primaryType;
 
-export const pathOf = (node: SerializedNode): string => String(node["@path"]);
-
 // The path a node would have if renamed in place
 export const renamedPath = (path: string, name: string): string => `${path.slice(0, path.lastIndexOf("/"))}/${name}`;
-
-export const tagsOf = (node: SerializedNode): string[] => stringsOf(node.tags);
-
-export const nameOf = (node: SerializedNode): string => String(node["@name"]);
 
 // The names of a node's children
 export const childNamesOf = (node: SerializedNode): string[] => childrenOf(node).map(nameOf);
@@ -49,16 +43,10 @@ export const childNamesOf = (node: SerializedNode): string[] => childrenOf(node)
 // The name of a node, or undefined for no node, such as the sibling after the last one
 export const nameIfAny = (node?: SerializedNode): string | undefined => node && nameOf(node);
 
-export const titleOf = (schema: SerializedNode): string => textOf(schema, "title") ?? nameOf(schema);
-
-export const labelOf = (version: SerializedNode): string => versionLabel(version.version, nameOf(version));
-
-export const descriptionOf = (version: SerializedNode): string | undefined => textOf(version, "description");
-
 // A schema's versions by label, with numbers compared as numbers. A schema does not keep its versions in order.
 export const versionsOf = (schema: SerializedNode): SerializedNode[] => Object.values(schema)
   .filter(value => isOfType(value, "sch:SchemaVersion"))
-  .sort((one, other) => labelOf(one).localeCompare(labelOf(other), undefined, { numeric: true }));
+  .sort((one, other) => versionLabelOf(one).localeCompare(versionLabelOf(other), undefined, { numeric: true }));
 
 // When a version was created, in milliseconds since 1970, or 0 when that is not known
 export const createdOf = (version: SerializedNode): number => Date.parse(textOf(version, "jcr:created") ?? "") || 0;
@@ -78,19 +66,8 @@ export const schemasOf = (homepage: SerializedNode): SerializedNode[] =>
 // What the update workflow that would run on the node says about it, such as that only its wording can change
 export const noticeOf = (node: SerializedNode): string | undefined => textOf(node, "@notice");
 
-// The names a path holds: a schema's, then its version's if there is one. A page's path and the
-// repository's have the same shape, /admin/schemas/clinicalStudy/v2 and /Schemas/clinicalStudy/v2.
-function namesIn(path: string): string[] {
-  const segments = path.split("/").filter(Boolean).map(decodeURIComponent);
-  return segments.slice(segments[0] === "admin" ? 2 : 1);
-}
-
-// The name of the schema a path leads to, such as clinicalStudy.
+// The name of the schema a page's path, or the repository's, leads to, such as clinicalStudy in
+// /admin/schemas/clinicalStudy/v2 or /Schemas/clinicalStudy
 export function schemaNameFromRoute(path: string): string {
-  return namesIn(path)[0] ?? "";
-}
-
-// The name of the version a path leads to, if it leads to one, such as v2.
-export function versionNameFromRoute(path: string): string | undefined {
-  return namesIn(path)[1];
+  return namesInPath(path)[0] ?? "";
 }

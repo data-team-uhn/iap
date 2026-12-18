@@ -18,10 +18,11 @@
 
 import { dateValue, dayOf } from "@iap/frontend-commons/entityGrid/columns";
 import { type EntityGridColumn, registerEntityType } from "@iap/frontend-commons/entityGrid/registry";
-import type { SerializedNode } from "@iap/frontend-commons/serializedNode";
+import { nameOf, tagsOf, type SerializedNode } from "@iap/frontend-commons/serializedNode";
+import { versionLabelOf } from "@iap/frontend-commons/versionNumbers";
 import LifecycleChip from "@iap/tags/LifecycleChip";
 
-import { labelOf, listing, nameOf, SCHEMAS_ROOT, tagsOf, versionsOf } from "./schemaModel";
+import { listing, SCHEMAS_ROOT, versionsOf } from "./schemaModel";
 import { schemaPageUrl, versionPageUrl } from "./useSchemaList";
 
 export const SCHEMA_TYPE = "sch/Schema";
@@ -32,7 +33,7 @@ export const SCHEMA_OF = "@schema";
 const isVersion = (row: SerializedNode): boolean => row["jcr:primaryType"] === "sch:SchemaVersion";
 
 const versionRows = (row: SerializedNode): SerializedNode[] =>
-  versionsOf(row).map(version => ({ ...version, title: `Version ${labelOf(version)}`, [SCHEMA_OF]: row }));
+  versionsOf(row).map(version => ({ ...version, title: `Version ${versionLabelOf(version)}`, [SCHEMA_OF]: row }));
 
 // On a phone, a schema's card leads with its title and lifecycle tags, the day it last changed under them, and
 // closes with its versions

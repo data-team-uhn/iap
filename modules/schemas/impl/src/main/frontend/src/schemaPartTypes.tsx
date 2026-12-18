@@ -27,9 +27,8 @@ import ViewAgendaOutlinedIcon from "@mui/icons-material/ViewAgendaOutlined";
 import { Box, Stack, Typography, type SvgIconProps } from "@mui/material";
 
 import CodePill from "@iap/frontend-commons/components/CodePill";
-import { type SerializedNode, textOf, textValuesOf } from "@iap/frontend-commons/serializedNode";
+import { nameOf, textOf, textValuesOf, type SerializedNode } from "@iap/frontend-commons/serializedNode";
 
-import { nameOf } from "./schemaModel";
 import { useMoveHighlight } from "./schemaMove";
 import SchemaNodeActions from "./SchemaNodeActions";
 import { ICON_COLUMN } from "./schemaTreeLayout";

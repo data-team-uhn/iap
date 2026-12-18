@@ -22,10 +22,9 @@ import ArrowDownwardIcon from "@mui/icons-material/ArrowDownward";
 import ArrowUpwardIcon from "@mui/icons-material/ArrowUpward";
 
 import { ActionIcon } from "@iap/frontend-commons/components/EventAction";
-import type { SerializedNode } from "@iap/frontend-commons/serializedNode";
+import { pathOf, type SerializedNode } from "@iap/frontend-commons/serializedNode";
 import { offers } from "@iap/frontend-commons/workflowEvents";
 
-import { pathOf } from "./schemaModel";
 import { useMoveMode, type Way } from "./schemaMove";
 
 interface SchemaOptionStepActionsProps {

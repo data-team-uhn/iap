@@ -24,9 +24,10 @@ import { ActionIcon } from "@iap/frontend-commons/components/EventAction";
 import FieldsDialog from "@iap/frontend-commons/fields/FieldsDialog";
 import { fieldsOf } from "@iap/frontend-commons/fields/fieldsModel";
 import { useAuthenticatedFetch } from "@iap/frontend-commons/reLogin";
+import { pathOf } from "@iap/frontend-commons/serializedNode";
+import { versionLabelOf } from "@iap/frontend-commons/versionNumbers";
 import { offers, patch, sendEvent } from "@iap/frontend-commons/workflowEvents";
 
-import { labelOf, pathOf } from "./schemaModel";
 
 import type { SchemaVersionActionProps } from "./SchemaVersionActions";
 
@@ -43,7 +44,7 @@ function SchemaVersionDetailsAction({ version, reload }: SchemaVersionActionProp
         onClick={() => setEditing(true)} />
       { editing && (
         <FieldsDialog
-          title={`Details of version ${labelOf(version)}`}
+          title={`Details of version ${versionLabelOf(version)}`}
           node={version}
           onSave={async changes => {
             await sendEvent(doFetch, pathOf(version), "update", patch(changes));

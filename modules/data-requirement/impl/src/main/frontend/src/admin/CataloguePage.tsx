@@ -24,14 +24,14 @@ import { useLocation } from "react-router";
 import AdminScreen from "@iap/admin-console/AdminScreen";
 import LoadError from "@iap/frontend-commons/components/LoadError";
 import LoadingOverlay from "@iap/frontend-commons/components/LoadingOverlay";
-import type { SerializedNode } from "@iap/frontend-commons/serializedNode";
+import {
+  descriptionOf, tagsOf, titleOf, versionNameFromRoute, type SerializedNode,
+} from "@iap/frontend-commons/serializedNode";
 import { useNode } from "@iap/frontend-commons/useNode";
 import TagChip from "@iap/tags/TagChip";
 
 import CatalogueActions from "./CatalogueActions";
-import {
-  catalogueNameFromRoute, CATALOGUES_ROOT, descriptionOf, listing, tagsOf, titleOf, versionNameFromRoute,
-} from "./catalogueModel";
+import { catalogueNameFromRoute, CATALOGUES_ROOT, listing } from "./catalogueModel";
 import CatalogueVersionList from "./CatalogueVersionList";
 import CatalogueVersionView from "./CatalogueVersionView";
 

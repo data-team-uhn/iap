@@ -28,12 +28,12 @@ import { whenApplies } from "@iap/conditions/conditionModel";
 import { useTagChoices } from "@iap/conditions/useTagChoices";
 import CodePill from "@iap/frontend-commons/components/CodePill";
 import { creatableOf } from "@iap/frontend-commons/fields/fieldsModel";
-import { type SerializedNode, textOf } from "@iap/frontend-commons/serializedNode";
+import { nameOf, pathOf, textOf, type SerializedNode } from "@iap/frontend-commons/serializedNode";
 import { TOUCH_REACH } from "@iap/frontend-commons/touchTarget";
 import { usePhone } from "@iap/frontend-commons/usePhone";
 
 import { offeredOf, schemaSources } from "./conditionModel";
-import { nameIfAny, nameOf, pathOf } from "./schemaModel";
+import { nameIfAny } from "./schemaModel";
 import {
   MoveMode, MoveSpot, useMoveHighlight,
 } from "./schemaMove";

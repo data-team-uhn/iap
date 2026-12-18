@@ -22,11 +22,11 @@ import AdminScreen from "@iap/admin-console/AdminScreen";
 import { ActionsMenu } from "@iap/frontend-commons/components/ActionsMenu";
 import EntityDataGrid from "@iap/frontend-commons/entityGrid/EntityDataGrid";
 import type { EntityGridColumn } from "@iap/frontend-commons/entityGrid/registry";
-import type { SerializedNode } from "@iap/frontend-commons/serializedNode";
+import { titleOf, type SerializedNode } from "@iap/frontend-commons/serializedNode";
+import { versionLabelOf } from "@iap/frontend-commons/versionNumbers";
 
 import CatalogueActions from "./CatalogueActions";
 import { CATALOGUE_OF, CATALOGUE_TYPE } from "./catalogueGrid";
-import { labelOf, titleOf } from "./catalogueModel";
 import CatalogueVersionActions from "./CatalogueVersionActions";
 
 // The "Catalogues" administrative tool: every catalogue of data a data requirement can offer, searchable and
@@ -47,7 +47,7 @@ function CatalogueManager() {
       const reload = () => setRefreshToken(token => token + 1);
       return parent
         ? (
-          <ActionsMenu label={`Actions for version ${labelOf(row)}`}>
+          <ActionsMenu label={`Actions for version ${versionLabelOf(row)}`}>
             <CatalogueVersionActions place="versionList" version={row} catalogue={catalogue} reload={reload} />
           </ActionsMenu>
         )

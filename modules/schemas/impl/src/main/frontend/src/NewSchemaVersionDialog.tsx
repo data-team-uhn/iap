@@ -22,10 +22,10 @@ import { Alert, Button, DialogActions, DialogContent, DialogContentText, Stack, 
 
 import ResponsiveDialog from "@iap/frontend-commons/components/ResponsiveDialog";
 import { messageOf } from "@iap/frontend-commons/requestFailure";
-import type { SerializedNode } from "@iap/frontend-commons/serializedNode";
+import { titleOf, type SerializedNode } from "@iap/frontend-commons/serializedNode";
 import { useAsyncAction } from "@iap/frontend-commons/useAsyncAction";
 
-import { nextVersionLabel, titleOf } from "./schemaModel";
+import { nextVersionLabel } from "./schemaModel";
 import SchemaVersionPicker from "./SchemaVersionPicker";
 
 interface NewSchemaVersionDialogProps {

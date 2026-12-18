@@ -19,9 +19,11 @@
 import PublishOutlinedIcon from "@mui/icons-material/PublishOutlined";
 
 import { EventAction } from "@iap/frontend-commons/components/EventAction";
+import { pathOf, tagsOf } from "@iap/frontend-commons/serializedNode";
+import { versionLabelOf } from "@iap/frontend-commons/versionNumbers";
 import { offers } from "@iap/frontend-commons/workflowEvents";
 
-import { labelOf, pathOf, tagsOf, versionsOf } from "./schemaModel";
+import { versionsOf } from "./schemaModel";
 
 import type { SchemaVersionActionProps } from "./SchemaVersionActions";
 
@@ -40,14 +42,14 @@ function SchemaVersionActivateAction(props: SchemaVersionActionProps) {
       icon={<PublishOutlinedIcon fontSize="small" />}
       label="Activate"
       event="activate"
-      title={`Activate version ${labelOf(version)}`}
+      title={`Activate version ${versionLabelOf(version)}`}
       explanation={"New submissions will be possible against this version. A draft is checked first, and "
         + "from then on only its wording can change."
         + (outgoing
-          ? ` Version ${labelOf(outgoing)} is retired in the same step: submissions already filed against it carry`
+          ? ` Version ${versionLabelOf(outgoing)} is retired in the same step: submissions already filed against it carry`
             + " on, but no new ones can be started from it."
           : " Nothing is retired: this schema has no active version at the moment.")}
-      done={`Version ${labelOf(version)} is active`}
+      done={`Version ${versionLabelOf(version)} is active`}
     />
   );
 }

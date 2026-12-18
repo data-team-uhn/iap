@@ -26,12 +26,11 @@ import { ActionsMenu } from "@iap/frontend-commons/components/ActionsMenu";
 import LoadError from "@iap/frontend-commons/components/LoadError";
 import LoadingOverlay from "@iap/frontend-commons/components/LoadingOverlay";
 import { usePageCrumbs } from "@iap/frontend-commons/pageCrumbs";
-import type { SerializedNode } from "@iap/frontend-commons/serializedNode";
+import { descriptionOf, nameOf, pathOf, titleOf, type SerializedNode } from "@iap/frontend-commons/serializedNode";
+import { versionLabelOf } from "@iap/frontend-commons/versionNumbers";
 import TagChip from "@iap/tags/TagChip";
 
-import {
-  descriptionOf, labelOf, nameOf, noticeOf, pathOf, titleOf, versionsOf,
-} from "./schemaModel";
+import { noticeOf, versionsOf } from "./schemaModel";
 import SchemaVersionActions from "./SchemaVersionActions";
 import SchemaVersionTree from "./SchemaVersionTree";
 import { schemaPageUrl } from "./useSchemaList";
@@ -69,12 +68,12 @@ function SchemaVersionView(
 
   return (
     <AdminScreen
-      title={`Version ${labelOf(version)}`}
+      title={`Version ${versionLabelOf(version)}`}
       titlePrefix={titleOf(schema)}
       status={<TagChip tags={version.tags} />}
       description={descriptionOf(version)}
       action={
-        <ActionsMenu label={`Actions for version ${labelOf(version)}`}>
+        <ActionsMenu label={`Actions for version ${versionLabelOf(version)}`}>
           <SchemaVersionActions
             place="versionPage"
             version={version}

@@ -16,7 +16,7 @@
  * limitations under the License.
  */
 
-import { nextVersionLabel, versionLabel } from "@iap/frontend-commons/versionNumbers";
+import { nextVersionLabel, versionLabel, versionLabelOf } from "@iap/frontend-commons/versionNumbers";
 
 describe("nextVersionLabel", () => {
   it("starts at 1.0", () => {
@@ -43,5 +43,12 @@ describe("versionLabel", () => {
 
   it("is the node name when the label is blank", () => {
     expect(versionLabel("  ", "imported")).toBe("imported");
+  });
+});
+
+describe("versionLabelOf", () => {
+  it("calls a version node by its label, or else by its name", () => {
+    expect(versionLabelOf({ "@name": "v2", "version": "2026-08" })).toBe("2026-08");
+    expect(versionLabelOf({ "@name": "v9", "version": " " })).toBe("v9");
   });
 });

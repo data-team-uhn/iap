@@ -21,10 +21,11 @@ import type { ReactNode } from "react";
 import { dateValue, dayOf } from "@iap/frontend-commons/entityGrid/columns";
 import { type EntityGridColumn, registerEntityType } from "@iap/frontend-commons/entityGrid/registry";
 import { RowLink } from "@iap/frontend-commons/entityGrid/RowControls";
-import type { SerializedNode } from "@iap/frontend-commons/serializedNode";
+import { nameOf, tagsOf, type SerializedNode } from "@iap/frontend-commons/serializedNode";
+import { versionLabelOf } from "@iap/frontend-commons/versionNumbers";
 import LifecycleChip from "@iap/tags/LifecycleChip";
 
-import { CATALOGUES_ROOT, labelOf, nameOf, tagsOf, versionPageUrl } from "./catalogueModel";
+import { CATALOGUES_ROOT, versionPageUrl } from "./catalogueModel";
 
 export const CATALOGUE_VERSION_TYPE = "datareq/CatalogueVersion";
 
@@ -43,10 +44,10 @@ const COLUMNS: EntityGridColumn[] = [
     field: "version",
     headerName: "Version",
     width: 140,
-    valueGetter: (_value, row) => labelOf(row),
-    renderCell: params => <VersionLink row={params.row}>{labelOf(params.row)}</VersionLink>,
+    valueGetter: (_value, row) => versionLabelOf(row),
+    renderCell: params => <VersionLink row={params.row}>{versionLabelOf(params.row)}</VersionLink>,
     cardSlot: "title",
-    cardValue: row => <VersionLink row={row}>{`Version ${labelOf(row)}`}</VersionLink>,
+    cardValue: row => <VersionLink row={row}>{`Version ${versionLabelOf(row)}`}</VersionLink>,
   },
   {
     field: "state",

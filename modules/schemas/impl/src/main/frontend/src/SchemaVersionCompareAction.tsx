@@ -24,11 +24,12 @@ import { useNavigate } from "react-router";
 
 import { ActionIcon } from "@iap/frontend-commons/components/EventAction";
 import { useAuthenticatedFetch } from "@iap/frontend-commons/reLogin";
-import type { SerializedNode } from "@iap/frontend-commons/serializedNode";
+import { nameOf, pathOf, tagsOf, type SerializedNode } from "@iap/frontend-commons/serializedNode";
 import { readNode } from "@iap/frontend-commons/useNode";
+import { versionLabelOf } from "@iap/frontend-commons/versionNumbers";
 
 import { defaultBase, sourceOf } from "./comparisonDefaults";
-import { labelOf, nameOf, pathOf, tagsOf, versionsOf } from "./schemaModel";
+import { versionsOf } from "./schemaModel";
 import { comparisonPageUrl } from "./useSchemaList";
 
 import type { SchemaVersionActionProps } from "./SchemaVersionActions";
@@ -71,7 +72,7 @@ function SchemaVersionCompareAction({ schema, version, comparisonDefaults = [] }
             setAnchor(null);
             void navigate(comparisonPageUrl(nameOf(schema), nameOf(other), nameOf(version)));
           }}>
-            <ListItemText primary={`Version ${labelOf(other)}`} secondary={standingOf(other)} />
+            <ListItemText primary={`Version ${versionLabelOf(other)}`} secondary={standingOf(other)} />
           </MenuItem>
         )) }
       </Menu>

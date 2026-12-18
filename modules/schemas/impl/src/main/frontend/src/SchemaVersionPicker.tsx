@@ -18,10 +18,11 @@
 
 import { ListSubheader, MenuItem, Stack, TextField } from "@mui/material";
 
-import type { SerializedNode } from "@iap/frontend-commons/serializedNode";
+import { pathOf, tagsOf, titleOf, type SerializedNode } from "@iap/frontend-commons/serializedNode";
+import { versionLabelOf } from "@iap/frontend-commons/versionNumbers";
 import LifecycleChip from "@iap/tags/LifecycleChip";
 
-import { labelOf, pathOf, tagsOf, titleOf, versionsOf } from "./schemaModel";
+import { versionsOf } from "./schemaModel";
 
 interface SchemaVersionPickerProps {
   schemas: SerializedNode[];
@@ -41,7 +42,7 @@ function SchemaVersionPicker({ schemas, value, onChange, grouped = false, disabl
     if (!choice) {
       return "An empty version";
     }
-    const copied = `A copy of version ${labelOf(choice.version)}`;
+    const copied = `A copy of version ${versionLabelOf(choice.version)}`;
     return grouped ? `${copied} of ${titleOf(choice.schema)}` : copied;
   };
   return (
@@ -62,7 +63,7 @@ function SchemaVersionPicker({ schemas, value, onChange, grouped = false, disabl
         ...versionsOf(schema).map(version => (
           <MenuItem key={pathOf(version)} value={pathOf(version)}>
             <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
-              <span>{`A copy of version ${labelOf(version)}`}</span>
+              <span>{`A copy of version ${versionLabelOf(version)}`}</span>
               <LifecycleChip tags={tagsOf(version)} />
             </Stack>
           </MenuItem>

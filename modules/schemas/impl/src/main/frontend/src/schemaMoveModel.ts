@@ -20,9 +20,8 @@
 // inside it. The move must also change where the part stands. No React, no fetch.
 
 import { creatableOf } from "@iap/frontend-commons/fields/fieldsModel";
-import type { SerializedNode } from "@iap/frontend-commons/serializedNode";
+import { pathOf, type SerializedNode } from "@iap/frontend-commons/serializedNode";
 
-import { pathOf } from "./schemaModel";
 import { partsOf } from "./schemaVersionTreeModel";
 
 // Whether moving a node into a parent, before one of its children or else last, would put it somewhere new

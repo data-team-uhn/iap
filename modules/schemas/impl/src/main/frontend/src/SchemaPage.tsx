@@ -24,11 +24,13 @@ import { useLocation, useNavigate } from "react-router";
 import AdminScreen from "@iap/admin-console/AdminScreen";
 import LoadError from "@iap/frontend-commons/components/LoadError";
 import LoadingOverlay from "@iap/frontend-commons/components/LoadingOverlay";
-import { type SerializedNode, textValuesOf } from "@iap/frontend-commons/serializedNode";
+import {
+  tagsOf, textValuesOf, titleOf, versionNameFromRoute, type SerializedNode,
+} from "@iap/frontend-commons/serializedNode";
 import TagChip from "@iap/tags/TagChip";
 
 import SchemaActions from "./SchemaActions";
-import { schemaNameFromRoute, tagsOf, titleOf, versionNameFromRoute } from "./schemaModel";
+import { schemaNameFromRoute } from "./schemaModel";
 import SchemaVersionComparison from "./SchemaVersionComparison";
 import SchemaVersionList from "./SchemaVersionList";
 import SchemaVersionView from "./SchemaVersionView";
