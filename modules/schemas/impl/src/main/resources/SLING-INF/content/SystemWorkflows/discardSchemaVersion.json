@@ -6,37 +6,6 @@
     "version": "1.0",
     "tags": ["active"],
     "targetResourceType": "sch/SchemaVersion",
-    "description": "Deletes a version into the archive, unless something refers to it.",
-    "requested": {
-      "jcr:primaryType": "wf:StartEvent",
-      "elementId": "requested",
-      "label": "Requested",
-      "messageName": "discard",
-      "performers": ["iap-administrators"],
-      "jcr:reference:flowNodeType": "/WorkflowTypes/MessageStartEvent",
-      "toDelete": {
-        "jcr:primaryType": "wf:SequenceFlow",
-        "elementId": "toDelete",
-        "targetRef": "delete"
-      }
-    },
-    "delete": {
-      "jcr:primaryType": "wf:Activity",
-      "elementId": "delete",
-      "label": "Delete the version",
-      "handler": "delete",
-      "jcr:reference:flowNodeType": "/WorkflowTypes/Delete",
-      "toDone": {
-        "jcr:primaryType": "wf:SequenceFlow",
-        "elementId": "toDone",
-        "targetRef": "done"
-      }
-    },
-    "done": {
-      "jcr:primaryType": "wf:EndEvent",
-      "elementId": "done",
-      "label": "Schema version discarded",
-      "jcr:reference:flowNodeType": "/WorkflowTypes/EndEvent"
-    }
+    "description": "Deletes a version into the archive, unless something refers to it."
   }
 }

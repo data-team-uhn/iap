@@ -148,7 +148,7 @@ public final class InstalledWorkflows
         for (final Map.Entry<String, JsonValue> entry : json.entrySet()) {
             final String name = entry.getKey();
             final JsonValue value = entry.getValue();
-            if (PRIMARY_TYPE.equals(name)) {
+            if (PRIMARY_TYPE.equals(name) || isProtected(node, name)) {
                 continue;
             }
             if (value instanceof final JsonObject child) {
@@ -164,6 +164,13 @@ public final class InstalledWorkflows
                 setSingleValue(node, name, value);
             }
         }
+    }
+
+    /** Whether a property is one the node type wrote itself and refuses to have written, such as a creation date. */
+    private static boolean isProtected(final Node node, final String name) throws RepositoryException
+    {
+        return !name.startsWith(REFERENCE_PREFIX) && node.hasProperty(name)
+            && node.getProperty(name).getDefinition().isProtected();
     }
 
     private static void setSingleValue(final Node node, final String name, final JsonValue value)

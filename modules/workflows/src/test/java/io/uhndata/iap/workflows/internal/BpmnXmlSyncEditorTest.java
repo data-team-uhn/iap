@@ -17,6 +17,8 @@
  */
 package io.uhndata.iap.workflows.internal;
 
+import java.io.IOException;
+import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
@@ -26,6 +28,7 @@ import java.util.stream.StreamSupport;
 import javax.jcr.RepositoryException;
 
 import org.apache.commons.codec.digest.DigestUtils;
+import org.apache.jackrabbit.oak.api.Blob;
 import org.apache.jackrabbit.oak.api.CommitFailedException;
 import org.apache.jackrabbit.oak.api.PropertyState;
 import org.apache.jackrabbit.oak.api.Type;
@@ -73,6 +76,10 @@ class BpmnXmlSyncEditorTest
     private static final String AUTHORITATIVE = "bpmnAuthoritative";
 
     private static final String HANDLER = "handler";
+
+    private static final String REVISION = "revision";
+
+    private static final String BARE_FLOW_NODE = "bareFlowNode";
 
     private static final String IAP_NS = "https://iap.uhndata.io/bpmn";
 
@@ -609,7 +616,7 @@ class BpmnXmlSyncEditorTest
     void leavesAloneAVersionWhoseDiagramDoesNotOwnItsFlowNodes() throws Exception
     {
         final NodeBuilder root = base();
-        version(root).removeProperty(AUTHORITATIVE);
+        version(root).setProperty(AUTHORITATIVE, false);
         final NodeBuilder authored = version(root).child(TASK_1);
         authored.setProperty(PRIMARY_TYPE, "wf:Activity", Type.NAME);
         authored.setProperty(HANDLER, "checkBudget");
@@ -624,23 +631,22 @@ class BpmnXmlSyncEditorTest
     }
 
     @Test
-    void treatsASilentVersionAsNotOwnedByItsDiagram() throws Exception
+    void treatsASilentVersionAsOwnedByItsDiagram() throws Exception
     {
         final NodeBuilder root = base();
-        version(root).removeProperty(AUTHORITATIVE);
 
         final NodeState after = firstSave(root, DEFS_OPEN + PROCESS_OPEN
             + "    <bpmn:startEvent id=\"" + START_1 + "\" />\n"
             + PROCESS_CLOSE + DEFS_CLOSE);
 
-        assertFalse(after.getChildNode(START_1).exists(), "nothing should have been derived");
+        assertTrue(after.getChildNode(START_1).exists());
     }
 
     @Test
     void keepsTheFlowNodesOfANonAuthoritativeVersionWhenItsDiagramGoesAway() throws Exception
     {
         final NodeBuilder root = base();
-        version(root).removeProperty(AUTHORITATIVE);
+        version(root).setProperty(AUTHORITATIVE, false);
         setBpmnXml(root, DEFS_OPEN + PROCESS_OPEN
             + "    <bpmn:startEvent id=\"" + START_1 + "\" />\n" + PROCESS_CLOSE + DEFS_CLOSE);
         final NodeBuilder authored = version(root).child(TASK_1);
@@ -723,10 +729,6 @@ class BpmnXmlSyncEditorTest
         final NodeBuilder version = version(root);
         version.setProperty(PRIMARY_TYPE, "wf:WorkflowVersion", Type.NAME);
         version.setProperty("version", VERSION_NAME);
-        // Every test below is about a version whose diagram owns its flow nodes, which is the only case this editor
-        // acts on. The other case — a version whose nodes were written by hand, which its diagram need not fully
-        // describe — has tests of its own.
-        version.setProperty(AUTHORITATIVE, true);
 
         return root;
     }
@@ -874,6 +876,16 @@ class BpmnXmlSyncEditorTest
         return nodeTypes;
     }
 
+    /** The bytes of a blob the store has lost. */
+    private static final class UnreadableStream extends InputStream
+    {
+        @Override
+        public int read() throws IOException
+        {
+            throw new IOException("gone");
+        }
+    }
+
     private static String sha256(final String input)
     {
         return DigestUtils.sha256Hex(input.getBytes(StandardCharsets.UTF_8));
@@ -898,6 +910,87 @@ class BpmnXmlSyncEditorTest
     private NodeState firstSave(final String xml) throws CommitFailedException
     {
         return firstSave(base(), xml);
+    }
+
+    private NodeState bumpRevision(final NodeState before) throws CommitFailedException
+    {
+        final NodeBuilder after = before.builder();
+        version(after).setProperty(REVISION, UUID.randomUUID().toString());
+        return version(process(before, after));
+    }
+
+    @Test
+    void aRevisionBumpParsesADiagramSavedBeforeTheEditorRan() throws Exception
+    {
+        final NodeState version = bumpRevision(withBpmnXml(START_EVENT_XML).getNodeState());
+
+        assertEquals(sha256(START_EVENT_XML), version.getProperty(HASH_PROPERTY).getValue(Type.STRING));
+        assertTrue(version.getChildNode(START_1).exists());
+    }
+
+    @Test
+    void aRevisionBumpLeavesACurrentParseAlone() throws Exception
+    {
+        final NodeBuilder synced = process(EmptyNodeState.EMPTY_NODE, withBpmnXml(START_EVENT_XML)).builder();
+        // A reparse would clear this
+        version(synced).child(BARE_FLOW_NODE).setProperty(PRIMARY_TYPE, "wf:FlowNode", Type.NAME);
+
+        final NodeState version = bumpRevision(synced.getNodeState());
+
+        assertTrue(version.getChildNode(BARE_FLOW_NODE).exists());
+        assertTrue(version.getChildNode(START_1).exists());
+    }
+
+    @Test
+    void aRevisionBumpLeavesANonAuthoritativeVersionAlone() throws Exception
+    {
+        final NodeBuilder root = withBpmnXml(START_EVENT_XML);
+        version(root).setProperty(AUTHORITATIVE, false);
+
+        final NodeState version = bumpRevision(root.getNodeState());
+
+        assertFalse(version.hasProperty(HASH_PROPERTY));
+        assertFalse(version.getChildNode(START_1).exists());
+    }
+
+    @Test
+    void aRevisionBumpWithNoDiagramToReadDoesNothing() throws Exception
+    {
+        for (final NodeBuilder root : List.of(base(), withBpmnXml(""))) {
+            final NodeState version = bumpRevision(root.getNodeState());
+
+            assertFalse(version.hasProperty(HASH_PROPERTY));
+            assertFalse(version.hasProperty(PARSE_PROBLEMS));
+        }
+    }
+
+    @Test
+    void newBytesAndARevisionBumpInOneCommitParseTheNewBytes() throws Exception
+    {
+        final NodeState synced = process(EmptyNodeState.EMPTY_NODE, withBpmnXml(START_EVENT_XML));
+        final NodeBuilder after = synced.builder();
+        setBpmnXml(after, REPARSED_XML);
+        version(after).setProperty(REVISION, "r1");
+
+        final NodeState version = version(process(synced, after));
+
+        assertEquals(sha256(REPARSED_XML), version.getProperty(HASH_PROPERTY).getValue(Type.STRING));
+        assertTrue(version.getChildNode(ONLY_START).exists());
+        assertFalse(version.getChildNode(START_1).exists());
+    }
+
+    @Test
+    void newBytesAndARevisionBumpInOneCommitParseOnce() throws Exception
+    {
+        // A failed parse leaves no hash, so only the once-per-commit claim stops the second trigger reparsing
+        final NodeState synced = process(EmptyNodeState.EMPTY_NODE, withBpmnXml(START_EVENT_XML));
+        final NodeBuilder after = synced.builder();
+        setBpmnXml(after, "<not-well-formed");
+        version(after).setProperty(REVISION, "r1");
+
+        process(synced, after);
+
+        Mockito.verify(this.errors, Mockito.times(1)).logError(Mockito.any(), Mockito.any());
     }
 
     @Test
@@ -1014,7 +1107,7 @@ class BpmnXmlSyncEditorTest
     }
 
     @Test
-    void malformedBpmnXmlLeavesPreviousFlowNodesAndRemovesTheHash() throws Exception
+    void malformedBpmnXmlLeavesPreviousFlowNodesAndStoresItsHash() throws Exception
     {
         final NodeState synced = process(EmptyNodeState.EMPTY_NODE, withBpmnXml(START_EVENT_XML));
 
@@ -1024,7 +1117,7 @@ class BpmnXmlSyncEditorTest
         final NodeState result = process(synced, after);
         final NodeState version = version(result);
 
-        assertFalse(version.hasProperty(HASH_PROPERTY), "saving the previous diagram again parses it again");
+        assertEquals(sha256("<not-well-formed"), version.getProperty(HASH_PROPERTY).getValue(Type.STRING));
         assertTrue(version.getChildNode(START_1).exists());
         assertTrue(version.getChildNode(TASK_1).exists());
         assertTrue(version.getChildNode(END_1).exists());
@@ -1039,6 +1132,34 @@ class BpmnXmlSyncEditorTest
         final NodeState result = new EditorHook(new BpmnXmlSyncEditorProvider(unreadable))
             .processCommit(EmptyNodeState.EMPTY_NODE, withBpmnXml(START_EVENT_XML).getNodeState(), CommitInfo.EMPTY);
         final NodeState version = version(result);
+
+        assertEquals(sha256(START_EVENT_XML), version.getProperty(HASH_PROPERTY).getValue(Type.STRING));
+        assertTrue(version.hasProperty(PARSE_PROBLEMS));
+    }
+
+    @Test
+    void aRevisionBumpLeavesADiagramThatFailedToParseAlone() throws Exception
+    {
+        final NodeState failed = process(EmptyNodeState.EMPTY_NODE, withBpmnXml("<not-well-formed"));
+        final NodeBuilder after = failed.builder();
+        version(after).removeProperty(PARSE_PROBLEMS);
+
+        final NodeState version = bumpRevision(process(failed, after));
+
+        assertFalse(version.hasProperty(PARSE_PROBLEMS), "the diagram was parsed again");
+    }
+
+    @Test
+    void bytesThatCannotBeReadLeaveNoHash() throws Exception
+    {
+        final Blob blob = Mockito.mock(Blob.class);
+        Mockito.when(blob.length()).thenReturn(1L);
+        Mockito.when(blob.getNewStream()).thenAnswer(call -> new UnreadableStream());
+        final NodeBuilder root = base();
+        version(root).setProperty(HASH_PROPERTY, "stale");
+        bpmnContent(root).setProperty(JCR_DATA, blob, Type.BINARY);
+
+        final NodeState version = version(process(EmptyNodeState.EMPTY_NODE, root));
 
         assertFalse(version.hasProperty(HASH_PROPERTY));
         assertTrue(version.hasProperty(PARSE_PROBLEMS));
@@ -1061,7 +1182,7 @@ class BpmnXmlSyncEditorTest
             + START_EVENT_XML.substring(START_EVENT_XML.indexOf("<bpmn:definitions")));
 
         final NodeState version = version(process(synced, after));
-        assertFalse(version.hasProperty(HASH_PROPERTY));
+        assertTrue(version.hasProperty(PARSE_PROBLEMS));
         assertTrue(version.getChildNode(START_1).exists());
     }
 
@@ -1334,6 +1455,42 @@ class BpmnXmlSyncEditorTest
         assertEquals(List.of(INVALID), version.getProperty(TAGS).getValue(Type.STRINGS));
         assertEquals(1, version.getProperty(PARSE_PROBLEMS).count());
         assertTrue(version.getProperty(PARSE_PROBLEMS).getValue(Type.STRING, 0).contains("SAXParseException"));
+    }
+
+    @Test
+    void replacedTagsKeepTheInvalidTagWhileProblemsRemain() throws Exception
+    {
+        final NodeState synced = process(EmptyNodeState.EMPTY_NODE, withBpmnXml(GUARDED_BY_EXPRESSION_XML));
+        final NodeBuilder after = synced.builder();
+        version(after).setProperty(TAGS, List.of("active"), Type.STRINGS);
+
+        final NodeState version = version(process(synced, after));
+
+        assertEquals(List.of("active", INVALID), version.getProperty(TAGS).getValue(Type.STRINGS));
+    }
+
+    @Test
+    void removedTagsKeepTheInvalidTagWhileProblemsRemain() throws Exception
+    {
+        final NodeState synced = process(EmptyNodeState.EMPTY_NODE, withBpmnXml(GUARDED_BY_EXPRESSION_XML));
+        final NodeBuilder after = synced.builder();
+        version(after).removeProperty(TAGS);
+
+        final NodeState version = version(process(synced, after));
+
+        assertEquals(List.of(INVALID), version.getProperty(TAGS).getValue(Type.STRINGS));
+    }
+
+    @Test
+    void anInvalidTagWithoutProblemsIsDropped() throws Exception
+    {
+        final NodeState synced = process(EmptyNodeState.EMPTY_NODE, withBpmnXml(START_EVENT_XML));
+        final NodeBuilder after = synced.builder();
+        version(after).setProperty(TAGS, List.of("active", INVALID), Type.STRINGS);
+
+        final NodeState version = version(process(synced, after));
+
+        assertEquals(List.of("active"), version.getProperty(TAGS).getValue(Type.STRINGS));
     }
 
     /** A collaboration declares one process per participant; only the first is parsed, and that is reported. */
@@ -1741,7 +1898,6 @@ class BpmnXmlSyncEditorTest
         final NodeBuilder after = before.builder();
         final NodeBuilder version = descend(after, "SystemWorkflows", DEFINITION_NAME, VERSION_NAME);
         version.setProperty(PRIMARY_TYPE, "wf:WorkflowVersion", Type.NAME);
-        version.setProperty(AUTHORITATIVE, true);
         final NodeBuilder content = version.child(BPMN_XML).child(JCR_CONTENT);
         version.getChildNode(BPMN_XML).setProperty(PRIMARY_TYPE, "nt:file", Type.NAME);
         content.setProperty(PRIMARY_TYPE, "nt:resource", Type.NAME);
@@ -1766,7 +1922,6 @@ class BpmnXmlSyncEditorTest
         for (final String tree : List.of("Submissions", "Unlabelled")) {
             final NodeBuilder version = descend(after, tree, DEFINITION_NAME, VERSION_NAME);
             version.setProperty(PRIMARY_TYPE, "wf:WorkflowVersion", Type.NAME);
-            version.setProperty(AUTHORITATIVE, true);
             final NodeBuilder content = version.child(BPMN_XML).child(JCR_CONTENT);
             version.getChildNode(BPMN_XML).setProperty(PRIMARY_TYPE, "nt:file", Type.NAME);
             content.setProperty(PRIMARY_TYPE, "nt:resource", Type.NAME);

@@ -6,49 +6,6 @@
     "version": "1.0",
     "tags": ["active"],
     "targetResourceType": "sub/Submission",
-    "description": "Removes what the submitter attached for a document requirement, while the submission is a draft.",
-    "requested": {
-      "jcr:primaryType": "wf:StartEvent",
-      "elementId": "requested",
-      "label": "File removed",
-      "messageName": "detachDocument",
-      "performers": ["@creator"],
-      "jcr:reference:flowNodeType": "/WorkflowTypes/MessageStartEvent",
-      "toDetach": {
-        "jcr:primaryType": "wf:SequenceFlow",
-        "elementId": "toDetach",
-        "targetRef": "detach"
-      }
-    },
-    "detach": {
-      "jcr:primaryType": "wf:Activity",
-      "elementId": "detach",
-      "label": "Remove the document",
-      "handler": "detachDocument",
-      "jcr:reference:flowNodeType": "/WorkflowTypes/DetachDocument",
-      "toMark": {
-        "jcr:primaryType": "wf:SequenceFlow",
-        "elementId": "toMark",
-        "targetRef": "mark"
-      }
-    },
-    "mark": {
-      "jcr:primaryType": "wf:Activity",
-      "elementId": "mark",
-      "label": "Record whether anything is still missing",
-      "handler": "markCompleteness",
-      "jcr:reference:flowNodeType": "/WorkflowTypes/MarkCompleteness",
-      "toDone": {
-        "jcr:primaryType": "wf:SequenceFlow",
-        "elementId": "toDone",
-        "targetRef": "done"
-      }
-    },
-    "done": {
-      "jcr:primaryType": "wf:EndEvent",
-      "elementId": "done",
-      "label": "Document removed",
-      "jcr:reference:flowNodeType": "/WorkflowTypes/EndEvent"
-    }
+    "description": "Removes what the submitter attached for a document requirement, while the submission is a draft."
   }
 }

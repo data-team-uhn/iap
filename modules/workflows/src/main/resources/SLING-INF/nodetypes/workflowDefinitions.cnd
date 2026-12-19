@@ -120,7 +120,7 @@
   // Mandatory version label, e.g. "1.0"
   - version (STRING) mandatory
 
-  // SHA-256 hash of the bpmnXml file at the time of the last successful parse into flow nodes
+  // SHA-256 hash of the bpmnXml file at its last parse into flow nodes, including one that failed
   - bpmnXmlParsedHash (STRING)
 
   // What the last parse of the diagram complained about, one line each, e.g.
@@ -131,9 +131,7 @@
   // outright: it derives them automatically from the bpmn.xml whenever it is updated.
   //
   // False for a version whose flow nodes were written by hand.
-  //
-  // The flag is temporary. It goes away once the synchronization process is fully functional.
-  - bpmnAuthoritative (BOOLEAN) = false
+  - bpmnAuthoritative (BOOLEAN) = true autocreated
 
   // Where it stands is its `lifecycle` tag: `draft`, `trial`, `active` or `retired`.
   // Only an active version is what new instances start from.

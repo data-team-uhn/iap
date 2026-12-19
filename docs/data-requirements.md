@@ -154,9 +154,9 @@ since the engine refuses an event that
 [starts two workflows](workflows.md#what-an-executable-graph-carries). The guards read
 `inheritedTags` for whether the catalogue is retired. An event no guard admits is
 refused with a 409. `CatalogueLifecycleTest` asks the engine which workflow each event
-starts in each state, and `DataRequirementWorkflowsTest` checks that each diagram draws
-what its definition declares. No validity check applies to a catalogue version yet, so
-the first activation's check always passes.
+starts in each state, and `DataRequirementWorkflowsTest` checks that only administrators
+change a catalogue, and only through the generic steps. No validity check applies to a
+catalogue version yet, so the first activation's check always passes.
 
 Retiring a catalogue version stops it being offered to new schema versions. Schema
 versions that already name it keep it, and so do the submissions filed under them.
