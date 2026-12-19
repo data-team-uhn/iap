@@ -27,6 +27,11 @@ updates:
       - "/integration-tests/src/test/e2e"
     schedule:
       interval: "weekly"
+    ignore:
+      # 31.1 schedules animation frames on a setTimeout. A test's fake timers can strand it, and then
+      # no animation frame runs again for the rest of the shared test process.
+      - dependency-name: "jsdom"
+        versions: [">=31.1.0"]
     groups:
       js-dependencies-minor-updates:
         applies-to: version-updates
