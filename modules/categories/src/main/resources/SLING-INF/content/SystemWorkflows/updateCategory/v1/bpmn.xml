@@ -37,7 +37,7 @@
         <iap:updateContent>
           <iap:fields name="label" label="Label" unique="true" />
           <iap:fields name="description" label="Description" multiline="true" />
-          <iap:fields name="schemaVersion" label="Schema version" referenceType="sch/SchemaVersion" referenceRoot="/Schemas" />
+          <iap:fields name="schema" label="Schema" referenceType="sch/Schema" referenceRoot="/Schemas" />
         </iap:updateContent>
       </bpmn:extensionElements>
       <bpmn:incoming>toUpdate</bpmn:incoming>

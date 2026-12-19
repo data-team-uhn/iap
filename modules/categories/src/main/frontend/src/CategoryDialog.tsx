@@ -25,11 +25,11 @@ import { messageOf } from "@iap/frontend-commons/requestFailure";
 import { useAsyncAction } from "@iap/frontend-commons/useAsyncAction";
 
 import { childrenOf, findNode, flattenForParentPicker, hasDuplicateLabel, type CategoryNode } from "./categoryModel";
-import SchemaVersionSelect from "./SchemaVersionSelect";
+import SchemaSelect from "./SchemaSelect";
 import { CATEGORIES_ROOT, type CategoryFields } from "./useCategoryTree";
 
 // What saving the dialog hands over: the fields, the chosen parent, and whether that parent has to
-// give up its schema version to take the child. A new parent for an existing category means a move.
+// give up its schema to take the child. A new parent for an existing category means a move.
 export interface CategorySubmission {
   fields: CategoryFields;
   parentPath: string;
@@ -51,7 +51,7 @@ export class SaveStepFailure extends Error {
   }
 }
 
-// The binding a save writes: the path of the version chosen, or null to remove the binding. A choice
+// The binding a save writes: the path of the schema chosen, or null to remove the binding. A choice
 // equal to the binding the dialog opened with writes nothing.
 const bindingChange = (chosen: string, opened: string): string | null | undefined => {
   if (chosen === opened) {
@@ -72,32 +72,32 @@ interface CategoryDialogProps {
   onSave: (submission: CategorySubmission) => Promise<void>;
 }
 
-// The dialog that creates or edits one category: its label, description and schema version, and,
+// The dialog that creates or edits one category: its label, description and schema, and,
 // when editing, its parent. A new parent moves the category with its whole subtree.
 function CategoryDialog({ mode, node, parentPath, tree, onClose, onSave }: CategoryDialogProps) {
   const [ label, setLabel ] = useState(node?.label ?? "");
   const [ description, setDescription ] = useState(node?.description ?? "");
-  const boundVersion = node?.schemaVersion?.path ?? "";
-  const [ schemaVersion, setSchemaVersion ] = useState(boundVersion);
+  const boundSchema = node?.schema?.path ?? "";
+  const [ schema, setSchema ] = useState(boundSchema);
   const [ parent, setParent ] = useState(parentPath);
   const { working: saving, failure: saveError, run } = useAsyncAction({
     onFailure: (error: unknown) => ({ lead: leadFor(error), detail: messageOf(error) }),
     onSuccess: onClose,
   });
 
-  // Only a leaf may carry a schema version, so a category with subcategories gets no picker
+  // Only a leaf may carry a schema, so a category with subcategories gets no picker
   const isLeaf = !node || node.children.length === 0;
   const duplicateLabel = label.trim() !== ""
     && hasDuplicateLabel(childrenOf(tree, parent), label, node?.path);
   const valid = label.trim() !== "" && !duplicateLabel;
 
   // Creating or moving a category under a parent ends that parent's time as a leaf, and only a leaf
-  // may carry a schema version. The parent's binding goes, after a warning. A parent with a child
+  // may carry a schema. The parent's binding goes, after a warning. A parent with a child
   // has no picker, so a binding left behind could not be cleared.
   const gainingChild = mode === "create" || parent !== parentPath
     ? findNode(tree, parent)
     : undefined;
-  const unbindParent = gainingChild?.schemaVersion !== undefined;
+  const unbindParent = gainingChild?.schema !== undefined;
 
   const parentOptions = [
     { path: CATEGORIES_ROOT, label: "— Top level —", depth: -1 },
@@ -116,7 +116,7 @@ function CategoryDialog({ mode, node, parentPath, tree, onClose, onSave }: Categ
     if (error instanceof SaveStepFailure) {
       if (error.step === "unbind") {
         // Unbinding runs first, so its failure leaves everything as it was
-        return `The schema version bound to ${parentName} could not be removed, so nothing was changed`;
+        return `The schema bound to ${parentName} could not be removed, so nothing was changed`;
       }
       if (error.step === "move") {
         return `The changes were saved, but the category could not be moved to ${parentName}`;
@@ -129,7 +129,7 @@ function CategoryDialog({ mode, node, parentPath, tree, onClose, onSave }: Categ
     const fields: CategoryFields = {
       label: label.trim(),
       description,
-      schemaVersion: bindingChange(schemaVersion, boundVersion),
+      schema: bindingChange(schema, boundSchema),
     };
     run(() => onSave({ fields, parentPath: parent, unbindParent }));
   };
@@ -147,9 +147,9 @@ function CategoryDialog({ mode, node, parentPath, tree, onClose, onSave }: Categ
           { unbindParent
             && (
               <Alert severity="warning">
-                <AlertTitle>{gainingChild.label} will lose its schema version</AlertTitle>
+                <AlertTitle>{gainingChild.label} will lose its schema</AlertTitle>
                 Submissions are filed under categories that have no subcategories, so only those
-                carry a schema version. Giving {gainingChild.label} a subcategory means submissions
+                carry a schema. Giving {gainingChild.label} a subcategory means submissions
                 are filed under that subcategory instead, and its own binding is removed.
               </Alert>
             )}
@@ -174,7 +174,7 @@ function CategoryDialog({ mode, node, parentPath, tree, onClose, onSave }: Categ
             helperText={"Shown to submitters as guidance, and used as an AI prompt — describe "
               + "what belongs in this category"}
           />
-          { isLeaf && <SchemaVersionSelect value={schemaVersion} onChange={setSchemaVersion} /> }
+          { isLeaf && <SchemaSelect value={schema} onChange={setSchema} /> }
           { mode === "edit"
             && (
               <TextField

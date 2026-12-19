@@ -68,9 +68,6 @@ public class CreateSubmissionHandler implements ServiceTaskHandler
     /** The {@code REFERENCE} property holding the schema that version belongs to. */
     private static final String SCHEMA_PROPERTY = "schema";
 
-    /** The lifecycle tag of a schema version that accepts new submissions. */
-    private static final String ACTIVE_TAG = "active";
-
     /** The lifecycle tag of a closed schema, which its versions inherit. */
     private static final String RETIRED_TAG = "retired";
 
@@ -165,10 +162,8 @@ public class CreateSubmissionHandler implements ServiceTaskHandler
      */
     private static boolean isOpen(final SchemaVersion version, final Schema schema)
     {
-        final Taggable versionTags = version.as(Taggable.class);
         final Taggable schemaTags = schema.as(Taggable.class);
-        return versionTags != null && versionTags.hasOwnTag(ACTIVE_TAG)
-            && schemaTags != null && !schemaTags.hasOwnTag(RETIRED_TAG);
+        return version.isActive() && schemaTags != null && !schemaTags.hasOwnTag(RETIRED_TAG);
     }
 
     /**

@@ -27,8 +27,7 @@
 // administrators arrange.
 //
 // Submissions are filed under leaf categories, the ones with no
-// subcategories. A leaf may reference the sch:SchemaVersion its submissions
-// follow.
+// subcategories. A leaf may reference the sch:Schema its submissions follow.
 //
 //-----------------------------------------------------------------------------
 
@@ -74,10 +73,11 @@
   // What belongs in this category, written as prose for whoever chooses one
   - description (STRING)
 
-  // The sch:SchemaVersion that submissions filed under this category follow.
-  // Only leaves are expected to carry one. A node type cannot express that,
-  // so the administrative UI upholds it.
-  - schemaVersion (REFERENCE)
+  // The sch:Schema that submissions filed under this category follow. Filing
+  // picks its active version, and the submission keeps that version. Only
+  // leaves are expected to carry one. A node type cannot express that, so the
+  // administrative UI upholds it.
+  - schema (REFERENCE)
 
   // A retired category carries the inheritable `retired` tag, which closes it
   // and its whole subtree to new submissions. See docs/categories.md.

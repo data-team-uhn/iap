@@ -111,15 +111,9 @@ describe("CategoryTree", () => {
   });
 
   it("shows the schema a category is bound to", () => {
-    renderTree([node("Bound", { schemaVersion: { path: "/Schemas/basic/v1", schemaName: "basic", version: "1.0" } })]);
+    renderTree([node("Bound", { schema: { path: "/Schemas/basic", title: "Basic study" } })]);
 
-    expect(screen.getByText("Schema: basic v1.0")).toBeInTheDocument();
-  });
-
-  it("stands in for the parts of an incomplete schema binding", () => {
-    renderTree([node("Bound", { schemaVersion: { path: "/Schemas/basic/v1" } })]);
-
-    expect(screen.getByText("Schema: ? v?")).toBeInTheDocument();
+    expect(screen.getByText("Schema: Basic study")).toBeInTheDocument();
   });
 
   it("reports the edit and add-subcategory actions", () => {

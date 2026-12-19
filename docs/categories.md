@@ -4,8 +4,9 @@
 **Models:** `io.uhndata.iap.categories.models`
 
 Submitters choose from a tree of categories worded in their own terms, instead of
-naming a schema. The leaf they choose names the schema version for their submission,
-and through it the workflow.
+naming a schema. The leaf they choose names the schema for their submission. Filing
+picks the schema's active version, which names the workflow, and the submission keeps
+that version. A new schema version therefore needs no change to the tree.
 
 The module contributes node types, two models, and the administrative UI. It ships no
 categories: the tree is a deployment's own content. `test-data` loads a sample one.
@@ -21,12 +22,12 @@ administrators arrange.
 |---|---|---|
 | `label` | String | **Mandatory.** Shown to submitters; the node name is the technical name. |
 | `description` | String | What belongs in the category, as prose for whoever chooses one. |
-| `schemaVersion` | Reference | The `sch:SchemaVersion` that submissions filed here follow. |
+| `schema` | Reference | The `sch:Schema` that submissions filed here follow. |
 
 **The leaf rule.** A category with no subcategories is a leaf. Submissions are filed
-under leaves, and only leaves are expected to carry a `schemaVersion`. A node type
-cannot express "only when it has no children of this type", so the UI upholds the
-rule. `CategoryDialog` hides the schema version picker on a category with children,
+under leaves, and only leaves are expected to carry a `schema`. A node type cannot
+express "only when it has no children of this type", so the UI upholds the rule.
+`CategoryDialog` hides the schema picker on a category with children,
 and warns before a bound parent gains its first one. Saving then removes the parent's
 binding with an `update` event, before it creates or moves the child.
 
@@ -43,7 +44,7 @@ finding every retired category is a query. The tag's definition ships with
 `modules/lifecycle` (`content/Tags/retired.json`).
 
 The property the tag arrives in tells the two states apart, in Java
-(`hasTag`/`hasOwnTag`) and in the frontend (`inheritedTags`/`tags`):
+(`hasTag`/`hasOwnTag`) and in the frontend (`carriesTag`/`isTagged`):
 
 ```java
 public boolean isRetired()     { return as(Taggable.class).hasTag(RETIRED_TAG); }
@@ -63,7 +64,7 @@ carries it too.
 // Category extends Entity implements DocumentedItem
 @NotNull  String getLabel();
 @Nullable String getDescription();
-@Nullable SchemaVersion getSchemaVersion();      // resolved, null if unset/unresolvable
+@Nullable Schema getSchema();                    // resolved, null if unset/unresolvable
 @NotNull  List<Category> getSubcategories();     // stored order, filtered by resource type
           boolean isLeaf();  isRetired();  isRetiredHere();
 ```
@@ -72,14 +73,14 @@ carries it too.
 
 | Request | Returns |
 |---|---|
-| `.deep.json` | The tree in stored order, with bound schema versions inlined by `dereference` |
-| `.deep.simple.json` | The same, with each schema version cut to its own properties |
+| `.deep.json` | The tree in stored order, with bound schemas inlined by `dereference` |
+| `.deep.simple.json` | The same, with each schema cut to its own properties |
 | `.deep.simple.events.order.json` | The same, with each category's `@events` and `@order` |
 | `.paginate.json` | A flat listing, with the standard filtering and sorting parameters |
 | `.doc.md` / `.doc.json` | The autodoc catalogue, not the tree |
 
 The manager reads `.deep.simple.events.order.json`. Without `simple`, each inlined
-schema version brings its requirements and its workflow, BPMN included. `events` lists
+schema brings all its versions, with their requirements and workflows. `events` lists
 what the current user may send each category, and the manager enables only those
 actions. `order` lists the children in stored order, which a JavaScript object cannot
 keep for a name that looks like a number.
@@ -102,14 +103,15 @@ every write.
 |---|---|---|---|---|
 | `createCategory` | `/Categories` | `create` | Adds a top-level category, named after its label | |
 | `createSubcategory` | a category | `create` | Adds a subcategory, named after its label | |
-| `updateCategory` | a category | `update` | Writes `label`, `description`, `schemaVersion` from `patch` | |
+| `updateCategory` | a category | `update` | Writes `label`, `description`, `schema` from `patch` | |
 | `moveCategory` | a category | `move` | Moves it to `parent`, before `before`, within the tree | |
 | `retireCategory` | a category | `retire` | Places the `retired` tag | it is retired |
 | `reopenCategory` | a category | `activate` | Removes the `retired` tag | not retired by itself, or a parent is |
 | `deleteCategory` | a category | `delete` | Moves it, with its subtree, to the archive | |
 
-`create` and `update` refuse a label a sibling already has. `schemaVersion` must name
-an `sch:SchemaVersion` under `/Schemas`, and `null` removes the binding.
+`create` and `update` refuse a label a sibling already has. `schema` must name an
+`sch:Schema` under `/Schemas`, and `null` removes the binding. The picker offers the
+schemas that have an active version, and names it.
 
 Editing or moving a category checks it out and leaves it checked out. Retiring and
 reopening change only its tags, which a checked-in category still accepts.
@@ -142,7 +144,7 @@ paths, such as `/libs`, `/apps` and the login page, whatever the ACLs say.
 ## Known gaps
 
 - **Nothing references a category yet.** `sub:Submission` has no `category` property.
-  Adding one has to settle how it relates to the submission's own mandatory
+  Filing would pick the schema's active version as the submission's own mandatory
   `schemaVersion`.
 - **Only the UI upholds the leaf rule.** No workflow clears a parent's binding when it
   gains a child, or refuses a binding on a category with children.

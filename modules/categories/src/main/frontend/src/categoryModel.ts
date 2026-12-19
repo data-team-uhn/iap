@@ -16,20 +16,21 @@
  * limitations under the License.
  */
 
-import { childrenOfPrimaryType, nameOf, type SerializedNode } from "@iap/frontend-commons/serializedNode";
+import {
+  childrenOfPrimaryType, descriptionOf, isNode, isTagged, nameOf, pathOf, textOf, titleOf, type SerializedNode,
+} from "@iap/frontend-commons/serializedNode";
+import { carriesTag } from "@iap/tags/carriesTag";
 
 // The category tree as the administrative UI works with it: parsed out of the JSON of /Categories,
 // with the computations on it that the UI needs. Nothing here renders or fetches.
 
-// The schema version a category is bound to, as the default `dereference` JSON processor inlines it
-// in the category's JSON.
-export interface SchemaVersionRef {
-  // The path of the schema version, such as `/Schemas/basic/v1`.
-  path?: string;
-  // The node name of the schema this version belongs to, taken from the path.
-  schemaName?: string;
-  // The version label, such as "1.0".
-  version?: string;
+// The schema a category is bound to, as the default `dereference` JSON processor inlines it in the
+// category's JSON.
+export interface SchemaRef {
+  // The path of the schema, such as `/Schemas/basic`.
+  path: string;
+  // The schema's title; its node name if it has none.
+  title: string;
 }
 
 // One category in the tree, with its children.
@@ -47,8 +48,8 @@ export interface CategoryNode {
   // Whether the category carries the retirement itself, rather than through an ancestor. Only that
   // category can have it lifted.
   retiredHere: boolean;
-  // The schema version bound to this category, if any.
-  schemaVersion?: SchemaVersionRef;
+  // The schema bound to this category, if any.
+  schema?: SchemaRef;
   // The workflow events the current user may send it, as the `events` selector lists them. Read
   // through `offers`.
   "@events"?: unknown;
@@ -58,48 +59,26 @@ export interface CategoryNode {
 
 const CATEGORY_PRIMARY_TYPE = "cat:Category";
 
-// The tag that closes a category to new submissions. A category's own tags are in `tags`. The tag is
-// inheritable, and the tags module copies it into `inheritedTags` on every node below its carrier.
+// The tag that closes a category to new submissions. It is inheritable, so it retires every category
+// below its carrier too.
 const RETIRED_TAG = "retired";
 
-const OWN_TAGS = "tags";
-
-const INHERITED_TAGS = "inheritedTags";
-
-const hasTag = (node: SerializedNode, property: string, tag: string): boolean => {
-  const tags = node[property];
-  return Array.isArray(tags) && tags.includes(tag);
-};
-
-const parseSchemaVersion = (value: unknown): SchemaVersionRef | undefined => {
-  // The `dereference` processor serializes a REFERENCE as the node it points at. Anything else,
-  // such as the raw `jcr:uuid` when dereferencing is off, is ignored.
-  if (typeof value !== "object" || value === null) {
-    return undefined;
-  }
-  const node = value as SerializedNode;
-  const path = node["@path"] as string | undefined;
-  // The schema's own name is the next-to-last path segment: /Schemas/<schema>/<version>
-  const schemaName = path?.split("/").at(-2);
-  return {
-    path,
-    schemaName,
-    version: node.version as string | undefined,
-  };
-};
+// The `dereference` processor serializes a REFERENCE as the node it points at. Anything else, such as
+// the raw `jcr:uuid` when dereferencing is off, is ignored.
+const parseSchema = (value: unknown): SchemaRef | undefined =>
+  isNode(value) ? { path: pathOf(value), title: titleOf(value) } : undefined;
 
 const parseCategory = (node: SerializedNode, parentPath: string): CategoryNode => {
   const name = nameOf(node);
   const path = `${parentPath}/${name}`;
-  const retiredHere = hasTag(node, OWN_TAGS, RETIRED_TAG);
   return {
     name,
     path,
-    label: (node.label as string | undefined) ?? name,
-    description: node.description as string | undefined,
-    retired: retiredHere || hasTag(node, INHERITED_TAGS, RETIRED_TAG),
-    retiredHere,
-    schemaVersion: parseSchemaVersion(node.schemaVersion),
+    label: textOf(node, "label") ?? name,
+    description: descriptionOf(node),
+    retired: carriesTag(node, RETIRED_TAG),
+    retiredHere: isTagged(node, RETIRED_TAG),
+    schema: parseSchema(node.schema),
     "@events": node["@events"],
     children: parseCategoryChildren(node, path),
   };

@@ -30,6 +30,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 
 import io.uhndata.iap.content.models.Content;
 import io.uhndata.iap.entities.models.Entity;
+import io.uhndata.iap.tags.testing.PropertyTagging;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -148,5 +149,36 @@ class SchemaTest
         final Schema schema = resource.adaptTo(Schema.class);
 
         assertTrue(schema.getVersions().isEmpty());
+    }
+
+    @Test
+    void findsTheActiveVersion()
+    {
+        PropertyTagging.installIn(this.context);
+        final Resource resource = this.context.create().resource("/Schemas/schema",
+            "sling:resourceType", "sch/Schema");
+        this.context.create().resource("/Schemas/schema/v1", Map.of(
+            "sling:resourceType", "sch/SchemaVersion", "version", "1.0", "tags", new String[] {"retired"}));
+        this.context.create().resource("/Schemas/schema/v2", Map.of(
+            "sling:resourceType", "sch/SchemaVersion", "version", "2.0", "tags", new String[] {"active"}));
+        this.context.create().resource("/Schemas/schema/v3", Map.of(
+            "sling:resourceType", "sch/SchemaVersion", "version", "3.0", "tags", new String[] {"draft"}));
+
+        final SchemaVersion active = resource.adaptTo(Schema.class).getActiveVersion();
+
+        assertNotNull(active);
+        assertEquals("2.0", active.getVersion());
+    }
+
+    @Test
+    void hasNoActiveVersionWhileNoneIsPublished()
+    {
+        PropertyTagging.installIn(this.context);
+        final Resource resource = this.context.create().resource("/Schemas/schema",
+            "sling:resourceType", "sch/Schema");
+        this.context.create().resource("/Schemas/schema/v1", Map.of(
+            "sling:resourceType", "sch/SchemaVersion", "tags", new String[] {"draft"}));
+
+        assertNull(resource.adaptTo(Schema.class).getActiveVersion());
     }
 }

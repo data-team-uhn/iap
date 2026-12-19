@@ -42,10 +42,11 @@ const treeJson = {
       "@name": "RetrospectiveData",
       "@events": OPEN,
       "label": "Retrospective Data Studies",
-      "schemaVersion": {
-        "jcr:primaryType": "sch:SchemaVersion",
-        "version": "1.0",
-        "@path": "/Schemas/basic/1.0",
+      "schema": {
+        "jcr:primaryType": "sch:Schema",
+        "@name": "basic",
+        "@path": "/Schemas/basic",
+        "title": "Basic schema",
       },
     },
   },
@@ -82,7 +83,7 @@ describe("CategoryManager", () => {
     expect(screen.getByText("Paper submissions")).toBeInTheDocument();
     expect(screen.getByText("Existing data or specimens only.")).toBeInTheDocument();
     expect(screen.getByText("Retired")).toBeInTheDocument();
-    expect(screen.getByText("Schema: basic v1.0")).toBeInTheDocument();
+    expect(screen.getByText("Schema: Basic schema")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Delete Retrospective studies" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Delete Paper submissions" })).toBeEnabled();
   });
@@ -117,7 +118,7 @@ describe("CategoryManager", () => {
 
       fireEvent.click(screen.getByRole("button", { name: "Add subcategory to Paper submissions" }));
       fireEvent.change(await screen.findByLabelText(/Label/), { target: { value: "Posters" } });
-      expect(screen.queryByText(/will lose its schema version/)).not.toBeInTheDocument();
+      expect(screen.queryByText(/will lose its schema/)).not.toBeInTheDocument();
       fireEvent.click(screen.getByRole("button", { name: "Create" }));
 
       await waitFor(() => { expect(eventsSent("/Categories/Paper", "create")).toHaveLength(1); });
@@ -125,19 +126,19 @@ describe("CategoryManager", () => {
       expect(eventsSent("/Categories/Paper", "update")).toHaveLength(0);
     });
 
-    it("frees the parent's schema version before giving it a subcategory", async () => {
+    it("frees the parent's schema before giving it a subcategory", async () => {
       stubServer();
       renderManager();
       await screen.findByText("Retrospective Data Studies");
 
       fireEvent.click(screen.getByRole("button", { name: "Add subcategory to Retrospective Data Studies" }));
-      expect(await screen.findByText(/will lose its schema version/)).toBeInTheDocument();
+      expect(await screen.findByText(/will lose its schema/)).toBeInTheDocument();
       fireEvent.change(screen.getByLabelText(/Label/), { target: { value: "Chart reviews" } });
       fireEvent.click(screen.getByRole("button", { name: "Create" }));
 
       const parent = "/Categories/Retrospective/RetrospectiveData";
       await waitFor(() => { expect(eventsSent(parent, "create")).toHaveLength(1); });
-      expect(paramsOf(parent, "update")?.get("patch")).toBe('{"schemaVersion":null}');
+      expect(paramsOf(parent, "update")?.get("patch")).toBe('{"schema":null}');
       const sent = sentRequests();
       const unbound = sent.findIndex(request => request.url === `${parent}.update.json`);
       const created = sent.findIndex(request => request.url === `${parent}.create.json`);

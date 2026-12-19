@@ -119,24 +119,24 @@ describe("useCategoryTree", () => {
     expect(getCount()).toBe(2);
   });
 
-  it("binds a schema version by its path", async () => {
+  it("binds a schema by its path", async () => {
     stubServer(treeJson);
     const result = await loadedHook();
 
-    await result.current.update("/Categories/Retrospective", { label: "Retro", schemaVersion: "/Schemas/basic/v1" });
+    await result.current.update("/Categories/Retrospective", { label: "Retro", schema: "/Schemas/basic" });
 
     const post = lastPost();
     expect(post?.url).toBe("/Categories/Retrospective.update.json");
-    expect(patchOf(post)).toEqual({ label: "Retro", schemaVersion: "/Schemas/basic/v1" });
+    expect(patchOf(post)).toEqual({ label: "Retro", schema: "/Schemas/basic" });
   });
 
-  it("removes a schema version binding explicitly", async () => {
+  it("removes a schema binding explicitly", async () => {
     stubServer(treeJson);
     const result = await loadedHook();
 
-    await result.current.update("/Categories/Retrospective", { label: "Retro", schemaVersion: null });
+    await result.current.update("/Categories/Retrospective", { label: "Retro", schema: null });
 
-    expect(patchOf(lastPost())).toEqual({ label: "Retro", schemaVersion: null });
+    expect(patchOf(lastPost())).toEqual({ label: "Retro", schema: null });
   });
 
   it("leaves out the fields a save leaves as they are", async () => {
@@ -148,13 +148,13 @@ describe("useCategoryTree", () => {
     expect(patchOf(lastPost())).toEqual({ label: "Retro" });
   });
 
-  it("unbinds a schema version on its own, leaving the other fields alone", async () => {
+  it("unbinds a schema on its own, leaving the other fields alone", async () => {
     stubServer(treeJson);
     const result = await loadedHook();
 
-    await result.current.update("/Categories/Retrospective", { schemaVersion: null });
+    await result.current.update("/Categories/Retrospective", { schema: null });
 
-    expect(patchOf(lastPost())).toEqual({ schemaVersion: null });
+    expect(patchOf(lastPost())).toEqual({ schema: null });
   });
 
   it("moves a category under another parent", async () => {
