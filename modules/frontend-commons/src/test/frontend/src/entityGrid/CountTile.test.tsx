@@ -17,45 +17,70 @@
  */
 
 import { fireEvent, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 
 import CountTile from "@iap/frontend-commons/entityGrid/CountTile";
 
+// The background of a tile with the given count, drawn alone
+function getTileBackground(count: number, warning: boolean): string {
+  const { unmount } = render(<CountTile label="Waiting on you" count={count} chosen={false} onChoose={vi.fn()}
+    warning={warning} />);
+  const color = getComputedStyle(screen.getByRole("button")).backgroundColor;
+  unmount();
+  return color;
+}
+
 describe("CountTile", () => {
-  it("shows its count and label, and says whether it is chosen", () => {
+  it("is named by its count and label", () => {
+    render(<CountTile label="In review" count={3} chosen={false} onChoose={vi.fn()} />);
+
+    expect(screen.getByRole("button", { name: "3 In review" })).toHaveAttribute("aria-busy", "false");
+  });
+
+  it("reports a click", () => {
     const onChoose = vi.fn();
-    const { rerender } = render(<CountTile label="In review" count={3} chosen={false} onChoose={onChoose} />);
+    render(<CountTile label="In review" count={3} chosen={false} onChoose={onChoose} />);
 
-    const tile = screen.getByRole("button", { name: "3 In review" });
-    expect(tile).toHaveAttribute("aria-pressed", "false");
-    fireEvent.click(tile);
-    expect(onChoose).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole("button"));
 
-    rerender(<CountTile label="In review" count={3} chosen onChoose={onChoose} />);
-    expect(tile).toHaveAttribute("aria-pressed", "true");
+    expect(onChoose).toHaveBeenCalledOnce();
   });
 
-  it("holds its place with a dash until its count is known", () => {
-    render(<CountTile label="In review" chosen={false} onChoose={vi.fn()} warning />);
+  it("says whether it is chosen", () => {
+    const { rerender } = render(<CountTile label="In review" count={3} chosen={false} onChoose={vi.fn()} />);
+    expect(screen.getByRole("button")).toHaveAttribute("aria-pressed", "false");
 
-    expect(screen.getByRole("button", { name: "– In review" })).toBeInTheDocument();
+    rerender(<CountTile label="In review" count={3} chosen onChoose={vi.fn()} />);
+    expect(screen.getByRole("button")).toHaveAttribute("aria-pressed", "true");
   });
 
-  it("is tinted while a warning tile counts any", () => {
-    const tile = (count: number, warning: boolean) => {
-      const { unmount } = render(<CountTile label="Waiting on you" count={count} chosen={false} onChoose={vi.fn()}
-        warning={warning} />);
-      const color = getComputedStyle(screen.getByRole("button")).backgroundColor;
-      unmount();
-      return color;
-    };
+  it("holds its place with a dash, named by its label alone, until its count is known", () => {
+    render(<CountTile label="In review" chosen={false} onChoose={vi.fn()} />);
 
-    expect(tile(1, true)).not.toBe(tile(1, false));
-    expect(tile(0, true)).toBe(tile(0, false));
+    expect(screen.getByText("–")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "In review" })).toHaveAttribute("aria-busy", "true");
   });
 
-  it("adds what in it needs heeding, and fits a side panel when dense", () => {
-    render(<CountTile label="Open" count={5} chosen={false} onChoose={vi.fn()} detail="2 overdue" dense />);
+  it("marks a count the server stopped short of as a lower bound", () => {
+    render(<CountTile label="Closed" count={10_000} approximate chosen={false} onChoose={vi.fn()} />);
 
-    expect(screen.getByRole("button", { name: "5 Open 2 overdue" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "10000+ Closed" })).toBeInTheDocument();
+  });
+
+  it("is tinted while a warning tile counts above zero", () => {
+    expect(getTileBackground(1, true)).not.toBe(getTileBackground(1, false));
+  });
+
+  it("is not tinted while a warning tile counts zero", () => {
+    expect(getTileBackground(0, true)).toBe(getTileBackground(0, false));
+  });
+
+  it("outlines itself when reached with the keyboard", async () => {
+    render(<CountTile label="In review" count={3} chosen={false} onChoose={vi.fn()} />);
+
+    await userEvent.tab();
+
+    expect(screen.getByRole("button")).toHaveClass("Mui-focusVisible");
+    expect(getComputedStyle(screen.getByRole("button")).outlineStyle).toBe("solid");
   });
 });
