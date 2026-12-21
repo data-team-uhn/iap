@@ -32,7 +32,8 @@ export interface EntityPageRequest {
   // The path of the homepage to list from, when it is not the config's own
   homepage?: string;
   paginationModel: GridPaginationModel;
-  // Moves to another page, when the page asked for lies past the end of the list
+  // Moves to another page: the last one when the page asked for lies past the end of the list, the first one for a
+  // new list. It may be called during the render, so it must be the calling component's own state setter.
   setPaginationModel: (model: GridPaginationModel) => void;
   // The entity property to order by; the server's own order if undefined
   sortBy?: string;
@@ -65,13 +66,18 @@ export interface EntityPage {
 const scopedTo = (scope: string, filters: PropertyFilter[]): PropertyFilter[] =>
   filters.map(filter => (filter.group === undefined ? filter : { ...filter, group: `${scope}:${filter.group}` }));
 
+// The first page of the same size; the same object when it is already the first page, so that nothing reads again
+export const toFirstPage = (model: GridPaginationModel): GridPaginationModel =>
+  model.page === 0 ? model : { ...model, page: 0 };
+
 // The index of the last page of a list of `total` entities; -1 for an empty list
 const lastPageOf = (total: number, pageSize: number): number => Math.ceil(total / pageSize) - 1;
 
 // One page of entities from the pagination servlet, read again whenever the request changes. A
 // response that arrives after a newer request was made is dropped. A page past the end of the list,
-// as after deleting the only row of the last page, moves to the last page. The rows on screen stay,
-// still loading, until that page arrives.
+// as after deleting the only row of the last page, moves to the last page. Other conditions from the
+// caller make another list, which starts on its first page. The rows on screen stay, still loading,
+// until the new page arrives.
 export default function useEntityPage(request: EntityPageRequest): EntityPage {
   const { config, homepage, paginationModel, setPaginationModel, sortBy, descending, filters, childFilter,
     columnFilters, fullText, refreshToken } = request;
@@ -84,8 +90,15 @@ export default function useEntityPage(request: EntityPageRequest): EntityPage {
   const fetchUtil = useAuthenticatedFetch();
 
   // The filters are usually new objects on every render, so the effect depends on their content,
-  // not their identity. A new homepage reads the page again too.
-  const filterKey = JSON.stringify([filters, childFilter, columnFilters, homepage]);
+  // not their identity
+  const listKey = JSON.stringify([homepage ?? config?.homepage, filters, childFilter]);
+  const columnKey = JSON.stringify(columnFilters);
+  // Moved during the render, so that the old page is never read from the new list
+  const [shownListKey, setShownListKey] = useState(listKey);
+  if (shownListKey !== listKey) {
+    setShownListKey(listKey);
+    setPaginationModel(toFirstPage(paginationModel));
+  }
 
   useEffect(() => {
     if (!config) {
@@ -131,8 +144,8 @@ export default function useEntityPage(request: EntityPageRequest): EntityPage {
     return () => {
       cancelled = true;
     };
-  }, [config, fetchUtil, paginationModel, setPaginationModel, sortBy, descending, filterKey, fullText, retryCount,
-    refreshToken]);
+  }, [config, fetchUtil, paginationModel, setPaginationModel, sortBy, descending, listKey, columnKey, fullText,
+    retryCount, refreshToken]);
 
   return { rows, rowCount, approximate, loading, error, retry: () => setRetryCount(count => count + 1) };
 }
