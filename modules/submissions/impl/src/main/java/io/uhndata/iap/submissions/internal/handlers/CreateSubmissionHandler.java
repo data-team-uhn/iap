@@ -17,21 +17,13 @@
  */
 package io.uhndata.iap.submissions.internal.handlers;
 
-import java.util.Map;
-import java.util.Objects;
-import java.util.UUID;
-
 import org.apache.sling.api.resource.PersistenceException;
 import org.apache.sling.api.resource.Resource;
+import org.osgi.service.component.annotations.Activate;
 import org.osgi.service.component.annotations.Component;
+import org.osgi.service.component.annotations.Reference;
 
-import io.uhndata.iap.schemas.models.Schema;
-import io.uhndata.iap.schemas.models.SchemaVersion;
-import io.uhndata.iap.submissions.models.Submission;
-import io.uhndata.iap.tags.models.Taggable;
-import io.uhndata.iap.utils.PrefixTree;
-import io.uhndata.iap.utils.ReferenceUtils;
-import io.uhndata.iap.workflows.api.InvalidPayloadException;
+import io.uhndata.iap.submissions.internal.SubmissionRaiser;
 import io.uhndata.iap.workflows.api.WorkflowException;
 import io.uhndata.iap.workflows.api.WorkflowResult;
 import io.uhndata.iap.workflows.spi.Payloads;
@@ -39,10 +31,9 @@ import io.uhndata.iap.workflows.spi.ServiceTaskHandler;
 import io.uhndata.iap.workflows.spi.WorkflowTaskContext;
 
 /**
- * The service task that raises a new submission under the homepage it targets. The event's {@code title} is the
- * submission's title, and its {@code schemaVersion}, the path of a {@code sch:SchemaVersion}, says what is being
- * submitted against. The submission is named by a UUID and filed in the homepage's {@link PrefixTree prefix tree}.
- * It references the schema version and the schema that version belongs to.
+ * The service task that raises a new submission under the homepage it targets, through {@link SubmissionRaiser}.
+ * The event's {@code title} is the submission's title, and its {@code schemaVersion}, the path of a
+ * {@code sch:SchemaVersion}, says what is being submitted against.
  *
  * @version $Id$
  * @since 0.1.0
@@ -59,20 +50,18 @@ public class CreateSubmissionHandler implements ServiceTaskHandler
     /** The payload entry pointing at the schema version being submitted against. */
     private static final String SCHEMA_VERSION_PARAMETER = "schemaVersion";
 
-    /** The submission's title property. Spelled like the payload entry, but a different name. */
-    private static final String TITLE_PROPERTY = "title";
+    private final SubmissionRaiser raiser;
 
-    /** The {@code REFERENCE} property holding the schema version. */
-    private static final String SCHEMA_VERSION_PROPERTY = "schemaVersion";
-
-    /** The {@code REFERENCE} property holding the schema that version belongs to. */
-    private static final String SCHEMA_PROPERTY = "schema";
-
-    /** The lifecycle tag of a closed schema, which its versions inherit. */
-    private static final String RETIRED_TAG = "retired";
-
-    /** The node type of the prefix tree's buckets, which hold no data of their own. */
-    private static final String BUCKET_TYPE = "sling:Folder";
+    /**
+     * Builds the handler.
+     *
+     * @param raiser raises the submission
+     */
+    @Activate
+    public CreateSubmissionHandler(@Reference final SubmissionRaiser raiser)
+    {
+        this.raiser = raiser;
+    }
 
     @Override
     public String getName()
@@ -84,97 +73,10 @@ public class CreateSubmissionHandler implements ServiceTaskHandler
     public void execute(final WorkflowTaskContext context) throws WorkflowException, PersistenceException
     {
         final String title = Payloads.requireText(context.getEvent(), TITLE_PARAMETER, "A title is required");
-        final OpenVersion schemaVersion = resolveSchemaVersion(context);
-        // A UUID spreads the prefix tree evenly, and leaves the title a label rather than an identity
-        final String name = UUID.randomUUID().toString();
-        final Resource submission = context.getResourceResolver().create(
-            PrefixTree.pendingBucketFor(context.getTarget(), name, BUCKET_TYPE), name,
-            Map.of("jcr:primaryType", "sub:Submission", TITLE_PROPERTY, title));
-        pointAt(submission, schemaVersion);
-        draft(submission);
+        final String version = Payloads.requireText(context.getEvent(), SCHEMA_VERSION_PARAMETER,
+            "A schemaVersion is required");
+        final Resource submission = this.raiser.raise(context.getTarget(), title, version);
         context.setVariable(WorkflowResult.CREATED_PATH_VARIABLE, submission.getPath());
         context.recordRole(submission, "raised");
-    }
-
-    /**
-     * Points the submission just raised at the schema version it answers, and at the schema that version belongs to.
-     *
-     * @param submission the submission just created
-     * @param schemaVersion the vetted schema version it was raised against
-     * @throws PersistenceException when a reference cannot be written
-     */
-    private void pointAt(final Resource submission, final OpenVersion schemaVersion) throws PersistenceException
-    {
-        ReferenceUtils.setReference(submission, SCHEMA_VERSION_PROPERTY, schemaVersion.version());
-        ReferenceUtils.setReference(submission, SCHEMA_PROPERTY, schemaVersion.schema());
-    }
-
-    /**
-     * Places the {@code draft} lifecycle tag on the submission just raised, which opens it to its submitter's changes.
-     *
-     * @param submission the submission just created
-     * @throws PersistenceException when the tag cannot be written
-     */
-    private void draft(final Resource submission) throws PersistenceException
-    {
-        // Every resource adapts to Taggable once the tags bundle is active, and it starts before this one
-        Objects.requireNonNull(submission.adaptTo(Taggable.class), "A submission is taggable")
-            .tag(Submission.DRAFT_TAG);
-    }
-
-    /**
-     * Resolves and vets the schema version the payload points at. It must exist, be a schema version, carry the
-     * {@code active} lifecycle tag, and belong to a schema that is not {@code retired}. A retired schema closes all
-     * of its versions, which inherit the tag and do not carry it. This is where a closed version is refused new
-     * submissions.
-     *
-     * @param context the executing task's context
-     * @return the resolved schema version, and the schema it belongs to
-     * @throws InvalidPayloadException when the payload does not point at an open schema version
-     */
-    private OpenVersion resolveSchemaVersion(final WorkflowTaskContext context) throws InvalidPayloadException
-    {
-        final String path = Payloads.requireText(context.getEvent(), SCHEMA_VERSION_PARAMETER,
-            "A schemaVersion is required");
-        final Resource resource = context.getResourceResolver().getResource(path);
-        if (resource == null || !resource.isResourceType(SchemaVersion.RESOURCE_TYPE)) {
-            throw new InvalidPayloadException("There is no schema version at " + path);
-        }
-        final SchemaVersion version = Objects.requireNonNull(resource.adaptTo(SchemaVersion.class),
-            "A sch:SchemaVersion resource failed to adapt to its model");
-        final Schema schema = version.getSchema();
-        if (schema == null || !isOpen(version, schema)) {
-            throw new InvalidPayloadException(
-                "The schema version at " + path + " is not accepting new submissions");
-        }
-        return new OpenVersion(resource, Objects.requireNonNull(
-            context.getResourceResolver().getResource(schema.getPath()),
-            "A schema is readable wherever its version is"));
-    }
-
-    /**
-     * Whether a schema version takes new submissions: it carries {@code active}, and its schema is not
-     * {@code retired}.
-     *
-     * @param version the schema version
-     * @param schema the schema it belongs to
-     * @return {@code true} if a submission may be raised against it
-     */
-    private static boolean isOpen(final SchemaVersion version, final Schema schema)
-    {
-        final Taggable schemaTags = schema.as(Taggable.class);
-        return version.isActive() && schemaTags != null && !schemaTags.hasOwnTag(RETIRED_TAG);
-    }
-
-    /**
-     * A schema version that takes new submissions, and the schema it belongs to.
-     *
-     * @param version the schema version
-     * @param schema the schema it belongs to
-     * @version $Id$
-     * @since 0.1.0
-     */
-    private record OpenVersion(Resource version, Resource schema)
-    {
     }
 }
