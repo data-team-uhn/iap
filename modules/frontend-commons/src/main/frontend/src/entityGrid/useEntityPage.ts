@@ -21,7 +21,9 @@ import { useEffect, useState } from "react";
 
 import { useAuthenticatedFetch } from "../reLogin";
 import { describeRequestFailure } from "../requestFailure";
-import { type DescendantFilter, type EntityRow, type PropertyFilter, fetchEntityPage } from "./pagination";
+import {
+  type DescendantFilter, type EntityRow, type PropertyFilter, fetchEntityPage, scopeFilterGroups,
+} from "./pagination";
 
 import type { EntityGridConfig } from "./registry";
 import type { GridPaginationModel } from "@mui/x-data-grid-pro";
@@ -60,11 +62,6 @@ export interface EntityPage {
   // Reads the page again with the same request
   retry: () => void;
 }
-
-// Prefixes each filter's group with `scope`. The server ORs the conditions within a group, so a
-// group from the caller and a group from the column filters must never share a name.
-const scopedTo = (scope: string, filters: PropertyFilter[]): PropertyFilter[] =>
-  filters.map(filter => (filter.group === undefined ? filter : { ...filter, group: `${scope}:${filter.group}` }));
 
 // The first page of the same size; the same object when it is already the first page, so that nothing reads again
 export const toFirstPage = (model: GridPaginationModel): GridPaginationModel =>
@@ -114,7 +111,7 @@ export default function useEntityPage(request: EntityPageRequest): EntityPage {
       limit: paginationModel.pageSize,
       sortBy,
       descending,
-      filters: [...scopedTo("caller", filters ?? []), ...scopedTo("column", columnFilters)],
+      filters: [...scopeFilterGroups("caller", filters ?? []), ...scopeFilterGroups("column", columnFilters)],
       childFilter,
       fullText: fullText || undefined,
       resourceSelectors: config.children?.selectors,

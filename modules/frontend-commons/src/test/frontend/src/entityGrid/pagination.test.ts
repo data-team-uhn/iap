@@ -16,7 +16,7 @@
  * limitations under the License.
  */
 
-import { fetchEntityPage } from "@iap/frontend-commons/entityGrid/pagination";
+import { countEntities, fetchEntityPage, scopeFilterGroups } from "@iap/frontend-commons/entityGrid/pagination";
 import { jsonResponse, stubFetch } from "@iap/frontend-commons/fetch.fixture";
 
 const EMPTY_PAGE = {
@@ -112,5 +112,43 @@ describe("fetchEntityPage", () => {
     await expect(fetchEntityPage(fetch, { homepage: "/Submissions" }))
       .rejects.toMatchObject({ status: 403 });
     expect(json).not.toHaveBeenCalled();
+  });
+});
+
+describe("countEntities", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("asks for no rows, only the count", async () => {
+    const fetchMock = stubFetch(() => jsonResponse({ ...EMPTY_PAGE, totalrows: 7 }));
+
+    await countEntities(fetch, { homepage: "/Submissions", filters: [ { name: "status", value: "draft" } ] });
+
+    const params = new URL(fetchMock.mock.calls[0][0], "http://localhost").searchParams;
+    expect(params.get("limit")).toBe("0");
+    expect(params.getAll("fieldValue")).toEqual([ "draft" ]);
+  });
+
+  it("gives the total and whether it is exact", async () => {
+    stubFetch(() => jsonResponse({ ...EMPTY_PAGE, totalrows: 10_000, totalIsApproximate: true }));
+
+    expect(await countEntities(fetch, { homepage: "/Submissions" })).toEqual({ total: 10_000, approximate: true });
+  });
+
+  it("rejects a count the server cut short by a failure", async () => {
+    stubFetch(() => jsonResponse({ ...EMPTY_PAGE, totalrows: 3, partial: true, error: "Failed to read all the results" }));
+
+    await expect(countEntities(fetch, { homepage: "/Submissions" })).rejects.toThrow("Failed to read all the results");
+  });
+});
+
+describe("scopeFilterGroups", () => {
+  it("prefixes the groups with the scope, and leaves a filter with no group alone", () => {
+    expect(scopeFilterGroups("caller", [
+      { name: "status", value: "draft", group: "status" },
+      { name: "title", value: "x" },
+    ])).toEqual([
+      { name: "status", value: "draft", group: "caller:status" },
+      { name: "title", value: "x" },
+    ]);
   });
 });

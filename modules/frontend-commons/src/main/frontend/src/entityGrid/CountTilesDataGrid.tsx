@@ -70,7 +70,7 @@ function CountTilesDataGrid({ tiles, tilesLabel, settingKey, onCounted, ...gridP
     }
     let current = true;
     Promise.all(tiles.map(async tile => [ tile.key,
-      await countEntities(doFetch, { homepage, filters: tile.filters, childFilter }) ] as const))
+      (await countEntities(doFetch, { homepage, filters: tile.filters, childFilter })).total ] as const))
       .then(read => current && setCounts(Object.fromEntries(read)))
       // A failed recount keeps the earlier counts
       .catch(() => current && setCounts(earlier => earlier ?? null));
