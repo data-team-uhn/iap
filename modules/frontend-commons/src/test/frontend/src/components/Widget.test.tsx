@@ -21,7 +21,7 @@ import { render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 
 import { appTheme } from "@iap/frontend-commons/appTheme";
-import Widget, { useWidgetFill } from "@iap/frontend-commons/components/Widget";
+import Widget, { useWidgetFill, WidgetHeader } from "@iap/frontend-commons/components/Widget";
 
 // MUI reads the breakpoint through matchMedia, which jsdom does not implement
 const screenWide = (wide: boolean) => vi.stubGlobal("matchMedia", (query: string) => ({
@@ -168,5 +168,20 @@ describe("Widget", () => {
     render(<Widget title="My widget" action={<button>Configure</button>} hideHeader><div>body</div></Widget>);
 
     expect(screen.queryByRole("button", { name: "Configure" })).toBeNull();
+  });
+});
+
+describe("WidgetHeader", () => {
+  it("draws nothing without a title, a subtitle or an action", () => {
+    const { container } = render(<WidgetHeader title="" subtitle="" />);
+
+    expect(container).toBeEmptyDOMElement();
+  });
+
+  it("draws an action alone", () => {
+    render(<WidgetHeader action={<button>Configure</button>} />);
+
+    expect(screen.getByRole("button", { name: "Configure" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading")).toBeNull();
   });
 });
