@@ -1,0 +1,11 @@
+{
+  "jcr:primaryType": "wf:ActivityType",
+  "label": "Start Follow-up",
+  "category": ["Service Task", "Submissions"],
+  "description": "Raises a follow-up of the submission, of the kind the request names (kind). The request may give it a title (title); otherwise it takes the submission's.",
+  "priority": 10,
+  "xmlElement": "bpmn:serviceTask",
+  "xmlExtensionElement": "startFollowUp",
+  "jcrNodeType": "wf:Activity",
+  "jcrProperties": "{\"handler\": \"startFollowUp\"}"
+}

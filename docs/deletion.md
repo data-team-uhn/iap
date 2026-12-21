@@ -133,7 +133,8 @@ same service. It archives unless the activity sets `permanent`, and it refuses
 whatever the service refuses. It never deletes recursively, since a workflow may
 delete only the entity it targets. Referenced or vetoed content stays, and the event
 is answered with a 409 carrying the service's explanation. Discarding a schema is one
-such workflow: its only step is `delete`.
+such workflow: its only step is `delete`. A submission that has a follow-up is such
+referenced content, since the follow-up `follows` it.
 
 The step deletes with `deleteWithin`, on the engine's session. The engine commits the
 deletion with the rest of the delivery, or reverts it with it. The nodes the step

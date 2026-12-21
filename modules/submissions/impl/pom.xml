@@ -90,6 +90,11 @@
     </dependency>
     <dependency>
       <groupId>${project.groupId}</groupId>
+      <artifactId>iap-links-api</artifactId>
+      <version>${project.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>${project.groupId}</groupId>
       <artifactId>iap-serialization-json</artifactId>
       <version>${project.version}</version>
     </dependency>
@@ -175,6 +180,14 @@
         <dependency>
           <groupId>${project.groupId}</groupId>
           <artifactId>iap-java-utils</artifactId>
+          <version>${project.version}</version>
+          <type>test-jar</type>
+          <scope>test</scope>
+        </dependency>
+        <!-- LinkServices, the links service behind a test resolver factory -->
+        <dependency>
+          <groupId>${project.groupId}</groupId>
+          <artifactId>iap-links-api</artifactId>
           <version>${project.version}</version>
           <type>test-jar</type>
           <scope>test</scope>
