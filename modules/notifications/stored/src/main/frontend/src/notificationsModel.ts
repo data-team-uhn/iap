@@ -63,9 +63,11 @@ export function parseNotification(row: EntityRow): Notification {
   };
 }
 
-export function markReadUrl(notification: Notification): string {
-  return `${notification.path}.markRead.json`;
-}
+/** Where to post to mark the notification at this path read. */
+export const markReadUrl = (path: string): string => `${path}.markRead.json`;
+
+/** Where to post to mark all the caller's notifications read. */
+export const MARK_ALL_READ_URL = `${NOTIFICATIONS_PATH}.markAllRead.json`;
 
 /** The heading for notifications whose time cannot be read. */
 const UNDATED_HEADING = "Earlier";
