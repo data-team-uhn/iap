@@ -21,7 +21,9 @@ import { useEffect, useState } from "react";
 import { Box, Button, CircularProgress, List, ListItem, ListItemButton, ListSubheader, Typography } from "@mui/material";
 import { type SxProps, type Theme } from "@mui/material/styles";
 
-import { groupByDay, timeOf, type Notification } from "./notificationsModel";
+import { formatTimeInDay } from "@iap/frontend-commons/dates";
+
+import { groupByDay, type Notification } from "./notificationsModel";
 
 interface NotificationFeedProps {
   notifications: Notification[];
@@ -89,7 +91,7 @@ function Entry({ notification, now, onOpen }: { notification: Notification; now:
           bgcolor: notification.read ? "transparent" : theme.alpha(theme.palette.primary.main, 0.06) })}>
         <Box sx={{ flex: 1, minWidth: 0 }}>
           <Typography variant="body2" sx={{ fontWeight: "fontWeightMedium" }}>{notification.message}</Typography>
-          <Typography variant="caption">{timeOf(notification.created, now)}</Typography>
+          <Typography variant="caption">{formatTimeInDay(notification.created, now)}</Typography>
         </Box>
         {!notification.read && (
           <Box role="img" aria-label="Not read yet" sx={{ width: 8, height: 8, mt: 0.75, flexShrink: 0,
