@@ -222,8 +222,8 @@ Before writing a dialog or an error state, check `frontend-commons/components`:
 `EntityDataGrid` reads a homepage's `.paginate.json`, and sends it the filtering and
 sorting the user picks.
 
-`CountTilesDataGrid` takes the grid's own props, and the tiles to show over it. It counts
-and filters on the server, and works for any registered entity type:
+`CountTilesDataGrid` takes the grid's own props, and the tiles to show over it. It
+counts and filters on the server, and works for any registered entity type:
 
 ```tsx
 <CountTilesDataGrid
@@ -231,16 +231,20 @@ and filters on the server, and works for any registered entity type:
   filters={[{ name: "createdBy", value: "@me" }]}
   tiles={[
     { key: "in-review", label: "In review",
-      filters: [{ name: "createdBy", value: "@me" }, { name: "tags", value: "in-review" }] },
+      filters: [{ name: "tags", value: "in-review" }] },
   ]}
   tilesLabel="Where the submissions stand"
-  settingKey="iap.dashboard.submissions.standing"
+  settingKey="iap.mySubmissions.tile"
 />
 ```
 
-A tile's `filters` replace the grid's while it is chosen, so a tile repeats those that
-still apply. The chosen tile is kept in local storage under `settingKey`. When the tiles
-cannot be counted they are left out, and the grid lists everything.
+A tile counts the grid's entities that also meet its own `filters`, and the grid lists
+only those while the tile is chosen. The counts leave out the user's search and column
+filters. A tile that cannot be counted is left out, and the grid stops filtering by it.
+The chosen tile is kept in local storage under `settingKey`.
+
+To lay the tiles out another way, compose the parts yourself: `useEntityCounts` counts,
+`CountTiles` draws the row, and `CountTile` is one tile.
 
 An entity type can list child rows under each entity, as a tree. Its `children` say how
 to fetch them and which column names them. A schema listing its versions:

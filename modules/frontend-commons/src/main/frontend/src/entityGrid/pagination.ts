@@ -103,6 +103,10 @@ export interface EntityCount {
 export const scopeFilterGroups = (scope: string, filters: PropertyFilter[]): PropertyFilter[] =>
   filters.map(filter => (filter.group === undefined ? filter : { ...filter, group: `${scope}:${filter.group}` }));
 
+// ANDs two lists of conditions, keeping the groups of one apart from the groups of the other
+export const combineFilters = (first: PropertyFilter[], second: PropertyFilter[]): PropertyFilter[] =>
+  [ ...scopeFilterGroups("first", first), ...scopeFilterGroups("second", second) ];
+
 function appendFilters(params: URLSearchParams, prefix: string, filters: PropertyFilter[]): void {
   // The servlet takes either no group parameter, or one for every filter
   const grouped = filters.some(filter => filter.group != undefined);
