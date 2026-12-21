@@ -985,6 +985,39 @@ describe("EntityDataGrid", () => {
     expect(screen.getByRole("button", { name: /next page/i })).toBeEnabled();
   });
 
+  it("goes back to the first page when the caller's filters change, without reading the old page of the new list", async () => {
+    stubPage({ totalrows: 20, totalIsApproximate: false });
+    const user = userEvent.setup();
+    const listing = (status: string) => (
+      <EntityDataGrid entityType={TEST_TYPE} filters={[ { name: "status", value: status } ]} disableVirtualization />);
+
+    const { rerender } = render(listing("open"), { wrapper: MemoryRouter });
+    await moveToSecondPage(user);
+    // The same conditions in a new array are the same list
+    rerender(listing("open"));
+    await flushGridTimers();
+    expect(pagesRequested()).toEqual([ "0/title", "5/title" ]);
+
+    rerender(listing("closed"));
+    await screen.findByText(/1–5 of 20/);
+    await flushGridTimers();
+    expect(pagesRequested()).toEqual([ "0/title", "5/title", "0/title" ]);
+  });
+
+  it("goes back to the first page when the caller lists from another homepage", async () => {
+    stubPage({ totalrows: 20, totalIsApproximate: false });
+    const user = userEvent.setup();
+
+    const { rerender } = render(
+      <EntityDataGrid entityType={TEST_TYPE} disableVirtualization />, { wrapper: MemoryRouter });
+    await moveToSecondPage(user);
+    rerender(<EntityDataGrid entityType={TEST_TYPE} homepage="/Elsewhere" disableVirtualization />);
+    await screen.findByText(/1–5 of 20/);
+    await flushGridTimers();
+
+    expect(pagesRequested()).toEqual([ "0/title", "5/title", "0/title" ]);
+  });
+
   it("stays on the page it moved to", async () => {
     stubPage({ totalrows: 20, totalIsApproximate: false });
     const user = userEvent.setup();
@@ -1110,6 +1143,18 @@ describe("EntityDataGrid", () => {
 
     expect(await screen.findByText("Nothing to show")).toBeInTheDocument();
     expect(screen.queryByText(/Query parse error/)).toBeNull();
+  });
+
+  it("tells the caller when the user asks to read the list again", async () => {
+    stubFailingFetch(503);
+    const onRetry = vi.fn();
+    const user = userEvent.setup();
+
+    render(
+      <EntityDataGrid entityType={TEST_TYPE} onRetry={onRetry} disableVirtualization />, { wrapper: MemoryRouter });
+    await user.click(await screen.findByRole("button", { name: "Retry" }));
+
+    expect(onRetry).toHaveBeenCalledOnce();
   });
 
   it("ignores failures arriving after the grid is gone", async () => {

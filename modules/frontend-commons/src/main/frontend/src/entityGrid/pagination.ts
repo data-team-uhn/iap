@@ -86,7 +86,26 @@ export interface PaginatedPage {
   totalIsApproximate: boolean;
   // The request's `req`; absent if it sent none
   req?: string;
+  // Set when the server failed part way through reading the matches, with the error saying why
+  partial?: boolean;
+  error?: string;
 }
+
+// How many entities match a request
+export interface EntityCount {
+  total: number;
+  // Whether the server stopped counting early, so that the total is a lower bound
+  approximate: boolean;
+}
+
+// Prefixes each filter's group with `scope`. The server ORs the conditions within a group, so
+// groups from two sources of conditions must never share a name.
+export const scopeFilterGroups = (scope: string, filters: PropertyFilter[]): PropertyFilter[] =>
+  filters.map(filter => (filter.group === undefined ? filter : { ...filter, group: `${scope}:${filter.group}` }));
+
+// ANDs two lists of conditions, keeping the groups of one apart from the groups of the other
+export const combineFilters = (first: PropertyFilter[], second: PropertyFilter[]): PropertyFilter[] =>
+  [ ...scopeFilterGroups("first", first), ...scopeFilterGroups("second", second) ];
 
 function appendFilters(params: URLSearchParams, prefix: string, filters: PropertyFilter[]): void {
   // The servlet takes either no group parameter, or one for every filter
@@ -135,4 +154,15 @@ export async function fetchEntityPage(
     throw new RequestError(response.status);
   }
   return await readJson<PaginatedPage>(response);
+}
+
+// Counts the entities matching a request. It asks for no rows, which lets the server count as far
+// as it counts any request. It rejects when the server could not read every match.
+export async function countEntities(fetchUtil: AuthenticatedFetch,
+  request: Pick<PaginationRequest, "homepage" | "filters" | "childFilter">): Promise<EntityCount> {
+  const page = await fetchEntityPage(fetchUtil, { ...request, limit: 0 });
+  if (page.partial) {
+    throw new Error(page.error ?? "The server could not count every match");
+  }
+  return { total: page.totalrows, approximate: page.totalIsApproximate };
 }

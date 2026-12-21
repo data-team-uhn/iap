@@ -223,12 +223,26 @@ public class PaginationServletTest
     public void zeroLimitOnlyCountsTheMatches() throws Exception
     {
         withParameter("limit", "0");
-        mockResults("/Submissions/s1", "/Submissions/s2", "/Submissions/s3");
+        withParameter("sortBy", "jcr:lastModified");
+        final ArgumentCaptor<String> statement =
+            mockResults("/Submissions/s1", "/Submissions/s2", "/Submissions/s3");
         this.servlet.doGet(this.request, this.response);
+        Assertions.assertEquals(
+            "select n.* from [sub:Submission] as n where isdescendantnode(n, '/Submissions')", statement.getValue());
         final JsonObject result = getResponseJson();
         Assertions.assertEquals(0, result.getJsonArray("rows").size());
         Assertions.assertEquals(3, result.getJsonNumber("totalrows").longValue());
         Assertions.assertFalse(result.getBoolean("totalIsApproximate"));
+    }
+
+    @Test
+    public void negativeLimitOnlyCountsTheMatches() throws Exception
+    {
+        withParameter("limit", "-1");
+        final ArgumentCaptor<String> statement = mockResults("/Submissions/s1");
+        this.servlet.doGet(this.request, this.response);
+        Assertions.assertFalse(statement.getValue().contains("order by"));
+        Assertions.assertEquals(1, getResponseJson().getJsonNumber("totalrows").longValue());
     }
 
     @Test

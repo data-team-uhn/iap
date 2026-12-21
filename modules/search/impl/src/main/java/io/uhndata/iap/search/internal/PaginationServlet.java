@@ -179,10 +179,12 @@ public class PaginationServlet extends SlingJakartaSafeMethodsServlet
             builder.withChildFilters(request.getParameter("childType" + suffix),
                 parseFilters(request, "childField" + suffix, asking));
         }
-        final BoundStatement bound = builder
-            .withFullText(request.getParameter("filter"))
-            .withSort(request.getParameter("sortBy"), Boolean.parseBoolean(request.getParameter("descending")))
-            .build();
+        builder.withFullText(request.getParameter("filter"))
+            .withSort(request.getParameter("sortBy"), Boolean.parseBoolean(request.getParameter("descending")));
+        // A request for no rows only counts, and an ordered query may have to read and sort every match first
+        final boolean countOnly =
+            PaginatedJsonResponse.parseLong(request.getParameter("limit"), PaginatedJsonResponse.DEFAULT_LIMIT) <= 0;
+        final BoundStatement bound = countOnly ? builder.buildCount() : builder.build();
         LOGGER.debug("Pagination query: {}", bound.statement());
         return bound.createQuery(session);
     }

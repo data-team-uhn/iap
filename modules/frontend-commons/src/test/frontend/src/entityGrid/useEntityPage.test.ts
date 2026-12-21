@@ -16,10 +16,13 @@
  * limitations under the License.
  */
 
+import { useState } from "react";
+
 import { renderHook, waitFor } from "@testing-library/react";
 
-import useEntityPage from "@iap/frontend-commons/entityGrid/useEntityPage";
-import { jsonResponse, stubFetch } from "@iap/frontend-commons/fetch.fixture";
+import type { EntityGridConfig } from "@iap/frontend-commons/entityGrid/registry";
+import useEntityPage, { toFirstPage } from "@iap/frontend-commons/entityGrid/useEntityPage";
+import { jsonResponse, sentRequests, stubFetch } from "@iap/frontend-commons/fetch.fixture";
 
 const EMPTY_PAGE = { rows: [], offset: 0, limit: 10, returnedrows: 0, totalrows: 0, totalIsApproximate: false };
 
@@ -53,5 +56,35 @@ describe("useEntityPage", () => {
     // The caller's two status filters share a group and are ORed; the title filter has its own group
     expect(groups[1]).toBe(groups[0]);
     expect(groups[2]).not.toBe(groups[0]);
+  });
+
+  it("starts a new type's list on its first page, without reading the old page of it", async () => {
+    servingEmptyPages();
+    const usePageFromState = ({ config }: { config: EntityGridConfig }) => {
+      const [ paginationModel, setPaginationModel ] = useState({ page: 2, pageSize: 10 });
+      return useEntityPage({ config, paginationModel, setPaginationModel, descending: false, columnFilters: [],
+        fullText: "", refreshToken: 0 });
+    };
+
+    const { rerender } = renderHook(usePageFromState, { initialProps: { config: { homepage: "/Submissions", columns: [] } } });
+    await waitFor(() => { expect(sentRequests()).toHaveLength(1); });
+    rerender({ config: { homepage: "/Reviews", columns: [] } });
+    await waitFor(() => { expect(sentRequests()).toHaveLength(2); });
+
+    expect(sentRequests().map(request => {
+      const url = new URL(request.url, "http://localhost");
+      return `${url.pathname} ${url.searchParams.get("offset")}`;
+    })).toEqual([ "/Submissions.paginate.json 20", "/Reviews.paginate.json 0" ]);
+  });
+});
+
+describe("toFirstPage", () => {
+  it("keeps the model it is given when that is already the first page", () => {
+    const model = { page: 0, pageSize: 10 };
+    expect(toFirstPage(model)).toBe(model);
+  });
+
+  it("moves any other page to the first one of the same size", () => {
+    expect(toFirstPage({ page: 3, pageSize: 25 })).toEqual({ page: 0, pageSize: 25 });
   });
 });

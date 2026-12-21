@@ -218,9 +218,34 @@ Before writing a dialog or an error state, check `frontend-commons/components`:
 | `useNotice` (`NoticeSnackbar.tsx`) | A notice an action raises over the screen. `NoticeProvider` is mounted once, at the top of the page |
 | `FormattedText` | Markdown from content, such as a definition's description |
 | `EntityDataGrid` (`entityGrid/`) | A server-paged, server-filtered table over an entity homepage |
+| `CountTilesDataGrid` (`entityGrid/`) | An `EntityDataGrid` under tiles that each count some of its entities, and list only those when chosen |
 
 `EntityDataGrid` reads a homepage's `.paginate.json`, and sends it the filtering and
 sorting the user picks.
+
+`CountTilesDataGrid` takes the grid's own props, and the tiles to show over it. It
+counts and filters on the server, and works for any registered entity type:
+
+```tsx
+<CountTilesDataGrid
+  entityType="sub/Submission"
+  filters={[{ name: "createdBy", value: "@me" }]}
+  tiles={[
+    { key: "in-review", label: "In review",
+      filters: [{ name: "tags", value: "in-review" }] },
+  ]}
+  tilesLabel="Where the submissions stand"
+  settingKey="iap.mySubmissions.tile"
+/>
+```
+
+A tile counts the grid's entities that also meet its own `filters`, and the grid lists
+only those while the tile is chosen. The counts leave out the user's search and column
+filters. A tile that cannot be counted is left out, and the grid stops filtering by it.
+The chosen tile is kept in local storage under `settingKey`.
+
+To lay the tiles out another way, compose the parts yourself: `useEntityCounts` counts,
+`CountTiles` draws the row, and `CountTile` is one tile.
 
 An entity type can list child rows under each entity, as a tree. Its `children` say how
 to fetch them and which column names them. A schema listing its versions:

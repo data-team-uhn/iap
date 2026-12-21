@@ -46,7 +46,7 @@ import { type EntityGridChildren, type EntityGridColumn, getEntityTypeConfig, se
 import { withRowControls } from "./RowControls";
 import { toPropertyFilters, withServerFilterOperators } from "./serverFilters";
 import useColumnVisibility from "./useColumnVisibility";
-import useEntityPage from "./useEntityPage";
+import useEntityPage, { toFirstPage } from "./useEntityPage";
 
 import type { DescendantFilter, EntityRow, PropertyFilter } from "./pagination";
 
@@ -72,7 +72,7 @@ function TreeCell({ params, tree }: { params: GridRenderCellParams<EntityRow>; t
   );
 }
 
-interface EntityDataGridProps {
+export interface EntityDataGridProps {
   // The entity type to list, such as "sub/Submission", which registerEntityType has registered
   entityType: string;
   // The path of the homepage to list from, when it is not the type's registered one. Several
@@ -103,6 +103,8 @@ interface EntityDataGridProps {
   // Reads the current page again whenever it changes to any other value, such as after an action
   // column deleted a row
   refreshToken?: number;
+  // Called when the user asks to read the list again after it failed, as well as reading it again
+  onRetry?: () => void;
   // Rows to show instead of fetching any. Paging, sorting, searching and filtering then happen in
   // the browser.
   rows?: EntityRow[];
@@ -136,6 +138,7 @@ function EntityDataGrid(props: EntityDataGridProps) {
     extraColumns = NO_EXTRA_COLUMNS,
     leadingColumns = NO_EXTRA_COLUMNS,
     refreshToken = 0,
+    onRetry,
     rows: givenRows,
   } = props;
   const config = getEntityTypeConfig(entityType);
@@ -192,13 +195,13 @@ function EntityDataGrid(props: EntityDataGridProps) {
       .map(term => term.endsWith("*") ? term : `${term}*`);
     setFullText(terms.join(" "));
     setColumnFilters(toPropertyFilters(model, columns));
-    setPaginationModel(current => current.page === 0 ? current : { ...current, page: 0 });
+    setPaginationModel(toFirstPage);
   };
 
   // A new sort starts back on the first page
   const changeSort = (model: GridSortModel) => {
     setSortModel(model);
-    setPaginationModel(current => current.page === 0 ? current : { ...current, page: 0 });
+    setPaginationModel(toFirstPage);
   };
 
   // A card leaves out the columns the user hid. The composed card is made of the visible columns,
@@ -306,7 +309,10 @@ function EntityDataGrid(props: EntityDataGridProps) {
           noRowsOverlay: {
             message: fullText || columnFilters.length > 0 ? noResultsMessage : emptyMessage,
             error,
-            onRetry: retry,
+            onRetry: () => {
+              retry();
+              onRetry?.();
+            },
           },
           toolbar: {
             showSortMenu: compactList,
