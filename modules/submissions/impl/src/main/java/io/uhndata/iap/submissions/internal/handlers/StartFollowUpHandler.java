@@ -30,6 +30,7 @@ import io.uhndata.iap.links.models.InternalLink;
 import io.uhndata.iap.links.models.Linkable;
 import io.uhndata.iap.schemas.models.Schema;
 import io.uhndata.iap.schemas.models.SchemaVersion;
+import io.uhndata.iap.submissions.internal.DossierFiler;
 import io.uhndata.iap.submissions.internal.SubmissionRaiser;
 import io.uhndata.iap.submissions.models.Submission;
 import io.uhndata.iap.submissions.models.SubmissionsHomepage;
@@ -44,8 +45,8 @@ import io.uhndata.iap.workflows.spi.WorkflowTaskContext;
 /**
  * The service task that starts a follow-up of the submission it targets. The event's {@code kind} is the label of a
  * {@code followUp} link on the submission's schema version. The follow-up is raised against the active version of
- * the schema that link points at. It follows the submission and records the kind. Its title is the event's
- * {@code title}, or else the submission's.
+ * the schema that link points at. It follows the submission and records the kind. {@link DossierFiler} files it in
+ * the submission's dossier. Its title is the event's {@code title}, or else the submission's.
  *
  * @version $Id$
  * @since 0.1.0
@@ -73,15 +74,19 @@ public class StartFollowUpHandler implements ServiceTaskHandler
 
     private final SubmissionRaiser raiser;
 
+    private final DossierFiler filer;
+
     /**
      * Builds the handler.
      *
      * @param raiser raises the follow-up
+     * @param filer files it in the original's dossier
      */
     @Activate
-    public StartFollowUpHandler(@Reference final SubmissionRaiser raiser)
+    public StartFollowUpHandler(@Reference final SubmissionRaiser raiser, @Reference final DossierFiler filer)
     {
         this.raiser = raiser;
+        this.filer = filer;
     }
 
     @Override
@@ -100,6 +105,7 @@ public class StartFollowUpHandler implements ServiceTaskHandler
             "A kind of follow-up is required");
         final Resource followUp = this.raise(context, model, kind);
         follow(followUp, original, kind);
+        this.filer.fileFollowUp(context, followUp, original);
         context.setVariable(WorkflowResult.CREATED_PATH_VARIABLE, followUp.getPath());
         context.recordRole(followUp, "raised");
     }

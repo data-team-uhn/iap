@@ -7,7 +7,7 @@ A dossier groups related submissions, such as a study and its renewals, amendmen
 repeats and expansions. A submission that stands alone, such as a time-off request,
 belongs to no dossier.
 
-Nothing opens a dossier yet. A follow-up records the submission it follows, as
+A dossier is opened with a submission's first follow-up, as
 [Starting a follow-up](#starting-a-follow-up) describes.
 
 ## Data model
@@ -99,8 +99,12 @@ creator and the administrators may send it.
 
 The `startFollowUp` service task raises the follow-up against the active version of the
 schema the `followUp` link points at. The follow-up records the submission it `follows`
-and its `followUpKind`. The workflow then gives the follow-up its parts, marks what is
-missing, and starts the workflow its schema version names, as `createSubmission` does.
+and its `followUpKind`. It joins the submission's dossier. The first time, when the
+submission's schema version names a dossier type, a new dossier of that type is opened
+for both, with `createdBy` naming the person who sent the event. With no dossier type,
+the follow-up joins no dossier. The workflow then gives the follow-up its parts, marks
+what is missing, and starts the workflow its schema version names, as
+`createSubmission` does.
 
 The event is refused, with the reason, when the version offers no follow-up of that
 kind, when no version of the follow-up's schema is active, or when that schema is
