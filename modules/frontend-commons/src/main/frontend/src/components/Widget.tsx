@@ -45,9 +45,8 @@ const WidgetSurface = styled(Paper, {
   ...(borderless && { backgroundColor: "transparent" }),
 }));
 
-interface WidgetProps {
-  // The heading at the top of the widget, which also names the widget's region. Without it, the
-  // content draws any heading.
+interface WidgetHeaderProps {
+  // The heading at the top of the widget.
   title?: string;
   // The in-app path the title links to; the title is plain text without it.
   titleHref?: string;
@@ -55,17 +54,45 @@ interface WidgetProps {
   subtitle?: string;
   // Shown at the end of the header row, such as a button.
   action?: ReactNode;
+}
+
+// A widget's header: a title with a subtitle under it, and an action at the end of the row, each
+// optional. A widget whose content needs the action, such as a button that acts on what it lists,
+// hides the frame's header and draws this one itself.
+export function WidgetHeader({ title, titleHref, subtitle, action }: WidgetHeaderProps) {
+  // An empty title or subtitle counts as absent
+  if (!(title || subtitle || action)) {
+    return null;
+  }
+  return (
+    <Stack direction="row" sx={{ justifyContent: "space-between", alignItems: "flex-start", gap: 1, mb: 2 }}>
+      <Box sx={{ minWidth: 0 }}>
+        { title && (
+          <Typography variant="h6">
+            { titleHref
+              ? <MuiLink component={RouterLink} to={titleHref} color="inherit" underline="hover">{title}</MuiLink>
+              : title }
+          </Typography>
+        ) }
+        { subtitle && <Typography variant="caption">{subtitle}</Typography> }
+      </Box>
+      {action}
+    </Stack>
+  );
+}
+
+interface WidgetProps extends WidgetHeaderProps {
   // Puts the widget on a tinted surface.
   emphasis?: boolean;
   // Drops the surface's fill, so the widget sits on the page.
   borderless?: boolean;
-  // Leaves out the title, subtitle and action, for content that draws its own header.
+  // Leaves out the header, for content that draws its own.
   hideHeader?: boolean;
   children: ReactNode;
 }
 
-// The frame around one dashboard widget's content: a surface, with a header of a title, a subtitle
-// and an action, each optional.
+// The frame around one dashboard widget's content: a surface, with a header. The title also names
+// the widget's region. Without it, the content draws any heading.
 function Widget({ title, titleHref, subtitle, action, emphasis, borderless, hideHeader, children }: WidgetProps) {
   // A titled widget is a region named by its title, even when its header is hidden
   const named = Boolean(title);
@@ -76,23 +103,7 @@ function Widget({ title, titleHref, subtitle, action, emphasis, borderless, hide
       role={named ? "region" : undefined}
       aria-label={named ? title : undefined}
     >
-      {/* An empty title or subtitle counts as absent, hence `||` rather than `??` */}
-      {/* eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing */}
-      { !hideHeader && (title || subtitle || action) && (
-        <Stack direction="row" sx={{ justifyContent: "space-between", alignItems: "flex-start", gap: 1, mb: 2 }}>
-          <Box>
-            { title && (
-              <Typography variant="h6">
-                { titleHref
-                  ? <MuiLink component={RouterLink} to={titleHref} color="inherit" underline="hover">{title}</MuiLink>
-                  : title }
-              </Typography>
-            ) }
-            { subtitle && <Typography variant="caption">{subtitle}</Typography> }
-          </Box>
-          {action}
-        </Stack>
-      ) }
+      { !hideHeader && <WidgetHeader title={title} titleHref={titleHref} subtitle={subtitle} action={action} /> }
       {children}
     </WidgetSurface>
   );

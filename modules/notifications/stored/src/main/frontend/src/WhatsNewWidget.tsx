@@ -17,28 +17,23 @@
  */
 
 import NotificationsNoneOutlined from "@mui/icons-material/NotificationsNoneOutlined";
-import { Box, Stack, Typography } from "@mui/material";
+import { Stack, Typography } from "@mui/material";
 import { useNavigate } from "react-router";
+
+import { WidgetHeader } from "@iap/frontend-commons/components/Widget";
+import { type DashboardExtension } from "@iap/frontend-commons/components/widgetDashboardModel";
+import { textOf } from "@iap/frontend-commons/serializedNode";
 
 import { MarkAllRead, NotificationFeed } from "./NotificationFeed";
 import { type Notification } from "./notificationsModel";
 import { useNotifications } from "./useNotifications";
 
-// One dashboard widget extension, as the dashboard hands it to the widget it renders
-type WidgetExtension = Record<string, unknown>;
-
-const text = (extension: WidgetExtension | undefined, key: string) =>
-  typeof extension?.[key] === "string" ? extension[key] : undefined;
-
-// The dashboard widget listing the current user's notifications, the same ones as the bell in the app bar. Selecting
-// one marks it read and leads to what it is about. The widget draws its own header, with the button that marks them
-// all read on the title's line. The title and subtitle come from the extension, which sets `ext:widgetHideHeader`.
-function WhatsNewWidget({ extension }: { extension?: WidgetExtension }) {
+// The dashboard widget listing the current user's notifications. Selecting one marks it read and leads to what it is
+// about. It draws its own header, to put the button that marks them all read on the title's line.
+function WhatsNewWidget({ extension = {} }: { extension?: DashboardExtension }) {
   const navigate = useNavigate();
   // The bell is on the page too, and announces new notifications already
   const { notifications, unreadCount, loaded, failed, readThese } = useNotifications({ announce: false });
-  const title = text(extension, "ext:name");
-  const subtitle = text(extension, "ext:subtitle");
 
   const open = (notification: Notification) => {
     void readThese([ notification ]);
@@ -48,28 +43,26 @@ function WhatsNewWidget({ extension }: { extension?: WidgetExtension }) {
   };
 
   return (
-    <Stack spacing={1}>
-      <Box sx={{ display: "flex", alignItems: "flex-start", gap: 2 }}>
-        <Box sx={{ flexGrow: 1, minWidth: 0 }}>
-          {title && <Typography variant="h6">{title}</Typography>}
-          {subtitle && <Typography variant="description">{subtitle}</Typography>}
-        </Box>
-        {notifications.length > 0 && (
+    <>
+      <WidgetHeader
+        title={textOf(extension, "ext:name")}
+        subtitle={textOf(extension, "ext:subtitle")}
+        action={notifications.length > 0 && (
           <MarkAllRead notifications={notifications} unreadCount={unreadCount} readThese={readThese} />
         )}
-      </Box>
+      />
       {failed && <Typography variant="placeholder">The notifications could not be loaded</Typography>}
       {loaded && notifications.length === 0 && (
         <Stack spacing={1.5} sx={{ alignItems: "center", px: 2, py: 5, textAlign: "center" }}>
           <NotificationsNoneOutlined aria-hidden sx={{ fontSize: 40, color: "text.disabled" }} />
-          <Typography variant="placeholder">{text(extension, "ext:emptyMessage") ?? "Nothing new yet."}</Typography>
+          <Typography variant="placeholder">{textOf(extension, "ext:emptyMessage") ?? "Nothing new yet."}</Typography>
         </Stack>
       )}
       {notifications.length > 0 && (
         // There may be a hundred, so they scroll inside the widget
         <NotificationFeed notifications={notifications} onOpen={open} sx={{ maxHeight: 400, overflowY: "auto" }} />
       )}
-    </Stack>
+    </>
   );
 }
 
