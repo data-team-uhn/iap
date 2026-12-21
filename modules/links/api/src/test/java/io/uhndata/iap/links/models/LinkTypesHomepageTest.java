@@ -28,6 +28,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 
 import io.uhndata.iap.autodoc.api.AutoDocumentable;
 import io.uhndata.iap.content.models.Content;
+import io.uhndata.iap.links.testing.LinkServices;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -49,7 +50,7 @@ class LinkTypesHomepageTest
     {
         this.context.addModelsForClasses(Content.class, InternalLinkDefinition.class,
             ExternalLinkDefinition.class, LinkTypesHomepage.class);
-        LinkTypesFixture.registerDefinitionTypes(this.context);
+        LinkServices.registerDefinitionTypes(this.context);
     }
 
     @Test

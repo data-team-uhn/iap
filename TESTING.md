@@ -54,7 +54,7 @@ tests with its own rule set, and the lint checks the frontend tests.
 -  **One behaviour per test, named for it.** `flagsTheRequestTheEventArrivedOn`, not
   `testExecute2`. The body reads as build, operate, check.
 -  **Set-up lives in named fixtures.** A test full of resource creation hides what it is
-  about. A fixture class in the test tree (`TimeOffRequests`, `LinkTypesFixture`) gives
+  about. A fixture class (`TimeOffRequests`, `LinkServices`) gives
   the set-up a name, and a test reads as the case it covers.
 -  **No reflection into private state.** Register a component through the test context,
   so that its references are wired as the framework wires them (see below). Never set a
@@ -122,6 +122,7 @@ Stand-ins needed by more than one module live beside the code they stand in for,
 | `TestResolverFactory` | `iap-java-utils` | Serves the code under test's service logins with resolvers the test chooses |
 | `Referenceables` | `iap-java-utils` | Gives `JCR_MOCK` nodes the `jcr:uuid` Oak gives them, and points REFERENCE properties at them |
 | `PropertyTagging` | `iap-tags-api` | Makes every resource taggable, keeping its tags in its own `tags` property |
+| `LinkServices` | `iap-links-api` | The links service in a JCR-backed context, and link types defined as content |
 | `TestTextTemplates` | `iap-templates` | The text templates the platform runs, sandbox included, without an OSGi framework |
 | `RecordingTaskContext` | `iap-workflows` | The context a service task handler runs in, recording what the handler leaves behind |
 | `WorkflowPlugins.ENGINE` | `iap-workflows` | The real workflow engine and its services, for a `JCR_OAK` context |

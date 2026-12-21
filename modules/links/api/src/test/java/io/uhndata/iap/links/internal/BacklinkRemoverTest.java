@@ -56,7 +56,7 @@ import io.uhndata.iap.links.models.ExternalLink;
 import io.uhndata.iap.links.models.ExternalLinkDefinition;
 import io.uhndata.iap.links.models.InternalLink;
 import io.uhndata.iap.links.models.InternalLinkDefinition;
-import io.uhndata.iap.links.models.LinkTypesFixture;
+import io.uhndata.iap.links.testing.LinkServices;
 import io.uhndata.iap.utils.testing.TestResolverFactory;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -122,7 +122,7 @@ class BacklinkRemoverTest
     {
         this.context.addModelsForClasses(Content.class, InternalLinkDefinition.class, ExternalLinkDefinition.class,
             InternalLink.class, ExternalLink.class);
-        LinkTypesFixture.registerDefinitionTypes(this.context);
+        LinkServices.registerDefinitionTypes(this.context);
         this.repository = this.context.getService(ResourceResolverFactory.class);
         final ResourceResolverFactory factory = TestResolverFactory
             .answeredBy(this.repository::getServiceResourceResolver)
