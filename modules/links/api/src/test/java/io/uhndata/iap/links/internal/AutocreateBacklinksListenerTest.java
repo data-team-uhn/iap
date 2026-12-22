@@ -50,7 +50,7 @@ import io.uhndata.iap.links.models.ExternalLink;
 import io.uhndata.iap.links.models.ExternalLinkDefinition;
 import io.uhndata.iap.links.models.InternalLink;
 import io.uhndata.iap.links.models.InternalLinkDefinition;
-import io.uhndata.iap.links.models.LinkTypesFixture;
+import io.uhndata.iap.links.testing.LinkServices;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
@@ -94,7 +94,7 @@ class AutocreateBacklinksListenerTest
         this.context.addModelsForClasses(Content.class, InternalLinkDefinition.class,
             ExternalLinkDefinition.class, InternalLink.class,
             ExternalLink.class);
-        LinkTypesFixture.registerDefinitionTypes(this.context);
+        LinkServices.registerDefinitionTypes(this.context);
         this.repositoryFactory = this.context.getService(ResourceResolverFactory.class);
         // The listener's link operations are the manager's
         this.context.registerInjectActivateService(new LinkManagerImpl());

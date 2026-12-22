@@ -44,7 +44,7 @@ import io.uhndata.iap.links.models.ExternalLink;
 import io.uhndata.iap.links.models.ExternalLinkDefinition;
 import io.uhndata.iap.links.models.InternalLink;
 import io.uhndata.iap.links.models.InternalLinkDefinition;
-import io.uhndata.iap.links.models.LinkTypesFixture;
+import io.uhndata.iap.links.testing.LinkServices;
 import io.uhndata.iap.utils.testing.TestResolverFactory;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
@@ -83,7 +83,7 @@ class LinkRemovalAccessTest
     {
         this.context.addModelsForClasses(Content.class, InternalLinkDefinition.class, ExternalLinkDefinition.class,
             InternalLink.class, ExternalLink.class);
-        LinkTypesFixture.registerDefinitionTypes(this.context);
+        LinkServices.registerDefinitionTypes(this.context);
         final ResourceResolverFactory repository = this.context.getService(ResourceResolverFactory.class);
         this.context.registerService(ResourceResolverFactory.class,
             TestResolverFactory.answeredBy(repository::getServiceResourceResolver)

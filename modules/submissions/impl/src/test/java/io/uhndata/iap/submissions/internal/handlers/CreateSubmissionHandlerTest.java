@@ -41,6 +41,7 @@ import io.uhndata.iap.content.models.Content;
 import io.uhndata.iap.entities.models.Entity;
 import io.uhndata.iap.schemas.models.Schema;
 import io.uhndata.iap.schemas.models.SchemaVersion;
+import io.uhndata.iap.submissions.internal.SubmissionRaiser;
 import io.uhndata.iap.tags.testing.PropertyTagging;
 import io.uhndata.iap.utils.PrefixTree;
 import io.uhndata.iap.workflows.api.InvalidPayloadException;
@@ -74,7 +75,7 @@ class CreateSubmissionHandlerTest
     // JCR-backed rather than the plain mock: the handler sets a real REFERENCE through the JCR API
     private final SlingContext context = new SlingContext(ResourceResolverType.JCR_MOCK);
 
-    private final CreateSubmissionHandler handler = new CreateSubmissionHandler();
+    private CreateSubmissionHandler handler;
 
     private Resource target;
 
@@ -85,6 +86,7 @@ class CreateSubmissionHandlerTest
             Activity.class);
         // The handler places the submission's draft tag, which needs the view the tags bundle provides
         PropertyTagging.installIn(this.context);
+        this.handler = new CreateSubmissionHandler(new SubmissionRaiser());
         this.target = this.context.create().resource("/Submissions", TYPE, "sub/SubmissionsHomepage");
         this.context.create().resource("/Schemas/timeOffRequest", Map.of(
             TYPE, Schema.RESOURCE_TYPE, "title", "Time off request"));
@@ -312,7 +314,8 @@ class CreateSubmissionHandlerTest
      */
     private RecordingTaskContext context(final Map<String, Object> payload, final ResourceResolver resolver)
     {
-        return RecordingTaskContext.aimedAt(this.target).actingFor("demo-requester")
+        // The engine reads the target through the session it writes with
+        return RecordingTaskContext.aimedAt(resolver.getResource(this.target.getPath())).actingFor("demo-requester")
             .forEvent("create", payload).resolvingThrough(resolver).build();
     }
 }

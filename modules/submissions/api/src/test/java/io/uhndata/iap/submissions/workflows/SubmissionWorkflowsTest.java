@@ -83,6 +83,15 @@ class SubmissionWorkflowsTest
     }
 
     @Test
+    void aFollowUpIsStartedByTheSubmissionsCreatorOrAnAdministrator() throws WorkflowException, PersistenceException
+    {
+        assertEquals("followUpSubmission", this.installed.answering(submission(), "followUp"));
+        assertEquals(List.of("@creator", "iap-administrators"), this.shipped.performers("followUpSubmission"));
+        assertEquals(Set.of("startFollowUp", "createParts", "markCompleteness", "startWorkflow"),
+            this.shipped.handlers("followUpSubmission"));
+    }
+
+    @Test
     void theDeleteWorkflowTakesAnApprovedSubmissionToo() throws WorkflowException, PersistenceException
     {
         // The deletion veto refuses it, with its reason; a start-event guard would answer only that nothing takes it

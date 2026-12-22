@@ -35,4 +35,7 @@ public class DossiersHomepage extends EntityHomepage
 {
     /** The {@code sling:resourceType} of a {@code sub:DossiersHomepage} node. */
     public static final String RESOURCE_TYPE = "sub/DossiersHomepage";
+
+    /** Where the dossiers live. */
+    public static final String HOMEPAGE_PATH = "/Dossiers";
 }

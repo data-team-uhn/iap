@@ -7,8 +7,8 @@ A dossier groups related submissions, such as a study and its renewals, amendmen
 repeats and expansions. A submission that stands alone, such as a time-off request,
 belongs to no dossier.
 
-Nothing creates a dossier yet. The node types and models are in place for the workflow
-that will start a follow-up.
+A dossier is opened with a submission's first follow-up, as
+[Starting a follow-up](#starting-a-follow-up) describes.
 
 ## Data model
 
@@ -75,7 +75,8 @@ version naming none files them in no dossier, as a time-off request is.
 
 A follow-up is filed against a schema of its own. Links between the two schemas, and
 between their parts, say how it relates to the original. The schemas module ships
-these types under `/LinkTypes`. Nothing reads them yet.
+these types under `/LinkTypes`. Starting a follow-up reads `followUp`. Nothing reads
+`carriesOver` yet.
 
 | Type | From | To | Behaviour |
 |---|---|---|---|
@@ -84,6 +85,33 @@ these types under `/LinkTypes`. Nothing reads them yet.
 
 A link points at one part of one version, so a new version of either schema needs its
 links made again.
+
+## Starting a follow-up
+
+A `followUp` event on a submission, a `POST` to `<submission>.followUp.json`, starts a
+follow-up of it through the `followUpSubmission` system workflow. The submission's
+creator and the administrators may send it.
+
+| Parameter | Notes |
+|---|---|
+| `kind` | **Required.** The kind of follow-up, as a `followUp` link from the submission's schema version labels it, such as `Amendment`. |
+| `title` | The follow-up's title; the submission's own when not given. |
+
+The `startFollowUp` service task raises the follow-up against the active version of the
+schema the `followUp` link points at. The follow-up records the submission it `follows`
+and its `followUpKind`. It joins the submission's dossier. The first time, when the
+submission's schema version names a dossier type, a new dossier of that type is opened
+for both, with `createdBy` naming the person who sent the event. With no dossier type,
+the follow-up joins no dossier. The workflow then gives the follow-up its parts, marks
+what is missing, and starts the workflow its schema version names, as
+`createSubmission` does.
+
+The event is refused, with the reason, when the version offers no follow-up of that
+kind, when no version of the follow-up's schema is active, or when that schema is
+retired. Nothing carries over from the submission yet.
+
+`follows` is a hard reference, so a submission that has a follow-up cannot be deleted
+until the follow-up is.
 
 ## Access
 
