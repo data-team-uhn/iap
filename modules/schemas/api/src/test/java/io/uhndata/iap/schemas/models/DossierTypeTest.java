@@ -30,7 +30,9 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import io.uhndata.iap.content.models.Content;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Unit tests for {@link DossierType}.
@@ -78,6 +80,13 @@ class DossierTypeTest
         assertEquals(DossierCreation.ALWAYS, unset.getCreation());
         assertEquals(DossierCreation.ALWAYS, unknown.getCreation());
         assertNull(unset.getDescription());
+    }
+
+    @Test
+    void opensADossierWithTheSubmissionOnlyAlways()
+    {
+        assertTrue(DossierCreation.ALWAYS.opensWithTheSubmission());
+        assertFalse(DossierCreation.WHEN_NEEDED.opensWithTheSubmission());
     }
 
     @Test

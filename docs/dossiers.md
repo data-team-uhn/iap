@@ -7,8 +7,10 @@ A dossier groups related submissions, such as a study and its renewals, amendmen
 repeats and expansions. A submission that stands alone, such as a time-off request,
 belongs to no dossier.
 
-A dossier is opened with a submission's first follow-up, as
-[Starting a follow-up](#starting-a-follow-up) describes.
+A submission belongs to at most one dossier. A dossier is opened for an original
+submission, and every later follow-up of it joins that dossier. It is opened with the
+submission or with its first follow-up, as its [dossier type](#dossier-types) says.
+[Opening a dossier](#opening-a-dossier) describes both.
 
 ## Data model
 
@@ -86,6 +88,19 @@ these types under `/LinkTypes`. Starting a follow-up reads `followUp`. Nothing r
 A link points at one part of one version, so a new version of either schema needs its
 links made again.
 
+## Opening a dossier
+
+The `createSubmission` system workflow files each submission it creates with its
+`fileInDossier` step, between creating the submission and giving it its parts. When the
+`creation` of its schema version's dossier type is `always`, or unset, the step opens a
+dossier of that type and files the submission in it. A `whenNeeded` type leaves the
+submission in no dossier until its first follow-up opens one, as [Starting a
+follow-up](#starting-a-follow-up) describes. A submission `createSubmission` raises
+against a version that names no dossier type belongs to none.
+
+A new dossier's `createdBy` names the person who sent the event, and the event's history
+names the dossier as `opened`.
+
 ## Starting a follow-up
 
 A `followUp` event on a submission, a `POST` to `<submission>.followUp.json`, starts a
@@ -99,12 +114,14 @@ creator and the administrators may send it.
 
 The `startFollowUp` service task raises the follow-up against the active version of the
 schema the `followUp` link points at. The follow-up records the submission it `follows`
-and its `followUpKind`. It joins the submission's dossier. The first time, when the
-submission's schema version names a dossier type, a new dossier of that type is opened
-for both, with `createdBy` naming the person who sent the event. With no dossier type,
-the follow-up joins no dossier. The workflow then gives the follow-up its parts, marks
-what is missing, and starts the workflow its schema version names, as
-`createSubmission` does.
+and its `followUpKind`. It joins the submission's dossier: the original's dossier is the
+one all its follow-ups go into, and no submission is in two. When the submission has
+none yet and its schema version names a dossier type, a dossier of that type is opened
+for both, whatever type the follow-up's own version names. Only when the submission's
+version names no dossier type does the follow-up's own type count. The follow-up is then
+filed as `fileInDossier` files a new submission, in a dossier of its own when that type
+is `always`. The workflow then gives the follow-up its parts, marks what is missing, and
+starts the workflow its schema version names, as `createSubmission` does.
 
 The event is refused, with the reason, when the version offers no follow-up of that
 kind, when no version of the follow-up's schema is active, or when that schema is
