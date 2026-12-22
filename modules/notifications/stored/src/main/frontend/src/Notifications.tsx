@@ -23,7 +23,6 @@ import NotificationsNoneIcon from "@mui/icons-material/NotificationsNone";
 import { Badge, Box, Divider, IconButton, Popover, Tooltip, Typography } from "@mui/material";
 
 import DelayedSpinner from "@iap/frontend-commons/components/DelayedSpinner";
-import { TOUCH_TARGET } from "@iap/frontend-commons/touchTarget";
 
 import { MarkAllRead, NotificationFeed } from "./NotificationFeed";
 import { type Notification } from "./notificationsModel";
@@ -60,7 +59,6 @@ function Notifications() {
           aria-label="Notifications"
           onClick={event => openList(event.currentTarget)}
           size="small"
-          sx={TOUCH_TARGET}
         >
           { /* MUI hides the badge at 0, and shows 99+ above 99 */ }
           <Badge badgeContent={unreadCount} max={99} color="secondary">
