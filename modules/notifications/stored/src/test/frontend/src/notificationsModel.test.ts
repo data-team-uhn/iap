@@ -16,7 +16,8 @@
  * limitations under the License.
  */
 
-import { markReadUrl, parseNotification } from "@iap/stored-notifications/notificationsModel";
+import { formatDay } from "@iap/frontend-commons/dates";
+import { groupByDay, markReadUrl, parseNotification } from "@iap/stored-notifications/notificationsModel";
 
 describe("parseNotification", () => {
   it("reads what a row says", () => {
@@ -60,7 +61,24 @@ describe("parseNotification", () => {
 
 describe("markReadUrl", () => {
   it("keeps the json extension, without which Sling matches no servlet", () => {
-    expect(markReadUrl({ path: "/Notifications/me/aa/bb/cc/one", message: "", read: false }))
-      .toBe("/Notifications/me/aa/bb/cc/one.markRead.json");
+    expect(markReadUrl("/Notifications/me/aa/bb/cc/one")).toBe("/Notifications/me/aa/bb/cc/one.markRead.json");
+  });
+});
+
+describe("groupByDay", () => {
+  it("keeps the days and what came on each in the order given", () => {
+    const now = new Date(2026, 11, 9, 12, 0).getTime();
+    const at = (path: string, day: number) => ({ path, message: path, read: true,
+      created: new Date(2026, 11, day, 9, 0).toISOString() });
+    const [ a, b, c, d ] = [ at("a", 9), at("b", 9), at("c", 8), at("d", 3) ];
+
+    expect(groupByDay([ a, b, c, d ], now)).toEqual(
+      [ [ "Today", [ a, b ] ], [ "Yesterday", [ c ] ], [ formatDay(Date.parse(d.created), now), [ d ] ] ]);
+  });
+
+  it("puts what has no readable time under Earlier", () => {
+    const undated = { path: "u", message: "u", read: true };
+
+    expect(groupByDay([ undated ], Date.now())).toEqual([ [ "Earlier", [ undated ] ] ]);
   });
 });

@@ -19,12 +19,15 @@
 import { useMemo, useState } from "react";
 
 import AddIcon from "@mui/icons-material/Add";
-import { Box, Button, Stack, Typography } from "@mui/material";
+import { Button } from "@mui/material";
 import { useNavigate } from "react-router";
 
+import { WidgetHeader } from "@iap/frontend-commons/components/Widget";
+import { type DashboardExtension } from "@iap/frontend-commons/components/widgetDashboardModel";
 import EntityDataGrid from "@iap/frontend-commons/entityGrid/EntityDataGrid";
 import type { PropertyFilter } from "@iap/frontend-commons/entityGrid/pagination";
 import type { EntityGridColumn } from "@iap/frontend-commons/entityGrid/registry";
+import { textOf } from "@iap/frontend-commons/serializedNode";
 
 import NewSubmissionDialog from "./NewSubmissionDialog";
 import SubmissionActions from "./SubmissionActions";
@@ -34,22 +37,14 @@ import { SUBMISSION_TYPE } from "./submissionGrid";
 // engine acted for, while `jcr:createdBy` names the engine's service user.
 const MY_SUBMISSIONS: PropertyFilter[] = [{ name: "createdBy", value: "@me" }];
 
-// One dashboard widget extension, as the dashboard hands it to the widget it renders.
-type WidgetExtension = Record<string, unknown>;
-
-function text(extension: WidgetExtension | undefined, key: string): string | undefined {
-  const value = extension?.[key];
-  return typeof value === "string" ? value : undefined;
-}
-
 interface MySubmissionsWidgetProps {
-  extension?: WidgetExtension;
+  extension?: DashboardExtension;
 }
 
 // The dashboard widget listing the submissions the current user raised, the most recently modified
 // first. It draws its own header, with the action for raising a submission on the title's line. The
 // title and subtitle come from the extension, which sets `ext:widgetHideHeader`.
-function MySubmissionsWidget({ extension }: MySubmissionsWidgetProps) {
+function MySubmissionsWidget({ extension = {} }: MySubmissionsWidgetProps) {
   const [ dialogOpen, setDialogOpen ] = useState(false);
   // Bumped to have the grid read the listing again, after a deletion or a creation it cannot see
   const [ refreshToken, setRefreshToken ] = useState(0);
@@ -83,22 +78,16 @@ function MySubmissionsWidget({ extension }: MySubmissionsWidgetProps) {
   };
 
   return (
-    <Stack spacing={1}>
-      {/* The title and the action share a line, with the subtitle under the title */}
-      <Box sx={{ display: "flex", alignItems: "flex-start", gap: 2 }}>
-        <Box sx={{ flexGrow: 1, minWidth: 0 }}>
-          {/* Only when there is one, since a screen reader announces an empty heading */}
-          { text(extension, "ext:name") && (
-            <Typography variant="h6">{text(extension, "ext:name")}</Typography>
-          ) }
-          { text(extension, "ext:subtitle") && (
-            <Typography variant="description">{text(extension, "ext:subtitle")}</Typography>
-          ) }
-        </Box>
-        <Button variant="contained" startIcon={<AddIcon />} onClick={() => setDialogOpen(true)}>
-          New submission
-        </Button>
-      </Box>
+    <>
+      <WidgetHeader
+        title={textOf(extension, "ext:name")}
+        subtitle={textOf(extension, "ext:subtitle")}
+        action={
+          <Button variant="contained" startIcon={<AddIcon />} onClick={() => setDialogOpen(true)}>
+            New submission
+          </Button>
+        }
+      />
       <EntityDataGrid
         entityType={SUBMISSION_TYPE}
         filters={MY_SUBMISSIONS}
@@ -110,7 +99,7 @@ function MySubmissionsWidget({ extension }: MySubmissionsWidgetProps) {
       { /* Mounted only while open, so that each opening reads the schemas on offer again and starts
            empty */ }
       { dialogOpen && <NewSubmissionDialog onClose={() => setDialogOpen(false)} onCreated={created} /> }
-    </Stack>
+    </>
   );
 }
 

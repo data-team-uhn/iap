@@ -16,9 +16,10 @@
  * limitations under the License.
  */
 
-// What a stored notification is, where they live, and how to read one out of a listing row. The
-// requests are in useNotifications.
+// What a stored notification is, where they live, how to read one out of a listing row, and how to group them by
+// day. The requests are in useNotifications.
 
+import { getDayHeading } from "@iap/frontend-commons/dates";
 import { type EntityRow } from "@iap/frontend-commons/entityGrid/pagination";
 import { pathOf } from "@iap/frontend-commons/serializedNode";
 
@@ -30,12 +31,6 @@ export const RECIPIENT = "recipient";
 
 /** The property holding the read marker. A filter value of `false` matches an unread one. */
 export const READ = "read";
-
-/**
- * How many notifications the dropdown shows. Opening it marks those it shows as read, so the markup
- * and the marking both use this one count.
- */
-export const SHOWN = 10;
 
 /** One thing the current user was told. */
 export interface Notification {
@@ -68,6 +63,27 @@ export function parseNotification(row: EntityRow): Notification {
   };
 }
 
-export function markReadUrl(notification: Notification): string {
-  return `${notification.path}.markRead.json`;
+/** Where to post to mark the notification at this path read. */
+export const markReadUrl = (path: string): string => `${path}.markRead.json`;
+
+/** Where to post to mark all the caller's notifications read. */
+export const MARK_ALL_READ_URL = `${NOTIFICATIONS_PATH}.markAllRead.json`;
+
+/** The heading for notifications whose time cannot be read. */
+const UNDATED_HEADING = "Earlier";
+
+/**
+ * Groups notifications under the day they came on.
+ *
+ * @param notifications the notifications, newest first
+ * @param now the current time, in milliseconds
+ * @returns each day's heading, newest first, with its notifications in the order given
+ */
+export function groupByDay(notifications: Notification[], now: number): [string, Notification[]][] {
+  const days = new Map<string, Notification[]>();
+  notifications.forEach(one => {
+    const day = getDayHeading(one.created, now) ?? UNDATED_HEADING;
+    days.set(day, [ ...days.get(day) ?? [], one ]);
+  });
+  return [ ...days ];
 }
