@@ -27,6 +27,7 @@ import java.util.stream.Collectors;
 import javax.jcr.Node;
 import javax.jcr.RepositoryException;
 import javax.jcr.Session;
+import javax.jcr.version.VersionIterator;
 
 import org.apache.commons.codec.digest.DigestUtils;
 import org.apache.jackrabbit.oak.spi.commit.EditorProvider;
@@ -56,6 +57,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Unit tests for {@link BpmnXmlReconciler}: which versions get a new revision, and when. Oak-backed, for the node
@@ -78,6 +80,10 @@ class BpmnXmlReconcilerTest
     private static final String HASH = "bpmnXmlParsedHash";
 
     private static final String INVALID = "invalid";
+
+    private static final String FROZEN = "/Workflows/frozen/v1";
+
+    private static final String EDITABLE = "/Workflows/editable/v1";
 
     private static final String TAGS = "tags";
 
@@ -128,14 +134,45 @@ class BpmnXmlReconcilerTest
         version("/Workflows/handWritten/v1", DIAGRAM, null).setProperty(BpmnXmlSyncEditor.BPMN_AUTHORITATIVE_PROPERTY,
             false);
         version("/Elsewhere/stray/v1", DIAGRAM, null);
-        version("/Workflows/retired/v1", DIAGRAM, null);
         this.session.save();
-        this.session.getWorkspace().getVersionManager().checkin("/Workflows/retired/v1");
 
         activate();
 
         assertEquals(Set.of("/Workflows/stale/v1", "/Workflows/unparsed/v1", "/Workflows/group/nested/v1",
             "/SystemWorkflows/system/v1"), revised());
+    }
+
+    @Test
+    void reparsesACheckedInVersion() throws Exception
+    {
+        checkedIn(version(FROZEN, DIAGRAM, null));
+
+        activate();
+
+        assertEquals(Set.of(FROZEN), revised());
+    }
+
+    @Test
+    void checksACheckedInVersionBackInOnceReparsed() throws Exception
+    {
+        checkedIn(version(FROZEN, DIAGRAM, null));
+
+        activate();
+
+        assertFalse(this.session.getWorkspace().getVersionManager().isCheckedOut(FROZEN));
+        // The root version, the check-in that froze it, and the one recording its reparse
+        assertEquals(3, historyLength(FROZEN));
+    }
+
+    @Test
+    void leavesACheckedOutVersionCheckedOutOnceReparsed() throws Exception
+    {
+        version(EDITABLE, DIAGRAM, null);
+        this.session.save();
+
+        activate();
+
+        assertTrue(this.session.getWorkspace().getVersionManager().isCheckedOut(EDITABLE));
     }
 
     @Test
@@ -341,6 +378,19 @@ class BpmnXmlReconcilerTest
     }
 
     @Test
+    void checksACheckedInVersionBackInWhenItsCommitFails() throws Exception
+    {
+        checkedIn(version(FROZEN, DIAGRAM, STALE));
+        this.context.registerService(ResourceResolverFactory.class,
+            TestResolverFactory.answeredBy(login -> new RefusingFirstCommit(this.context.resourceResolver())),
+            Constants.SERVICE_RANKING, Integer.MAX_VALUE);
+
+        activate();
+
+        assertFalse(this.session.getWorkspace().getVersionManager().isCheckedOut(FROZEN));
+    }
+
+    @Test
     void survivesAMissingServiceUser() throws Exception
     {
         version("/Workflows/unparsed/v1", DIAGRAM, null);
@@ -387,6 +437,24 @@ class BpmnXmlReconcilerTest
         }
         this.versions.add(path);
         return version;
+    }
+
+    private void checkedIn(final Node version) throws RepositoryException
+    {
+        this.session.save();
+        this.session.getWorkspace().getVersionManager().checkin(version.getPath());
+    }
+
+    private long historyLength(final String path) throws RepositoryException
+    {
+        final VersionIterator all = this.session.getWorkspace().getVersionManager().getVersionHistory(path)
+            .getAllVersions();
+        long length = 0;
+        while (all.hasNext()) {
+            all.nextVersion();
+            ++length;
+        }
+        return length;
     }
 
     private Node version(final String path) throws RepositoryException

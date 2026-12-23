@@ -53,6 +53,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
+import io.uhndata.iap.utils.VersioningUtils;
 import io.uhndata.iap.workflows.ParseProblems;
 import io.uhndata.iap.workflows.api.WorkflowFailedException;
 import io.uhndata.iap.workflows.models.WorkflowVersion;
@@ -216,15 +217,14 @@ public final class BpmnXmlReconciler implements ResourceChangeListener, Framewor
     }
 
     /**
-     * Whether a version has a diagram the editor would parse and its flow nodes may not come from it. A checked-in
-     * version is never stale, since nothing can be written to it.
+     * Whether a version has a diagram the editor would parse and its flow nodes may not come from it.
      */
     private static boolean isStale(final Node version)
         throws RepositoryException, IOException
     {
         final String dataPath = BpmnXmlSyncEditor.BPMN_XML_FILE_NAME + "/" + BpmnXmlSyncEditor.JCR_CONTENT_NODE_NAME
             + "/" + BpmnXmlSyncEditor.JCR_DATA_PROPERTY;
-        if (!version.isCheckedOut() || !isAuthoritative(version) || !version.hasProperty(dataPath)) {
+        if (!isAuthoritative(version) || !version.hasProperty(dataPath)) {
             return false;
         }
         final Binary data = version.getProperty(dataPath).getBinary();
@@ -307,22 +307,35 @@ public final class BpmnXmlReconciler implements ResourceChangeListener, Framewor
     }
 
     /**
-     * Gives a version a new revision, and clears its hash so that the editor parses it, then commits.
+     * Gives a version a new revision, and clears its hash so that the editor parses it, then commits. A checked-in
+     * version is checked out for the commit and back in after it, so it stays read-only, and its history records the
+     * flow nodes the parse derived.
      *
      * @param resolver the service session
      * @param session the same session, as JCR
      * @param path the version's path
      * @throws WorkflowFailedException if the revision cannot be stamped, which leaves the change pending
-     * @throws RepositoryException if the hash cannot be cleared, which leaves the change pending
-     * @throws PersistenceException if the commit fails, which leaves the change pending
+     * @throws RepositoryException if the version cannot be checked out, or its hash cannot be cleared, which leaves the
+     *     change pending
+     * @throws PersistenceException if the commit fails, which leaves the change pending, or the version cannot be
+     *     checked back in
      */
     private static void requestReparse(final ResourceResolver resolver, final Session session, final String path)
         throws WorkflowFailedException, RepositoryException, PersistenceException
     {
-        EntityRevision.stamp(resolver, List.of(path));
-        // The editor skips a diagram whose hash matches its bytes, and the hash of one with problems may match
-        session.getNode(path).setProperty(BpmnXmlSyncEditor.PARSED_HASH_PROPERTY, (String) null);
-        resolver.commit();
+        final String checkedOut = VersioningUtils.checkOut(session.getNode(path));
+        try {
+            EntityRevision.stamp(resolver, List.of(path));
+            // The editor skips a diagram whose hash matches its bytes, and the hash of one with problems may match
+            session.getNode(path).setProperty(BpmnXmlSyncEditor.PARSED_HASH_PROPERTY, (String) null);
+            resolver.commit();
+        } finally {
+            if (checkedOut != null) {
+                // A check-in refuses pending changes, which a failed commit leaves behind
+                resolver.revert();
+                VersioningUtils.checkIn(resolver, checkedOut);
+            }
+        }
     }
 
     /**
