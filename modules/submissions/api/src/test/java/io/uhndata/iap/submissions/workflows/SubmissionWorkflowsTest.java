@@ -24,6 +24,9 @@ import java.util.Set;
 
 import javax.jcr.RepositoryException;
 
+import jakarta.json.JsonObject;
+import jakarta.json.JsonValue;
+
 import org.apache.sling.api.resource.PersistenceException;
 import org.apache.sling.api.resource.Resource;
 import org.apache.sling.testing.mock.sling.ResourceResolverType;
@@ -89,6 +92,16 @@ class SubmissionWorkflowsTest
     }
 
     @Test
+    void aNewSubmissionIsFiledInADossierBetweenItsCreationAndItsParts()
+    {
+        final JsonObject version = this.shipped.firstVersion("createSubmission");
+
+        assertEquals("fileInDossier", version.getJsonObject("file").getString("handler"));
+        assertEquals("file", nextAfter(version, "create"));
+        assertEquals("parts", nextAfter(version, "file"));
+    }
+
+    @Test
     void theDeleteWorkflowTakesAnApprovedSubmissionToo() throws WorkflowException, PersistenceException
     {
         // The deletion veto refuses it, with its reason; a start-event guard would answer only that nothing takes it
@@ -103,6 +116,24 @@ class SubmissionWorkflowsTest
     void theSubmissionsHomepageIsNotDeleted() throws WorkflowException, PersistenceException
     {
         assertNull(this.installed.answering(homepage(), DELETE));
+    }
+
+    /**
+     * Where the run goes after a node of a workflow version: the target of the sequence flow leaving it.
+     *
+     * @param version the workflow version's descriptor
+     * @param node the node's name in it
+     * @return the name of the node its flow leads to
+     */
+    private static String nextAfter(final JsonObject version, final String node)
+    {
+        return version.getJsonObject(node).values().stream()
+            .filter(child -> child.getValueType() == JsonValue.ValueType.OBJECT)
+            .map(JsonValue::asJsonObject)
+            .filter(child -> "wf:SequenceFlow".equals(child.getString("jcr:primaryType", null)))
+            .map(flow -> flow.getString("targetRef"))
+            .findFirst()
+            .orElseThrow();
     }
 
     private Resource homepage() throws PersistenceException

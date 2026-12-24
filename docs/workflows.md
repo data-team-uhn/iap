@@ -1251,7 +1251,9 @@ would. That handler refuses to create a submission from an inactive version, nam
 by a UUID filed in the homepage's prefix tree, and sets its `schemaVersion` and `schema`
 as real JCR REFERENCEs. `/Submissions/by-id/<uuid>` reaches a submission without knowing
 its buckets. `/SystemWorkflows/followUpSubmission` raises a follow-up of a submission the
-same way, through its `startFollowUp` handler ([dossiers](dossiers.md)).
+same way, through its `startFollowUp` handler ([dossiers](dossiers.md)). In
+`createSubmission`, the `fileInDossier` step after the handler opens the submission's
+dossier when its dossier type says to.
 
 `/SystemWorkflows/saveAnswers` targets `sub/Submission` itself, so filling a request in
 — a `POST` to `<submission>.save.json` — is a workflow event like any other. Its handler

@@ -31,19 +31,32 @@ import org.jetbrains.annotations.Nullable;
 public enum DossierCreation
 {
     /** As soon as the submission is created. */
-    ALWAYS("always", "with the first submission"),
+    ALWAYS("always", "with the first submission", true),
 
     /** Once a follow-up of the submission is started. */
-    WHEN_NEEDED("whenNeeded", "when a follow-up is started");
+    WHEN_NEEDED("whenNeeded", "when a follow-up is started", false);
 
     private final String name;
 
     private final String moment;
 
-    DossierCreation(final String name, final String moment)
+    private final boolean withTheSubmission;
+
+    DossierCreation(final String name, final String moment, final boolean withTheSubmission)
     {
         this.name = name;
         this.moment = moment;
+        this.withTheSubmission = withTheSubmission;
+    }
+
+    /**
+     * Whether a dossier under this policy is opened as soon as its first submission is created.
+     *
+     * @return {@code true} for {@link #ALWAYS}
+     */
+    public boolean opensWithTheSubmission()
+    {
+        return this.withTheSubmission;
     }
 
     /**

@@ -26,6 +26,7 @@ import org.apache.sling.api.resource.Resource;
 import org.apache.sling.api.resource.ResourceResolver;
 import org.osgi.service.component.annotations.Component;
 
+import io.uhndata.iap.schemas.models.DossierCreation;
 import io.uhndata.iap.schemas.models.DossierType;
 import io.uhndata.iap.submissions.models.Dossier;
 import io.uhndata.iap.submissions.models.DossiersHomepage;
@@ -36,8 +37,10 @@ import io.uhndata.iap.utils.VersioningUtils;
 import io.uhndata.iap.workflows.spi.WorkflowTaskContext;
 
 /**
- * Files submissions in dossiers. A new dossier is named by a UUID, filed in the {@link PrefixTree prefix tree} of
- * {@code /Dossiers}, and takes the dossier type its first submission's schema version names.
+ * Files submissions in dossiers. A submission is in at most one dossier, and its follow-ups join it there. A new
+ * dossier is named by a UUID, filed in the {@link PrefixTree prefix tree} of {@code /Dossiers}, and takes the dossier
+ * type its first submission's schema version names. That type's {@link DossierCreation creation} says whether it is
+ * opened with the submission or with its first follow-up.
  *
  * @version $Id$
  * @since 0.1.0
@@ -58,11 +61,28 @@ public class DossierFiler
     private static final String BUCKET_TYPE = "sling:Folder";
 
     /**
-     * Files a follow-up in the dossier of the submission it follows. A submission without one gets a dossier with its
-     * first follow-up, opened in the name of the step's actor. That needs its schema version to name a dossier type;
-     * without one, neither is filed.
+     * Files a new submission in a dossier of its own, when the dossier type its schema version names opens one with
+     * the submission. A submission whose dossier type waits for a follow-up, or whose version names none, stays out of
+     * any dossier. One that already names a dossier keeps it.
      *
-     * @param context the step filing it, which the history learns of a new dossier through
+     * @param context the step filing it; a dossier it opens is named in that step's history as {@code opened}
+     * @param submission the submission just raised, read through the session that is writing
+     * @throws PersistenceException when the dossier cannot be opened or the submission cannot name it
+     */
+    public void fileNewSubmission(final WorkflowTaskContext context, final Resource submission)
+        throws PersistenceException
+    {
+        if (opensWithItsCreation(asSubmission(submission))) {
+            dossierOf(context, submission);
+        }
+    }
+
+    /**
+     * Files a follow-up in the dossier of the submission it follows. That submission gets a dossier with its first
+     * follow-up when its schema version names a dossier type. When it names none, the follow-up is filed as a new
+     * submission, by the dossier type of its own version.
+     *
+     * @param context the step filing it; a dossier it opens is named in that step's history as {@code opened}
      * @param followUp the follow-up just raised
      * @param original the submission it follows, read through the session that is writing
      * @throws PersistenceException when the dossier cannot be opened or a submission cannot name it
@@ -71,9 +91,23 @@ public class DossierFiler
         throws PersistenceException
     {
         final Resource dossier = dossierOf(context, original);
-        if (dossier != null) {
+        if (dossier == null) {
+            this.fileNewSubmission(context, followUp);
+        } else {
             ReferenceUtils.setReference(followUp, DOSSIER_PROPERTY, dossier);
         }
+    }
+
+    /**
+     * Whether a submission gets its dossier when it is created.
+     *
+     * @param submission the submission
+     * @return {@code true} when its schema version names a dossier type that opens one with the submission
+     */
+    private static boolean opensWithItsCreation(final Submission submission)
+    {
+        final DossierType type = dossierTypeOf(submission);
+        return type != null && type.getCreation().opensWithTheSubmission();
     }
 
     /**
@@ -89,14 +123,35 @@ public class DossierFiler
     private static Resource dossierOf(final WorkflowTaskContext context, final Resource submission)
         throws PersistenceException
     {
-        final Submission model = Objects.requireNonNull(submission.adaptTo(Submission.class),
-            "Only a submission belongs in a dossier");
+        final Submission model = asSubmission(submission);
         final Dossier named = model.getDossier();
         if (named != null) {
             return submission.getResourceResolver().getResource(named.getPath());
         }
-        final DossierType type = model.getSchemaVersion().getDossierType();
+        final DossierType type = dossierTypeOf(model);
         return type == null ? null : open(context, submission, type);
+    }
+
+    /**
+     * The dossier type a submission's schema version names.
+     *
+     * @param submission the submission
+     * @return the dossier type; {@code null} when its version names none
+     */
+    private static DossierType dossierTypeOf(final Submission submission)
+    {
+        return submission.getSchemaVersion().getDossierType();
+    }
+
+    /**
+     * Adapts a resource to the submission it must be.
+     *
+     * @param submission the submission's resource
+     * @return its model
+     */
+    private static Submission asSubmission(final Resource submission)
+    {
+        return Objects.requireNonNull(submission.adaptTo(Submission.class), "Only a submission belongs in a dossier");
     }
 
     /**

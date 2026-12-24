@@ -36,9 +36,17 @@
         <iap:createSubmission />
       </bpmn:extensionElements>
       <bpmn:incoming>toCreate</bpmn:incoming>
+      <bpmn:outgoing>toFile</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="toFile" sourceRef="create" targetRef="file" />
+    <bpmn:serviceTask id="file" name="Open its dossier, if its dossier type opens one at creation">
+      <bpmn:extensionElements>
+        <iap:fileInDossier />
+      </bpmn:extensionElements>
+      <bpmn:incoming>toFile</bpmn:incoming>
       <bpmn:outgoing>toParts</bpmn:outgoing>
     </bpmn:serviceTask>
-    <bpmn:sequenceFlow id="toParts" sourceRef="create" targetRef="parts" />
+    <bpmn:sequenceFlow id="toParts" sourceRef="file" targetRef="parts" />
     <bpmn:serviceTask id="parts" name="Give each item asked for a part of its own">
       <bpmn:extensionElements>
         <iap:createParts />
@@ -78,40 +86,47 @@
       <bpmndi:BPMNShape id="createShape" bpmnElement="create">
         <dc:Bounds x="250" y="158" width="100" height="80" />
       </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="partsShape" bpmnElement="parts">
+      <bpmndi:BPMNShape id="fileShape" bpmnElement="file">
         <dc:Bounds x="410" y="158" width="100" height="80" />
       </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="markShape" bpmnElement="mark">
+      <bpmndi:BPMNShape id="partsShape" bpmnElement="parts">
         <dc:Bounds x="570" y="158" width="100" height="80" />
       </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="startShape" bpmnElement="start">
+      <bpmndi:BPMNShape id="markShape" bpmnElement="mark">
         <dc:Bounds x="730" y="158" width="100" height="80" />
       </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="startShape" bpmnElement="start">
+        <dc:Bounds x="890" y="158" width="100" height="80" />
+      </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="doneShape" bpmnElement="done">
-        <dc:Bounds x="890" y="180" width="36" height="36" />
+        <dc:Bounds x="1050" y="180" width="36" height="36" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="866" y="223" width="85" height="14" />
+          <dc:Bounds x="1026" y="223" width="85" height="14" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="toCreateEdge" bpmnElement="toCreate">
         <di:waypoint x="196" y="198" />
         <di:waypoint x="250" y="198" />
       </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="toPartsEdge" bpmnElement="toParts">
+      <bpmndi:BPMNEdge id="toFileEdge" bpmnElement="toFile">
         <di:waypoint x="350" y="198" />
         <di:waypoint x="410" y="198" />
       </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="toMarkEdge" bpmnElement="toMark">
+      <bpmndi:BPMNEdge id="toPartsEdge" bpmnElement="toParts">
         <di:waypoint x="510" y="198" />
         <di:waypoint x="570" y="198" />
       </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="toStartEdge" bpmnElement="toStart">
+      <bpmndi:BPMNEdge id="toMarkEdge" bpmnElement="toMark">
         <di:waypoint x="670" y="198" />
         <di:waypoint x="730" y="198" />
       </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="toDoneEdge" bpmnElement="toDone">
+      <bpmndi:BPMNEdge id="toStartEdge" bpmnElement="toStart">
         <di:waypoint x="830" y="198" />
         <di:waypoint x="890" y="198" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="toDoneEdge" bpmnElement="toDone">
+        <di:waypoint x="990" y="198" />
+        <di:waypoint x="1050" y="198" />
       </bpmndi:BPMNEdge>
     </bpmndi:BPMNPlane>
   </bpmndi:BPMNDiagram>
