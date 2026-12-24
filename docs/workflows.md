@@ -941,8 +941,10 @@ a bundle update can stop the editor while content reloads. `BpmnXmlReconciler` l
 authoritative versions whose `bpmnXmlParsedHash` is missing or does not match their
 `bpmn.xml`. It runs once the editor is registered and again once the framework has
 started. It bumps each one's `revision`, and the editor reparses a stale version
-whenever its `revision` changes. Checked-in versions are left alone, and a version that
-cannot be read is logged and skipped.
+whenever its `revision` changes. A checked-in version is checked out for that commit and
+checked back in after it, whether the commit succeeds or not, so it stays read-only and
+its history records the flow nodes the parse derived. A version that cannot be read is
+logged and skipped.
 
 Oak adds the editor to its commit hook when it hears that the editor's provider is
 registered. The framework tells Oak and the reconciler in no fixed order, so the
