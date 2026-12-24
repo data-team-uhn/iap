@@ -17,15 +17,14 @@
  */
 package io.uhndata.iap.workflows;
 
-import java.util.Objects;
-import java.util.function.UnaryOperator;
-
 import org.apache.commons.lang3.StringUtils;
-import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
+import org.apache.jackrabbit.oak.spi.state.NodeState;
+
+import io.uhndata.iap.utils.NodeTypeRegistry;
 
 /**
- * The part of a {@code wf:FlowNodeType} vocabulary entry that decides which BPMN elements it matches.
+ * The part of a {@code wf:FlowNodeType} vocabulary entry that decides which BPMN elements it matches, and whether
+ * they can be stored.
  *
  * @param path the entry's path under {@code /WorkflowTypes}, e.g. {@code StartEvent}
  * @param xmlElement the local name of the BPMN element it matches
@@ -34,38 +33,48 @@ import org.jetbrains.annotations.Nullable;
  * @param xmlExtensionElement the local name of the IAP extension element a matching element must carry, or
  *            {@code null} if the entry requires none
  * @param priority how specific this entry is; the highest matching entry wins
- * @param usable whether the entry has the node type and the identity a stored node needs
- * @param fingerprint the entry's path, identity and last modification, which changes whenever the entry does
+ * @param identifier the entry's {@code jcr:uuid}, which a stored node points back at
+ * @param jcrNodeType the node type a matching element is stored as, or {@code null} if the entry names none that a
+ *            flow node or a sequence flow can have
  * @version $Id$
  * @since 0.1.0
  */
-public record FlowNodeTypeCandidate(@NotNull String path, @NotNull String xmlElement,
-    @Nullable String xmlChildElement, @Nullable String xmlExtensionElement, long priority, boolean usable,
-    @NotNull String fingerprint)
+record FlowNodeTypeCandidate(String path, String xmlElement, String xmlChildElement, String xmlExtensionElement,
+    long priority, String identifier, String jcrNodeType)
 {
+    /** Names the node type to store what is declared as, on an entry and on a structured parameter. */
+    static final String JCR_NODE_TYPE_PROPERTY = "jcrNodeType";
+
+    private static final String XML_ELEMENT_PROPERTY = "xmlElement";
+
+    private static final String XML_CHILD_ELEMENT_PROPERTY = "xmlChildElement";
+
+    private static final String XML_EXTENSION_ELEMENT_PROPERTY = "xmlExtensionElement";
+
+    private static final String PRIORITY_PROPERTY = "priority";
+
+    private static final String JCR_UUID_PROPERTY = "jcr:uuid";
+
     /**
-     * Reads an entry from wherever its properties are stored.
+     * Reads an entry.
      *
      * @param path the entry's path under {@code /WorkflowTypes}
-     * @param properties gives the text of the entry's property of a given name, {@code null} when it has none
-     * @param priority the entry's priority
+     * @param entry the {@code wf:FlowNodeType} node
+     * @param nodeTypes the node types registered in the same repository state
      * @return the entry, or {@code null} when it names no element to match
      */
-    @Nullable
-    public static FlowNodeTypeCandidate of(@NotNull final String path, @NotNull final UnaryOperator<String> properties,
-        final long priority)
+    static FlowNodeTypeCandidate of(final String path, final NodeState entry, final NodeTypeRegistry nodeTypes)
     {
-        final String xmlElement = properties.apply("xmlElement");
+        final String xmlElement = entry.getString(XML_ELEMENT_PROPERTY);
         if (xmlElement == null) {
             return null;
         }
-        final String identifier = properties.apply("jcr:uuid");
+        final String jcrNodeType = entry.getString(JCR_NODE_TYPE_PROPERTY);
         return new FlowNodeTypeCandidate(path, WorkflowDefinitionUtils.localName(xmlElement),
-            localNameOrNull(properties.apply("xmlChildElement")),
-            localNameOrNull(properties.apply("xmlExtensionElement")), priority,
-            StringUtils.isNoneBlank(properties.apply("jcrNodeType"), identifier),
-            path + "@" + Objects.toString(identifier, "") + "@"
-                + Objects.toString(properties.apply("jcr:lastModified"), ""));
+            localNameOrNull(entry.getString(XML_CHILD_ELEMENT_PROPERTY)),
+            localNameOrNull(entry.getString(XML_EXTENSION_ELEMENT_PROPERTY)), entry.getLong(PRIORITY_PROPERTY),
+            entry.getString(JCR_UUID_PROPERTY),
+            WorkflowDefinitionUtils.canStoreFlow(jcrNodeType, nodeTypes) ? jcrNodeType : null);
     }
 
     /**
@@ -73,10 +82,20 @@ public record FlowNodeTypeCandidate(@NotNull String path, @NotNull String xmlEle
      *
      * @return the last step of its path
      */
-    @NotNull
-    public String name()
+    String name()
     {
         return this.path.substring(this.path.lastIndexOf('/') + 1);
+    }
+
+    /**
+     * Whether an element matching this entry can be stored: the entry has the node type and the identity a stored
+     * node needs.
+     *
+     * @return {@code false} for an entry to pass over
+     */
+    boolean usable()
+    {
+        return this.jcrNodeType != null && StringUtils.isNotBlank(this.identifier);
     }
 
     /**

@@ -45,7 +45,6 @@ import io.uhndata.iap.tags.api.TagManager;
 import io.uhndata.iap.tags.spi.TagProcessor;
 import io.uhndata.iap.utils.NodeTypeRegistries;
 import io.uhndata.iap.utils.NodeTypeRegistry;
-import io.uhndata.iap.workflows.ParseProblems;
 import io.uhndata.iap.workflows.ParseResult;
 import io.uhndata.iap.workflows.WorkflowDefinitionUtils;
 import io.uhndata.iap.workflows.models.WorkflowVersion;
@@ -358,11 +357,12 @@ public class BpmnXmlSyncEditor extends DefaultEditor
      * <p>Two changes start this: new {@code jcr:data}, and a new {@code revision} on a version whose diagram is
      * authoritative. A version is synced at most once per commit, even when a commit changes both.</p>
      *
-     * <p>The hash is stored after every parse, including one that throws, and removed only when the bytes cannot be
-     * read. So is what the parse read from the vocabulary, left empty for a parse that throws. Writing the same
-     * bytes again changes nothing Oak can see, so this editor does not run at all. Nor does it run when only the
-     * vocabulary changes. {@link BpmnXmlReconciler} then removes the hash of each version affected and gives it a new
-     * revision.</p>
+     * <p>Every parse stores what it read from the vocabulary, which is nothing for a parse that throws. It stores the
+     * hash too, unless it failed for a reason other than malformed bytes. {@link StaleVersions} finds a version
+     * without a hash, so such a diagram is parsed again. Malformed bytes would fail the same way again.</p>
+     *
+     * <p>Writing the same bytes again changes nothing Oak can see, so this editor does not run at all. Nor does it
+     * run when only the vocabulary changes. {@link BpmnXmlReconciler} then has each version affected parsed again.</p>
      *
      * @param data the diagram's {@code jcr:data}; absent, multi-valued or empty means there is nothing to parse
      */
@@ -393,32 +393,50 @@ public class BpmnXmlSyncEditor extends DefaultEditor
                     BPMN_AUTHORITATIVE_PROPERTY);
                 return;
             }
-            final ParseResult result;
-            try (InputStream reread = bpmnXml.getNewStream()) {
-                result = WorkflowDefinitionUtils.parse(reread, this.workflowVersion, this.context.after(),
-                    this.context.nodeTypes(), this.context.author(), this.workflowVersionPath);
-            }
-            recordProblems(result.problems());
-            this.workflowVersion.setProperty(PARSED_HASH_PROPERTY, hash);
-            this.workflowVersion.setProperty(PARSED_ELEMENTS_PROPERTY, result.elements(), Type.STRINGS);
-            this.workflowVersion.setProperty(PARSED_VOCABULARY_PROPERTY, result.vocabulary(), Type.STRINGS);
+            recordParse(parse(bpmnXml), hash);
             LOGGER.debug("Synced flow nodes for WorkflowVersion {}", this.workflowVersionPath);
-        } catch (final ParserConfigurationException | SAXException | IOException | RuntimeException e) {
-            LOGGER.error("Failed to parse bpmnXml at {}: {}", this.workflowVersionPath, e.getMessage(), e);
-            // The commit still succeeds, and the failure is the version's one problem. Its flow nodes survive only
-            // when the parse threw before clearing them.
-            ErrorLogger.logError(e, ErrorContext.of(BpmnXmlSyncEditor.class, "syncFlowNodes")
-                .about(this.workflowVersionPath));
-            // Parsing the same bytes again fails the same way, and records the failure again. What the parse consulted
-            // is lost with it, so no change to the vocabulary reparses them either.
-            if (hash == null) {
-                forgetParse();
-            } else {
-                this.workflowVersion.setProperty(PARSED_HASH_PROPERTY, hash);
-                this.workflowVersion.setProperty(PARSED_ELEMENTS_PROPERTY, List.of(), Type.STRINGS);
-                this.workflowVersion.setProperty(PARSED_VOCABULARY_PROPERTY, List.of(), Type.STRINGS);
-            }
-            recordProblems(ParseProblems.ofFailure(this.workflowVersionPath, e).lines());
+        } catch (final SAXException e) {
+            recordFailure(e, hash);
+        } catch (final ParserConfigurationException | IOException | RuntimeException e) {
+            recordFailure(e, null);
+        }
+    }
+
+    private ParseResult parse(final Blob bpmnXml) throws ParserConfigurationException, SAXException, IOException
+    {
+        try (InputStream contents = bpmnXml.getNewStream()) {
+            return WorkflowDefinitionUtils.parse(contents, this.workflowVersion, this.context.after(),
+                this.context.nodeTypes(), this.context.author(), this.workflowVersionPath);
+        }
+    }
+
+    /**
+     * Makes a failure the version's one problem. The commit still succeeds. The flow nodes survive only when the
+     * parse threw before clearing them.
+     */
+    private void recordFailure(final Exception failure, final String hash)
+    {
+        LOGGER.error("Failed to parse bpmnXml at {}: {}", this.workflowVersionPath, failure.getMessage(), failure);
+        ErrorLogger.logError(failure, ErrorContext.of(BpmnXmlSyncEditor.class, "syncFlowNodes")
+            .about(this.workflowVersionPath));
+        recordParse(ParseResult.ofFailure(this.workflowVersionPath, failure), hash);
+    }
+
+    /**
+     * Stores the outcome of a parse on the version.
+     *
+     * @param result what the parse complained about and read from the vocabulary
+     * @param hash the hash of the bytes it parsed, or {@code null} to have them parsed again
+     */
+    private void recordParse(final ParseResult result, final String hash)
+    {
+        recordProblems(result.problems());
+        this.workflowVersion.setProperty(PARSED_ELEMENTS_PROPERTY, result.elements(), Type.STRINGS);
+        this.workflowVersion.setProperty(PARSED_VOCABULARY_PROPERTY, result.vocabulary(), Type.STRINGS);
+        if (hash == null) {
+            this.workflowVersion.removeProperty(PARSED_HASH_PROPERTY);
+        } else {
+            this.workflowVersion.setProperty(PARSED_HASH_PROPERTY, hash);
         }
     }
 

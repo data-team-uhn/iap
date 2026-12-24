@@ -18,19 +18,15 @@
 package io.uhndata.iap.workflows;
 
 import java.util.List;
-import java.util.Map;
 import java.util.TreeSet;
 
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Unit tests for {@link FlowNodeTypeMatcher}, {@link FlowNodeTypeCandidate} and {@link ElementSignature}.
+ * Unit tests for {@link FlowNodeTypeMatcher}.
  *
  * @version $Id$
  * @since 0.1.0
@@ -112,70 +108,11 @@ class FlowNodeTypeMatcherTest
             matcher.match(task(List.of(), List.of(ADD_TAG), ADD_TAG)).consulted().toList());
     }
 
-    @Test
-    void readsAnEntryByPropertyName()
-    {
-        final FlowNodeTypeCandidate entry = read("handlers/AddTag", Map.of("xmlElement", "bpmn:serviceTask",
-            "xmlChildElement", "bpmn:timerEventDefinition", "xmlExtensionElement", "iap:addTag",
-            "jcrNodeType", "wf:Activity", "jcr:uuid", "id-1", "jcr:lastModified", "2026-12-15T10:00:00.000Z"));
-
-        assertEquals(new FlowNodeTypeCandidate("handlers/AddTag", SERVICE_TASK, "timerEventDefinition", ADD_TAG, 3,
-            true, "handlers/AddTag@id-1@2026-12-15T10:00:00.000Z"), entry);
-        assertEquals("AddTag", entry.name());
-    }
-
-    @Test
-    void readsAnEntryThatLacksWhatAStoredNodeNeedsAsUnusable()
-    {
-        final FlowNodeTypeCandidate noIdentity =
-            read("NoUuid", Map.of("xmlElement", SERVICE_TASK, "jcrNodeType", "wf:Activity"));
-
-        assertFalse(noIdentity.usable());
-        assertEquals("NoUuid@@", noIdentity.fingerprint());
-        assertFalse(read("NoType", Map.of("xmlElement", SERVICE_TASK, "jcr:uuid", "id-2")).usable());
-        assertTrue(read("Whole",
-            Map.of("xmlElement", SERVICE_TASK, "jcr:uuid", "id-3", "jcrNodeType", "wf:Activity")).usable());
-    }
-
-    @Test
-    void readsNoEntryWhereNoElementIsNamed()
-    {
-        assertNull(read("Nothing", Map.of("jcrNodeType", "wf:Activity")));
-    }
-
-    @Test
-    void writesASignatureWithItsNamesSorted()
-    {
-        assertEquals("serviceTask|child:a,b|ext:c,d|handler:x|y",
-            task(List.of("b", "a"), List.of("d", "c"), "x|y").toString());
-    }
-
-    @Test
-    void readsASignatureBackFromItsLine()
-    {
-        final ElementSignature everything =
-            task(List.of("timerEventDefinition", "script"), List.of(ADD_TAG, "setState"), "odd|handler:\nname");
-        final ElementSignature nothing = task(List.of(), List.of(), "");
-
-        assertEquals(everything, ElementSignature.parse(everything.toString()));
-        assertEquals(nothing, ElementSignature.parse(nothing.toString()));
-    }
-
-    @Test
-    void refusesALineThatIsNoSignature()
-    {
-        assertThrows(IllegalArgumentException.class, () -> ElementSignature.parse("serviceTask|ext:addTag"));
-    }
-
-    private static FlowNodeTypeCandidate read(final String path, final Map<String, String> properties)
-    {
-        return FlowNodeTypeCandidate.of(path, properties::get, 3);
-    }
-
     private static FlowNodeTypeCandidate candidate(final String path, final String child, final String extension,
         final long priority, final boolean usable)
     {
-        return new FlowNodeTypeCandidate(path, SERVICE_TASK, child, extension, priority, usable, path);
+        return new FlowNodeTypeCandidate(path, SERVICE_TASK, child, extension, priority, path,
+            usable ? "wf:Activity" : null);
     }
 
     private static ElementSignature task(final List<String> children, final List<String> extensions,

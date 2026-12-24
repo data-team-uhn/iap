@@ -20,7 +20,6 @@ package io.uhndata.iap.workflows.internal;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
-import java.util.stream.Collectors;
 
 import javax.jcr.Node;
 import javax.jcr.RepositoryException;
@@ -29,9 +28,6 @@ import javax.jcr.Value;
 import org.apache.jackrabbit.oak.spi.state.NodeState;
 
 import io.uhndata.iap.utils.NodeTypeRegistry;
-import io.uhndata.iap.workflows.ElementSignature;
-import io.uhndata.iap.workflows.FlowNodeTypeCandidate;
-import io.uhndata.iap.workflows.FlowNodeTypeMatcher;
 import io.uhndata.iap.workflows.VocabularyEntries;
 
 /**
@@ -43,7 +39,7 @@ import io.uhndata.iap.workflows.VocabularyEntries;
  */
 final class InstalledVocabulary
 {
-    private final FlowNodeTypeMatcher matcher;
+    private final VocabularyEntries entries;
 
     /**
      * Reads the vocabulary as one state of Oak holds it.
@@ -53,7 +49,7 @@ final class InstalledVocabulary
      */
     InstalledVocabulary(final NodeState root, final NodeTypeRegistry nodeTypes)
     {
-        this.matcher = new VocabularyEntries(root, nodeTypes).matcher();
+        this.entries = new VocabularyEntries(root, nodeTypes);
     }
 
     /**
@@ -71,18 +67,11 @@ final class InstalledVocabulary
             return false;
         }
         try {
-            return consultedFor(lines(version, BpmnXmlSyncEditor.PARSED_ELEMENTS_PROPERTY))
+            return this.entries.consultedFor(lines(version, BpmnXmlSyncEditor.PARSED_ELEMENTS_PROPERTY))
                 .equals(lines(version, BpmnXmlSyncEditor.PARSED_VOCABULARY_PROPERTY));
         } catch (final IllegalArgumentException e) {
             return false;
         }
-    }
-
-    private Set<String> consultedFor(final Set<String> elements)
-    {
-        return elements.stream().map(ElementSignature::parse).map(this.matcher::match)
-            .flatMap(FlowNodeTypeMatcher.Match::consulted).map(FlowNodeTypeCandidate::fingerprint)
-            .collect(Collectors.toSet());
     }
 
     private static Set<String> lines(final Node version, final String name) throws RepositoryException
