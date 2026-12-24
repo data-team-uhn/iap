@@ -37,24 +37,17 @@ import io.uhndata.iap.workflows.models.Parameter;
  * One {@code wf:FlowNodeType} vocabulary entry: what a BPMN element must look like to match it, and the node the
  * element is stored as.
  *
- * @param candidate what a BPMN element must look like to match the entry. Every parameter located in an extension
- *            element is read from the one it names.
- * @param identifier the entry's {@code jcr:uuid}, which the stored node points back at
- * @param jcrNodeType the node type a matching element is stored as
+ * @param candidate what a BPMN element must look like to match the entry, and the node type it is stored as. Every
+ *            parameter located in an extension element is read from the one it names.
  * @param jcrProperties the fixed properties to set on the stored node, as the JSON object text the entry declares,
  *            or {@code null} when it declares none
  * @param parameters the values a node of this type carries beyond the ones every flow node has
  * @version $Id$
  * @since 0.1.0
  */
-record FlowNodeTypeInfo(FlowNodeTypeCandidate candidate, String identifier, String jcrNodeType, String jcrProperties,
-    Parameters parameters)
+record FlowNodeTypeInfo(FlowNodeTypeCandidate candidate, String jcrProperties, Parameters parameters)
 {
     private static final String SLING_RESOURCE_TYPE_PROPERTY = "sling:resourceType";
-
-    private static final String JCR_UUID_PROPERTY = "jcr:uuid";
-
-    private static final String JCR_NODE_TYPE_PROPERTY = "jcrNodeType";
 
     private static final String JCR_PROPERTIES_PROPERTY = "jcrProperties";
 
@@ -131,6 +124,26 @@ record FlowNodeTypeInfo(FlowNodeTypeCandidate candidate, String identifier, Stri
     }
 
     /**
+     * The entry's identity, which the stored node points back at.
+     *
+     * @return its {@code jcr:uuid}
+     */
+    String identifier()
+    {
+        return this.candidate.identifier();
+    }
+
+    /**
+     * The node type a matching element is stored as.
+     *
+     * @return its name, or {@code null} for an entry that is not {@link FlowNodeTypeCandidate#usable() usable}
+     */
+    String jcrNodeType()
+    {
+        return this.candidate.jcrNodeType();
+    }
+
+    /**
      * The BPMN child element a matching element must carry.
      *
      * @return its local name, or {@code null} if the entry requires none
@@ -176,11 +189,9 @@ record FlowNodeTypeInfo(FlowNodeTypeCandidate candidate, String identifier, Stri
     static FlowNodeTypeInfo from(final FlowNodeTypeCandidate candidate, final NodeState node,
         final NodeState root, final NodeTypeRegistry nodeTypes)
     {
-        final String jcrNodeType = node.getString(JCR_NODE_TYPE_PROPERTY);
         final Declarations declarations = new Declarations(root, nodeTypes, new StorageRefusals(nodeTypes));
-        final List<ParameterInfo> parameters = declarations.read(node, "", jcrNodeType);
-        return new FlowNodeTypeInfo(candidate, node.getString(JCR_UUID_PROPERTY), jcrNodeType,
-            node.getString(JCR_PROPERTIES_PROPERTY),
+        final List<ParameterInfo> parameters = declarations.read(node, "", candidate.jcrNodeType());
+        return new FlowNodeTypeInfo(candidate, node.getString(JCR_PROPERTIES_PROPERTY),
             new Parameters(parameters, declarations.unread(node, ""), declarations.misplaced(node, "")));
     }
 
@@ -268,7 +279,7 @@ record FlowNodeTypeInfo(FlowNodeTypeCandidate candidate, String identifier, Stri
         private StructureParameter structure(final String name, final String path, final NodeState node,
             final long maxValues, final String holderType)
         {
-            final String declared = node.getString(JCR_NODE_TYPE_PROPERTY);
+            final String declared = node.getString(FlowNodeTypeCandidate.JCR_NODE_TYPE_PROPERTY);
             final String recordType = declared == null ? OrderedChildren.NT_UNSTRUCTURED_TYPE : declared;
             final List<ParameterInfo> fields = read(fieldsOf(node), fieldsPath(path), recordType);
             return new StructureParameter(name, node.getLong(Parameter.MIN_VALUES_PROPERTY), maxValues,

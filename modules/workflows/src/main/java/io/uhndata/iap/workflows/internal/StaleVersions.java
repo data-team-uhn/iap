@@ -33,6 +33,8 @@ import org.apache.jackrabbit.oak.spi.state.NodeState;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import io.uhndata.iap.errortracking.api.ErrorContext;
+import io.uhndata.iap.errortracking.api.ErrorLogger;
 import io.uhndata.iap.utils.NodeTypeRegistry;
 
 /**
@@ -64,7 +66,8 @@ final class StaleVersions
     }
 
     /**
-     * The stale versions a session can see. A node that cannot be read is logged and skipped, with what lies under it.
+     * The stale versions a session can see. A node that cannot be read is recorded and skipped, with what lies
+     * under it.
      *
      * @param session the session to search through
      * @return the paths of the stale versions, possibly none
@@ -89,8 +92,7 @@ final class StaleVersions
                 collect(node, stale);
             }
         } catch (final RepositoryException | RuntimeException e) {
-            LOGGER.warn("Skipped {} while looking for workflow diagrams that need parsing: {}", path, e.getMessage(),
-                e);
+            recordSkipped(path, e);
         }
     }
 
@@ -112,10 +114,16 @@ final class StaleVersions
                     stale.add(path);
                 }
             } catch (final RepositoryException | IOException | RuntimeException e) {
-                LOGGER.warn("Skipped {} while looking for workflow diagrams that need parsing: {}", path,
-                    e.getMessage(), e);
+                recordSkipped(path, e);
             }
         }
+    }
+
+    private static void recordSkipped(final String path, final Exception reason)
+    {
+        LOGGER.warn("Skipped {} while looking for workflow diagrams that need parsing: {}", path,
+            reason.getMessage(), reason);
+        ErrorLogger.logError(reason, ErrorContext.of(StaleVersions.class, "findStaleVersions").about(path));
     }
 
     /**

@@ -19,7 +19,6 @@ package io.uhndata.iap.workflows;
 
 import java.util.Collections;
 import java.util.List;
-import java.util.Set;
 import java.util.SortedSet;
 import java.util.TreeSet;
 import java.util.regex.Matcher;
@@ -28,7 +27,6 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import org.apache.commons.lang3.StringUtils;
-import org.jetbrains.annotations.NotNull;
 import org.w3c.dom.Element;
 
 /**
@@ -36,19 +34,14 @@ import org.w3c.dom.Element;
  * the same entry.
  *
  * @param element the element's local name, e.g. {@code serviceTask}
- * @param children the local names of its BPMN children, without those any element may carry
+ * @param children the local names of its BPMN children, e.g. {@code timerEventDefinition}
  * @param extensions the local names of the IAP elements in its {@code extensionElements}, e.g. {@code addTag}
  * @param handler the value of its {@code iap:handler} attribute, empty when it has none
  * @version $Id$
  * @since 0.1.0
  */
-public record ElementSignature(@NotNull String element, @NotNull SortedSet<String> children,
-    @NotNull SortedSet<String> extensions, @NotNull String handler)
+record ElementSignature(String element, SortedSet<String> children, SortedSet<String> extensions, String handler)
 {
-    /** The BPMN children that never tell one kind of element from another. */
-    private static final Set<String> COMMON_CHILDREN =
-        Set.of("documentation", "incoming", "outgoing", WorkflowDefinitionUtils.EXTENSION_ELEMENTS);
-
     private static final Pattern LINE_PATTERN =
         Pattern.compile("([^|]+)\\|child:([^|]*)\\|ext:([^|]*)\\|handler:(.*)", Pattern.DOTALL);
 
@@ -60,7 +53,7 @@ public record ElementSignature(@NotNull String element, @NotNull SortedSet<Strin
      * @param extensions the local names of its IAP extension elements
      * @param handler the value of its {@code iap:handler} attribute
      */
-    public ElementSignature
+    ElementSignature
     {
         children = Collections.unmodifiableSortedSet(new TreeSet<>(children));
         extensions = Collections.unmodifiableSortedSet(new TreeSet<>(extensions));
@@ -76,8 +69,7 @@ public record ElementSignature(@NotNull String element, @NotNull SortedSet<Strin
     {
         final Element extensions = WorkflowDefinitionUtils.extensions(element);
         return new ElementSignature(element.getLocalName(),
-            names(WorkflowDefinitionUtils.childElements(element, WorkflowDefinitionUtils.BPMN_NS)
-                .filter(child -> !COMMON_CHILDREN.contains(child.getLocalName()))),
+            names(WorkflowDefinitionUtils.childElements(element, WorkflowDefinitionUtils.BPMN_NS)),
             names(extensions == null ? Stream.empty()
                 : WorkflowDefinitionUtils.childElements(extensions, WorkflowDefinitionUtils.IAP_NS)),
             element.getAttributeNS(WorkflowDefinitionUtils.IAP_NS, WorkflowDefinitionUtils.HANDLER_ATTRIBUTE));
@@ -86,12 +78,11 @@ public record ElementSignature(@NotNull String element, @NotNull SortedSet<Strin
     /**
      * Reads a signature back from the line {@link #toString()} wrote.
      *
-     * @param line the line stored on a version, e.g. {@code serviceTask|child:|ext:addTag|handler:}
+     * @param line the line stored on a version, e.g. {@code serviceTask|child:extensionElements|ext:addTag|handler:}
      * @return the signature
      * @throws IllegalArgumentException if the line is not in that format
      */
-    @NotNull
-    public static ElementSignature parse(@NotNull final String line)
+    static ElementSignature parse(final String line)
     {
         final Matcher parts = LINE_PATTERN.matcher(line);
         if (!parts.matches()) {
@@ -111,13 +102,12 @@ public record ElementSignature(@NotNull String element, @NotNull SortedSet<Strin
     }
 
     /**
-     * The signature as one line, e.g. {@code serviceTask|child:|ext:addTag|handler:}. The handler comes last because
-     * it is the only part that may hold a separator.
+     * The signature as one line, e.g. {@code serviceTask|child:extensionElements|ext:addTag|handler:}. The handler
+     * comes last because it is the only part that may hold a separator.
      *
      * @return the line stored on a version
      */
     @Override
-    @NotNull
     public String toString()
     {
         return this.element + "|child:" + String.join(",", this.children) + "|ext:"

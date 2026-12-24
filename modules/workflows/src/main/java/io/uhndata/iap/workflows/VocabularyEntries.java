@@ -17,13 +17,15 @@
  */
 package io.uhndata.iap.workflows;
 
+import java.util.Collection;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
-import java.util.function.UnaryOperator;
+import java.util.Objects;
+import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
-import org.apache.jackrabbit.oak.api.PropertyState;
-import org.apache.jackrabbit.oak.api.Type;
 import org.apache.jackrabbit.oak.spi.state.NodeState;
 import org.jetbrains.annotations.NotNull;
 
@@ -42,14 +44,12 @@ public final class VocabularyEntries
 {
     private static final String ROOT_NAME = "WorkflowTypes";
 
-    private static final String JCR_PRIMARY_TYPE_PROPERTY = "jcr:primaryType";
-
     private static final String FLOW_NODE_TYPE_TYPE = "wf:FlowNodeType";
-
-    private static final String PRIORITY_PROPERTY = "priority";
 
     /** Each entry, with the node it was read from. */
     private final Map<FlowNodeTypeCandidate, NodeState> entries = new LinkedHashMap<>();
+
+    private final FlowNodeTypeMatcher matcher;
 
     /**
      * Reads every {@code wf:FlowNodeType} under {@code /WorkflowTypes}.
@@ -63,6 +63,7 @@ public final class VocabularyEntries
         for (final String child : types.getChildNodeNames()) {
             collect(child, types.getChildNode(child), nodeTypes);
         }
+        this.matcher = new FlowNodeTypeMatcher(this.entries.keySet());
     }
 
     /**
@@ -72,9 +73,8 @@ public final class VocabularyEntries
      */
     private void collect(final String path, final NodeState node, final NodeTypeRegistry nodeTypes)
     {
-        if (nodeTypes.isOrExtends(node.getName(JCR_PRIMARY_TYPE_PROPERTY), FLOW_NODE_TYPE_TYPE)) {
-            final FlowNodeTypeCandidate candidate =
-                FlowNodeTypeCandidate.of(path, textOf(node), node.getLong(PRIORITY_PROPERTY));
+        if (nodeTypes.isOfType(node, FLOW_NODE_TYPE_TYPE)) {
+            final FlowNodeTypeCandidate candidate = FlowNodeTypeCandidate.of(path, node, nodeTypes);
             if (candidate != null) {
                 this.entries.put(candidate, node);
             }
@@ -85,23 +85,31 @@ public final class VocabularyEntries
         }
     }
 
-    private static UnaryOperator<String> textOf(final NodeState node)
+    /**
+     * Fingerprints the entries that matching some elements would consult: those the elements match, those passed
+     * over as unusable, and those a generic task names in its {@code iap:handler}. An entry's fingerprint changes
+     * whenever the entry does.
+     *
+     * @param elements the elements, as {@link ParseResult#elements()} lists them
+     * @return the fingerprints, as {@link ParseResult#vocabulary()} lists them
+     * @throws IllegalArgumentException if an element is not in the format a parse writes
+     */
+    @NotNull
+    public Set<String> consultedFor(@NotNull final Collection<String> elements)
     {
-        return name -> {
-            final PropertyState property = node.getProperty(name);
-            return property == null || property.isArray() ? null : property.getValue(Type.STRING);
-        };
+        return elements.stream().map(ElementSignature::parse).map(this::match)
+            .flatMap(FlowNodeTypeMatcher.Match::consulted).map(this::fingerprint).collect(Collectors.toSet());
     }
 
     /**
-     * Prepares to match elements against these entries.
+     * Matches an element against these entries.
      *
-     * @return a matcher over every entry read
+     * @param signature the element's signature
+     * @return the entry it matches, and those consulted along the way
      */
-    @NotNull
-    public FlowNodeTypeMatcher matcher()
+    FlowNodeTypeMatcher.Match match(final ElementSignature signature)
     {
-        return new FlowNodeTypeMatcher(this.entries.keySet());
+        return this.matcher.match(signature);
     }
 
     /**
@@ -112,5 +120,13 @@ public final class VocabularyEntries
     Map<FlowNodeTypeCandidate, NodeState> nodes()
     {
         return Collections.unmodifiableMap(this.entries);
+    }
+
+    /** An entry's path, identity and content. An unusable entry has no identity, so becoming usable changes it. */
+    private String fingerprint(final FlowNodeTypeCandidate entry)
+    {
+        return Stream.of(entry.path(), entry.usable() ? entry.identifier() : "",
+            new EntryDigest(Objects.requireNonNull(this.entries.get(entry))).value())
+            .collect(Collectors.joining("@"));
     }
 }

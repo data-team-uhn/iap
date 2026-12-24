@@ -25,9 +25,10 @@ import org.jetbrains.annotations.NotNull;
  * What one parse of a diagram has to say beyond the flow nodes it wrote.
  *
  * @param problems what the parse complained about, one line each, empty when the diagram was stored as drawn
- * @param elements the distinct {@link ElementSignature signatures} of the elements matched against the vocabulary
- * @param vocabulary the {@link FlowNodeTypeCandidate#fingerprint() fingerprints} of the vocabulary entries those
- *            elements were matched against
+ * @param elements the distinct kinds of elements matched against the vocabulary, e.g.
+ *            {@code serviceTask|child:extensionElements|ext:addTag|handler:}
+ * @param vocabulary the fingerprints of the vocabulary entries that had a part in those matches, as
+ *            {@link VocabularyEntries#consultedFor} gives them
  * @version $Id$
  * @since 0.1.0
  */
@@ -38,7 +39,7 @@ public record ParseResult(@NotNull List<String> problems, @NotNull List<String> 
      * Keeps read-only copies of the lists.
      *
      * @param problems what the parse complained about
-     * @param elements the signatures of the elements matched
+     * @param elements the kinds of elements matched
      * @param vocabulary the fingerprints of the entries consulted
      */
     public ParseResult
@@ -46,5 +47,19 @@ public record ParseResult(@NotNull List<String> problems, @NotNull List<String> 
         problems = List.copyOf(problems);
         elements = List.copyOf(elements);
         vocabulary = List.copyOf(vocabulary);
+    }
+
+    /**
+     * The result of a parse that threw, which has the failure for its one problem. What it matched before throwing is
+     * lost.
+     *
+     * @param workflowVersionPath the path of the version whose diagram was parsed
+     * @param failure what the parse threw
+     * @return a result naming no elements and no entries
+     */
+    @NotNull
+    public static ParseResult ofFailure(@NotNull final String workflowVersionPath, @NotNull final Exception failure)
+    {
+        return new ParseResult(ParseProblems.ofFailure(workflowVersionPath, failure).lines(), List.of(), List.of());
     }
 }

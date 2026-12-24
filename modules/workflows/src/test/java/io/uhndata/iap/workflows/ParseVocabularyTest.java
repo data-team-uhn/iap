@@ -38,8 +38,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  */
 class ParseVocabularyTest
 {
-    private static final String MODIFIED = "2026-12-15T10:00:00.000Z";
-
     private NodeBuilder root;
 
     @BeforeEach
@@ -47,8 +45,7 @@ class ParseVocabularyTest
     {
         this.root = VocabularyFixture.repository();
         VocabularyFixture.entry(this.root, "ServiceTask", "bpmn:serviceTask", VocabularyFixture.ACTIVITY, 0);
-        VocabularyFixture.handler(this.root, "AddTag", "iap:addTag")
-            .setProperty("jcr:lastModified", MODIFIED, Type.DATE);
+        VocabularyFixture.handler(this.root, "AddTag", "iap:addTag");
         VocabularyFixture.handler(this.root, "SetState", "iap:setState");
     }
 
@@ -58,8 +55,8 @@ class ParseVocabularyTest
         final ParseResult result = result(this.root,
             serviceTask("one", "<iap:addTag/>") + serviceTask("two", "<iap:addTag/>"));
 
-        assertEquals(List.of("serviceTask|child:|ext:addTag|handler:"), result.elements());
-        assertEquals(List.of("AddTag@" + VocabularyFixture.id("AddTag") + "@" + MODIFIED), result.vocabulary());
+        assertEquals(List.of("serviceTask|child:extensionElements|ext:addTag|handler:"), result.elements());
+        assertConsulted(result, "AddTag");
     }
 
     @Test
@@ -68,7 +65,7 @@ class ParseVocabularyTest
         final ParseResult result = result(this.root, "<bpmn:serviceTask id=\"one\" iap:handler=\"setState\"/>");
 
         assertEquals(List.of("serviceTask|child:|ext:|handler:setState"), result.elements());
-        assertEquals(List.of(unstamped("ServiceTask"), unstamped("SetState")), result.vocabulary());
+        assertConsulted(result, "ServiceTask", "SetState");
     }
 
     @Test
@@ -77,7 +74,7 @@ class ParseVocabularyTest
         final ParseResult result = result(this.root, "<bpmn:startEvent id=\"start\"><bpmn:outgoing>f</bpmn:outgoing>"
             + "<bpmn:timerEventDefinition/></bpmn:startEvent>");
 
-        assertEquals(List.of("startEvent|child:timerEventDefinition|ext:|handler:"), result.elements());
+        assertEquals(List.of("startEvent|child:outgoing,timerEventDefinition|ext:|handler:"), result.elements());
         assertEquals(List.of(), result.vocabulary());
     }
 
@@ -90,8 +87,17 @@ class ParseVocabularyTest
             .setProperty("jcrNodeType", "wf:StartEvent")
             .setProperty("xmlElement", "bpmn:startEvent");
 
-        assertEquals(List.of("events/Start@start-id@"),
-            result(this.root, "<bpmn:startEvent id=\"start\"/>").vocabulary());
+        assertConsulted(result(this.root, "<bpmn:startEvent id=\"start\"/>"), "events/Start");
+    }
+
+    @Test
+    void matchesAnEntryThatRequiresAnyChild() throws Exception
+    {
+        VocabularyFixture.entry(this.root, "Reached", "bpmn:serviceTask", VocabularyFixture.ACTIVITY, 5)
+            .setProperty("xmlChildElement", "bpmn:incoming");
+
+        assertConsulted(result(this.root,
+            "<bpmn:serviceTask id=\"one\"><bpmn:incoming>f</bpmn:incoming></bpmn:serviceTask>"), "Reached");
     }
 
     @Test
@@ -103,8 +109,10 @@ class ParseVocabularyTest
         assertEquals(List.of(), result(this.root, "<bpmn:serviceTask id=\"one\"/>").vocabulary());
     }
 
-    private static String unstamped(final String name)
+    /** Checks which entries a parse consulted, by their paths under {@code /WorkflowTypes}. */
+    private static void assertConsulted(final ParseResult result, final String... paths)
     {
-        return name + "@" + VocabularyFixture.id(name) + "@";
+        assertEquals(List.of(paths),
+            result.vocabulary().stream().map(entry -> entry.substring(0, entry.indexOf('@'))).toList());
     }
 }

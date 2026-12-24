@@ -19,7 +19,6 @@ package io.uhndata.iap.workflows.internal;
 
 import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
-import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -33,7 +32,6 @@ import javax.jcr.version.VersionIterator;
 
 import org.apache.commons.codec.digest.DigestUtils;
 import org.apache.jackrabbit.oak.api.CommitFailedException;
-import org.apache.jackrabbit.oak.api.Type;
 import org.apache.jackrabbit.oak.plugins.memory.MemoryNodeStore;
 import org.apache.jackrabbit.oak.spi.commit.CommitInfo;
 import org.apache.jackrabbit.oak.spi.commit.EditorProvider;
@@ -62,12 +60,13 @@ import org.osgi.framework.FrameworkEvent;
 
 import io.uhndata.iap.utils.NodeTypeRegistries;
 import io.uhndata.iap.utils.testing.TestResolverFactory;
+import io.uhndata.iap.workflows.RecordedProblems;
+import io.uhndata.iap.workflows.VocabularyEntries;
 import io.uhndata.iap.workflows.testing.NodeTypesFixture;
 import io.uhndata.iap.workflows.testing.VocabularyFixture;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -93,8 +92,6 @@ class BpmnXmlReconcilerTest
     private static final String PROVIDER = BpmnXmlSyncEditorProvider.class.getName();
 
     private static final String HASH = "bpmnXmlParsedHash";
-
-    private static final String LAST_MODIFIED = "jcr:lastModified";
 
     private static final String FROZEN = "/Workflows/frozen/v1";
 
@@ -132,9 +129,6 @@ class BpmnXmlReconcilerTest
 
     private Session session;
 
-    /** How many times the vocabulary was changed, which dates each change. */
-    private int changes;
-
     @BeforeEach
     void setUp() throws RepositoryException, CommitFailedException
     {
@@ -145,6 +139,7 @@ class BpmnXmlReconcilerTest
         root.addNode("Elsewhere", "nt:unstructured").setProperty("childNodeType", "x:Other");
         this.session.save();
         entry(ADD_TAG, "bpmn:serviceTask", "iap:addTag", 10);
+        changeEntry(ADD_TAG, entry -> VocabularyFixture.parameter(entry, "tag", "text", 1, 1));
         entry(SET_STATE, "bpmn:serviceTask", "iap:setState", 10);
         entry(UNUSABLE, "bpmn:endEvent", null, 0);
         changeEntry(UNUSABLE, entry -> entry.setProperty("jcrNodeType", ""));
@@ -172,10 +167,23 @@ class BpmnXmlReconcilerTest
         version("/Elsewhere/stray/v1", DIAGRAM, null);
         this.session.save();
 
-        activate();
+        activateAndScan();
 
         assertEquals(Set.of("/Workflows/stale/v1", "/Workflows/unparsed/v1", "/Workflows/group/nested/v1",
             "/SystemWorkflows/system/v1"), revised());
+    }
+
+    @Test
+    void leavesTheScanToTheSchedulerOnActivation() throws Exception
+    {
+        version("/Workflows/waiting/v1", DIAGRAM, null);
+        this.session.save();
+
+        activate();
+        assertEquals(Set.of(), revised());
+
+        scheduledScan().run();
+        assertEquals(Set.of("/Workflows/waiting/v1"), revised());
     }
 
     @Test
@@ -183,7 +191,7 @@ class BpmnXmlReconcilerTest
     {
         checkedIn(version(FROZEN, DIAGRAM, null));
 
-        activate();
+        activateAndScan();
 
         assertEquals(Set.of(FROZEN), revised());
     }
@@ -193,7 +201,7 @@ class BpmnXmlReconcilerTest
     {
         checkedIn(version(FROZEN, DIAGRAM, null));
 
-        activate();
+        activateAndScan();
 
         assertFalse(this.session.getWorkspace().getVersionManager().isCheckedOut(FROZEN));
         // The root version, the check-in that froze it, and the one recording its reparse
@@ -206,7 +214,7 @@ class BpmnXmlReconcilerTest
         version(EDITABLE, DIAGRAM, null);
         this.session.save();
 
-        activate();
+        activateAndScan();
 
         assertTrue(this.session.getWorkspace().getVersionManager().isCheckedOut(EDITABLE));
     }
@@ -219,7 +227,7 @@ class BpmnXmlReconcilerTest
         version("/Workflows/otherFormat/v1", DIAGRAM, CURRENT).setProperty(ELEMENTS, new String[] { "serviceTask" });
         this.session.save();
 
-        activate();
+        activateAndScan();
 
         assertEquals(Set.of("/Workflows/noElements/v1", "/Workflows/noVocabulary/v1", "/Workflows/otherFormat/v1"),
             revised());
@@ -231,7 +239,7 @@ class BpmnXmlReconcilerTest
         version("/Workflows/asked/v1", DIAGRAM, CURRENT).setProperty(HASH, (String) null);
         this.session.save();
 
-        activate();
+        activateAndScan();
 
         assertEquals(Set.of("/Workflows/asked/v1"), revised());
     }
@@ -239,29 +247,44 @@ class BpmnXmlReconcilerTest
     @Test
     void leavesAVersionAloneWhenAnEntryItDoesNotUseChanges() throws Exception
     {
-        assertReparsedAfter(Set.of(), () -> touch(SET_STATE));
+        assertReparsedAfter(Set.of(), () -> describe(SET_STATE));
     }
 
     @Test
     void reparsesTheVersionsThatUseAChangedEntry() throws Exception
     {
-        assertReparsedAfter(Set.of(TAGGING), () -> touch(ADD_TAG));
+        assertReparsedAfter(Set.of(TAGGING), () -> describe(ADD_TAG));
     }
 
     @Test
     void dropsTheHashOfAVersionWhoseEntryChanged() throws Exception
     {
-        assertReparsedAfter(Set.of(TAGGING), () -> touch(ADD_TAG));
+        assertReparsedAfter(Set.of(TAGGING), () -> describe(ADD_TAG));
 
         assertNull(hashOf(TAGGING));
         assertEquals(CURRENT, hashOf(UNMATCHED));
     }
 
     @Test
-    void reparsesTheVersionsThatUseARemovedEntry() throws Exception
+    void reparsesTheVersionsThatUseAnEntryWithAChangedParameter() throws Exception
     {
-        assertReparsedAfter(Set.of(TAGGING), () -> changeVocabulary(
-            root -> root.child(VocabularyFixture.WORKFLOW_TYPES).getChildNode(ADD_TAG).remove()));
+        assertReparsedAfter(Set.of(TAGGING),
+            () -> changeEntry(ADD_TAG, entry -> entry.child("tag").setProperty("minValues", 0L)));
+    }
+
+    @Test
+    void leavesTheVersionsThatUseAnEntryAloneWhenOnlyItsStampsChange() throws Exception
+    {
+        assertReparsedAfter(Set.of(),
+            () -> changeEntry(ADD_TAG, entry -> entry.setProperty("jcr:lastModified", "2026-12-24T10:00:00.000Z")));
+    }
+
+    /** Oak refuses to remove an entry that a flow node refers to, so only one that no element used can go. */
+    @Test
+    void reparsesAVersionWhosePassedOverEntryIsRemoved() throws Exception
+    {
+        assertReparsedAfter(Set.of(DEFECTIVE), () -> changeVocabulary(
+            root -> root.child(VocabularyFixture.WORKFLOW_TYPES).getChildNode(UNUSABLE).remove()));
     }
 
     @Test
@@ -292,9 +315,10 @@ class BpmnXmlReconcilerTest
     @Test
     void doesNotRetryAVersionInvalidThroughItsDiagram() throws Exception
     {
-        version("/Workflows/invalid/v1", DIAGRAM, CURRENT).setProperty("tags", new String[] { "invalid" });
+        version("/Workflows/invalid/v1", DIAGRAM, CURRENT).setProperty("parseProblems",
+            new String[] { "the process could not be read (Workflows/invalid/v1)" });
 
-        assertReparsedAfter(Set.of(), () -> touch(SET_STATE));
+        assertReparsedAfter(Set.of(), () -> describe(SET_STATE));
     }
 
     @Test
@@ -306,7 +330,7 @@ class BpmnXmlReconcilerTest
 
         reconciler.onChange(List.of());
         assertEquals(Set.of(), revised());
-        Mockito.verify(this.options).name(BpmnXmlReconciler.SCAN_JOB_NAME);
+        Mockito.verify(this.options, Mockito.times(2)).name(BpmnXmlReconciler.SCAN_JOB_NAME);
 
         scheduledScan().run();
         assertEquals(Set.of("/Workflows/late/v1"), revised());
@@ -322,8 +346,11 @@ class BpmnXmlReconcilerTest
         version("/Workflows/unparsed/v1", DIAGRAM, null);
         this.session.save();
 
-        activate();
+        try (RecordedProblems problems = new RecordedProblems()) {
+            activateAndScan();
 
+            assertEquals(List.of("/Workflows/unreadable/v1"), problems.subjects());
+        }
         assertEquals(Set.of("/Workflows/unparsed/v1"), revised());
     }
 
@@ -336,7 +363,7 @@ class BpmnXmlReconcilerTest
         version("/Workflows/unparsed/v1", DIAGRAM, null);
         this.session.save();
 
-        activate();
+        activateAndScan();
 
         assertEquals(Set.of("/Workflows/unparsed/v1"), revised());
     }
@@ -346,7 +373,7 @@ class BpmnXmlReconcilerTest
     {
         version("/Workflows/unparsed/v1", DIAGRAM, null);
         this.session.save();
-        activate();
+        activateAndScan();
         version("/Workflows/late/v1", DIAGRAM, null);
         this.session.save();
 
@@ -365,10 +392,10 @@ class BpmnXmlReconcilerTest
             TestResolverFactory.answeredBy(login -> new ParsingOnCommit(this.context.resourceResolver())),
             Constants.SERVICE_RANKING, Integer.MAX_VALUE);
 
-        activate();
+        activateAndScan();
 
         assertEquals(Set.of("/Workflows/unparsed/v1"), revised());
-        Mockito.verify(this.scheduler, Mockito.never()).schedule(Mockito.any(), Mockito.any());
+        assertScansScheduled(1);
     }
 
     @Test
@@ -376,14 +403,16 @@ class BpmnXmlReconcilerTest
     {
         version("/Workflows/unparsed/v1", DIAGRAM, null);
         this.session.save();
-        activate();
+        activateAndScan();
 
-        for (int retry = 1; retry <= BpmnXmlReconciler.MAX_RETRIES; ++retry) {
-            scheduledScan().run();
+        try (RecordedProblems problems = new RecordedProblems()) {
+            for (int retry = 1; retry <= BpmnXmlReconciler.MAX_RETRIES; ++retry) {
+                scheduledScan().run();
+            }
+
+            assertEquals(List.of("Workflow diagrams were still not parsed after the last retry"), problems.names());
         }
-
-        Mockito.verify(this.scheduler, Mockito.times(BpmnXmlReconciler.MAX_RETRIES)).schedule(Mockito.any(),
-            Mockito.any());
+        assertScansScheduled(1 + BpmnXmlReconciler.MAX_RETRIES);
     }
 
     @Test
@@ -395,9 +424,13 @@ class BpmnXmlReconcilerTest
         final BundleContext bundle = this.context.bundleContext();
 
         reconciler.frameworkEvent(new FrameworkEvent(FrameworkEvent.PACKAGES_REFRESHED, bundle.getBundle(), null));
-        assertEquals(Set.of(), revised());
+        assertScansScheduled(1);
 
         reconciler.frameworkEvent(new FrameworkEvent(FrameworkEvent.STARTED, bundle.getBundle(), null));
+        assertScansScheduled(2);
+        assertEquals(Set.of(), revised());
+
+        scheduledScan().run();
         assertEquals(Set.of("/Workflows/late/v1"), revised());
     }
 
@@ -420,7 +453,7 @@ class BpmnXmlReconcilerTest
     {
         version("/Workflows/unparsed/v1", DIAGRAM, null);
         this.session.save();
-        final BpmnXmlReconciler reconciler = activate();
+        final BpmnXmlReconciler reconciler = activateAndScan();
         final Runnable retry = scheduledScan();
         reconciler.deactivate(this.context.bundleContext());
         version("/Workflows/late/v1", DIAGRAM, null);
@@ -430,7 +463,7 @@ class BpmnXmlReconcilerTest
         reconciler.onChange(List.of());
 
         assertEquals(Set.of("/Workflows/unparsed/v1"), revised());
-        Mockito.verify(this.scheduler).schedule(Mockito.any(), Mockito.any());
+        assertScansScheduled(2);
     }
 
     @Test
@@ -442,10 +475,10 @@ class BpmnXmlReconcilerTest
             TestResolverFactory.answeredBy(login -> new DeletingOnCommit(this.context.resourceResolver())),
             Constants.SERVICE_RANKING, Integer.MAX_VALUE);
 
-        activate();
+        activateAndScan();
 
         assertFalse(this.session.nodeExists("/Workflows/unparsed/v1"));
-        Mockito.verify(this.scheduler, Mockito.never()).schedule(Mockito.any(), Mockito.any());
+        assertScansScheduled(1);
     }
 
     @Test
@@ -470,11 +503,28 @@ class BpmnXmlReconcilerTest
             TestResolverFactory.answeredBy(login -> new RefusingFirstCommit(this.context.resourceResolver())),
             Constants.SERVICE_RANKING, Integer.MAX_VALUE);
 
-        activate();
+        activateAndScan();
 
         assertEquals(Set.of("/Workflows/second/v1"), revised());
         assertEquals(STALE,
             this.context.resourceResolver().getResource("/Workflows/first/v1").getValueMap().get(HASH));
+    }
+
+    @Test
+    void retriesAndRecordsAVersionWhoseCommitFailed() throws Exception
+    {
+        version("/Workflows/refused/v1", DIAGRAM, STALE);
+        this.session.save();
+        this.context.registerService(ResourceResolverFactory.class,
+            TestResolverFactory.answeredBy(login -> new RefusingFirstCommit(this.context.resourceResolver())),
+            Constants.SERVICE_RANKING, Integer.MAX_VALUE);
+
+        try (RecordedProblems problems = new RecordedProblems()) {
+            activateAndScan();
+
+            assertEquals(List.of("/Workflows/refused/v1"), problems.subjects());
+        }
+        assertScansScheduled(2);
     }
 
     @Test
@@ -485,7 +535,7 @@ class BpmnXmlReconcilerTest
             TestResolverFactory.answeredBy(login -> new RefusingFirstCommit(this.context.resourceResolver())),
             Constants.SERVICE_RANKING, Integer.MAX_VALUE);
 
-        activate();
+        activateAndScan();
 
         assertFalse(this.session.getWorkspace().getVersionManager().isCheckedOut(FROZEN));
     }
@@ -498,7 +548,11 @@ class BpmnXmlReconcilerTest
         this.context.registerService(ResourceResolverFactory.class, TestResolverFactory.withoutServiceUser(),
             Constants.SERVICE_RANKING, Integer.MAX_VALUE);
 
-        assertNotNull(activate());
+        try (RecordedProblems problems = new RecordedProblems()) {
+            activateAndScan();
+
+            assertEquals(1, problems.names().size());
+        }
         assertEquals(Set.of(), revised());
     }
 
@@ -518,35 +572,28 @@ class BpmnXmlReconcilerTest
     private void assertReparsedAfter(final Set<String> expected, final VocabularyChange change)
         throws RepositoryException, CommitFailedException
     {
-        parsed(TAGGING, "serviceTask|child:|ext:addTag|handler:", ADD_TAG);
+        parsed(TAGGING, "serviceTask|child:|ext:addTag|handler:");
         parsed(UNMATCHED, "startEvent|child:|ext:|handler:");
-        parsed(DEFECTIVE, "endEvent|child:|ext:|handler:", UNUSABLE);
+        parsed(DEFECTIVE, "endEvent|child:|ext:|handler:");
         this.session.save();
-        final BpmnXmlReconciler reconciler = activate();
+        final BpmnXmlReconciler reconciler = activateAndScan();
         assertEquals(Set.of(), revised());
 
         change.apply();
-        this.session.save();
         reconciler.onChange(List.of());
         scheduledScan().run();
 
         assertEquals(expected, revised());
     }
 
-    /** Creates a version whose last parse matched one element and consulted the given entries. */
-    private void parsed(final String path, final String element, final String... consulted)
-        throws RepositoryException
+    /** Creates a version whose last parse matched one element against the vocabulary as it is now. */
+    private void parsed(final String path, final String element) throws RepositoryException
     {
-        final NodeState types = this.store.getRoot().getChildNode(VocabularyFixture.WORKFLOW_TYPES);
-        final List<String> fingerprints = new ArrayList<>();
-        for (final String name : consulted) {
-            final NodeState entry = types.getChildNode(name);
-            fingerprints.add(name + "@" + entry.getString("jcr:uuid") + "@"
-                + entry.getProperty(LAST_MODIFIED).getValue(Type.DATE));
-        }
+        final NodeState root = this.store.getRoot();
         final Node version = version(path, DIAGRAM, CURRENT);
         version.setProperty(ELEMENTS, new String[] { element });
-        version.setProperty(VOCABULARY, fingerprints.toArray(String[]::new));
+        version.setProperty(VOCABULARY, new VocabularyEntries(root, NodeTypesFixture.nodeTypesOf(root))
+            .consultedFor(List.of(element)).toArray(String[]::new));
     }
 
     private void entry(final String name, final String xmlElement, final String extensionElement, final long priority)
@@ -558,23 +605,17 @@ class BpmnXmlReconcilerTest
             if (extensionElement != null) {
                 entry.setProperty("xmlExtensionElement", extensionElement);
             }
-            stamp(entry);
         });
     }
 
-    /** Changes an entry, and stamps it as changed later than it was, which the platform's own editor does. */
     private void changeEntry(final String name, final Consumer<NodeBuilder> change) throws CommitFailedException
     {
-        changeVocabulary(root -> {
-            final NodeBuilder entry = root.child(VocabularyFixture.WORKFLOW_TYPES).child(name);
-            change.accept(entry);
-            stamp(entry);
-        });
+        changeVocabulary(root -> change.accept(root.child(VocabularyFixture.WORKFLOW_TYPES).child(name)));
     }
 
-    private void touch(final String name) throws CommitFailedException
+    private void describe(final String name) throws CommitFailedException
     {
-        changeEntry(name, entry -> { });
+        changeEntry(name, entry -> entry.setProperty("description", "Said better"));
     }
 
     private void changeVocabulary(final Consumer<NodeBuilder> change) throws CommitFailedException
@@ -582,12 +623,6 @@ class BpmnXmlReconcilerTest
         final NodeBuilder root = this.store.getRoot().builder();
         change.accept(root);
         this.store.merge(root, EmptyHook.INSTANCE, CommitInfo.EMPTY);
-    }
-
-    private void stamp(final NodeBuilder entry)
-    {
-        this.changes++;
-        entry.setProperty(LAST_MODIFIED, Instant.now().plusSeconds(this.changes).toString(), Type.DATE);
     }
 
     private String hashOf(final String path)
@@ -601,6 +636,19 @@ class BpmnXmlReconcilerTest
         this.context.registerService(EditorProvider.class, Mockito.mock(EditorProvider.class), "component.name",
             PROVIDER);
         return this.context.registerInjectActivateService(BpmnXmlReconciler.class);
+    }
+
+    /** Activates the reconciler, and runs the scan it schedules. */
+    private BpmnXmlReconciler activateAndScan()
+    {
+        final BpmnXmlReconciler reconciler = activate();
+        scheduledScan().run();
+        return reconciler;
+    }
+
+    private void assertScansScheduled(final int count)
+    {
+        Mockito.verify(this.scheduler, Mockito.times(count)).schedule(Mockito.any(), Mockito.any());
     }
 
     /**
@@ -689,7 +737,7 @@ class BpmnXmlReconcilerTest
         public void commit() throws PersistenceException
         {
             try {
-                adaptTo(Session.class).getNode("/Workflows/unparsed/v1").setProperty(HASH, CURRENT);
+                adaptTo(Session.class).getNode("/Workflows/unparsed/v1").setProperty(ELEMENTS, new String[0]);
             } catch (final RepositoryException e) {
                 throw new PersistenceException("Unreadable", e);
             }

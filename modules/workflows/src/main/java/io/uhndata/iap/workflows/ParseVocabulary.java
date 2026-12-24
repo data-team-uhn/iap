@@ -29,8 +29,7 @@ import org.w3c.dom.Element;
 import io.uhndata.iap.utils.NodeTypeRegistry;
 
 /**
- * The vocabulary one parse matches its elements against. It remembers which elements were matched and which entries
- * were consulted.
+ * The vocabulary one parse matches its elements against. It remembers which elements were matched.
  *
  * @version $Id$
  * @since 0.1.0
@@ -39,11 +38,9 @@ final class ParseVocabulary
 {
     private final Map<FlowNodeTypeCandidate, FlowNodeTypeInfo> entries = new LinkedHashMap<>();
 
-    private final FlowNodeTypeMatcher matcher;
+    private final VocabularyEntries installed;
 
     private final SortedSet<String> elements = new TreeSet<>();
-
-    private final SortedSet<String> consulted = new TreeSet<>();
 
     /**
      * Loads the vocabulary, each entry in full.
@@ -53,25 +50,22 @@ final class ParseVocabulary
      */
     ParseVocabulary(final NodeState root, final NodeTypeRegistry nodeTypes)
     {
-        final VocabularyEntries installed = new VocabularyEntries(root, nodeTypes);
-        installed.nodes().forEach((candidate, node) ->
+        this.installed = new VocabularyEntries(root, nodeTypes);
+        this.installed.nodes().forEach((candidate, node) ->
             this.entries.put(candidate, FlowNodeTypeInfo.from(candidate, node, root, nodeTypes)));
-        this.matcher = installed.matcher();
     }
 
     /**
-     * Matches an element, and remembers the element and the entries consulted.
+     * Matches an element, and remembers it.
      *
      * @param element a child of the BPMN process
      * @return the entry it matches, and those consulted along the way
      */
-    FlowNodeTypeMatcher.Match match(final Element element)
+    FlowNodeTypeMatcher.Match matchAndRemember(final Element element)
     {
         final ElementSignature signature = ElementSignature.of(element);
-        final FlowNodeTypeMatcher.Match match = this.matcher.match(signature);
         this.elements.add(signature.toString());
-        match.consulted().map(FlowNodeTypeCandidate::fingerprint).forEach(this.consulted::add);
-        return match;
+        return this.installed.match(signature);
     }
 
     /**
@@ -93,6 +87,7 @@ final class ParseVocabulary
      */
     ParseResult result(final ParseProblems problems)
     {
-        return new ParseResult(problems.lines(), List.copyOf(this.elements), List.copyOf(this.consulted));
+        return new ParseResult(problems.lines(), List.copyOf(this.elements),
+            this.installed.consultedFor(this.elements).stream().sorted().toList());
     }
 }

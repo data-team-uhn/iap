@@ -25,9 +25,6 @@ import java.util.Map;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
-import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
-
 /**
  * Picks the vocabulary entry a BPMN element matches, and says which other entries had a part in the choice.
  *
@@ -37,7 +34,7 @@ import org.jetbrains.annotations.Nullable;
  * @version $Id$
  * @since 0.1.0
  */
-public final class FlowNodeTypeMatcher
+final class FlowNodeTypeMatcher
 {
     private static final Comparator<FlowNodeTypeCandidate> MOST_SPECIFIC_FIRST =
         Comparator.comparingLong(FlowNodeTypeCandidate::priority).reversed()
@@ -55,8 +52,8 @@ public final class FlowNodeTypeMatcher
      *            attribute, when the winner is a generic entry
      * @since 0.1.0
      */
-    public record Match(@Nullable FlowNodeTypeCandidate winner, @NotNull List<FlowNodeTypeCandidate> passedOver,
-        @NotNull List<FlowNodeTypeCandidate> namedByHandler)
+    record Match(FlowNodeTypeCandidate winner, List<FlowNodeTypeCandidate> passedOver,
+        List<FlowNodeTypeCandidate> namedByHandler)
     {
         /**
          * Keeps read-only copies of the lists.
@@ -65,7 +62,7 @@ public final class FlowNodeTypeMatcher
          * @param passedOver the unusable entries that outrank the winner
          * @param namedByHandler the entries the element names by attribute
          */
-        public Match
+        Match
         {
             passedOver = List.copyOf(passedOver);
             namedByHandler = List.copyOf(namedByHandler);
@@ -76,8 +73,7 @@ public final class FlowNodeTypeMatcher
          *
          * @return the entries, possibly with repeats
          */
-        @NotNull
-        public Stream<FlowNodeTypeCandidate> consulted()
+        Stream<FlowNodeTypeCandidate> consulted()
         {
             return Stream.of(this.passedOver.stream(), Stream.ofNullable(this.winner), this.namedByHandler.stream())
                 .flatMap(entries -> entries);
@@ -89,7 +85,7 @@ public final class FlowNodeTypeMatcher
      *
      * @param vocabulary all its entries, in any order
      */
-    public FlowNodeTypeMatcher(@NotNull final Collection<FlowNodeTypeCandidate> vocabulary)
+    FlowNodeTypeMatcher(final Collection<FlowNodeTypeCandidate> vocabulary)
     {
         this.candidates = vocabulary.stream().sorted(MOST_SPECIFIC_FIRST)
             .collect(Collectors.groupingBy(FlowNodeTypeCandidate::xmlElement));
@@ -101,8 +97,7 @@ public final class FlowNodeTypeMatcher
      * @param signature the element's signature
      * @return the entry it matches, and those consulted along the way
      */
-    @NotNull
-    public Match match(@NotNull final ElementSignature signature)
+    Match match(final ElementSignature signature)
     {
         final List<FlowNodeTypeCandidate> sameElement =
             this.candidates.getOrDefault(signature.element(), List.of());

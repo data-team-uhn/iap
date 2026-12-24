@@ -20,115 +20,90 @@ package io.uhndata.iap.workflows.internal;
 import java.util.List;
 
 import javax.jcr.Node;
+import javax.jcr.RepositoryException;
 import javax.jcr.Session;
-import javax.jcr.SimpleCredentials;
 
-import org.apache.jackrabbit.oak.Oak;
-import org.apache.jackrabbit.oak.api.Type;
-import org.apache.jackrabbit.oak.jcr.Jcr;
-import org.apache.jackrabbit.oak.plugins.memory.MemoryNodeStore;
-import org.apache.jackrabbit.oak.spi.commit.CommitInfo;
-import org.apache.jackrabbit.oak.spi.commit.EmptyHook;
 import org.apache.jackrabbit.oak.spi.state.NodeBuilder;
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeEach;
+import org.apache.jackrabbit.oak.spi.state.NodeState;
+import org.apache.sling.testing.mock.sling.ResourceResolverType;
+import org.apache.sling.testing.mock.sling.junit5.SlingContext;
+import org.apache.sling.testing.mock.sling.junit5.SlingContextExtension;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 
 import io.uhndata.iap.workflows.ParseFixture;
 import io.uhndata.iap.workflows.ParseResult;
 import io.uhndata.iap.workflows.testing.NodeTypesFixture;
 import io.uhndata.iap.workflows.testing.VocabularyFixture;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Unit tests for {@link InstalledVocabulary}: whether a version's recorded parse still matches the vocabulary in a
- * node store. The versions are written through JCR on the same store.
+ * Unit tests for {@link InstalledVocabulary}: whether it takes a real parse for one that still stands.
  *
  * @version $Id$
  * @since 0.1.0
  */
+@ExtendWith(SlingContextExtension.class)
 class InstalledVocabularyTest
 {
-    private static final String START_EVENT = "startEvent|child:|ext:|handler:";
+    private final SlingContext context = new SlingContext(ResourceResolverType.JCR_OAK);
 
-    private final MemoryNodeStore store = new MemoryNodeStore();
+    private final NodeBuilder root = VocabularyFixture.repository();
 
-    private Session session;
-
-    @BeforeEach
-    void openARepository() throws Exception
+    @Test
+    void letsAParseStandWhileTheVocabularyIsTheSame() throws Exception
     {
-        this.session = new Jcr(new Oak(this.store)).createRepository()
-            .login(new SimpleCredentials("admin", "admin".toCharArray()));
-    }
+        VocabularyFixture.handler(this.root, "AddTag", "iap:addTag");
 
-    @AfterEach
-    void close()
-    {
-        this.session.logout();
+        assertTrue(installed().stillAnswers(versionParsedNow()));
     }
 
     @Test
-    void agreesWithTheParserOnWhatEachElementConsults() throws Exception
+    void doesNotLetAParseStandOnceItsEntryChanges() throws Exception
     {
-        final NodeBuilder root = this.store.getRoot().builder();
-        NodeTypesFixture.register(root);
-        VocabularyFixture.entry(root, "ServiceTask", "bpmn:serviceTask", VocabularyFixture.ACTIVITY, 0)
-            .setProperty("category", List.of("Service Task"), Type.STRINGS);
-        VocabularyFixture.handler(root, "AddTag", "iap:addTag")
-            .setProperty("jcr:lastModified", "2026-12-15T10:18:22.699-05:00", Type.DATE);
-        VocabularyFixture.handler(root, "SetState", "iap:setState");
-        VocabularyFixture.entry(root, "Broken", "bpmn:startEvent", "", 5);
-        VocabularyFixture.entry(root, "Unmatchable", "bpmn:startEvent", "wf:StartEvent", 5)
-            .removeProperty("xmlElement");
-        root.child(VocabularyFixture.WORKFLOW_TYPES).child("events")
-            .setProperty("jcr:primaryType", "nt:unstructured", Type.NAME)
-            .child("Start")
-            .setProperty("jcr:primaryType", "wf:CatchingEventType", Type.NAME)
-            .setProperty("jcr:uuid", "start-id")
-            .setProperty("jcrNodeType", "wf:StartEvent")
-            .setProperty("xmlElement", "bpmn:startEvent");
-        root.child(VocabularyFixture.WORKFLOW_TYPES)
-            .setProperty("jcr:primaryType", "nt:unstructured", Type.NAME);
-        this.store.merge(root, EmptyHook.INSTANCE, CommitInfo.EMPTY);
-        this.session.refresh(false);
+        final NodeBuilder entry = VocabularyFixture.handler(this.root, "AddTag", "iap:addTag");
+        final Node version = versionParsedNow();
 
-        final ParseResult parse = ParseFixture.result(this.store.getRoot().builder(),
-            "<bpmn:startEvent id=\"start\"/>" + ParseFixture.serviceTask("one", "<iap:addTag/>")
-                + "<bpmn:serviceTask id=\"two\" iap:handler=\"setState\"/>");
+        entry.setProperty("jcrProperties", "{\"handler\": \"other\"}");
 
-        assertEquals(5, parse.vocabulary().size(), "every entry but the unmatchable one is consulted");
-        assertTrue(installed().stillAnswers(versionParsedAs(parse)));
+        assertFalse(installed().stillAnswers(version));
     }
 
     @Test
-    void agreesWithAParseThatFoundNoVocabulary() throws Exception
+    void doesNotLetAParseStandOnceAnEntryArrivesForItsElement() throws Exception
     {
-        assertTrue(installed().stillAnswers(
-            versionParsedAs(new ParseResult(List.of(), List.of(START_EVENT), List.of()))));
-    }
+        final Node version = versionParsedNow();
 
-    @Test
-    void disagreesWithAnEarlierParseOnceTheVocabularyIsGone() throws Exception
-    {
-        assertFalse(installed().stillAnswers(
-            versionParsedAs(new ParseResult(List.of(), List.of(START_EVENT), List.of("StartEvent@start-id@")))));
+        VocabularyFixture.handler(this.root, "AddTag", "iap:addTag");
+
+        assertFalse(installed().stillAnswers(version));
     }
 
     private InstalledVocabulary installed()
     {
-        return new InstalledVocabulary(this.store.getRoot(), NodeTypesFixture.nodeTypesOf(this.store.getRoot()));
+        final NodeState state = this.root.getNodeState();
+        return new InstalledVocabulary(state, NodeTypesFixture.nodeTypesOf(state));
     }
 
-    private Node versionParsedAs(final ParseResult parse) throws Exception
+    /** A version recording what parsing one tagging task reads from the vocabulary as it is now. */
+    private Node versionParsedNow() throws Exception
     {
-        final Node version = this.session.getRootNode().addNode("version", "nt:unstructured");
-        version.setProperty(BpmnXmlSyncEditor.PARSED_ELEMENTS_PROPERTY, parse.elements().toArray(String[]::new));
-        version.setProperty(BpmnXmlSyncEditor.PARSED_VOCABULARY_PROPERTY,
-            parse.vocabulary().toArray(String[]::new));
+        final ParseResult parse = ParseFixture.result(this.root, ParseFixture.serviceTask("one", "<iap:addTag/>"));
+        final Node version = rootNode().addNode("version", "nt:unstructured");
+        version.setProperty(BpmnXmlSyncEditor.PARSED_ELEMENTS_PROPERTY, lines(parse.elements()));
+        version.setProperty(BpmnXmlSyncEditor.PARSED_VOCABULARY_PROPERTY, lines(parse.vocabulary()));
         return version;
+    }
+
+    private Node rootNode() throws RepositoryException
+    {
+        return this.context.resourceResolver().adaptTo(Session.class).getRootNode();
+    }
+
+    private static String[] lines(final List<String> values)
+    {
+        return values.toArray(String[]::new);
     }
 }

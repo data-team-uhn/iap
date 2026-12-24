@@ -185,10 +185,11 @@ public class WorkflowVersion extends Entity
     }
 
     /**
-     * The hash of the {@link #getBpmnFile BPMN source} as of the last parse into flow nodes that ran to its end,
-     * problems or not. Comparing it against the hash of the current source is how a stale graph is detected.
+     * The hash of the {@link #getBpmnFile BPMN source} at its last parse into flow nodes, including one that found
+     * the source malformed. A different hash for the current source means that the graph is stale. An equal hash does
+     * not prove it current, since the vocabulary it was parsed against may have changed.
      *
-     * @return a SHA-256 hash, or {@code null} if this version was never parsed, or the last parse threw
+     * @return a SHA-256 hash, or {@code null} if this version was never parsed, or has to be parsed again
      */
     @Nullable
     public String getBpmnXmlParsedHash()

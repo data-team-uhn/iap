@@ -356,8 +356,8 @@ public final class WorkflowDefinitionUtils
     }
 
     /**
-     * Removes the {@code wf:FlowNode}/{@code wf:SequenceFlow} children of {@code workflowVersion} without parsing
-     * any replacement, for when the {@code bpmn.xml} they were derived from is deleted outright. {@code bpmn.xml}
+     * Removes the {@code wf:FlowNode}/{@code wf:SequenceFlow} children of {@code workflowVersion}, and any other
+     * node an earlier parse wrote, without parsing any replacement. {@code bpmn.xml}
      * and any other kind of child a {@code wf:WorkflowVersion} may be extended with are left untouched.
      *
      * @param workflowVersion the {@code wf:WorkflowVersion} node builder to remove the parsed flow nodes from
@@ -368,7 +368,7 @@ public final class WorkflowDefinitionUtils
     {
         StreamSupport.stream(workflowVersion.getChildNodeNames().spliterator(), false)
             .map(workflowVersion::getChildNode)
-            .filter(child -> isFlowNodeOrSequenceFlow(child, nodeTypes))
+            .filter(child -> isFlowNodeOrSequenceFlow(child, nodeTypes) || isParsedNode(child))
             // Collected before removing: the child name view above is live.
             .toList()
             .forEach(NodeBuilder::remove);
@@ -441,8 +441,33 @@ public final class WorkflowDefinitionUtils
 
     private static boolean isFlowNodeOrSequenceFlow(final NodeBuilder node, final NodeTypeRegistry nodeTypes)
     {
-        final String type = node.getName(JCR_PRIMARY_TYPE);
+        return isFlowNodeOrSequenceFlow(node.getName(JCR_PRIMARY_TYPE), nodeTypes);
+    }
+
+    private static boolean isFlowNodeOrSequenceFlow(final String type, final NodeTypeRegistry nodeTypes)
+    {
         return nodeTypes.isOrExtends(type, FLOW_NODE_NODETYPE) || nodeTypes.isOrExtends(type, SEQUENCE_FLOW_NODETYPE);
+    }
+
+    /**
+     * Whether an earlier parse wrote a flow node, whatever its type. Its type may have been unregistered since.
+     */
+    private static boolean isParsedNode(final NodeBuilder node)
+    {
+        return node.hasProperty(ELEMENT_ID_PROPERTY) && node.hasProperty(FLOW_NODE_TYPE_PROPERTY);
+    }
+
+    /**
+     * Whether an element can be stored as a node of a given type. Oak does not check the nodes a commit editor
+     * writes, and would refuse the next change to one whose type no node can have.
+     *
+     * @param type the name of a node type, or {@code null}
+     * @param nodeTypes the registered node types
+     * @return {@code true} for a registered, concrete type of flow node or sequence flow
+     */
+    static boolean canStoreFlow(final String type, final NodeTypeRegistry nodeTypes)
+    {
+        return nodeTypes.canBePrimaryType(type) && isFlowNodeOrSequenceFlow(type, nodeTypes);
     }
 
     /**
@@ -460,7 +485,7 @@ public final class WorkflowDefinitionUtils
 
     private static void createFlowNode(final Element element, final String id, final ParseContext context)
     {
-        final FlowNodeTypeMatcher.Match match = context.vocabulary().match(element);
+        final FlowNodeTypeMatcher.Match match = context.vocabulary().matchAndRemember(element);
         final FlowNodeTypeInfo flowNodeType = resolveMatchedEntry(element, match, context);
         if (flowNodeType == null) {
             return;
@@ -829,7 +854,7 @@ public final class WorkflowDefinitionUtils
             return;
         }
         final FlowNodeTypeInfo flowNodeType =
-            resolveMatchedEntry(element, context.vocabulary().match(element), context);
+            resolveMatchedEntry(element, context.vocabulary().matchAndRemember(element), context);
         if (flowNodeType == null) {
             return;
         }
@@ -910,10 +935,10 @@ public final class WorkflowDefinitionUtils
         final String id = element.getAttribute(ID_ATTRIBUTE);
         final String localName = element.getLocalName();
         for (final FlowNodeTypeCandidate candidate : match.passedOver()) {
-            LOGGER.warn("FlowNodeType {} matching BPMN element {} in {} declares no jcrNodeType or is not"
-                + " referenceable, passing it over", candidate.name(), id, context.path());
+            LOGGER.warn("FlowNodeType {} matching BPMN element {} in {} declares no jcrNodeType a flow node can have,"
+                + " or is not referenceable, passing it over", candidate.name(), id, context.path());
             // The vocabulary is at fault here, not the diagram, and nothing else validates it
-            context.problems().reportDefect("FlowNodeType declares no jcrNodeType",
+            context.problems().reportDefect("FlowNodeType declares no usable jcrNodeType",
                 context.problems().context().with("bpmnElement", localName).with(ELEMENT_DETAIL, id)
                     .with(FLOW_NODE_TYPE_DETAIL, candidate.name()));
         }
@@ -1004,7 +1029,8 @@ public final class WorkflowDefinitionUtils
         }
         // An arc is stored the same way whichever entry it matches, so an entry only adds to it. The engine would
         // lose its way through a graph where one did more.
-        final FlowNodeTypeInfo flowType = resolveMatchedEntry(element, context.vocabulary().match(element), context);
+        final FlowNodeTypeInfo flowType =
+            resolveMatchedEntry(element, context.vocabulary().matchAndRemember(element), context);
         if (flowType != null) {
             applyParameters(flowType, element, flow, context);
             FixedProperties.apply(flowType, flow, context.problems());
