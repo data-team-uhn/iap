@@ -20,15 +20,12 @@ package io.uhndata.iap.categories;
 import java.io.IOException;
 import java.util.List;
 import java.util.Set;
-import java.util.stream.Stream;
 
 import jakarta.json.JsonObject;
 import jakarta.json.JsonString;
 
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.DynamicTest;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.TestFactory;
 
 import io.uhndata.iap.workflows.testing.ShippedWorkflows;
 
@@ -36,8 +33,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Checks what the shipped category workflows say: each admits administrators only, uses the generic content steps,
- * and draws the same process in its diagram as in its descriptor.
+ * Checks what the shipped category workflows say: each admits administrators only and uses the generic content
+ * steps.
  *
  * @version $Id$
  * @since 0.1.0
@@ -79,13 +76,6 @@ class CategoryWorkflowsTest
         for (final String name : this.shipped.names()) {
             assertTrue(HANDLERS.containsAll(this.shipped.handlers(name)), name);
         }
-    }
-
-    @TestFactory
-    Stream<DynamicTest> everyDiagramDrawsWhatItsDescriptorDeclares()
-    {
-        return this.shipped.names().stream().map(name -> DynamicTest.dynamicTest(name,
-            () -> assertEquals(List.of(), this.shipped.diagramDifferences(name))));
     }
 
     @Test

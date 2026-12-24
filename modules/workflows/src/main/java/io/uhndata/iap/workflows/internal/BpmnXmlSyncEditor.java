@@ -19,8 +19,10 @@ package io.uhndata.iap.workflows.internal;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.stream.StreamSupport;
 
 import javax.xml.parsers.ParserConfigurationException;
 
@@ -36,6 +38,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.xml.sax.SAXException;
 
+import io.uhndata.iap.entities.models.Entity;
 import io.uhndata.iap.errortracking.api.ErrorContext;
 import io.uhndata.iap.errortracking.api.ErrorLogger;
 import io.uhndata.iap.tags.api.TagManager;
@@ -83,27 +86,27 @@ import io.uhndata.iap.workflows.models.WorkflowVersion;
  */
 public class BpmnXmlSyncEditor extends DefaultEditor
 {
-    private static final Logger LOGGER = LoggerFactory.getLogger(BpmnXmlSyncEditor.class);
-
     /** The property a homepage uses to name child nodes that it stores. */
-    private static final String CHILD_NODE_TYPE_PROPERTY = "childNodeType";
+    static final String CHILD_NODE_TYPE_PROPERTY = "childNodeType";
 
     /** The child node type that workflow definitions homepages store. */
-    private static final String WORKFLOW_DEFINITION_TYPE = "wf:WorkflowDefinition";
+    static final String WORKFLOW_DEFINITION_TYPE = "wf:WorkflowDefinition";
 
-    private static final String WORKFLOW_VERSION_TYPE = "wf:WorkflowVersion";
+    static final String WORKFLOW_VERSION_TYPE = "wf:WorkflowVersion";
 
-    private static final String BPMN_XML_FILE_NAME = "bpmn.xml";
+    static final String BPMN_XML_FILE_NAME = "bpmn.xml";
 
-    private static final String JCR_CONTENT_NODE_NAME = "jcr:content";
+    static final String JCR_CONTENT_NODE_NAME = "jcr:content";
 
-    private static final String JCR_DATA_PROPERTY = "jcr:data";
+    static final String JCR_DATA_PROPERTY = "jcr:data";
+
+    static final String PARSED_HASH_PROPERTY = "bpmnXmlParsedHash";
+
+    static final String BPMN_AUTHORITATIVE_PROPERTY = "bpmnAuthoritative";
 
     private static final String JCR_PRIMARY_TYPE_PROPERTY = "jcr:primaryType";
 
-    private static final String PARSED_HASH_PROPERTY = "bpmnXmlParsedHash";
-
-    private static final String BPMN_AUTHORITATIVE_PROPERTY = "bpmnAuthoritative";
+    private static final Logger LOGGER = LoggerFactory.getLogger(BpmnXmlSyncEditor.class);
 
     /**
      * What kind of node this editor instance is looking at, and therefore what its children may be.
@@ -145,6 +148,8 @@ public class BpmnXmlSyncEditor extends DefaultEditor
 
         private NodeTypeRegistry nodeTypes;
 
+        private final Set<String> synced = new HashSet<>();
+
         CommitContext(final NodeState after, final String author, final NodeTypeRegistries registries)
         {
             this.after = after;
@@ -168,6 +173,17 @@ public class BpmnXmlSyncEditor extends DefaultEditor
                 this.nodeTypes = this.registries.of(this.after);
             }
             return this.nodeTypes;
+        }
+
+        /**
+         * Claims a version's sync for this commit.
+         *
+         * @param versionPath the version's path
+         * @return {@code true} the first time this commit asks about {@code versionPath}
+         */
+        boolean claimSync(final String versionPath)
+        {
+            return this.synced.add(versionPath);
         }
     }
 
@@ -285,13 +301,23 @@ public class BpmnXmlSyncEditor extends DefaultEditor
         // Losing the bytes is losing the source, even though the file node itself survives.
         if (this.stage == Stage.JCR_CONTENT && JCR_DATA_PROPERTY.equals(before.getName())) {
             clearFlowNodes("its bpmn.xml jcr:data was deleted");
+        } else if (this.stage == Stage.WORKFLOW_VERSION && TagManager.TAGS_PROPERTY.equals(before.getName())) {
+            keepInvalidTagInStep();
         }
     }
 
     private void handleProperty(final PropertyState property)
     {
-        if (this.stage == Stage.JCR_CONTENT && JCR_DATA_PROPERTY.equals(property.getName()) && !property.isArray()) {
-            syncIfNeeded(property.getValue(Type.BINARY));
+        if (this.stage == Stage.WORKFLOW_VERSION && TagManager.TAGS_PROPERTY.equals(property.getName())) {
+            keepInvalidTagInStep();
+        } else if (this.stage == Stage.JCR_CONTENT && JCR_DATA_PROPERTY.equals(property.getName())) {
+            syncIfNeeded(property);
+        } else if (this.stage == Stage.WORKFLOW_VERSION && Entity.REVISION_PROPERTY.equals(property.getName())
+            && bpmnIsAuthoritative()) {
+            // The engine bumps revision on every event aimed at a version. Checking here keeps a hand-authored
+            // version out of syncIfNeeded, which would log each time that its diagram was left alone.
+            syncIfNeeded(this.workflowVersion.getChildNode(BPMN_XML_FILE_NAME).getChildNode(JCR_CONTENT_NODE_NAME)
+                .getProperty(JCR_DATA_PROPERTY));
         }
     }
 
@@ -315,7 +341,8 @@ public class BpmnXmlSyncEditor extends DefaultEditor
      */
     private boolean bpmnIsAuthoritative()
     {
-        return this.workflowVersion != null && this.workflowVersion.getBoolean(BPMN_AUTHORITATIVE_PROPERTY);
+        final PropertyState flag = this.workflowVersion.getProperty(BPMN_AUTHORITATIVE_PROPERTY);
+        return flag == null || flag.getValue(Type.BOOLEAN);
     }
 
     /**
@@ -323,20 +350,30 @@ public class BpmnXmlSyncEditor extends DefaultEditor
      * hash is taken from the blob's stream rather than a decoded string so that a multi-megabyte diagram is never
      * held in memory whole just to find out nothing changed.
      *
-     * <p>The hash is stored after every parse that runs to its end, problems or not, and removed when a parse
-     * throws. Writing the same bytes again changes nothing Oak can see, so this editor does not run at all. A fix to
-     * the vocabulary therefore reaches a version only when its diagram next changes.</p>
+     * <p>Two changes start this: new {@code jcr:data}, and a new {@code revision} on a version whose diagram is
+     * authoritative. A version is synced at most once per commit, even when a commit changes both.</p>
+     *
+     * <p>The hash is stored after every parse, including one that throws, and removed only when the bytes cannot be
+     * read. Writing the same bytes again changes nothing Oak can see, so this editor does not run at all. A fix to
+     * the vocabulary therefore reaches a version only when its diagram or its revision next changes.</p>
+     *
+     * @param data the diagram's {@code jcr:data}; absent, multi-valued or empty means there is nothing to parse
      */
-    private void syncIfNeeded(final Blob bpmnXml)
+    private void syncIfNeeded(final PropertyState data)
     {
-        if (bpmnXml.length() == 0) {
+        if (data == null || data.isArray()) {
+            return;
+        }
+        final Blob bpmnXml = data.getValue(Type.BINARY);
+        if (bpmnXml.length() == 0 || !this.context.claimSync(this.workflowVersionPath)) {
             return;
         }
         // RuntimeException is caught alongside the parser's own failures on purpose: a commit editor that throws
         // aborts the entire commit, losing changes that have nothing to do with workflows, so a diagram or a
         // vocabulary entry we cannot make sense of must never cost the user their save.
+        String hash = null;
         try (InputStream contents = bpmnXml.getNewStream()) {
-            final String hash = DigestUtils.sha256Hex(contents);
+            hash = DigestUtils.sha256Hex(contents);
             if (hash.equals(this.workflowVersion.getString(PARSED_HASH_PROPERTY))) {
                 return;
             }
@@ -363,9 +400,25 @@ public class BpmnXmlSyncEditor extends DefaultEditor
             // when the parse threw before clearing them.
             ErrorLogger.logError(e, ErrorContext.of(BpmnXmlSyncEditor.class, "syncFlowNodes")
                 .about(this.workflowVersionPath));
-            this.workflowVersion.removeProperty(PARSED_HASH_PROPERTY);
+            // Parsing the same bytes again fails the same way, and records the failure again
+            if (hash == null) {
+                this.workflowVersion.removeProperty(PARSED_HASH_PROPERTY);
+            } else {
+                this.workflowVersion.setProperty(PARSED_HASH_PROPERTY, hash);
+            }
             recordProblems(ParseProblems.ofFailure(this.workflowVersionPath, e).lines());
         }
+    }
+
+    /**
+     * Tags the version {@code invalid} exactly while it has parse problems. Initial content reloaded with
+     * {@code overwriteProperties} replaces the tags and leaves the problems.
+     */
+    private void keepInvalidTagInStep()
+    {
+        final PropertyState problems = this.workflowVersion.getProperty(WorkflowVersion.PARSE_PROBLEMS_PROPERTY);
+        recordProblems(problems == null ? List.of()
+            : StreamSupport.stream(problems.getValue(Type.STRINGS).spliterator(), false).toList());
     }
 
     /**

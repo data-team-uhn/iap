@@ -23,6 +23,7 @@ import java.util.Objects;
 import java.util.stream.Stream;
 
 import org.apache.sling.api.resource.Resource;
+import org.apache.sling.models.annotations.Default;
 import org.apache.sling.models.annotations.DefaultInjectionStrategy;
 import org.apache.sling.models.annotations.Model;
 import org.apache.sling.models.annotations.injectorspecific.ValueMapValue;
@@ -80,6 +81,7 @@ public class WorkflowVersion extends Entity
     private String[] parseProblems;
 
     @ValueMapValue
+    @Default(booleanValues = true)
     private boolean bpmnAuthoritative;
 
     @ValueMapValue
@@ -165,10 +167,10 @@ public class WorkflowVersion extends Entity
     }
 
     /**
-     * Whether this version's diagram owns its flow nodes. When set, the commit editor derives them from the
-     * {@link #getBpmnFile BPMN source} and removes whatever the diagram no longer says; when not, the graph was
-     * authored by hand and is left exactly as it was written, because the translation cannot yet carry everything
-     * such a graph holds.
+     * Whether this version's diagram owns its flow nodes, true unless set otherwise. When true, the commit editor
+     * derives them from the {@link #getBpmnFile BPMN source} and removes whatever the diagram no longer says. When
+     * false, the graph was authored by hand and is left exactly as it was written, because the translation cannot
+     * yet carry everything such a graph holds.
      *
      * <p>
      * It is what a version was authored as rather than a state it moves through, so it travels with the version:

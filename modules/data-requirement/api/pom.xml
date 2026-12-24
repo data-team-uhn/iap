@@ -138,8 +138,8 @@
           <type>test-jar</type>
           <scope>test</scope>
         </dependency>
-        <!-- ShippedWorkflows, which reads the shipped workflows, checks their diagrams, and installs them for the
-             engine, which says which one takes an event -->
+        <!-- ShippedWorkflows, which reads the shipped workflows and installs them for the engine, which says which
+             one takes an event -->
         <dependency>
           <groupId>${project.groupId}</groupId>
           <artifactId>iap-workflows</artifactId>
