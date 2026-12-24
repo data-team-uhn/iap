@@ -1,0 +1,17 @@
+{
+  "jcr:primaryType": "wf:ActivityType",
+  "label": "Carry Over",
+  "category": ["Service Task", "Submissions"],
+  "description": "Starts a follow-up from the submission it follows: each part its schema links to a part of the original's with a carriesOver link begins with what the original holds there. It acts on the follow-up an earlier step created.",
+  "priority": 10,
+  "xmlElement": "bpmn:serviceTask",
+  "xmlExtensionElement": "carryOver",
+  "jcrNodeType": "wf:Activity",
+  "jcrProperties": "{\"handler\": \"carryOver\"}",
+  "subject": {
+    "jcr:primaryType": "wf:Parameter",
+    "label": "Subject",
+    "description": "Which resource the handler works on: \"created\" for what the execution created, if anything, or else the event's target (the default); \"target\" for the event's target even after a creation.",
+    "xmlLocation": "attribute"
+  }
+}

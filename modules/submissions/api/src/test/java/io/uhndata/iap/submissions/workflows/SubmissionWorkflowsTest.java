@@ -87,8 +87,18 @@ class SubmissionWorkflowsTest
     {
         assertEquals("followUpSubmission", this.installed.answering(submission(), "followUp"));
         assertEquals(List.of("@creator", "iap-administrators"), this.shipped.performers("followUpSubmission"));
-        assertEquals(Set.of("startFollowUp", "createParts", "markCompleteness", "startWorkflow"),
+        assertEquals(Set.of("startFollowUp", "carryOver", "createParts", "markCompleteness", "startWorkflow"),
             this.shipped.handlers("followUpSubmission"));
+    }
+
+    @Test
+    void aFollowUpCarriesOverFromItsOriginalBetweenItsRaiseAndItsParts()
+    {
+        final JsonObject version = this.shipped.firstVersion("followUpSubmission");
+
+        assertEquals("carryOver", version.getJsonObject("carry").getString("handler"));
+        assertEquals("carry", nextAfter(version, "raise"));
+        assertEquals("parts", nextAfter(version, "carry"));
     }
 
     @Test
