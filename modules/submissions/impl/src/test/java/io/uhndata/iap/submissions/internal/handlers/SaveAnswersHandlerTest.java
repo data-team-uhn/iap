@@ -52,6 +52,7 @@ import io.uhndata.iap.schemas.models.FormRequirement;
 import io.uhndata.iap.schemas.models.Question;
 import io.uhndata.iap.schemas.models.Schema;
 import io.uhndata.iap.schemas.models.SchemaVersion;
+import io.uhndata.iap.submissions.internal.parts.AnswerWriter;
 import io.uhndata.iap.submissions.models.Answer;
 import io.uhndata.iap.submissions.models.Submission;
 import io.uhndata.iap.tags.testing.PropertyTagging;
@@ -128,7 +129,7 @@ class SaveAnswersHandlerTest
         });
         // The submission model asks for the evaluator through @OSGiService
         this.context.registerService(ConditionEvaluator.class, conditions);
-        this.handler = this.context.registerInjectActivateService(new SaveAnswersHandler());
+        this.handler = new SaveAnswersHandler(conditions, new AnswerWriter());
         // Whether a request may still be answered is read from its lifecycle tag, which needs the view the
         // tags bundle provides
         PropertyTagging.installIn(this.context);

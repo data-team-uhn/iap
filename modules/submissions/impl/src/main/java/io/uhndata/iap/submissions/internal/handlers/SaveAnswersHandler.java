@@ -24,12 +24,12 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
-import java.util.UUID;
 import java.util.stream.Collectors;
 
 import org.apache.sling.api.resource.ModifiableValueMap;
 import org.apache.sling.api.resource.PersistenceException;
 import org.apache.sling.api.resource.Resource;
+import org.osgi.service.component.annotations.Activate;
 import org.osgi.service.component.annotations.Component;
 import org.osgi.service.component.annotations.Reference;
 
@@ -37,9 +37,9 @@ import io.uhndata.iap.conditions.api.ConditionEvaluator;
 import io.uhndata.iap.schemas.models.Question;
 import io.uhndata.iap.schemas.models.SchemaVersion;
 import io.uhndata.iap.submissions.internal.ApplicableItems;
+import io.uhndata.iap.submissions.internal.parts.AnswerWriter;
 import io.uhndata.iap.submissions.models.Answer;
 import io.uhndata.iap.submissions.models.Submission;
-import io.uhndata.iap.utils.ReferenceUtils;
 import io.uhndata.iap.utils.VersioningUtils;
 import io.uhndata.iap.workflows.api.InvalidPayloadException;
 import io.uhndata.iap.workflows.api.InvalidStateException;
@@ -75,12 +75,24 @@ public class SaveAnswersHandler implements ServiceTaskHandler
     /** The name activities use to point at this handler. */
     public static final String HANDLER_NAME = "saveAnswers";
 
-    private static final String QUESTION_PROPERTY = "question";
-
     private static final String VALUE_PROPERTY = "value";
 
-    @Reference
-    private ConditionEvaluator conditions;
+    private final ConditionEvaluator conditions;
+
+    private final AnswerWriter writer;
+
+    /**
+     * Builds the handler.
+     *
+     * @param conditions decides which questions the submitter is shown
+     * @param writer creates the answer to a question that has none yet
+     */
+    @Activate
+    public SaveAnswersHandler(@Reference final ConditionEvaluator conditions, @Reference final AnswerWriter writer)
+    {
+        this.conditions = conditions;
+        this.writer = writer;
+    }
 
     @Override
     public String getName()
@@ -252,9 +264,8 @@ public class SaveAnswersHandler implements ServiceTaskHandler
                 "An answer the submission just reported is still where it said")).put(VALUE_PROPERTY, values);
             return;
         }
-        final Resource answer = target.getResourceResolver().create(target, UUID.randomUUID().toString(),
-            Map.of("jcr:primaryType", "sub:Answer", VALUE_PROPERTY, values));
-        ReferenceUtils.setReference(answer, QUESTION_PROPERTY, question);
+        this.writer.create(target, Objects.requireNonNull(question.adaptTo(Question.class),
+            "A sch:Question resource always adapts to its model"), values);
     }
 
     /**
