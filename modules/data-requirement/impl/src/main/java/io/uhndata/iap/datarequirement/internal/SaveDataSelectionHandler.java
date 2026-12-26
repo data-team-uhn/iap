@@ -49,7 +49,8 @@ import io.uhndata.iap.workflows.spi.WorkflowTaskContext;
  * <p>Each save replaces the whole selection. Clearing it or ticking a whole collection changes many fields at once,
  * and the complete list carries that without separate messages for additions and removals.</p>
  *
- * <p>The keys are checked against the catalogue version the requirement names.</p>
+ * <p>The keys are checked against the catalogue version the requirement names. A field that version does not offer can
+ * stay in a selection that already holds it, but cannot be added.</p>
  *
  * @version $Id$
  * @since 0.1.0
@@ -83,7 +84,7 @@ public class SaveDataSelectionHandler implements ServiceTaskHandler
         final DataRequirement requirement = getRequirement(submission, context);
         final Selection selection = getSelection(submission, requirement);
         final String[] chosen = getChosenKeys(context);
-        checkOffered(requirement.getCatalogueVersion(), chosen);
+        checkMayChoose(chosen, requirement.getCatalogueVersion(), selection);
 
         VersioningUtils.checkOut(context.getTarget());
         final Resource stored = getResource(context.getTarget(), selection);
@@ -179,21 +180,24 @@ public class SaveDataSelectionHandler implements ServiceTaskHandler
     }
 
     /**
-     * Refuses a key the version does not offer.
+     * Refuses a key the version does not offer, unless the selection already holds it. Every save sends the whole
+     * selection, so refusing such a key would also refuse every other change to it.
      *
-     * @param version the catalogue version the keys are checked against
      * @param chosen the submitted field keys
-     * @throws InvalidPayloadException when a key names no field in that version
+     * @param version the catalogue version the keys are checked against
+     * @param selection the selection being replaced
+     * @throws InvalidPayloadException when a key names no field in that version, and is new to the selection
      */
-    private void checkOffered(final CatalogueVersion version, final String[] chosen)
+    private void checkMayChoose(final String[] chosen, final CatalogueVersion version, final Selection selection)
         throws InvalidPayloadException
     {
         if (chosen.length == 0) {
             return;
         }
         final Set<String> offered = version.getFieldKeys();
+        final List<String> held = selection.getFieldKeys();
         final List<String> unknown = Arrays.stream(chosen)
-            .filter(key -> !offered.contains(key))
+            .filter(key -> !offered.contains(key) && !held.contains(key))
             .toList();
         if (!unknown.isEmpty()) {
             throw new InvalidPayloadException("This catalogue does not offer " + String.join(", ", unknown));

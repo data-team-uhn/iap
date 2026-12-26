@@ -87,8 +87,8 @@ version it names, whatever happens to it later.
 |---|---|
 | `SelectionPartCreator` | Gives each data requirement that applies an empty selection when the submission's parts are made |
 | `saveDataSelection` workflow | `POST <submission>.saveDataSelection.json` with `requirement` (its name or path) and `fields`, repeated once per key; `@creator` only |
-| `SaveDataSelectionHandler` | Replaces the whole selection; refuses a key the named version does not offer (400), anybody but the creator (403), a submission no longer a draft (409) |
-| `SelectionCompletenessEvaluator` | Marks a selection with nothing chosen as missing |
+| `SaveDataSelectionHandler` | Replaces the whole selection; refuses a key the named version does not offer, unless the selection already holds it (400), anybody but the creator (403), a submission no longer a draft (409) |
+| `SelectionCompletenessEvaluator` | Marks a selection with nothing chosen as missing. A field the version no longer offers counts as chosen |
 | `DataRequirementDescriber` | Adds `fields`, `catalogueVersion` (its path) and `catalogueVersionLabel` to the requirement on the submission's `.form.json` |
 
 The workflow runs three steps: `createParts`, the handler, then `markCompleteness`, the

@@ -211,6 +211,29 @@ class SaveDataSelectionHandlerTest
         assertFalse(onlySelection().getValueMap().containsKey(FIELDS), "Refused before anything was written");
     }
 
+    // Gender is in v1, and not in v2
+    @Test
+    void keepsAFieldTheSelectionHoldsThoughTheCatalogueDoesNotOfferIt() throws Exception
+    {
+        this.offerOnlyTheBirthDate();
+        this.fixture.select(GENDER);
+
+        this.handler.execute(context(payload(DATA, new String[] {GENDER, BIRTH_DATE})));
+
+        assertArrayEquals(new String[] {GENDER, BIRTH_DATE}, onlySelection().getValueMap().get(FIELDS, String[].class));
+    }
+
+    @Test
+    void refusesAFieldTheCatalogueDoesNotOfferOnceItWasRemoved() throws Exception
+    {
+        this.offerOnlyTheBirthDate();
+        this.fixture.select(GENDER);
+        this.handler.execute(context(payload(DATA, new String[] {BIRTH_DATE})));
+
+        assertThrows(InvalidPayloadException.class,
+            () -> this.handler.execute(context(payload(DATA, new String[] {BIRTH_DATE, GENDER}))));
+    }
+
     @Test
     void refusesARequirementWhoseConditionDoesNotHold()
     {
@@ -295,6 +318,13 @@ class SaveDataSelectionHandlerTest
     {
         assertThrows(NullPointerException.class,
             () -> this.handler.execute(context(payload(DATA, new String[] {BIRTH_DATE}))));
+    }
+
+    /** Has the requirement name a version of the catalogue without the gender field. */
+    private void offerOnlyTheBirthDate()
+    {
+        this.fixture.addVersion(V2, "2026-08", "birthDate");
+        this.fixture.setReference(DATA_PATH, "catalogue", V2);
     }
 
     private Map<String, Object> payload(final String requirement, final Object fields)
