@@ -1,7 +1,7 @@
 {
   "jcr:primaryType": "link:InternalDefinition",
   "label": "Carries over",
-  "description": "The part of an earlier schema, such as a question or a requirement, whose answer a follow-up starts with.",
+  "description": "The part of the original submission's schema version, such as a question, that this part of a follow-up starts from.",
   "jcr:name:requiredSourceTypes": ["sch:SchemaPart"],
   "jcr:name:requiredDestinationTypes": ["sch:SchemaPart"],
   "weak": true,

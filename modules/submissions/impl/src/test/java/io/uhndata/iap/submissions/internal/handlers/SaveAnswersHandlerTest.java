@@ -52,9 +52,11 @@ import io.uhndata.iap.schemas.models.FormRequirement;
 import io.uhndata.iap.schemas.models.Question;
 import io.uhndata.iap.schemas.models.Schema;
 import io.uhndata.iap.schemas.models.SchemaVersion;
+import io.uhndata.iap.submissions.internal.parts.AnswerWriter;
 import io.uhndata.iap.submissions.models.Answer;
 import io.uhndata.iap.submissions.models.Submission;
 import io.uhndata.iap.tags.testing.PropertyTagging;
+import io.uhndata.iap.utils.testing.Referenceables;
 import io.uhndata.iap.workflows.api.InvalidPayloadException;
 import io.uhndata.iap.workflows.api.InvalidStateException;
 import io.uhndata.iap.workflows.api.NotAuthorizedException;
@@ -128,7 +130,8 @@ class SaveAnswersHandlerTest
         });
         // The submission model asks for the evaluator through @OSGiService
         this.context.registerService(ConditionEvaluator.class, conditions);
-        this.handler = this.context.registerInjectActivateService(new SaveAnswersHandler());
+        this.context.registerInjectActivateService(AnswerWriter.class);
+        this.handler = this.context.registerInjectActivateService(SaveAnswersHandler.class);
         // Whether a request may still be answered is read from its lifecycle tag, which needs the view the
         // tags bundle provides
         PropertyTagging.installIn(this.context);
@@ -143,6 +146,8 @@ class SaveAnswersHandlerTest
             "dataType", "date"));
         this.context.create().resource(VERSION_PATH + "/" + REASON, Map.of(
             TYPE, Question.RESOURCE_TYPE, SUPER_TYPE, "sch/FormItem", "text", "Is it for a wedding?"));
+        new Referenceables(this.context.resourceResolver())
+            .identify(VERSION_PATH + "/" + START_DATE, VERSION_PATH + "/" + REASON);
         this.target = this.context.create().resource(SUBMISSION_PATH, Map.of(
             TYPE, Submission.RESOURCE_TYPE, "title", "A long weekend", "createdBy", REQUESTER,
             "tags", new String[] {"draft"}));

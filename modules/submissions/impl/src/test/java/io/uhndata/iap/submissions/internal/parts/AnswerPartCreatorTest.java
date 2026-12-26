@@ -66,7 +66,8 @@ class AnswerPartCreatorTest
     void setUp() throws Exception
     {
         CompletenessFixture.setUp(this.context, this.hidden);
-        this.creator = this.context.registerInjectActivateService(new AnswerPartCreator());
+        this.context.registerInjectActivateService(AnswerWriter.class);
+        this.creator = this.context.registerInjectActivateService(AnswerPartCreator.class);
     }
 
     @Test

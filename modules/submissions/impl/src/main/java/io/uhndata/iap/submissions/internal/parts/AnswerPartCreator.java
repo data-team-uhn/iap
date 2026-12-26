@@ -17,15 +17,13 @@
  */
 package io.uhndata.iap.submissions.internal.parts;
 
-import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
-import java.util.UUID;
 import java.util.stream.Collectors;
 
 import org.apache.sling.api.resource.PersistenceException;
 import org.apache.sling.api.resource.Resource;
-import org.apache.sling.api.resource.ResourceResolver;
+import org.osgi.service.component.annotations.Activate;
 import org.osgi.service.component.annotations.Component;
 import org.osgi.service.component.annotations.Reference;
 
@@ -35,11 +33,9 @@ import io.uhndata.iap.submissions.internal.ApplicableItems;
 import io.uhndata.iap.submissions.models.Answer;
 import io.uhndata.iap.submissions.models.Submission;
 import io.uhndata.iap.submissions.spi.PartCreator;
-import io.uhndata.iap.utils.ReferenceUtils;
-import io.uhndata.iap.utils.VersioningUtils;
 
 /**
- * Gives every question the submitter is shown an answer, empty until they fill it in.
+ * Gives an empty answer to every question the submitter is shown that has none yet.
  *
  * @version $Id$
  * @since 0.1.0
@@ -47,8 +43,22 @@ import io.uhndata.iap.utils.VersioningUtils;
 @Component(service = PartCreator.class)
 public class AnswerPartCreator implements PartCreator
 {
-    @Reference
-    private ConditionEvaluator conditions;
+    private final ConditionEvaluator conditions;
+
+    private final AnswerWriter writer;
+
+    /**
+     * Builds the creator.
+     *
+     * @param conditions decides which questions the submitter is shown
+     * @param writer creates the answers
+     */
+    @Activate
+    public AnswerPartCreator(@Reference final ConditionEvaluator conditions, @Reference final AnswerWriter writer)
+    {
+        this.conditions = conditions;
+        this.writer = writer;
+    }
 
     @Override
     public void createMissing(final Resource submission) throws PersistenceException
@@ -62,24 +72,8 @@ public class AnswerPartCreator implements PartCreator
             .collect(Collectors.toSet());
         for (final Question question : ApplicableItems.getQuestions(model, this.conditions)) {
             if (!answered.contains(question.getPath())) {
-                createAnswer(submission, question);
+                this.writer.createEmpty(submission, question);
             }
         }
-    }
-
-    /**
-     * Creates the empty answer to a question.
-     *
-     * @param submission the submission
-     * @param question the question
-     * @throws PersistenceException when it cannot be written
-     */
-    private static void createAnswer(final Resource submission, final Question question) throws PersistenceException
-    {
-        final ResourceResolver resolver = submission.getResourceResolver();
-        VersioningUtils.checkOut(submission);
-        final Resource answer = resolver.create(submission, UUID.randomUUID().toString(),
-            Map.of("jcr:primaryType", "sub:Answer"));
-        ReferenceUtils.setReference(answer, "question", question);
     }
 }

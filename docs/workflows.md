@@ -1251,7 +1251,8 @@ would. That handler refuses to create a submission from an inactive version, nam
 by a UUID filed in the homepage's prefix tree, and sets its `schemaVersion` and `schema`
 as real JCR REFERENCEs. `/Submissions/by-id/<uuid>` reaches a submission without knowing
 its buckets. `/SystemWorkflows/followUpSubmission` raises a follow-up of a submission the
-same way, through its `startFollowUp` handler ([dossiers](dossiers.md)). In
+same way, through its `startFollowUp` handler, and its `carryOver` step then copies the
+linked answers into it ([dossiers](dossiers.md)). In
 `createSubmission`, the `fileInDossier` step after the handler opens the submission's
 dossier when its dossier type says to.
 
@@ -1278,8 +1279,8 @@ it from the rest, so the submission carries it while any part does. An answer is
 incomplete while it holds fewer than `minAnswers` non-blank values, a required document
 while nothing is uploaded into it; an approval never counts, since somebody else gives
 it. An applicable item with no part is a fault: the evaluator records it and reports the
-submission itself. The create and attach workflows run the last two, so a new submission
-starts with its parts and marks. Detaching removes every version of a document and
+submission itself. The create, follow-up and attach workflows run the last two, so a new
+submission starts with its parts and marks. Detaching removes every version of a document and
 leaves it empty as its requirement's part, and the detach workflow marks the submission
 again.
 

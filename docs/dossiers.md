@@ -77,16 +77,17 @@ version naming none files them in no dossier, as a time-off request is.
 
 A follow-up is filed against a schema of its own. Links between the two schemas, and
 between their parts, say how it relates to the original. The schemas module ships
-these types under `/LinkTypes`. Starting a follow-up reads `followUp`. Nothing reads
-`carriesOver` yet.
+these types under `/LinkTypes`. Starting a follow-up reads `followUp`, and
+[carrying answers over](#carrying-over) to it reads `carriesOver`.
 
 | Type | From | To | Behaviour |
 |---|---|---|---|
 | `followUp` | a `sch:SchemaVersion` | the `sch:Schema` whose active version a follow-up of one kind is filed against; the link's label names the kind | Hard, removed when the target is deleted, which withdraws the kind |
-| `carriesOver` | any `sch:SchemaPart` of the follow-up's schema version, such as a question or a requirement | the part of the original's version whose answer it starts with | Weak, ignored on delete: the original's version may be discarded |
+| `carriesOver` | any `sch:SchemaPart` of the follow-up's schema version, such as a question or a requirement | the part of the original's version that it starts from | Weak, ignored on delete: the original's version may be discarded |
 
 A link points at one part of one version, so a new version of either schema needs its
-links made again.
+links made again. A part may hold one link for each version of the original's schema that
+it can start from.
 
 ## Opening a dossier
 
@@ -120,15 +121,41 @@ none yet and its schema version names a dossier type, a dossier of that type is 
 for both, whatever type the follow-up's own version names. Only when the submission's
 version names no dossier type does the follow-up's own type count. The follow-up is then
 filed as `fileInDossier` files a new submission, in a dossier of its own when that type
-is `always`. The workflow then gives the follow-up its parts, marks what is missing, and
-starts the workflow its schema version names, as `createSubmission` does.
+is `always`. The workflow then [carries the submission's answers over](#carrying-over)
+to the follow-up, gives it its other parts, marks what is missing, and starts the
+workflow its schema version names, as `createSubmission` does.
 
 The event is refused, with the reason, when the version offers no follow-up of that
 kind, when no version of the follow-up's schema is active, or when that schema is
-retired. Nothing carries over from the submission yet.
+retired.
 
 `follows` is a hard reference, so a submission that has a follow-up cannot be deleted
 until the follow-up is.
+
+## Carrying over
+
+The `carryOver` step copies into a follow-up what the submission it follows holds, before
+`createParts` gives it its other parts. It finds the `carriesOver` links from the
+follow-up's version into the original's, and passes over a link into any other version.
+Each registered `PartCarrier` (`io.uhndata.iap.submissions.spi`) then carries one kind of
+part between the linked ones:
+
+```java
+void carryOver(@NotNull Resource followUp, @NotNull Submission original,
+    @NotNull List<PartLink> links) throws PersistenceException;
+```
+
+| Carrier | Carries |
+|---|---|
+| `AnswerCarrier` | For each question of the follow-up's version with a `carriesOver` link to a question of the original's version, the original's answer: its values, never its extraction runs |
+
+Every linked question is carried, whether or not it applies yet, since the follow-up's
+conditions may depend on the answers carried. An answer to a question the original is
+not asked does not count there, so it is not carried. A question the follow-up has
+already answered keeps its answer. A link to a part that takes a different type of
+answer, or to something other than a question, carries nothing; it is logged and
+recorded as a problem for an administrator. Documents and data selections are not
+carried yet.
 
 ## Access
 

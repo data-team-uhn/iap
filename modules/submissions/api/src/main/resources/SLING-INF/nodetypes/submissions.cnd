@@ -142,9 +142,9 @@
   // The sch:Question this answers
   - question (REFERENCE) mandatory
 
-  // The value or values the submitter typed or accepted. An extracted answer
-  // stays in its extraction until the submitter accepts or edits it, so no
-  // answer is attributed to a submitter who never saw it.
+  // The value or values the submitter typed or accepted, or that a follow-up started with from the
+  // submission it follows. An extracted answer stays in its extraction until the submitter accepts or
+  // edits it, so no extracted answer is attributed to a submitter who never saw it.
   - value (UNDEFINED)
   - value (UNDEFINED) multiple
 
