@@ -141,7 +141,7 @@
     <sling.provisioning.model.version>1.8.6</sling.provisioning.model.version>
     <sling.repoinit.parser.version>1.9.2</sling.repoinit.parser.version>
     <sling.resource.filter.version>1.0.2</sling.resource.filter.version>
-    <sling.resourceresolver.version>2.0.8</sling.resourceresolver.version>
+    <sling.resourceresolver.version>2.0.10</sling.resourceresolver.version>
     <sling.scripting.api.version>2.2.2</sling.scripting.api.version>
     <sling.scripting.core.version>3.0.2</sling.scripting.core.version>
     <sling.scripting.el-api.version>1.0.4</sling.scripting.el-api.version>
@@ -2723,7 +2723,7 @@
           <groupId>org.apache.maven.plugins</groupId>
           <artifactId>maven-source-plugin</artifactId>
           <!-- Lock down plugin version for build reproducibility -->
-          <version>3.4.0</version>
+          <version>3.5.0</version>
         </plugin>
         <plugin>
           <groupId>org.apache.maven.plugins</groupId>
