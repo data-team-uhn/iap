@@ -69,7 +69,7 @@ class SaveDataSelectionHandlerTest
     // JCR-backed rather than the plain mock: the fixture links its nodes with real REFERENCEs
     private final SlingContext context = new SlingContext(ResourceResolverType.JCR_MOCK);
 
-    private final SaveDataSelectionHandler handler = new SaveDataSelectionHandler();
+    private SaveDataSelectionHandler handler;
 
     private SelectionFixture fixture;
 
@@ -77,6 +77,8 @@ class SaveDataSelectionHandlerTest
     void setUp()
     {
         this.fixture = SelectionFixture.installIn(this.context);
+        this.context.registerInjectActivateService(SelectionWriter.class);
+        this.handler = this.context.registerInjectActivateService(SaveDataSelectionHandler.class);
     }
 
     @Test

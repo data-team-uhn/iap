@@ -50,7 +50,8 @@ class SelectionPartCreatorTest
     void setUp()
     {
         this.fixture = SelectionFixture.installIn(this.context);
-        this.creator = this.context.registerInjectActivateService(new SelectionPartCreator());
+        this.context.registerInjectActivateService(SelectionWriter.class);
+        this.creator = this.context.registerInjectActivateService(SelectionPartCreator.class);
     }
 
     @Test

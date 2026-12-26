@@ -23,16 +23,16 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Stream;
 
-import org.apache.sling.api.resource.ModifiableValueMap;
 import org.apache.sling.api.resource.PersistenceException;
 import org.apache.sling.api.resource.Resource;
+import org.osgi.service.component.annotations.Activate;
 import org.osgi.service.component.annotations.Component;
+import org.osgi.service.component.annotations.Reference;
 
 import io.uhndata.iap.datarequirement.models.CatalogueVersion;
 import io.uhndata.iap.datarequirement.models.DataRequirement;
 import io.uhndata.iap.datarequirement.models.Selection;
 import io.uhndata.iap.submissions.models.Submission;
-import io.uhndata.iap.utils.VersioningUtils;
 import io.uhndata.iap.workflows.api.InvalidPayloadException;
 import io.uhndata.iap.workflows.api.InvalidStateException;
 import io.uhndata.iap.workflows.api.NotAuthorizedException;
@@ -67,8 +67,18 @@ public class SaveDataSelectionHandler implements ServiceTaskHandler
     /** The payload entry carrying the chosen field keys. */
     static final String FIELDS_PARAMETER = "fields";
 
-    /** Where a selection records the chosen field keys. */
-    private static final String FIELDS_PROPERTY = "fields";
+    private final SelectionWriter writer;
+
+    /**
+     * Builds the handler.
+     *
+     * @param writer stores the chosen fields
+     */
+    @Activate
+    public SaveDataSelectionHandler(@Reference final SelectionWriter writer)
+    {
+        this.writer = writer;
+    }
 
     @Override
     public String getName()
@@ -86,9 +96,7 @@ public class SaveDataSelectionHandler implements ServiceTaskHandler
         final String[] chosen = getChosenKeys(context);
         checkMayChoose(chosen, requirement.getCatalogueVersion(), selection);
 
-        VersioningUtils.checkOut(context.getTarget());
-        final Resource stored = getResource(context.getTarget(), selection);
-        recordFields(stored, chosen);
+        final Resource stored = this.writer.store(context.getTarget(), requirement, List.of(chosen));
         context.recordRole(stored, "chose data for " + requirement.getLabel());
     }
 
@@ -202,30 +210,5 @@ public class SaveDataSelectionHandler implements ServiceTaskHandler
         if (!unknown.isEmpty()) {
             throw new InvalidPayloadException("This catalogue does not offer " + String.join(", ", unknown));
         }
-    }
-
-    /**
-     * The selection's resource, through the session the task writes with.
-     *
-     * @param target the submission the selection belongs to
-     * @param selection the selection
-     * @return its resource
-     */
-    private Resource getResource(final Resource target, final Selection selection)
-    {
-        return Objects.requireNonNull(target.getResourceResolver().getResource(selection.getPath()),
-            "A selection the submission lists can be read through the same session");
-    }
-
-    /**
-     * Replaces the chosen keys.
-     *
-     * @param stored the selection's resource
-     * @param chosen the keys to record
-     */
-    private void recordFields(final Resource stored, final String[] chosen)
-    {
-        Objects.requireNonNull(stored.adaptTo(ModifiableValueMap.class),
-            "A selection read through the engine's own resolver is always modifiable").put(FIELDS_PROPERTY, chosen);
     }
 }
