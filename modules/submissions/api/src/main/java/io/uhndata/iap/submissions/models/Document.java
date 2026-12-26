@@ -18,6 +18,7 @@
 package io.uhndata.iap.submissions.models;
 
 import java.util.List;
+import java.util.Optional;
 
 import org.apache.sling.api.resource.Resource;
 import org.apache.sling.models.annotations.DefaultInjectionStrategy;
@@ -121,6 +122,20 @@ public class Document extends EntityPart implements Referenceable
     {
         final List<DocumentVersion> versions = this.getVersions();
         return versions.isEmpty() ? null : versions.get(versions.size() - 1);
+    }
+
+    /**
+     * The file in the current revision of this document, exactly as it was uploaded.
+     *
+     * @return the {@code nt:file} resource; {@code null} if nothing has been uploaded yet, or the upload is not stored
+     */
+    @Nullable
+    public Resource getCurrentFile()
+    {
+        return Optional.ofNullable(this.getCurrentVersion())
+            .map(DocumentVersion::getFile)
+            .map(File::getUploadedFile)
+            .orElse(null);
     }
 
     /**

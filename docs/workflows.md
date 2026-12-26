@@ -1251,8 +1251,9 @@ would. That handler refuses to create a submission from an inactive version, nam
 by a UUID filed in the homepage's prefix tree, and sets its `schemaVersion` and `schema`
 as real JCR REFERENCEs. `/Submissions/by-id/<uuid>` reaches a submission without knowing
 its buckets. `/SystemWorkflows/followUpSubmission` raises a follow-up of a submission the
-same way, through its `startFollowUp` handler, and its `carryOver` step then copies the
-linked answers into it ([dossiers](dossiers.md)). In
+same way, through its `startFollowUp` handler, and its `carryOver` step then copies
+into it what the submission holds for the parts their schemas link
+([dossiers](dossiers.md)). In
 `createSubmission`, the `fileInDossier` step after the handler opens the submission's
 dossier when its dossier type says to.
 

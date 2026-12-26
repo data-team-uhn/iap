@@ -85,7 +85,8 @@ version it names, whatever happens to it later.
 
 | Piece | What it does |
 |---|---|
-| `SelectionPartCreator` | Gives each data requirement that applies an empty selection when the submission's parts are made |
+| `SelectionPartCreator` | Gives an empty selection to each data requirement that applies and has none yet, when the submission's parts are made |
+| `SelectionCarrier` | [Starts a follow-up](dossiers.md#carrying-over) with the fields its original chose, when both requirements offer the same catalogue. Fields the follow-up's version no longer offers come too. The browser lists them for removal, but the request can be sent with them |
 | `saveDataSelection` workflow | `POST <submission>.saveDataSelection.json` with `requirement` (its name or path) and `fields`, repeated once per key; `@creator` only |
 | `SaveDataSelectionHandler` | Replaces the whole selection; refuses a key the named version does not offer, unless the selection already holds it (400), anybody but the creator (403), a submission no longer a draft (409) |
 | `SelectionCompletenessEvaluator` | Marks a selection with nothing chosen as missing. A field the version no longer offers counts as chosen |

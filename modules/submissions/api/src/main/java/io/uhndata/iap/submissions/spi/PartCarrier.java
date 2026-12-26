@@ -29,6 +29,10 @@ import io.uhndata.iap.submissions.models.Submission;
  * Starts a follow-up's parts of one kind from the submission it follows. A part of the follow-up's schema version that
  * a {@code carriesOver} link joins to a part of the original's version begins with what the original holds there.
  *
+ * <p>Every linked part is carried, whether or not it applies to the follow-up yet, since the follow-up's conditions may
+ * read what is carried. What the original holds for a part it is not asked does not count there, so it is not
+ * carried.</p>
+ *
  * <p>Implementations are OSGi services. The {@code carryOver} service task asks every one of them. A carrier leaves
  * alone whatever the follow-up already holds. It checks the follow-up out before writing to it, and does not
  * commit.</p>
