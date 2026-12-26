@@ -35,7 +35,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mockito;
 
-import io.uhndata.iap.conditions.api.ConditionEvaluator;
 import io.uhndata.iap.submissions.internal.CompletenessFixture;
 
 import static io.uhndata.iap.submissions.internal.CompletenessFixture.NOTE;
@@ -67,7 +66,8 @@ class AnswerPartCreatorTest
     void setUp() throws Exception
     {
         CompletenessFixture.setUp(this.context, this.hidden);
-        this.creator = new AnswerPartCreator(this.context.getService(ConditionEvaluator.class), new AnswerWriter());
+        this.context.registerInjectActivateService(AnswerWriter.class);
+        this.creator = this.context.registerInjectActivateService(AnswerPartCreator.class);
     }
 
     @Test

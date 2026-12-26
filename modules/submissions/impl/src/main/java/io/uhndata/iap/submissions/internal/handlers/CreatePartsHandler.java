@@ -34,8 +34,8 @@ import io.uhndata.iap.workflows.spi.ServiceTaskHandler;
 import io.uhndata.iap.workflows.spi.WorkflowTaskContext;
 
 /**
- * The service task that gives every item a submission is asked a part of its own, empty until its author fills it
- * in. Every registered {@link PartCreator} creates the missing parts of its own kind.
+ * The service task that gives an empty part to every item a submission is asked that has none yet. Every registered
+ * {@link PartCreator} creates the missing parts of its own kind.
  *
  * @version $Id$
  * @since 0.1.0

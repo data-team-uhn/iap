@@ -18,7 +18,6 @@
 package io.uhndata.iap.submissions.internal.handlers;
 
 import java.util.Arrays;
-import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -26,7 +25,6 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
 
-import org.apache.sling.api.resource.ModifiableValueMap;
 import org.apache.sling.api.resource.PersistenceException;
 import org.apache.sling.api.resource.Resource;
 import org.osgi.service.component.annotations.Activate;
@@ -38,9 +36,7 @@ import io.uhndata.iap.schemas.models.Question;
 import io.uhndata.iap.schemas.models.SchemaVersion;
 import io.uhndata.iap.submissions.internal.ApplicableItems;
 import io.uhndata.iap.submissions.internal.parts.AnswerWriter;
-import io.uhndata.iap.submissions.models.Answer;
 import io.uhndata.iap.submissions.models.Submission;
-import io.uhndata.iap.utils.VersioningUtils;
 import io.uhndata.iap.workflows.api.InvalidPayloadException;
 import io.uhndata.iap.workflows.api.InvalidStateException;
 import io.uhndata.iap.workflows.api.NotAuthorizedException;
@@ -75,8 +71,6 @@ public class SaveAnswersHandler implements ServiceTaskHandler
     /** The name activities use to point at this handler. */
     public static final String HANDLER_NAME = "saveAnswers";
 
-    private static final String VALUE_PROPERTY = "value";
-
     private final ConditionEvaluator conditions;
 
     private final AnswerWriter writer;
@@ -85,7 +79,7 @@ public class SaveAnswersHandler implements ServiceTaskHandler
      * Builds the handler.
      *
      * @param conditions decides which questions the submitter is shown
-     * @param writer creates the answer to a question that has none yet
+     * @param writer writes the answers
      */
     @Activate
     public SaveAnswersHandler(@Reference final ConditionEvaluator conditions, @Reference final AnswerWriter writer)
@@ -111,11 +105,7 @@ public class SaveAnswersHandler implements ServiceTaskHandler
         for (final Map.Entry<String, Object> entry : context.getEvent().getPayload().entrySet()) {
             answers.put(question(schemaVersion, entry.getKey()), values(entry.getKey(), entry.getValue()));
         }
-        final Map<String, String> existing = answersByQuestion(submission);
-        VersioningUtils.checkOut(target);
-        for (final Map.Entry<Resource, String[]> answer : answers.entrySet()) {
-            record(existing, target, answer.getKey(), answer.getValue());
-        }
+        this.write(submission, target, answers);
         checkShown(target, schemaVersion, answers);
         context.recordRole(target, "answered");
     }
@@ -243,52 +233,23 @@ public class SaveAnswersHandler implements ServiceTaskHandler
     }
 
     /**
-     * Writes one answer, updating the one already there if this question has been answered before.
+     * Writes the answers given. Clearing a question that has no answer writes nothing: the {@code createParts} task
+     * creates its empty answer.
      *
-     * @param answers the answers already in the submission: the path of each answer node, by the path of its question
+     * @param submission the submission before this save
      * @param target the submission's resource, which the answers are children of
-     * @param question the question being answered
-     * @param values the submitted values
-     * @throws PersistenceException when the answer cannot be written
+     * @param answers the questions this save answered, with the values it gave them
+     * @throws PersistenceException when an answer cannot be written
      */
-    private void record(final Map<String, String> answers, final Resource target, final Resource question,
-        final String[] values) throws PersistenceException
+    private void write(final Submission submission, final Resource target, final Map<Resource, String[]> answers)
+        throws PersistenceException
     {
-        final String existing = answers.get(question.getPath());
-        if (existing == null && values.length == 0) {
-            // Clearing a question that has no answer yet. The createParts task creates its empty answer.
-            return;
-        }
-        if (existing != null) {
-            modifiable(Objects.requireNonNull(target.getResourceResolver().getResource(existing),
-                "An answer the submission just reported is still where it said")).put(VALUE_PROPERTY, values);
-            return;
-        }
-        this.writer.create(target, Objects.requireNonNull(question.adaptTo(Question.class),
-            "A sch:Question resource always adapts to its model"), values);
-    }
-
-    /**
-     * The answers this submission already holds, by question. Of two answers to one question, the first is kept.
-     *
-     * @param submission the submission to look in
-     * @return the path of each answer node, by the path of its question
-     */
-    private Map<String, String> answersByQuestion(final Submission submission)
-    {
-        final Map<String, String> byQuestion = new HashMap<>();
-        for (final Answer answer : submission.getAnswers()) {
-            final Question question = answer.getQuestion();
-            if (question != null) {
-                byQuestion.putIfAbsent(question.getPath(), answer.getPath());
+        final Set<String> answered = submission.getAnswersByQuestion().keySet();
+        for (final Map.Entry<Resource, String[]> answer : answers.entrySet()) {
+            if (answer.getValue().length > 0 || answered.contains(answer.getKey().getPath())) {
+                this.writer.store(target, Objects.requireNonNull(answer.getKey().adaptTo(Question.class),
+                    "A question adapts to its model"), answer.getValue());
             }
         }
-        return byQuestion;
-    }
-
-    private ModifiableValueMap modifiable(final Resource resource)
-    {
-        return Objects.requireNonNull(resource.adaptTo(ModifiableValueMap.class),
-            "The engine writes through a session that can modify what it was given");
     }
 }

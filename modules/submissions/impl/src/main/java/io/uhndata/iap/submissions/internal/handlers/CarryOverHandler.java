@@ -18,7 +18,6 @@
 package io.uhndata.iap.submissions.internal.handlers;
 
 import java.util.List;
-import java.util.Objects;
 
 import org.apache.sling.api.resource.PersistenceException;
 import org.apache.sling.api.resource.Resource;
@@ -28,8 +27,10 @@ import org.osgi.service.component.annotations.ReferenceCardinality;
 import org.osgi.service.component.annotations.ReferencePolicy;
 import org.osgi.service.component.annotations.ReferencePolicyOption;
 
+import io.uhndata.iap.submissions.internal.CarryOverLinks;
 import io.uhndata.iap.submissions.models.Submission;
 import io.uhndata.iap.submissions.spi.PartCarrier;
+import io.uhndata.iap.submissions.spi.PartLink;
 import io.uhndata.iap.workflows.api.WorkflowDefinitionException;
 import io.uhndata.iap.workflows.api.WorkflowException;
 import io.uhndata.iap.workflows.spi.ExecutionHost;
@@ -37,8 +38,8 @@ import io.uhndata.iap.workflows.spi.ServiceTaskHandler;
 import io.uhndata.iap.workflows.spi.WorkflowTaskContext;
 
 /**
- * The service task that starts a follow-up from the submission it follows. Every registered {@link PartCarrier}
- * carries its own kind of part over.
+ * The service task that copies into a follow-up what the submission it follows holds. Every registered
+ * {@link PartCarrier} carries its own kind of part over, between the parts their schema versions link.
  *
  * @version $Id$
  * @since 0.1.0
@@ -62,16 +63,16 @@ public class CarryOverHandler implements ServiceTaskHandler
     @Override
     public void execute(final WorkflowTaskContext context) throws WorkflowException, PersistenceException
     {
-        final Resource followUp = SubmissionHost.require(ExecutionHost.of(context), HANDLER_NAME);
-        final Submission original = SubmissionHost.read(followUp, HANDLER_NAME).getFollows();
+        final Resource followUp = ExecutionHost.of(context);
+        final Submission model = SubmissionHost.read(followUp, HANDLER_NAME);
+        final Submission original = model.getFollows();
         if (original == null) {
             throw new WorkflowDefinitionException("The " + HANDLER_NAME + " task only applies to a follow-up");
         }
-        final Resource originalResource = Objects.requireNonNull(
-            followUp.getResourceResolver().getResource(original.getPath()),
-            "A follow-up's original is readable wherever the follow-up is");
+        final List<PartLink> links =
+            new CarryOverLinks(original.getSchemaVersion()).from(model.getSchemaVersion());
         for (final PartCarrier carrier : this.carriers) {
-            carrier.carryOver(followUp, originalResource);
+            carrier.carryOver(followUp, original, links);
         }
     }
 }

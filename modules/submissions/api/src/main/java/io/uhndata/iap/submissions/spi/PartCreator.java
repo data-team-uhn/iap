@@ -22,9 +22,9 @@ import org.apache.sling.api.resource.Resource;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Creates the empty parts of a submission for one kind of item its schema asks for. Every item that applies has a
- * part of its own, empty until its author fills it in. An item nobody has started then still has a node to judge
- * and to mark.
+ * Creates the parts a submission is missing for one kind of item its schema asks for. Every item that applies has a
+ * part of its own, so an item nobody has started still has a node to judge and to mark. The part a creator makes is
+ * empty until its author fills it in.
  *
  * <p>Implementations are OSGi services. The {@code createParts} service task asks every one of them, so an item
  * that has started to apply gets its part. A creator only adds what is missing, and never removes a part.</p>

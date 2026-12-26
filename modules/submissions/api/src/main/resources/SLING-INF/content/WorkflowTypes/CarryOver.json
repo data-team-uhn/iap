@@ -2,7 +2,7 @@
   "jcr:primaryType": "wf:ActivityType",
   "label": "Carry Over",
   "category": ["Service Task", "Submissions"],
-  "description": "Starts a follow-up from the submission it follows: each part its schema links to a part of the original's with a carriesOver link begins with what the original holds there. It acts on the follow-up an earlier step created.",
+  "description": "Copies into a follow-up what the submission it follows holds, such as its answers, wherever a carriesOver link joins their schemas. It comes before Create Parts. It acts on the follow-up an earlier step created, or else on the item this request is about.",
   "priority": 10,
   "xmlElement": "bpmn:serviceTask",
   "xmlExtensionElement": "carryOver",

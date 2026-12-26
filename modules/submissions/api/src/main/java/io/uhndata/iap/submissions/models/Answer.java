@@ -62,8 +62,8 @@ public class Answer extends EntityPart implements Referenceable
     }
 
     /**
-     * The value or values the submitter typed or accepted. An extracted answer is not one of them until the
-     * submitter accepts or edits it.
+     * The value or values the submitter typed or accepted, or that a follow-up started with from the submission it
+     * follows. An extracted answer is not one of them until the submitter accepts or edits it.
      *
      * @return a copy of the stored values; {@code null} if the answer holds no value
      */

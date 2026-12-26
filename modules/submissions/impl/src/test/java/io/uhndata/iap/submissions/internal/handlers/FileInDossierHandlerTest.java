@@ -33,6 +33,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 
 import io.uhndata.iap.schemas.models.DossierCreation;
 import io.uhndata.iap.submissions.internal.DossierFiler;
+import io.uhndata.iap.submissions.internal.DossierFixture;
 import io.uhndata.iap.submissions.internal.SubmissionRaiser;
 import io.uhndata.iap.submissions.models.Dossier;
 import io.uhndata.iap.submissions.models.Submission;
@@ -42,10 +43,10 @@ import io.uhndata.iap.workflows.api.WorkflowException;
 import io.uhndata.iap.workflows.testing.RecordingTaskContext;
 import io.uhndata.iap.workflows.testing.RecordingTaskContext.RecordedRole;
 
-import static io.uhndata.iap.submissions.internal.handlers.DossierFixture.ACTOR;
-import static io.uhndata.iap.submissions.internal.handlers.DossierFixture.OPENED_ROLE;
-import static io.uhndata.iap.submissions.internal.handlers.DossierFixture.STUDY_VERSION;
-import static io.uhndata.iap.submissions.internal.handlers.DossierFixture.SUBMISSIONS;
+import static io.uhndata.iap.submissions.internal.DossierFixture.ACTOR;
+import static io.uhndata.iap.submissions.internal.DossierFixture.OPENED_ROLE;
+import static io.uhndata.iap.submissions.internal.DossierFixture.STUDY_VERSION;
+import static io.uhndata.iap.submissions.internal.DossierFixture.SUBMISSIONS;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;

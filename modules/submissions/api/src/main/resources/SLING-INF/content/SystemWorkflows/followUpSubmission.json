@@ -6,6 +6,6 @@
     "version": "1.0",
     "tags": ["active"],
     "targetResourceType": "sub/Submission",
-    "description": "Raises a follow-up of the submission, of the kind the request names, then gives it its parts and starts its workflow."
+    "description": "Raises a follow-up of the submission, of the kind the request names, starts it from the submission's answers, then starts its workflow."
   }
 }

@@ -33,10 +33,9 @@ import io.uhndata.iap.submissions.internal.ApplicableItems;
 import io.uhndata.iap.submissions.models.Answer;
 import io.uhndata.iap.submissions.models.Submission;
 import io.uhndata.iap.submissions.spi.PartCreator;
-import io.uhndata.iap.utils.VersioningUtils;
 
 /**
- * Gives every question the submitter is shown an answer, empty until they fill it in.
+ * Gives an empty answer to every question the submitter is shown that has none yet.
  *
  * @version $Id$
  * @since 0.1.0
@@ -73,7 +72,6 @@ public class AnswerPartCreator implements PartCreator
             .collect(Collectors.toSet());
         for (final Question question : ApplicableItems.getQuestions(model, this.conditions)) {
             if (!answered.contains(question.getPath())) {
-                VersioningUtils.checkOut(submission);
                 this.writer.createEmpty(submission, question);
             }
         }

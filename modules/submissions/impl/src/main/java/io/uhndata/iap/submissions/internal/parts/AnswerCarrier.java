@@ -20,10 +20,7 @@ package io.uhndata.iap.submissions.internal.parts;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Optional;
-import java.util.Set;
 import java.util.stream.Collectors;
-import java.util.stream.Stream;
 
 import org.apache.sling.api.resource.PersistenceException;
 import org.apache.sling.api.resource.Resource;
@@ -33,25 +30,23 @@ import org.osgi.service.component.annotations.Reference;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import io.uhndata.iap.conditions.api.ConditionEvaluator;
 import io.uhndata.iap.content.models.Content;
 import io.uhndata.iap.errortracking.api.ErrorContext;
 import io.uhndata.iap.errortracking.api.ErrorLogger;
-import io.uhndata.iap.links.models.InternalLink;
-import io.uhndata.iap.links.models.Linkable;
-import io.uhndata.iap.schemas.models.FormItem;
 import io.uhndata.iap.schemas.models.Question;
-import io.uhndata.iap.schemas.models.SchemaVersion;
-import io.uhndata.iap.schemas.models.Section;
-import io.uhndata.iap.submissions.models.Answer;
+import io.uhndata.iap.submissions.internal.ApplicableItems;
 import io.uhndata.iap.submissions.models.Submission;
 import io.uhndata.iap.submissions.spi.PartCarrier;
-import io.uhndata.iap.utils.VersioningUtils;
+import io.uhndata.iap.submissions.spi.PartLink;
 
 /**
  * Carries answers over to a follow-up. Each of its questions linked to a question of the original's version starts
- * with the original's answer: its values, never its extraction runs. Every linked question is carried, whether or not
- * it applies yet, since the follow-up's conditions may read the answers carried. A link to a part that takes a
- * different kind of answer is a mistake in the schema, and is recorded rather than followed.
+ * with the original's answer: its values, never its extraction runs. A link to a part that takes a different kind of
+ * answer is a mistake in the schema, and is recorded rather than followed.
+ *
+ * <p>Every linked question is carried, whether or not it applies yet, since the follow-up's conditions may read the
+ * answers carried. An answer to a question the original is not asked does not count there, so it is not carried.</p>
  *
  * @version $Id$
  * @since 0.1.0
@@ -61,79 +56,63 @@ public class AnswerCarrier implements PartCarrier
 {
     private static final Logger LOGGER = LoggerFactory.getLogger(AnswerCarrier.class);
 
-    /** The link type joining a part of a follow-up's schema to the part of the original's it starts from. */
-    private static final String CARRIES_OVER_LINK_TYPE = "carriesOver";
+    private final ConditionEvaluator conditions;
 
     private final AnswerWriter writer;
 
     /**
      * Builds the carrier.
      *
-     * @param writer creates the follow-up's answers
+     * @param conditions decides which questions the original is asked
+     * @param writer writes the follow-up's answers
      */
     @Activate
-    public AnswerCarrier(@Reference final AnswerWriter writer)
+    public AnswerCarrier(@Reference final ConditionEvaluator conditions, @Reference final AnswerWriter writer)
     {
+        this.conditions = conditions;
         this.writer = writer;
     }
 
     @Override
-    public void carryOver(final Resource followUp, final Resource original) throws PersistenceException
+    public void carryOver(final Resource followUp, final Submission original, final List<PartLink> links)
+        throws PersistenceException
     {
-        final Submission model = asSubmission(followUp);
-        final Map<String, Answer> originalAnswers = answersByQuestion(asSubmission(original));
-        final Set<String> answered = answersByQuestion(model).keySet();
-        for (final Question question : questionsOf(model.getSchemaVersion())) {
-            if (!answered.contains(question.getPath())) {
-                this.carryInto(followUp, question, originalAnswers);
+        final Map<String, List<String>> given = this.answersGivenIn(original);
+        final Map<String, List<String>> kept =
+            Objects.requireNonNull(followUp.adaptTo(Submission.class), "Only a submission has answers")
+                .getAnswersByQuestion();
+        for (final PartLink link : links) {
+            if (!link.part().isOfType(Question.RESOURCE_TYPE)) {
+                continue;
+            }
+            final Question question = asQuestion(link.part());
+            if (!takesTheSameAnswer(question, link.source())) {
+                reportMismatch(link);
+            } else if (valuesFor(question, kept).isEmpty()) {
+                this.fill(followUp, question, valuesFor(link.source(), given));
             }
         }
     }
 
-    /**
-     * Gives a question of the follow-up the original's answer to the question its link points at, if there is one.
-     *
-     * @param followUp the follow-up
-     * @param question a question of its schema version that has no answer yet
-     * @param originalAnswers the original's answers, by the path of their question
-     * @throws PersistenceException when the answer cannot be written
-     */
-    private void carryInto(final Resource followUp, final Question question, final Map<String, Answer> originalAnswers)
+    private void fill(final Resource followUp, final Question question, final List<String> values)
         throws PersistenceException
     {
-        final Content source = sourceOf(question);
-        if (source == null) {
-            return;
-        }
-        if (!takesTheSameAnswer(question, source)) {
-            reportMismatch(question, source);
-            return;
-        }
-        final Answer answer = originalAnswers.get(source.getPath());
-        final String[] values = answer == null ? null : answer.getValue();
-        if (values != null && values.length > 0) {
-            VersioningUtils.checkOut(followUp);
-            this.writer.create(followUp, question, values);
+        if (!values.isEmpty()) {
+            this.writer.store(followUp, question, values.toArray(String[]::new));
         }
     }
 
-    /**
-     * The part of the original's schema version a question carries over from.
-     *
-     * @param question a question of the follow-up's schema version
-     * @return the part its {@code carriesOver} link points at; {@code null} when it has no such link, or that part was
-     *         deleted
-     */
-    private static Content sourceOf(final Question question)
+    /** The answers that count in a submission, by the path of their question: those to questions it is asked. */
+    private Map<String, List<String>> answersGivenIn(final Submission submission)
     {
-        return Objects.requireNonNull(question.as(Linkable.class), "Any content holds links")
-            .getLinks(CARRIES_OVER_LINK_TYPE).stream()
-            // The link type is internal, so each of its links points at content in the repository
-            .map(InternalLink.class::cast)
-            .map(InternalLink::getDestination)
-            .filter(Objects::nonNull)
-            .findFirst()
-            .orElse(null);
+        final Map<String, List<String>> stored = submission.getAnswersByQuestion();
+        return ApplicableItems.getQuestions(submission, this.conditions).stream()
+            .collect(Collectors.toMap(Question::getPath, question -> valuesFor(question, stored)));
+    }
+
+    private static List<String> valuesFor(final Content question, final Map<String, List<String>> answers)
+    {
+        return answers.getOrDefault(question.getPath(), List.of());
     }
 
     /**
@@ -145,57 +124,21 @@ public class AnswerCarrier implements PartCarrier
      */
     private static boolean takesTheSameAnswer(final Question question, final Content source)
     {
-        final Question sourceQuestion = source.isOfType(Question.RESOURCE_TYPE) ? source.as(Question.class) : null;
-        return sourceQuestion != null && Objects.equals(question.getDataType(), sourceQuestion.getDataType());
+        return source.isOfType(Question.RESOURCE_TYPE)
+            && Objects.equals(question.getDataType(), asQuestion(source).getDataType());
     }
 
-    private static void reportMismatch(final Question question, final Content source)
+    private static Question asQuestion(final Content part)
+    {
+        return Objects.requireNonNull(part.as(Question.class), "A question adapts to its model");
+    }
+
+    private static void reportMismatch(final PartLink link)
     {
         LOGGER.warn("Question {} carries over from {}, which does not take the same type of answer",
-            question.getPath(), source.getPath());
+            link.part().getPath(), link.source().getPath());
         ErrorLogger.logProblem("A carriesOver link joins a question to a part it cannot take its answer from",
-            ErrorContext.of(AnswerCarrier.class, "carryOver").about(question.getPath())
-                .with("source", source.getPath()));
-    }
-
-    /**
-     * Every question of a schema version, in schema order, whatever its conditions say.
-     *
-     * @param version the schema version
-     * @return its questions, in every form and section
-     */
-    private static List<Question> questionsOf(final SchemaVersion version)
-    {
-        return version.getFormRequirements().stream()
-            .flatMap(form -> form.getChildren().stream())
-            .flatMap(AnswerCarrier::questionsIn)
-            .toList();
-    }
-
-    private static Stream<Question> questionsIn(final FormItem item)
-    {
-        return item instanceof final Section section
-            ? section.getChildren().stream().flatMap(AnswerCarrier::questionsIn)
-            : Stream.of(item).filter(Question.class::isInstance).map(Question.class::cast);
-    }
-
-    /**
-     * A submission's answers, by the path of the question each answers. Of two answers to one question, the first in
-     * stored order is kept.
-     *
-     * @param submission the submission
-     * @return its answers, by question path
-     */
-    private static Map<String, Answer> answersByQuestion(final Submission submission)
-    {
-        return submission.getAnswers().stream()
-            .flatMap(answer -> Optional.ofNullable(answer.getQuestion())
-                .map(question -> Map.entry(question.getPath(), answer)).stream())
-            .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue, (first, second) -> first));
-    }
-
-    private static Submission asSubmission(final Resource submission)
-    {
-        return Objects.requireNonNull(submission.adaptTo(Submission.class), "Only a submission has answers");
+            ErrorContext.of(AnswerCarrier.class, "carryOver").about(link.part().getPath())
+                .with("source", link.source().getPath()));
     }
 }

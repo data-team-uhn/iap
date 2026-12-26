@@ -21,17 +21,19 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 
+import org.apache.sling.api.resource.ModifiableValueMap;
 import org.apache.sling.api.resource.PersistenceException;
 import org.apache.sling.api.resource.Resource;
-import org.apache.sling.api.resource.ResourceResolver;
 import org.osgi.service.component.annotations.Component;
 
 import io.uhndata.iap.schemas.models.Question;
+import io.uhndata.iap.submissions.models.Submission;
 import io.uhndata.iap.utils.ReferenceUtils;
+import io.uhndata.iap.utils.VersioningUtils;
 
 /**
- * Creates the answers of a submission. An answer is a child of its submission, named by a UUID, and references the
- * question it answers. The caller makes the submission writable first.
+ * Writes the answers of a submission. An answer is a child of its submission, named by a UUID, and references the
+ * question it answers. A checked-in submission is checked out before it is written to. Nothing is committed.
  *
  * @version $Id$
  * @since 0.1.0
@@ -51,38 +53,53 @@ public class AnswerWriter
     /**
      * Creates the empty answer to a question, which its author fills in later.
      *
-     * @param submission the submission, read through the session that is writing it, and checked out
-     * @param question the question
-     * @return the answer, not yet committed
+     * @param submission the submission, read through the session that is writing it
+     * @param question a question the submission has no answer to
      * @throws PersistenceException when it cannot be written
      */
-    public Resource createEmpty(final Resource submission, final Question question) throws PersistenceException
+    public void createEmpty(final Resource submission, final Question question) throws PersistenceException
     {
-        return create(submission, question, Map.of("jcr:primaryType", ANSWER_TYPE));
+        VersioningUtils.checkOut(submission);
+        create(submission, question, Map.of("jcr:primaryType", ANSWER_TYPE));
     }
 
     /**
-     * Creates the answer to a question, holding values.
+     * Stores the answer to a question, in place of the one the submission may already have.
      *
-     * @param submission the submission, read through the session that is writing it, and checked out
+     * @param submission the submission, read through the session that is writing it
      * @param question the question
-     * @param values the values
-     * @return the answer, not yet committed
+     * @param values the values as text, whatever the question's {@code dataType}, stored as given and not checked
+     *            against the question; empty to clear the answer
      * @throws PersistenceException when it cannot be written
      */
-    public Resource create(final Resource submission, final Question question, final String[] values)
+    public void store(final Resource submission, final Question question, final String... values)
         throws PersistenceException
     {
-        return create(submission, question, Map.of("jcr:primaryType", ANSWER_TYPE, VALUE_PROPERTY, values));
+        VersioningUtils.checkOut(submission);
+        final Resource existing = findAnswer(submission, question);
+        if (existing == null) {
+            create(submission, question, Map.of("jcr:primaryType", ANSWER_TYPE, VALUE_PROPERTY, values));
+        } else {
+            Objects.requireNonNull(existing.adaptTo(ModifiableValueMap.class),
+                "The session writing a submission can modify its answers").put(VALUE_PROPERTY, values);
+        }
     }
 
-    private static Resource create(final Resource submission, final Question question,
+    private static Resource findAnswer(final Resource submission, final Question question)
+    {
+        return Objects.requireNonNull(submission.adaptTo(Submission.class), "Only a submission has answers")
+            .getAnswers().stream()
+            .filter(answer -> question.getIdentifier().equals(answer.get(QUESTION_PROPERTY, String.class)))
+            .map(answer -> submission.getResourceResolver().getResource(answer.getPath()))
+            .findFirst()
+            .orElse(null);
+    }
+
+    private static void create(final Resource submission, final Question question,
         final Map<String, Object> properties) throws PersistenceException
     {
-        final ResourceResolver resolver = submission.getResourceResolver();
-        final Resource answer = resolver.create(submission, UUID.randomUUID().toString(), properties);
-        ReferenceUtils.setReference(answer, QUESTION_PROPERTY, Objects.requireNonNull(
-            resolver.getResource(question.getPath()), "A question is readable wherever it is answered"));
-        return answer;
+        final Resource answer =
+            submission.getResourceResolver().create(submission, UUID.randomUUID().toString(), properties);
+        ReferenceUtils.setReference(answer, QUESTION_PROPERTY, question);
     }
 }

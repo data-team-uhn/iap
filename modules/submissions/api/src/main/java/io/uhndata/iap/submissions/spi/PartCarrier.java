@@ -17,16 +17,21 @@
  */
 package io.uhndata.iap.submissions.spi;
 
+import java.util.List;
+
 import org.apache.sling.api.resource.PersistenceException;
 import org.apache.sling.api.resource.Resource;
 import org.jetbrains.annotations.NotNull;
+
+import io.uhndata.iap.submissions.models.Submission;
 
 /**
  * Starts a follow-up's parts of one kind from the submission it follows. A part of the follow-up's schema version that
  * a {@code carriesOver} link joins to a part of the original's version begins with what the original holds there.
  *
- * <p>Implementations are OSGi services. The {@code carryOver} service task asks every one of them before
- * {@code createParts}, which then adds only the parts still missing.</p>
+ * <p>Implementations are OSGi services. The {@code carryOver} service task asks every one of them. A carrier leaves
+ * alone whatever the follow-up already holds. It checks the follow-up out before writing to it, and does not
+ * commit.</p>
  *
  * @version $Id$
  * @since 0.1.0
@@ -38,7 +43,10 @@ public interface PartCarrier
      *
      * @param followUp the follow-up's resource, read through the session that is writing it
      * @param original the submission it follows, read through the same session
+     * @param links every part of the follow-up's schema version linked to a part of the original's, whatever its kind;
+     *            a carrier passes over the parts that are not of its own
      * @throws PersistenceException when a part cannot be written
      */
-    void carryOver(@NotNull Resource followUp, @NotNull Resource original) throws PersistenceException;
+    void carryOver(@NotNull Resource followUp, @NotNull Submission original, @NotNull List<PartLink> links)
+        throws PersistenceException;
 }
