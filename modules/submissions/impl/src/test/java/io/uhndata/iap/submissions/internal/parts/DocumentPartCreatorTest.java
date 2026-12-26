@@ -56,7 +56,8 @@ class DocumentPartCreatorTest
     void setUp() throws Exception
     {
         CompletenessFixture.setUp(this.context, this.hidden);
-        this.creator = this.context.registerInjectActivateService(new DocumentPartCreator());
+        this.context.registerInjectActivateService(DocumentWriter.class);
+        this.creator = this.context.registerInjectActivateService(DocumentPartCreator.class);
     }
 
     @Test

@@ -47,6 +47,7 @@ import io.uhndata.iap.schemas.models.DocumentRequirement;
 import io.uhndata.iap.schemas.models.FormRequirement;
 import io.uhndata.iap.schemas.models.Schema;
 import io.uhndata.iap.schemas.models.SchemaVersion;
+import io.uhndata.iap.submissions.internal.parts.DocumentWriter;
 import io.uhndata.iap.submissions.models.Document;
 import io.uhndata.iap.submissions.models.DocumentVersion;
 import io.uhndata.iap.submissions.models.Submission;
@@ -101,7 +102,7 @@ class DetachDocumentHandlerTest
     // JCR-backed: what is removed was attached by the real handler, which writes a real REFERENCE and binary
     private final SlingContext context = new SlingContext(ResourceResolverType.JCR_MOCK);
 
-    private final AttachDocumentHandler attacher = new AttachDocumentHandler();
+    private AttachDocumentHandler attacher;
 
     private final DetachDocumentHandler handler = new DetachDocumentHandler();
 
@@ -112,6 +113,8 @@ class DetachDocumentHandlerTest
     @BeforeEach
     void setUp()
     {
+        this.context.registerInjectActivateService(DocumentWriter.class);
+        this.attacher = this.context.registerInjectActivateService(AttachDocumentHandler.class);
         this.context.addModelsForClasses(Content.class, Entity.class, EntityPart.class, Schema.class,
             SchemaVersion.class, FormRequirement.class, DocumentRequirement.class, Document.class,
             DocumentVersion.class, Submission.class, Activity.class);

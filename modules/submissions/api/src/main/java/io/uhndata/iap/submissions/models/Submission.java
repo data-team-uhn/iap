@@ -209,6 +209,21 @@ public class Submission extends Entity
     }
 
     /**
+     * The document of this submission that fulfills a requirement.
+     *
+     * @param requirement the requirement to look up
+     * @return the document, empty if nothing has been uploaded into it; {@code null} if there is none
+     */
+    @Nullable
+    public Document findDocumentFor(@NotNull final Requirement requirement)
+    {
+        return this.getDocuments().stream()
+            .filter(document -> document.isFulfilling(requirement))
+            .findFirst()
+            .orElse(null);
+    }
+
+    /**
      * The reviews of this submission.
      *
      * @return the reviews; empty if there are none
