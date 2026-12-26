@@ -67,6 +67,10 @@ class BpmnXmlSyncEditorTest
 
     private static final String HASH_PROPERTY = "bpmnXmlParsedHash";
 
+    private static final String ELEMENTS_PROPERTY = "bpmnXmlElements";
+
+    private static final String VOCABULARY_PROPERTY = "bpmnXmlVocabulary";
+
     private static final String PARSE_PROBLEMS = "parseProblems";
 
     private static final String TAGS = "tags";
@@ -211,6 +215,9 @@ class BpmnXmlSyncEditorTest
         + "    <bpmn:sequenceFlow id=\"flowGhostTarget\" sourceRef=\"start1\" targetRef=\"ghost\"/>\n"
         + PROCESS_CLOSE
         + DEFS_CLOSE;
+
+    private static final String GATEWAY_XML =
+        DEFS_OPEN + PROCESS_OPEN + "    <bpmn:exclusiveGateway id=\"gateway\"/>\n" + PROCESS_CLOSE + DEFS_CLOSE;
 
     private final ErrorLoggerService errors = Mockito.mock(ErrorLoggerService.class);
 
@@ -1118,6 +1125,8 @@ class BpmnXmlSyncEditorTest
         final NodeState version = version(result);
 
         assertEquals(sha256("<not-well-formed"), version.getProperty(HASH_PROPERTY).getValue(Type.STRING));
+        assertEquals(List.of(), version.getProperty(ELEMENTS_PROPERTY).getValue(Type.STRINGS));
+        assertEquals(List.of(), version.getProperty(VOCABULARY_PROPERTY).getValue(Type.STRINGS));
         assertTrue(version.getChildNode(START_1).exists());
         assertTrue(version.getChildNode(TASK_1).exists());
         assertTrue(version.getChildNode(END_1).exists());
@@ -1133,8 +1142,9 @@ class BpmnXmlSyncEditorTest
             .processCommit(EmptyNodeState.EMPTY_NODE, withBpmnXml(START_EVENT_XML).getNodeState(), CommitInfo.EMPTY);
         final NodeState version = version(result);
 
-        assertEquals(sha256(START_EVENT_XML), version.getProperty(HASH_PROPERTY).getValue(Type.STRING));
         assertTrue(version.hasProperty(PARSE_PROBLEMS));
+        assertFalse(version.hasProperty(HASH_PROPERTY), "the diagram will not be parsed again");
+        assertTrue(version.hasProperty(ELEMENTS_PROPERTY), "nothing says that a parse ran");
     }
 
     @Test
@@ -1274,6 +1284,8 @@ class BpmnXmlSyncEditorTest
         final NodeState version = version(result);
 
         assertFalse(version.hasProperty(HASH_PROPERTY));
+        assertFalse(version.hasProperty(ELEMENTS_PROPERTY));
+        assertFalse(version.hasProperty(VOCABULARY_PROPERTY));
         assertFalse(version.getChildNode(BPMN_XML).exists());
         assertFalse(version.getChildNode(START_1).exists());
         assertFalse(version.getChildNode(TASK_1).exists());
@@ -1393,6 +1405,26 @@ class BpmnXmlSyncEditorTest
     {
         assertEquals(sha256(GUARDED_BY_EXPRESSION_XML),
             firstSave(GUARDED_BY_EXPRESSION_XML).getProperty(HASH_PROPERTY).getValue(Type.STRING));
+    }
+
+    @Test
+    void storesWhatTheParseReadFromTheVocabulary() throws Exception
+    {
+        final NodeState version = firstSave(REPARSED_XML);
+
+        assertEquals(List.of("startEvent|child:|ext:|handler:"),
+            version.getProperty(ELEMENTS_PROPERTY).getValue(Type.STRINGS));
+        assertTrue(version.getProperty(VOCABULARY_PROPERTY).getValue(Type.STRING, 0)
+            .startsWith("StartEvent@" + VocabularyFixture.id("StartEvent") + "@"));
+    }
+
+    @Test
+    void storesEmptyListsForADiagramWithNoProcess() throws Exception
+    {
+        final NodeState version = firstSave(DEFS_OPEN + DEFS_CLOSE);
+
+        assertEquals(List.of(), version.getProperty(ELEMENTS_PROPERTY).getValue(Type.STRINGS));
+        assertEquals(List.of(), version.getProperty(VOCABULARY_PROPERTY).getValue(Type.STRINGS));
     }
 
     @Test
@@ -1745,7 +1777,7 @@ class BpmnXmlSyncEditorTest
         for (int i = 0; i < problems.count(); i++) {
             assertTrue(problems.getValue(Type.STRING, i).endsWith(". Please contact an administrator"));
         }
-        assertTrue(problems.getValue(Type.STRING, 0).startsWith("FlowNodeType declares no jcrNodeType ("));
+        assertTrue(problems.getValue(Type.STRING, 0).startsWith("FlowNodeType declares no usable jcrNodeType ("));
     }
 
     /**
@@ -1851,18 +1883,32 @@ class BpmnXmlSyncEditorTest
     }
 
     @Test
-    void aNodeOfATypeTheRegistryDoesNotKnowGetsNoDefaults() throws Exception
+    void passesOverAnEntryWhoseNodeTypeNoFlowNodeCanHave() throws Exception
+    {
+        for (final String type : List.of("wf:Unregistered", "nt:unstructured", "mix:created")) {
+            final NodeBuilder root = base();
+            VocabularyFixture.entry(root, "Gateway", "bpmn:exclusiveGateway", type, 0);
+
+            final NodeState version = firstSave(root, GATEWAY_XML);
+
+            assertFalse(version.getChildNode("gateway").exists(), type);
+            assertStored(version, "FlowNodeType declares no usable jcrNodeType", "gateway");
+        }
+    }
+
+    @Test
+    void aReparseReplacesANodeWhoseTypeWasUnregisteredSince() throws Exception
     {
         final NodeBuilder root = base();
-        VocabularyFixture.entry(root, "UnregisteredGateway", "bpmn:exclusiveGateway", "wf:Unregistered", 0);
+        VocabularyFixture.entry(root, "Gateway", "bpmn:exclusiveGateway", "wf:ExclusiveGateway", 0);
+        setBpmnXml(root, GATEWAY_XML);
+        final NodeBuilder saved = process(EmptyNodeState.EMPTY_NODE, root).builder();
+        version(saved).getChildNode("gateway").setProperty(PRIMARY_TYPE, "wf:Unregistered", Type.NAME);
+        version(saved).removeProperty(HASH_PROPERTY);
 
-        final NodeState version = firstSave(root,
-            DEFS_OPEN + PROCESS_OPEN + "    <bpmn:exclusiveGateway id=\"gateway\"/>\n" + PROCESS_CLOSE + DEFS_CLOSE);
+        final NodeState version = bumpRevision(saved.getNodeState());
 
-        final NodeState gateway = version.getChildNode("gateway");
-        assertTrue(gateway.exists());
-        assertFalse(gateway.hasProperty("sling:resourceType"));
-        assertFalse(gateway.hasProperty("jcr:created"));
+        assertEquals("wf:ExclusiveGateway", version.getChildNode("gateway").getName(PRIMARY_TYPE));
     }
 
     /**

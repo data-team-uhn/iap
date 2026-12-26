@@ -78,10 +78,14 @@ could disagree with its versions.
 A version keeps both representations of its graph: the `bpmn.xml` it was authored as,
 which the visual editor loads and saves, and the flow nodes it was parsed into, which
 the engine reads. `bpmnXmlParsedHash` records the source of the last parse, so a graph
-that has fallen behind its diagram can be spotted. A parse that throws keeps it, so the same
-bytes are not parsed again; only bytes that cannot be read remove it.
-Saving the same bytes again changes nothing in the repository, so it parses nothing: a
-fix to the vocabulary reaches a version only when its diagram next changes.
+that has fallen behind its diagram can be spotted. A malformed diagram keeps it, so the
+same bytes are not parsed again. It is absent when the diagram was deleted, and when it
+has to be parsed again: after a parse that failed for any other reason, such as bytes
+that could not be read, or because the vocabulary changed. `bpmnXmlElements` and
+`bpmnXmlVocabulary` record the kinds of elements that parse matched, and the vocabulary
+entries it consulted for them, none for a parse that throws. Saving the same bytes again
+changes nothing in the repository, so it parses nothing. A change to the vocabulary
+reparses the versions it affects; see [Managing workflows](#managing-workflows).
 
 A parse skips what it cannot store and carries on, since a commit editor that throws
 aborts the whole commit. Each thing it complains about is a line of the version's
@@ -929,31 +933,50 @@ whose diagrams are parsed.
 to true. The editor reparses an authoritative version's diagram whenever its bytes
 change, replacing the graph. A version set to false keeps its hand-written graph
 whatever diagram arrives, because BPMN cannot yet carry everything such a graph holds.
-A copy takes the flag and `bpmnXmlParsedHash` from its source, so the editor
-leaves a copied graph as it is rather than reparsing it, and a hand-written graph stays
-hand-written.
+A copy takes the flag and the record of the last parse from its source, so a copied
+graph is left as it is rather than reparsed, and a hand-written graph stays hand-written.
 
 **A diagram saved while the editor is not running is parsed later.** Initial content can
 load before the editor registers, since the order varies from one start to the next, and
 a bundle update can stop the editor while content reloads. `BpmnXmlReconciler` looks for
 authoritative versions whose `bpmnXmlParsedHash` is missing or does not match their
-`bpmn.xml`. It runs once the editor is registered and again once the framework has
-started. It bumps each one's `revision`, and the editor reparses a stale version
-whenever its `revision` changes. Checked-in versions are left alone, and a version that
-cannot be read is logged and skipped.
+`bpmn.xml`. It scans two seconds after the editor is registered, and again after the
+framework has started. In one commit it clears each one's `bpmnXmlParsedHash` and gives
+it a new `revision`, which makes the editor parse its diagram. A new `revision` alone
+parses nothing while the hash matches. A checked-in version is checked out for that
+commit and checked back in after it, whether the commit succeeds or not, so it stays
+read-only and its history records the flow nodes the parse derived. A version that
+cannot be read is recorded in the error log and skipped.
 
 Oak adds the editor to its commit hook when it hears that the editor's provider is
 registered. The framework tells Oak and the reconciler in no fixed order, so the
-reconciler's first commits can miss the editor. A version that still has no hash after
-its new `revision` is looked for again ten seconds later, up to six times.
+reconciler's first commits can miss the editor. A commit can also fail, as when a
+workflow event changes the same version first. Versions left unparsed are looked for
+again ten seconds later, up to six times.
 
-A parse can also run before a vocabulary entry it needs has loaded, since each module
-ships its own. The version then has parse problems that blame the vocabulary. Every scan
-also retries the authoritative versions with such problems, and a change under
-`/WorkflowTypes` schedules a scan two seconds later, so that a module loading its entries
-one by one causes one scan. A version whose problems are all the diagram's own is not
-retried until its diagram changes. A valid version is not reparsed when an entry it uses
-changes.
+**A vocabulary change reparses the versions it affects.** A parse can run before an entry
+it needs has loaded, since each module ships its own, and an administrator can edit an
+entry later. The reconciler therefore also scans two seconds after any change under
+`/WorkflowTypes`, so that a module loading its entries one by one causes one scan. For
+each element kind in a version's `bpmnXmlElements` it works out which entries a parse
+would consult now. The version is stale when those differ from its `bpmnXmlVocabulary`:
+
+- an entry it uses was changed. Any edit counts, a new description included, since an
+  entry is recorded with a hash of its content. Oak refuses to remove an entry while a
+  flow node refers to it.
+- an entry now matches an element that had none, or matches it better than the one used.
+- an entry passed over as unusable was changed or removed. An entry is unusable without
+  a `jcr:uuid`, or a `jcrNodeType` that a flow node or sequence flow can have.
+- the entry of a handler that a generic task names in `iap:handler` was added, changed
+  or removed, since the parse reports such a task.
+
+A version the change does not affect is left alone, even one tagged `invalid`, since
+parsing it again would find the same problems. A version whose last parse threw
+consulted no entries, so the vocabulary has no bearing on it; unless its diagram is
+malformed, every scan has it parsed again. The comparison needs no memory of the change
+itself, so the scans at startup also find what changed while the reconciler was not
+running. A parse also depends on the registered node types, and a reference parameter
+resolves against content outside `/WorkflowTypes`. A change to either reparses nothing.
 
 Saving a workflow's own properties goes through `saveProperties`, which writes only what
 the activity's `editable` list names and refuses what its `required` list says must

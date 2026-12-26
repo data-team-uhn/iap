@@ -120,8 +120,18 @@
   // Mandatory version label, e.g. "1.0"
   - version (STRING) mandatory
 
-  // SHA-256 hash of the bpmnXml file at its last parse into flow nodes, including one that failed
+  // SHA-256 hash of the bpmnXml file at its last parse into flow nodes, including one that found it malformed.
+  // Absent when the file has to be parsed again.
   - bpmnXmlParsedHash (STRING)
+
+  // The kinds of elements the last parse matched against /WorkflowTypes, e.g.
+  // "serviceTask|child:extensionElements|ext:addTag|handler:"
+  - bpmnXmlElements (STRING) multiple
+
+  // The entries of /WorkflowTypes that had a part in the last parse: those its elements matched, those passed
+  // over as unusable, and those a generic task names in iap:handler. Each is its path, its jcr:uuid when it is
+  // usable, and a hash of its content, e.g. "AddTag@0f3c2a9e-...@5d41402abc4b..."
+  - bpmnXmlVocabulary (STRING) multiple
 
   // What the last parse of the diagram complained about, one line each, e.g.
   // "boundary event has no attachedToRef (Event_1x2)". Absent when the diagram was stored as drawn.

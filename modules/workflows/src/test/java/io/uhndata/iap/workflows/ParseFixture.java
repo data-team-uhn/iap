@@ -115,7 +115,7 @@ public final class ParseFixture
     public static Parsed parsed(final NodeBuilder root, final String elements) throws Exception
     {
         final NodeBuilder version = EmptyNodeState.EMPTY_NODE.builder();
-        final List<String> problems = parseInto(root, elements, version).lines();
+        final List<String> problems = parseInto(root, elements, version).problems();
         return new Parsed(version.getNodeState(), problems);
     }
 
@@ -129,10 +129,23 @@ public final class ParseFixture
      */
     public static List<String> problemLines(final NodeBuilder root, final String elements) throws Exception
     {
-        return parseInto(root, elements, EmptyNodeState.EMPTY_NODE.builder()).lines();
+        return parseInto(root, elements, EmptyNodeState.EMPTY_NODE.builder()).problems();
     }
 
-    private static ParseProblems parseInto(final NodeBuilder root, final String elements, final NodeBuilder version)
+    /**
+     * Parses a process holding the given elements and returns everything the parse reported.
+     *
+     * @param root the repository root, holding the vocabulary and the node type registry
+     * @param elements the process's contents
+     * @return the parse's problems, and what it read from the vocabulary
+     * @throws Exception if the parse fails outright
+     */
+    public static ParseResult result(final NodeBuilder root, final String elements) throws Exception
+    {
+        return parseInto(root, elements, EmptyNodeState.EMPTY_NODE.builder());
+    }
+
+    private static ParseResult parseInto(final NodeBuilder root, final String elements, final NodeBuilder version)
         throws Exception
     {
         final String xml = DEFS_OPEN + elements + DEFS_CLOSE;
