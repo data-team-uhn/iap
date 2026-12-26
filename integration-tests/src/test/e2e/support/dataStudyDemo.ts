@@ -64,15 +64,17 @@ export const VISIT_DATE = 'visits/Visit/visitDate';
 const FILED = /^\/Submissions\/([0-9a-f]{2})\/([0-9a-f]{2})\/([0-9a-f]{2})\/\1\2\3[0-9a-f-]+$/;
 
 /**
- * Starts a study as the researcher, against the demo's schema version.
+ * Starts a study as the researcher.
  *
  * @param title the study's `title`, as the researcher would type it
+ * @param schemaVersion the path of the `sch:SchemaVersion` it is filed against, the demo's by default
  * @returns the path the engine filed the new `sub:Submission` under, matching {@link FILED}
  */
-export async function startStudy(request: APIRequestContext, title: string): Promise<string> {
+export async function startStudy(request: APIRequestContext, title: string,
+  schemaVersion = DATA_STUDY_SCHEMA_VERSION): Promise<string> {
   const response = await request.post('/Submissions', {
     headers: basicAuth(RESEARCHER),
-    form: { title, schemaVersion: DATA_STUDY_SCHEMA_VERSION },
+    form: { title, schemaVersion },
     maxRedirects: 0,
   });
   expect(response.status(), `the researcher could not start "${title}"`).toBe(201);
@@ -109,4 +111,33 @@ export function chooseData(request: APIRequestContext, study: string, fields: st
     headers: { ...basicAuth(user), 'Content-Type': 'application/x-www-form-urlencoded' },
     data: body.toString(),
   });
+}
+
+/** One entry of `requirements` in a submission's `.form.json`, with what each kind of requirement adds to it. */
+export interface RequirementOnForm {
+  name?: string;
+  type?: string;
+  /** What a form asks, with the answers given. */
+  items?: { value?: unknown }[];
+  /** The documents attached to a document requirement. */
+  attached?: { title: string; path?: string }[];
+  /** The fields chosen for a data requirement. */
+  fields?: string[];
+  catalogueVersion?: string;
+  catalogueVersionLabel?: string;
+}
+
+/**
+ * What a study's form tells the researcher about one requirement.
+ *
+ * @param study the path of the `sub:Submission`, as {@link startStudy} returns it
+ * @param name the requirement's node name
+ * @returns the form's entry for the requirement; `undefined` if the form lists none by that name
+ */
+export async function requirementOnForm(request: APIRequestContext, study: string, name: string)
+  : Promise<RequirementOnForm | undefined> {
+  const response = await request.get(`${study}.form.json`, { headers: basicAuth(RESEARCHER) });
+  expect(response.ok(), `the form for ${study} could not be read`).toBeTruthy();
+  const form = (await response.json()) as { requirements?: RequirementOnForm[] };
+  return form.requirements?.find(requirement => requirement.name === name);
 }
