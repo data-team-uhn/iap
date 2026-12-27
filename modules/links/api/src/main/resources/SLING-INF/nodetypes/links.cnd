@@ -80,6 +80,10 @@
   // access control: anybody who can read a resource can read its links.
   - displayed (BOOLEAN) = true
 
+  // Whether a copy of the content holding a link gets the link too, as when a
+  // schema version is made from another
+  - copied (BOOLEAN) = false
+
   // The node types the content holding the link must have, any one of them.
   // Any content may hold it when unset.
   - requiredSourceTypes (NAME) multiple
@@ -120,9 +124,9 @@
 
   // The path of the definition of the reverse link, which goes from the linked
   // content back to the content holding the link. A definition may name
-  // itself. The reverse is added with the link when the user may add it, and
-  // by the links service user after the commit otherwise. It is removed with
-  // the link the same way.
+  // itself. The reverse is added with the link when the user may add it. The
+  // links service user adds it after the commit otherwise, or when the link was
+  // copied with its content. It is removed with the link the same way.
   - backlink (PATH)
 
   // Whether links of this type are only created as the reverse of another

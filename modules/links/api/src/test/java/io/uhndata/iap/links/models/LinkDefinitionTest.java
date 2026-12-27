@@ -96,11 +96,13 @@ class LinkDefinitionTest
             "requiredSourceTypes", new String[]{ "sub:Submission" },
             "requiredDestinationTypes", new String[]{ "sub:Submission", "sch:Schema" },
             "targetLabelTemplate", "{typeLabel}: {name}",
+            "copied", true,
             "onDelete", "RECURSIVE_DELETE"));
         final InternalLinkDefinition definition = resource.adaptTo(InternalLinkDefinition.class);
 
         assertEquals("References", definition.getLabel());
         assertTrue(definition.isDisplayed());
+        assertTrue(definition.isCopied());
         assertTrue(definition.isWeak());
         assertArrayEquals(new String[]{ "sub:Submission" }, definition.getRequiredSourceTypes());
         assertEquals(2, definition.getRequiredDestinationTypes().length);
@@ -122,6 +124,7 @@ class LinkDefinitionTest
         assertEquals("bare", definition.getLabel());
         // Types are displayed unless they explicitly opt out
         assertTrue(definition.isDisplayed());
+        assertFalse(definition.isCopied());
         assertFalse(definition.isWeak());
         assertNull(definition.getRequiredSourceTypes());
         assertNull(definition.getRequiredDestinationTypes());
@@ -260,6 +263,17 @@ class LinkDefinitionTest
     }
 
     @Test
+    void documentsThatItsLinksAreCopied()
+    {
+        final LinkDefinition definition = this.context.create().resource("/LinkTypes/followUp", Map.of(
+            SLING_RESOURCE_TYPE, INTERNAL, "copied", true)).adaptTo(LinkDefinition.class);
+
+        assertEquals(List.of("**Copied**: a copy of the linking content gets the link too"),
+            definition.getDocumentationDetails());
+        assertTrue(definition.toDocumentationJson().getBoolean("copied"));
+    }
+
+    @Test
     void documentsItsExternalBehaviors()
     {
         final Resource resource = this.context.create().resource("/LinkTypes/ehrChart", Map.of(
@@ -327,6 +341,7 @@ class LinkDefinitionTest
         assertTrue(json.getBoolean("weak"));
         assertFalse(json.getBoolean("backlinkOnly"));
         assertTrue(json.getBoolean("displayed"));
+        assertFalse(json.getBoolean("copied"));
         assertEquals("RECURSIVE_DELETE", json.getString("onDelete"));
         assertEquals("/LinkTypes/referencedBy", json.getString("backlink"));
         assertEquals(1, json.getJsonArray("requiredSourceTypes").size());

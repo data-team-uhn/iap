@@ -35,8 +35,8 @@ import org.osgi.service.component.annotations.Reference;
  *
  * <p>
  * Giving a link type a backlink is an administrator's decision that every link of the type keeps its reverse. Keeping
- * the pair ignores the access rights of the user who changes one half. The service user adds a reverse its creator
- * could not add, and removes a reverse its remover could not remove.
+ * the pair ignores the access rights of the user who changes one half. The service user adds a reverse the
+ * commit lacks, and removes a reverse its remover could not remove.
  * </p>
  *
  * <p>

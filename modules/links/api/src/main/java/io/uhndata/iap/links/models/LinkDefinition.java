@@ -64,6 +64,9 @@ public abstract class LinkDefinition extends Content implements DocumentedItem, 
     private Boolean displayed;
 
     @ValueMapValue
+    private boolean copied;
+
+    @ValueMapValue
     private String[] requiredSourceTypes;
 
     @ValueMapValue
@@ -101,6 +104,17 @@ public abstract class LinkDefinition extends Content implements DocumentedItem, 
     public boolean isDisplayed()
     {
         return this.displayed == null || this.displayed;
+    }
+
+    /**
+     * Whether a copy of the content holding a link of this type gets the link too, as when a schema version is made
+     * from another.
+     *
+     * @return {@code true} if the definition sets {@code copied}; {@code false} by default
+     */
+    public boolean isCopied()
+    {
+        return this.copied;
     }
 
     /**
@@ -147,6 +161,9 @@ public abstract class LinkDefinition extends Content implements DocumentedItem, 
     {
         final List<String> details = new ArrayList<>();
         addBehaviorDetails(details);
+        if (isCopied()) {
+            details.add("**Copied**: a copy of the linking content gets the link too");
+        }
         addRestrictionDetails(details);
         if (!isDisplayed()) {
             details.add("**Hidden**: not shown in the user-facing UI");
@@ -180,7 +197,8 @@ public abstract class LinkDefinition extends Content implements DocumentedItem, 
     {
         final JsonObjectBuilder json = DocumentedItem.super.documentationJsonBuilder()
             .add("kind", getKind())
-            .add("displayed", isDisplayed());
+            .add("displayed", isDisplayed())
+            .add("copied", isCopied());
         addTypeList(json, "requiredSourceTypes", this.requiredSourceTypes);
         return json.add("path", getPath());
     }

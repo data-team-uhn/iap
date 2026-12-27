@@ -29,6 +29,7 @@ another institution's repository, is a new subtype.
 | `label` | both | The name people read; the node name if unset |
 | `description` | both | What this type means and when it applies, shown in the catalogue |
 | `displayed` | both | Whether a user interface should show links of this type (default `true`). A hint, **not** access control: listing returns every link |
+| `copied` | both | Whether a [copy](#copies) of the content holding the link gets the link too (default `false`) |
 | `requiredSourceTypes` | both | NAME[], the node types the content holding the link must have, any one of them; unrestricted when unset |
 | `targetLabelTemplate` | both | Such as `{typeLabel}: {name}`. Placeholders `{name}`, `{property:xyz}`, `{label}`, `{typeLabel}`, `{sourceName}`, `{value}` |
 | `weak` | internal | The link holds a weak reference, which lets the target be deleted, rather than a hard one, which stops the deletion |
@@ -132,6 +133,14 @@ manager reads them with its own `iap-link-types` service user, which can read no
 else. They are cached until `/LinkTypes` changes. **An access control policy that hides
 a definition from a user does not stop the manager resolving it for that user.**
 
+### Copies
+
+A copy of content, such as a schema version made from another, gets the links whose type
+is `copied`, with their labels. The others say something about the original alone, as
+`copiedFrom` does. A copied link points where the original does. If what it points at
+was copied along with it, it points at that copy. Its reverse, when its type has a
+`backlink`, is added after the commit.
+
 ### In JSON
 
 Content serialized with its children has its links listed under `link:links`, each as the
@@ -165,8 +174,9 @@ the linked content:
 
 - When the session that adds the link may add nodes under the linked content, the
   reverse goes into the same session. The pair lands in the caller's one commit.
-- Otherwise `AutocreateBacklinksListener` adds the reverse after the commit, as the
-  `iap-links` service user.
+- Otherwise, and for every link [copied](#copies) with its content,
+  `AutocreateBacklinksListener` adds the reverse after the commit, as the `iap-links`
+  service user.
 
 Two links reverse each other when their endpoints are swapped and one's definition
 names the other's as its `backlink`. Both facts are in the stored links. The listener
@@ -210,7 +220,7 @@ entities across federated deployments.
 
 `GET /LinkTypes.doc.md` and `.doc.json` describe the link types through the
 [autodoc mechanism](autodoc.md). Each type gets a subsection with its description and
-the behaviours that apply: external, weak, backlink, deletion policy, type
+the behaviours that apply: external, weak, backlink, deletion policy, copied, type
 restrictions, value pattern. In JSON, each type names its `kind`, `internal` or
 `external`, and carries only that kind's settings. Link types have no categories, so
 the catalogue has no section headings. Its title and introduction are the autocreated

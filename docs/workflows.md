@@ -806,16 +806,17 @@ Names, types, order and binaries are kept; references inside the copy point at t
 copies and references outside are kept; protected properties and modification stamps are
 left out. `sourceType` refuses any other kind of source, `skipProperties` leaves out
 properties of the source node itself, and `dropTagCategories` leaves out its tags in
-those categories. A module keeps what it maintains rather than stores out of copies, or
-adjusts it, with a `CopyParticipant`: the tags module leaves out computed tags, the
-links module the links container, and the conditions module repoints `answer` operands
-naming a question by UUID at its copy. Without a `source`, it does nothing.
+those categories. A module leaves out what does not belong in a copy, or adjusts it,
+with a `CopyParticipant`: the tags module leaves out computed tags, the
+links module the links whose type is not `copied` ([links](links.md#copies)), and the
+conditions module repoints `answer` operands naming a question by UUID at its copy.
+Without a `source`, it does nothing.
 
 `addLink` links what the execution acts on to the content the event names in its `to`
 entry, with a link of `linkType`; an event naming nothing links nothing. That is how a
 copy says where it came from: `createSchemaVersion` links a version made as a copy to
-its source with a `copiedFrom` link, a type the [links](links.md) module ships. The
-links container is never copied, so a copy has only its own links.
+its source with a `copiedFrom` link, a type the [links](links.md) module ships. That
+type is not `copied`, so a copy of the copy names only its own source.
 
 ## Managing workflows
 
