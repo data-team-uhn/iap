@@ -300,7 +300,9 @@ version's own label. It then links the copy to the source as `copiedFrom`, and t
 `draft`, which replaces the lifecycle tag copied from the source. The copy keeps every
 part, option, condition and template. References to anything outside it, such as the
 version's workflow, are kept, and a condition naming a question by path keeps that path,
-which now finds the copied question.
+which now finds the copied question. The `followUp` and `carriesOver` links the source
+holds are copied too, while links from other schemas still point at the source
+([dossiers](dossiers.md#follow-up-link-types)).
 
 ## In the admin console
 

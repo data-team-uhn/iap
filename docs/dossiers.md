@@ -82,12 +82,15 @@ these types under `/LinkTypes`. Starting a follow-up reads `followUp`, and
 
 | Type | From | To | Behaviour |
 |---|---|---|---|
-| `followUp` | a `sch:SchemaVersion` | the `sch:Schema` whose active version a follow-up of one kind is filed against; the link's label names the kind | Hard, removed when the target is deleted, which withdraws the kind |
-| `carriesOver` | any `sch:SchemaPart` of the follow-up's schema version, such as a question or a requirement | the part of the original's version that it starts from | Weak, ignored on delete: the original's version may be discarded |
+| `followUp` | a `sch:SchemaVersion` | the `sch:Schema` whose active version a follow-up of one kind is filed against; the link's label names the kind | Hard, removed when the target is deleted, which withdraws the kind. Copied |
+| `carriesOver` | any `sch:SchemaPart` of the follow-up's schema version, such as a question or a requirement | the part of the original's version that it starts from | Weak, ignored on delete: the original's version may be discarded. Copied |
 
-A link points at one part of one version, so a new version of either schema needs its
-links made again. A part may hold one link for each version of the original's schema that
-it can start from.
+A version made as a [copy](links.md#copies) of another keeps both kinds of link: it
+offers the same follow-ups, and its parts start from the same parts of the original's
+version. Nothing links to it yet, though. A `carriesOver` link points at one part of one
+version, so when the original's schema gets a new version, the follow-up's parts need
+links to that version's parts too. A part may hold one link for each version of the
+original's schema that it can start from.
 
 ## Opening a dossier
 
