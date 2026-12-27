@@ -18,6 +18,7 @@
 package io.uhndata.iap.links.models;
 
 import java.util.List;
+import java.util.Objects;
 
 import org.apache.sling.api.resource.Resource;
 import org.apache.sling.models.annotations.DefaultInjectionStrategy;
@@ -70,6 +71,24 @@ public class Linkable extends Content
     public List<Link> getLinks(@NotNull final String type)
     {
         return this.operations == null ? List.of() : this.operations.getLinks(this.resource, type);
+    }
+
+    /**
+     * The content that this content's internal links of one type point at.
+     *
+     * @param type the name or path of the link definition, such as {@code copiedFrom}
+     * @return the linked content, one entry for each link; empty if there are no such links, or none of their targets
+     *         can be read
+     */
+    @NotNull
+    public List<Content> getDestinations(@NotNull final String type)
+    {
+        return this.getLinks(type).stream()
+            .filter(InternalLink.class::isInstance)
+            .map(InternalLink.class::cast)
+            .map(InternalLink::getDestination)
+            .filter(Objects::nonNull)
+            .toList();
     }
 
     /**

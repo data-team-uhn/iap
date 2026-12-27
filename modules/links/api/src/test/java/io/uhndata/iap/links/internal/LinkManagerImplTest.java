@@ -308,6 +308,30 @@ class LinkManagerImplTest
     }
 
     @Test
+    void listsWhatLinksOfATypePointAt()
+        throws RepositoryException
+    {
+        this.createDefinitions();
+        this.mockSession();
+        final Resource thing = this.createThings();
+        this.context.create().resource("/Things/a/" + CONTAINER + "/l1", Map.of(
+            SLING_RESOURCE_TYPE, InternalLink.RESOURCE_TYPE,
+            "type", SIMPLE_ID, InternalLink.REFERENCE_PROPERTY, THING_B_ID));
+        this.context.create().resource("/Things/a/" + CONTAINER + "/l2", Map.of(
+            SLING_RESOURCE_TYPE, InternalLink.RESOURCE_TYPE,
+            "type", REFERENCES_ID, InternalLink.REFERENCE_PROPERTY, THING_A_ID));
+        this.context.create().resource("/Things/a/" + CONTAINER + "/gone", Map.of(
+            SLING_RESOURCE_TYPE, InternalLink.RESOURCE_TYPE, "type", SIMPLE_ID,
+            InternalLink.REFERENCE_PROPERTY, "99999999-9999-9999-9999-999999999999"));
+        this.context.create().resource("/Things/a/" + CONTAINER + "/e1", Map.of(
+            SLING_RESOURCE_TYPE, ExternalLink.RESOURCE_TYPE, "type", EXTERNAL_ID, "value", "42"));
+
+        assertEquals(List.of(THING_B_PATH),
+            this.linkable(thing).getDestinations(SIMPLE).stream().map(Content::getPath).toList());
+        assertTrue(this.linkable(thing).getDestinations("ehrChart").isEmpty());
+    }
+
+    @Test
     void addsLinksInMemory()
     {
         this.createDefinitions();
