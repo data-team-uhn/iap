@@ -32,8 +32,9 @@ import io.uhndata.iap.links.models.InternalLink;
 
 /**
  * Adds the missing reverse of each committed link whose definition names a backlink, as the {@code iap-links}
- * service user. It completes the pairs whose creator could not add the reverse. A link whose reverse exists, as
- * {@link InternalLink#isReverseOf} tells, is left alone, so the reverse's own creation event adds nothing.
+ * service user. It completes the pairs whose creator could not add the reverse, and those of links copied with their
+ * content. A link whose reverse exists, as {@link InternalLink#isReverseOf} tells, is left alone, so the reverse's own
+ * creation event adds nothing.
  *
  * @version $Id$
  * @since 0.1.0

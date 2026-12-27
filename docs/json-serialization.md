@@ -84,6 +84,7 @@ children, so Sling-style URLs such as `.1.json` work without naming it.
 |---|---|---|---|
 | `properties` | **on** | 0 | Writes the value of each property as it is stored |
 | `files` | **on** | 5 | Writes a `jcr:content` child of type `nt:resource` as its path, so the binary stays out of the JSON, and copies its content type, size and modification date onto the `nt:file` |
+| `links` | **on** | 5 | Writes the [links](links.md#in-json) content holds as a list naming the type and target of each, rather than inlining the targets (contributed by `links`) |
 | `identify` | **on** | 10 | Adds `@path` and `@name` |
 | `dereference` | **on** | 10 | Replaces a `REFERENCE`, `WEAKREFERENCE` or `PATH` value with the serialization of the node it points at. A `jcr:` reference, such as `jcr:baseVersion`, gives the target's path |
 | `deep` | on with a depth selector other than `.0` | 10 | Includes the children |

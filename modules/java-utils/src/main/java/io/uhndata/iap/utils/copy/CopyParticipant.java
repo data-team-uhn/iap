@@ -26,9 +26,9 @@ import javax.jcr.RepositoryException;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * What a module knows about copying its own content: what is computed rather than held, and so not copied, and what
- * to adjust once a copy is made. A module registers one as an OSGi service, and the {@link ContentCopier} consults
- * every one. Each method has a default that changes nothing.
+ * What a module knows about copying its own content: what does not belong in a copy, such as a computed value or a link
+ * about the original alone, and what to adjust once a copy is made. A module registers one as an OSGi service, and the
+ * {@link ContentCopier} consults every one. Each method has a default that changes nothing.
  *
  * @version $Id$
  * @since 0.1.0
@@ -49,8 +49,8 @@ public interface CopyParticipant
     }
 
     /**
-     * Whether a child node is left out of copies, with everything under it, such as a container the module
-     * maintains. One participant answering {@code true} is enough, whatever the others answer.
+     * Whether a child node is left out of copies, with everything under it, such as a link that says
+     * something about the original alone. One participant answering {@code true} is enough, whatever the others answer.
      *
      * @param child a child of a node being copied
      * @return {@code true} to leave it out
