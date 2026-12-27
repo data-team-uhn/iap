@@ -33,8 +33,6 @@ import org.osgi.service.component.annotations.Reference;
 import io.uhndata.iap.schemas.models.DocumentRequirement;
 import io.uhndata.iap.schemas.models.Requirement;
 import io.uhndata.iap.submissions.models.Document;
-import io.uhndata.iap.submissions.models.DocumentVersion;
-import io.uhndata.iap.submissions.models.File;
 import io.uhndata.iap.submissions.models.Submission;
 import io.uhndata.iap.submissions.spi.RequirementDescriber;
 
@@ -145,9 +143,7 @@ public class DocumentRequirementDescriber implements RequirementDescriber
     {
         final JsonObjectBuilder json = Json.createObjectBuilder()
             .add(FormKeys.TITLE_KEY, Objects.toString(document.getTitle(), document.getName()));
-        Optional.ofNullable(document.getCurrentVersion())
-            .map(DocumentVersion::getFile)
-            .map(File::getUploadedFile)
+        Optional.ofNullable(document.getCurrentFile())
             .ifPresent(file -> json.add(FormKeys.PATH_KEY, file.getPath()));
         return json;
     }

@@ -78,7 +78,7 @@ version naming none files them in no dossier, as a time-off request is.
 A follow-up is filed against a schema of its own. Links between the two schemas, and
 between their parts, say how it relates to the original. The schemas module ships
 these types under `/LinkTypes`. Starting a follow-up reads `followUp`, and
-[carrying answers over](#carrying-over) to it reads `carriesOver`.
+[carrying content over](#carrying-over) to it reads `carriesOver`.
 
 | Type | From | To | Behaviour |
 |---|---|---|---|
@@ -121,7 +121,7 @@ none yet and its schema version names a dossier type, a dossier of that type is 
 for both, whatever type the follow-up's own version names. Only when the submission's
 version names no dossier type does the follow-up's own type count. The follow-up is then
 filed as `fileInDossier` files a new submission, in a dossier of its own when that type
-is `always`. The workflow then [carries the submission's answers over](#carrying-over)
+is `always`. The workflow then [carries the submission's content over](#carrying-over)
 to the follow-up, gives it its other parts, marks what is missing, and starts the
 workflow its schema version names, as `createSubmission` does.
 
@@ -148,14 +148,23 @@ void carryOver(@NotNull Resource followUp, @NotNull Submission original,
 | Carrier | Carries |
 |---|---|
 | `AnswerCarrier` | For each question of the follow-up's version with a `carriesOver` link to a question of the original's version, the original's answer: its values, never its extraction runs |
+| `DocumentCarrier` | For each document requirement linked to one of the original's version, the newest file the original holds there, with the document's title. Older versions stay behind, and so does whatever parsing made of the file |
+| `SelectionCarrier` (`data-requirement`) | For each [data requirement](data-requirements.md) linked to one of the original's version, the fields chosen there |
 
-Every linked question is carried, whether or not it applies yet, since the follow-up's
-conditions may depend on the answers carried. An answer to a question the original is
-not asked does not count there, so it is not carried. A question the follow-up has
-already answered keeps its answer. A link to a part that takes a different type of
-answer, or to something other than a question, carries nothing; it is logged and
-recorded as a problem for an administrator. Documents and data selections are not
-carried yet.
+Every linked question, document requirement and data requirement is carried, whether or
+not it applies yet, since the follow-up's conditions may depend on what is carried. A
+link on any other part, such as a form or a section, carries nothing. What the original
+holds for a question or requirement it is not asked does not count there, so it is not
+carried. Whatever the follow-up already holds stays.
+
+What is carried is not checked against the follow-up's schema: an answer may break its
+question's limits, a file may be of a type its requirement no longer accepts, and a
+field may be gone from its version of the catalogue. The submitter puts those right.
+
+A question, a document requirement or a data requirement carries nothing along a link to
+a part of another kind. Neither does a question linked to one of another data type, nor
+a data requirement linked to one on another catalogue. Each such link is logged and
+recorded as a problem for an administrator.
 
 ## Access
 

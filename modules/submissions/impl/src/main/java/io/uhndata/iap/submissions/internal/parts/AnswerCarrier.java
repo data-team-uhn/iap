@@ -45,9 +45,6 @@ import io.uhndata.iap.submissions.spi.PartLink;
  * with the original's answer: its values, never its extraction runs. A link to a part that takes a different kind of
  * answer is a mistake in the schema, and is recorded rather than followed.
  *
- * <p>Every linked question is carried, whether or not it applies yet, since the follow-up's conditions may read the
- * answers carried. An answer to a question the original is not asked does not count there, so it is not carried.</p>
- *
  * @version $Id$
  * @since 0.1.0
  */

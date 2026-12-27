@@ -17,13 +17,12 @@
  */
 package io.uhndata.iap.submissions.internal.parts;
 
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 
 import javax.jcr.RepositoryException;
 
+import org.apache.sling.api.resource.ModifiableValueMap;
 import org.apache.sling.api.resource.PersistenceException;
 import org.apache.sling.api.resource.Resource;
 import org.apache.sling.testing.mock.sling.ResourceResolverType;
@@ -33,24 +32,16 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.Mockito;
 
-import io.uhndata.iap.conditions.api.ConditionEvaluator;
-import io.uhndata.iap.content.models.Content;
-import io.uhndata.iap.errortracking.api.ErrorLogger;
-import io.uhndata.iap.errortracking.api.ErrorLoggerService;
 import io.uhndata.iap.schemas.models.FormItem;
 import io.uhndata.iap.schemas.models.FormRequirement;
 import io.uhndata.iap.schemas.models.Question;
 import io.uhndata.iap.schemas.models.Requirement;
 import io.uhndata.iap.schemas.models.Section;
-import io.uhndata.iap.submissions.internal.DossierFixture;
-import io.uhndata.iap.submissions.internal.SubmissionRaiser;
 import io.uhndata.iap.submissions.models.Answer;
 import io.uhndata.iap.submissions.models.Submission;
 import io.uhndata.iap.submissions.spi.PartLink;
 
-import static io.uhndata.iap.submissions.internal.DossierFixture.TYPE;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
@@ -63,11 +54,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 @ExtendWith(SlingContextExtension.class)
 class AnswerCarrierTest
 {
-    private static final String SUPER_TYPE = "sling:resourceSuperType";
+    private static final String STUDY = CarryOverFixture.STUDY;
 
-    private static final String STUDY = DossierFixture.STUDY_VERSION;
-
-    private static final String AMENDMENT = "/Schemas/amendment/v1";
+    private static final String AMENDMENT = CarryOverFixture.AMENDMENT;
 
     private static final String START_DATE = "/details/startDate";
 
@@ -75,14 +64,9 @@ class AnswerCarrierTest
 
     private final SlingContext context = new SlingContext(ResourceResolverType.JCR_OAK);
 
-    /** The paths of the schema parts whose condition does not hold; every other part applies. */
-    private final Set<String> hidden = new HashSet<>();
-
     private final AnswerWriter writer = new AnswerWriter();
 
-    private final ErrorLoggerService problems = Mockito.mock(ErrorLoggerService.class);
-
-    private DossierFixture fixture;
+    private CarryOverFixture fixture;
 
     private AnswerCarrier carrier;
 
@@ -93,36 +77,25 @@ class AnswerCarrierTest
     @BeforeEach
     void setUp() throws Exception
     {
-        ErrorLogger.setService(this.problems);
-        this.fixture = DossierFixture.installIn(this.context);
+        this.fixture = CarryOverFixture.installIn(this.context);
+        this.original = this.fixture.original();
+        this.followUp = this.fixture.followUp();
         this.context.addModelsForClasses(Requirement.class, FormRequirement.class, FormItem.class, Section.class,
             Question.class, Answer.class);
-        final ConditionEvaluator conditions = Mockito.mock(ConditionEvaluator.class);
-        Mockito.when(conditions.applies(Mockito.any(), Mockito.any()))
-            .thenAnswer(call -> !this.hidden.contains(((Content) call.getArgument(0)).getPath()));
-        this.context.registerService(ConditionEvaluator.class, conditions);
         this.context.registerService(AnswerWriter.class, this.writer);
         this.carrier = this.context.registerInjectActivateService(AnswerCarrier.class);
-        this.fixture.schemaVersion(AMENDMENT);
         for (final String version : List.of(STUDY, AMENDMENT)) {
-            this.fixture.referenceable(version + "/details",
-                Map.of(TYPE, FormRequirement.RESOURCE_TYPE, SUPER_TYPE, Requirement.RESOURCE_TYPE));
-            this.fixture.referenceable(version + "/details/more",
-                Map.of(TYPE, Section.RESOURCE_TYPE, SUPER_TYPE, FormItem.RESOURCE_TYPE));
+            this.fixture.addPart(version + "/details", FormRequirement.RESOURCE_TYPE, Requirement.RESOURCE_TYPE);
+            this.fixture.addPart(version + "/details/more", Section.RESOURCE_TYPE, FormItem.RESOURCE_TYPE);
             this.question(version + START_DATE, "date");
             this.question(version + REASON, "text");
         }
-        final SubmissionRaiser raiser = new SubmissionRaiser();
-        final Resource homepage = this.fixture.resource(DossierFixture.SUBMISSIONS);
-        this.original = raiser.raise(homepage, "Caffeine and code quality", STUDY);
-        this.followUp = raiser.raise(homepage, "Caffeine and code quality, amended", AMENDMENT);
-        this.context.resourceResolver().commit();
     }
 
     @AfterEach
     void stopRecordingProblems()
     {
-        ErrorLogger.unsetService(this.problems);
+        this.fixture.uninstall();
     }
 
     @Test
@@ -158,7 +131,7 @@ class AnswerCarrierTest
     @Test
     void carriesAnAnswerToAQuestionThatDoesNotApplyYet() throws Exception
     {
-        this.hidden.add(AMENDMENT + START_DATE);
+        this.fixture.hide(AMENDMENT + START_DATE);
         this.answer(this.original, STUDY + START_DATE, "2026-01-05");
 
         this.carryOver(START_DATE);
@@ -170,7 +143,7 @@ class AnswerCarrierTest
     void carriesNothingFromAQuestionTheOriginalIsNotAsked() throws Exception
     {
         this.answer(this.original, STUDY + START_DATE, "2026-01-05");
-        this.hidden.add(STUDY + START_DATE);
+        this.fixture.hide(STUDY + START_DATE);
 
         this.carryOver(START_DATE);
 
@@ -229,51 +202,38 @@ class AnswerCarrierTest
         this.question(AMENDMENT + "/details/count", "long");
         this.answer(this.original, STUDY + START_DATE, "2026-01-05");
 
-        this.carryOver(this.link("/details/count", START_DATE));
+        this.carryOver(this.fixture.link("/details/count", START_DATE));
 
-        this.assertRecorded(AMENDMENT + "/details/count");
+        this.fixture.assertProblemRecordedAbout(AMENDMENT + "/details/count");
         assertEquals(Map.of(), this.answersOf(this.followUp));
     }
 
     @Test
     void recordsALinkFromAQuestionToSomethingElse() throws Exception
     {
-        this.carryOver(this.link(REASON, "/details"));
+        this.carryOver(this.fixture.link(REASON, "/details"));
 
-        this.assertRecorded(AMENDMENT + REASON);
+        this.fixture.assertProblemRecordedAbout(AMENDMENT + REASON);
     }
 
     @Test
     void leavesLinksOnOtherKindsOfPartToTheirCarriers() throws Exception
     {
-        this.carryOver(this.link("/details", "/details"));
+        this.carryOver(this.fixture.link("/details", "/details"));
 
-        Mockito.verifyNoInteractions(this.problems);
+        this.fixture.assertNoProblemRecorded();
         assertEquals(Map.of(), this.answersOf(this.followUp));
     }
 
     /** Carries over along links between the questions at the same paths in both schema versions. */
     private void carryOver(final String... linked) throws PersistenceException
     {
-        this.carryOver(List.of(linked).stream().map(path -> this.link(path, path)).toArray(PartLink[]::new));
+        this.carryOver(List.of(linked).stream().map(path -> this.fixture.link(path, path)).toArray(PartLink[]::new));
     }
 
     private void carryOver(final PartLink... links) throws PersistenceException
     {
-        this.carrier.carryOver(this.followUp, this.original.adaptTo(Submission.class), List.of(links));
-        this.context.resourceResolver().commit();
-    }
-
-    private PartLink link(final String part, final String source)
-    {
-        return new PartLink(this.fixture.resource(AMENDMENT + part).adaptTo(Content.class),
-            this.fixture.resource(STUDY + source).adaptTo(Content.class));
-    }
-
-    private void assertRecorded(final String question)
-    {
-        Mockito.verify(this.problems).logProblem(Mockito.anyString(),
-            Mockito.argThat(logged -> logged != null && question.equals(logged.getSubject())));
+        this.fixture.carryOver(this.carrier, links);
     }
 
     private void answer(final Resource submission, final String question, final String... values)
@@ -289,7 +249,8 @@ class AnswerCarrierTest
 
     private void question(final String path, final String dataType) throws PersistenceException, RepositoryException
     {
-        this.fixture.referenceable(path,
-            Map.of(TYPE, Question.RESOURCE_TYPE, SUPER_TYPE, FormItem.RESOURCE_TYPE, "dataType", dataType));
+        this.fixture.addPart(path, Question.RESOURCE_TYPE, FormItem.RESOURCE_TYPE);
+        this.fixture.resource(path).adaptTo(ModifiableValueMap.class).put("dataType", dataType);
+        this.context.resourceResolver().commit();
     }
 }

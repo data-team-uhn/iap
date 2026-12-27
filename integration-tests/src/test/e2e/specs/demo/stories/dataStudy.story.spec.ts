@@ -21,7 +21,7 @@ import { expect, test, type APIRequestContext } from '@playwright/test';
 import { adminAuth, basicAuth, signInAs } from '../../../support/auth';
 import {
   chooseData, CURRENT_REGISTRY_LABEL, CURRENT_REGISTRY_VERSION, DATA_REQUIREMENT_NAME, DATA_REQUIREMENT_TYPE, IN_BOTH,
-  ONLY_IN_V1, ONLY_IN_V2, RESEARCHER, startStudy, STEWARD, VISIT_DATE,
+  ONLY_IN_V1, ONLY_IN_V2, requirementOnForm, RESEARCHER, startStudy, STEWARD, VISIT_DATE,
 } from '../../../support/dataStudyDemo';
 import { childrenOfType, type SerializedChild } from '../../../support/nodes';
 import { uniqueTitle } from '../../../support/titles';
@@ -29,15 +29,6 @@ import { uniqueTitle } from '../../../support/titles';
 /** A `datareq:Selection` as the repository serves it. */
 interface FiledSelection extends SerializedChild {
   fields?: string[];
-}
-
-/** One entry of `requirements` in a study's `.form.json`, typed for what a data requirement adds. */
-interface DataRequirementOnForm {
-  name?: string;
-  type?: string;
-  fields?: string[];
-  catalogueVersion?: string;
-  catalogueVersionLabel?: string;
 }
 
 /**
@@ -50,20 +41,6 @@ async function selectionsOf(request: APIRequestContext, study: string): Promise<
   const response = await request.get(`${study}.2.json`, { headers: adminAuth });
   expect(response.ok(), `${study} could not be read`).toBeTruthy();
   return childrenOfType(await response.json(), 'datareq:Selection');
-}
-
-/**
- * What the study's form tells the researcher about its data requirement.
- *
- * @param study the path of the `sub:Submission`, as `startStudy` returns it
- * @returns the form's entry for the requirement named `data`; `undefined` if the form lists no such requirement
- */
-async function dataRequirementOnForm(request: APIRequestContext, study: string)
-  : Promise<DataRequirementOnForm | undefined> {
-  const response = await request.get(`${study}.form.json`, { headers: basicAuth(RESEARCHER) });
-  expect(response.ok(), `the form for ${study} could not be read`).toBeTruthy();
-  const form = (await response.json()) as { requirements?: DataRequirementOnForm[] };
-  return form.requirements?.find(requirement => requirement.name === DATA_REQUIREMENT_NAME);
 }
 
 /**
@@ -110,7 +87,7 @@ test.describe('a story: choosing the data a study needs', () => {
       const cleared = await chooseData(request, study, []);
 
       expect(cleared.ok()).toBeTruthy();
-      expect((await dataRequirementOnForm(request, study))?.fields).toEqual([]);
+      expect((await requirementOnForm(request, study, DATA_REQUIREMENT_NAME))?.fields).toEqual([]);
     });
 
     test('refuses a requirement this study does not ask for', async ({ request }) => {
@@ -135,7 +112,7 @@ test.describe('a story: choosing the data a study needs', () => {
       const study = await startStudy(request, 'Reading the form back');
       await chooseData(request, study, [ IN_BOTH ]);
 
-      const data = await dataRequirementOnForm(request, study);
+      const data = await requirementOnForm(request, study, DATA_REQUIREMENT_NAME);
 
       expect(data?.type).toBe(DATA_REQUIREMENT_TYPE);
       expect(data?.fields).toEqual([ IN_BOTH ]);
@@ -146,7 +123,7 @@ test.describe('a story: choosing the data a study needs', () => {
     test('offers the version the requirement names before anything is chosen', async ({ request }) => {
       const study = await startStudy(request, 'Not started choosing');
 
-      const data = await dataRequirementOnForm(request, study);
+      const data = await requirementOnForm(request, study, DATA_REQUIREMENT_NAME);
 
       expect(data?.fields).toEqual([]);
       expect(data?.catalogueVersion).toBe(CURRENT_REGISTRY_VERSION);
@@ -193,6 +170,6 @@ test.describe('a story: choosing data in the editor', () => {
     await field.check();
 
     await expect(page.getByText('Saved', { exact: true })).toBeVisible();
-    expect((await dataRequirementOnForm(request, study))?.fields).toEqual([ VISIT_DATE ]);
+    expect((await requirementOnForm(request, study, DATA_REQUIREMENT_NAME))?.fields).toEqual([ VISIT_DATE ]);
   });
 });

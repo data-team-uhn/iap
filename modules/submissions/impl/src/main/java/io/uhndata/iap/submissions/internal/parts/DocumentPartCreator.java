@@ -17,15 +17,13 @@
  */
 package io.uhndata.iap.submissions.internal.parts;
 
-import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
-import java.util.UUID;
 import java.util.stream.Collectors;
 
 import org.apache.sling.api.resource.PersistenceException;
 import org.apache.sling.api.resource.Resource;
-import org.apache.sling.api.resource.ResourceResolver;
+import org.osgi.service.component.annotations.Activate;
 import org.osgi.service.component.annotations.Component;
 import org.osgi.service.component.annotations.Reference;
 
@@ -36,11 +34,9 @@ import io.uhndata.iap.submissions.internal.ApplicableItems;
 import io.uhndata.iap.submissions.models.Document;
 import io.uhndata.iap.submissions.models.Submission;
 import io.uhndata.iap.submissions.spi.PartCreator;
-import io.uhndata.iap.utils.ReferenceUtils;
-import io.uhndata.iap.utils.VersioningUtils;
 
 /**
- * Gives every document requirement that applies a document of its own, empty until something is uploaded into it.
+ * Gives an empty document to every document requirement that applies and has none yet.
  *
  * @version $Id$
  * @since 0.1.0
@@ -48,8 +44,22 @@ import io.uhndata.iap.utils.VersioningUtils;
 @Component(service = PartCreator.class)
 public class DocumentPartCreator implements PartCreator
 {
-    @Reference
-    private ConditionEvaluator conditions;
+    private final ConditionEvaluator conditions;
+
+    private final DocumentWriter writer;
+
+    /**
+     * Builds the creator.
+     *
+     * @param conditions decides which documents the submitter is asked for
+     * @param writer creates the documents
+     */
+    @Activate
+    public DocumentPartCreator(@Reference final ConditionEvaluator conditions, @Reference final DocumentWriter writer)
+    {
+        this.conditions = conditions;
+        this.writer = writer;
+    }
 
     @Override
     public void createMissing(final Resource submission) throws PersistenceException
@@ -63,25 +73,8 @@ public class DocumentPartCreator implements PartCreator
             .collect(Collectors.toSet());
         for (final DocumentRequirement requirement : ApplicableItems.getDocumentRequirements(model, this.conditions)) {
             if (!fulfilled.contains(requirement.getPath())) {
-                createDocument(submission, requirement);
+                this.writer.createEmpty(submission, requirement);
             }
         }
-    }
-
-    /**
-     * Creates the empty document for a requirement.
-     *
-     * @param submission the submission
-     * @param requirement the requirement
-     * @throws PersistenceException when it cannot be written
-     */
-    private static void createDocument(final Resource submission, final DocumentRequirement requirement)
-        throws PersistenceException
-    {
-        final ResourceResolver resolver = submission.getResourceResolver();
-        VersioningUtils.checkOut(submission);
-        final Resource document = resolver.create(submission, UUID.randomUUID().toString(),
-            Map.of("jcr:primaryType", "sub:Document"));
-        ReferenceUtils.setReference(document, "fulfills", requirement);
     }
 }

@@ -23,16 +23,16 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Stream;
 
-import org.apache.sling.api.resource.ModifiableValueMap;
 import org.apache.sling.api.resource.PersistenceException;
 import org.apache.sling.api.resource.Resource;
+import org.osgi.service.component.annotations.Activate;
 import org.osgi.service.component.annotations.Component;
+import org.osgi.service.component.annotations.Reference;
 
 import io.uhndata.iap.datarequirement.models.CatalogueVersion;
 import io.uhndata.iap.datarequirement.models.DataRequirement;
 import io.uhndata.iap.datarequirement.models.Selection;
 import io.uhndata.iap.submissions.models.Submission;
-import io.uhndata.iap.utils.VersioningUtils;
 import io.uhndata.iap.workflows.api.InvalidPayloadException;
 import io.uhndata.iap.workflows.api.InvalidStateException;
 import io.uhndata.iap.workflows.api.NotAuthorizedException;
@@ -49,7 +49,8 @@ import io.uhndata.iap.workflows.spi.WorkflowTaskContext;
  * <p>Each save replaces the whole selection. Clearing it or ticking a whole collection changes many fields at once,
  * and the complete list carries that without separate messages for additions and removals.</p>
  *
- * <p>The keys are checked against the catalogue version the requirement names.</p>
+ * <p>The keys are checked against the catalogue version the requirement names. A field that version does not offer can
+ * stay in a selection that already holds it, but cannot be added.</p>
  *
  * @version $Id$
  * @since 0.1.0
@@ -66,8 +67,18 @@ public class SaveDataSelectionHandler implements ServiceTaskHandler
     /** The payload entry carrying the chosen field keys. */
     static final String FIELDS_PARAMETER = "fields";
 
-    /** Where a selection records the chosen field keys. */
-    private static final String FIELDS_PROPERTY = "fields";
+    private final SelectionWriter writer;
+
+    /**
+     * Builds the handler.
+     *
+     * @param writer stores the chosen fields
+     */
+    @Activate
+    public SaveDataSelectionHandler(@Reference final SelectionWriter writer)
+    {
+        this.writer = writer;
+    }
 
     @Override
     public String getName()
@@ -83,11 +94,9 @@ public class SaveDataSelectionHandler implements ServiceTaskHandler
         final DataRequirement requirement = getRequirement(submission, context);
         final Selection selection = getSelection(submission, requirement);
         final String[] chosen = getChosenKeys(context);
-        checkOffered(requirement.getCatalogueVersion(), chosen);
+        checkMayChoose(chosen, requirement.getCatalogueVersion(), selection);
 
-        VersioningUtils.checkOut(context.getTarget());
-        final Resource stored = getResource(context.getTarget(), selection);
-        recordFields(stored, chosen);
+        final Resource stored = this.writer.store(context.getTarget(), requirement, List.of(chosen));
         context.recordRole(stored, "chose data for " + requirement.getLabel());
     }
 
@@ -179,49 +188,27 @@ public class SaveDataSelectionHandler implements ServiceTaskHandler
     }
 
     /**
-     * Refuses a key the version does not offer.
+     * Refuses a key the version does not offer, unless the selection already holds it. Every save sends the whole
+     * selection, so refusing such a key would also refuse every other change to it.
      *
-     * @param version the catalogue version the keys are checked against
      * @param chosen the submitted field keys
-     * @throws InvalidPayloadException when a key names no field in that version
+     * @param version the catalogue version the keys are checked against
+     * @param selection the selection being replaced
+     * @throws InvalidPayloadException when a key names no field in that version, and is new to the selection
      */
-    private void checkOffered(final CatalogueVersion version, final String[] chosen)
+    private void checkMayChoose(final String[] chosen, final CatalogueVersion version, final Selection selection)
         throws InvalidPayloadException
     {
         if (chosen.length == 0) {
             return;
         }
         final Set<String> offered = version.getFieldKeys();
+        final List<String> held = selection.getFieldKeys();
         final List<String> unknown = Arrays.stream(chosen)
-            .filter(key -> !offered.contains(key))
+            .filter(key -> !offered.contains(key) && !held.contains(key))
             .toList();
         if (!unknown.isEmpty()) {
             throw new InvalidPayloadException("This catalogue does not offer " + String.join(", ", unknown));
         }
-    }
-
-    /**
-     * The selection's resource, through the session the task writes with.
-     *
-     * @param target the submission the selection belongs to
-     * @param selection the selection
-     * @return its resource
-     */
-    private Resource getResource(final Resource target, final Selection selection)
-    {
-        return Objects.requireNonNull(target.getResourceResolver().getResource(selection.getPath()),
-            "A selection the submission lists can be read through the same session");
-    }
-
-    /**
-     * Replaces the chosen keys.
-     *
-     * @param stored the selection's resource
-     * @param chosen the keys to record
-     */
-    private void recordFields(final Resource stored, final String[] chosen)
-    {
-        Objects.requireNonNull(stored.adaptTo(ModifiableValueMap.class),
-            "A selection read through the engine's own resolver is always modifiable").put(FIELDS_PROPERTY, chosen);
     }
 }

@@ -661,6 +661,30 @@ class SubmissionTest
     }
 
     @Test
+    void findsTheDocumentThatFulfillsARequirement()
+        throws RepositoryException
+    {
+        final Submission submission = this.submissionWithReviews();
+        this.context.create().resource("/Submissions/submission/consent", Map.of(
+            SLING_RESOURCE_TYPE, Document.RESOURCE_TYPE, "fulfills", CONSENT_ID));
+        this.context.create().resource("/Submissions/submission/letter", Map.of(
+            SLING_RESOURCE_TYPE, Document.RESOURCE_TYPE, "fulfills", REB_ID));
+
+        assertEquals("letter", submission.findDocumentFor(this.reb()).getName());
+    }
+
+    @Test
+    void findsNoDocumentForARequirementWithoutOne()
+        throws RepositoryException
+    {
+        final Submission submission = this.submissionWithReviews();
+        this.context.create().resource("/Submissions/submission/consent", Map.of(
+            SLING_RESOURCE_TYPE, Document.RESOURCE_TYPE, "fulfills", CONSENT_ID));
+
+        assertNull(submission.findDocumentFor(this.reb()));
+    }
+
+    @Test
     void ignoresADecisionOnAnotherRequirement()
         throws RepositoryException
     {

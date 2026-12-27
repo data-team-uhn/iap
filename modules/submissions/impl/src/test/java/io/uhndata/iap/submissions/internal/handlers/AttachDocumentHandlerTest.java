@@ -53,6 +53,7 @@ import io.uhndata.iap.schemas.models.FormRequirement;
 import io.uhndata.iap.schemas.models.Question;
 import io.uhndata.iap.schemas.models.Schema;
 import io.uhndata.iap.schemas.models.SchemaVersion;
+import io.uhndata.iap.submissions.internal.parts.DocumentWriter;
 import io.uhndata.iap.submissions.models.Document;
 import io.uhndata.iap.submissions.models.DocumentVersion;
 import io.uhndata.iap.submissions.models.File;
@@ -112,7 +113,7 @@ class AttachDocumentHandlerTest
     // JCR-backed rather than the plain mock: the handler writes a real REFERENCE and a real binary
     private final SlingContext context = new SlingContext(ResourceResolverType.JCR_MOCK);
 
-    private final AttachDocumentHandler handler = new AttachDocumentHandler();
+    private AttachDocumentHandler handler;
 
     private Resource target;
 
@@ -125,6 +126,8 @@ class AttachDocumentHandlerTest
     @BeforeEach
     void setUp() throws RepositoryException
     {
+        this.context.registerInjectActivateService(DocumentWriter.class);
+        this.handler = this.context.registerInjectActivateService(AttachDocumentHandler.class);
         this.node = Mockito.mock(Node.class);
         Mockito.when(this.node.isCheckedOut()).thenReturn(true);
         this.context.addModelsForClasses(Content.class, Entity.class, EntityPart.class, Schema.class,
@@ -487,10 +490,8 @@ class AttachDocumentHandlerTest
     }
 
     @Test
-    void translatesAnUnreadableUploadIntoAPersistenceFailure()
+    void failsOnAnUnreadableUploadBeforeWritingAnything()
     {
-        // The upload fails after the document node is created. The engine discards the uncommitted node, so the
-        // handler only has to fail in a way the engine recognises.
         final EventAttachment broken = new EventAttachment()
         {
             @Override
@@ -520,7 +521,8 @@ class AttachDocumentHandlerTest
 
         final PersistenceException failure = assertThrows(PersistenceException.class,
             () -> this.handler.execute(context(payload(NOTE, broken))));
-        assertTrue(failure.getMessage().contains("Could not store"));
+        assertTrue(failure.getMessage().contains("Could not read"));
+        assertFalse(this.target.hasChildren());
     }
 
     private Map<String, Object> payload(final String requirement, final Object file)

@@ -18,24 +18,21 @@
 package io.uhndata.iap.datarequirement.internal;
 
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
-import java.util.UUID;
 
 import org.apache.sling.api.resource.PersistenceException;
 import org.apache.sling.api.resource.Resource;
+import org.osgi.service.component.annotations.Activate;
 import org.osgi.service.component.annotations.Component;
+import org.osgi.service.component.annotations.Reference;
 
 import io.uhndata.iap.datarequirement.models.DataRequirement;
-import io.uhndata.iap.datarequirement.models.Selection;
 import io.uhndata.iap.submissions.models.Submission;
 import io.uhndata.iap.submissions.spi.PartCreator;
-import io.uhndata.iap.utils.ReferenceUtils;
-import io.uhndata.iap.utils.VersioningUtils;
 
 /**
- * Gives each data requirement that applies an empty selection of its own. The completeness check marks the empty
- * selection as missing, and a save records the chosen fields into it.
+ * Gives an empty selection to each data requirement that applies and has none yet. The completeness check marks the
+ * empty selection as missing, and a save records the chosen fields into it.
  *
  * @version $Id$
  * @since 0.1.0
@@ -43,9 +40,18 @@ import io.uhndata.iap.utils.VersioningUtils;
 @Component(service = PartCreator.class)
 public class SelectionPartCreator implements PartCreator
 {
-    private static final String PRIMARY_TYPE_PROPERTY = "jcr:primaryType";
+    private final SelectionWriter writer;
 
-    private static final String FULFILLS_PROPERTY = "fulfills";
+    /**
+     * Builds the creator.
+     *
+     * @param writer creates the selections
+     */
+    @Activate
+    public SelectionPartCreator(@Reference final SelectionWriter writer)
+    {
+        this.writer = writer;
+    }
 
     @Override
     public void createMissing(final Resource submission) throws PersistenceException
@@ -58,23 +64,7 @@ public class SelectionPartCreator implements PartCreator
             .filter(requirement -> requirement.findSelectionIn(model) == null)
             .toList();
         for (final DataRequirement requirement : unanswered) {
-            createSelection(submission, requirement);
+            this.writer.createEmpty(submission, requirement);
         }
-    }
-
-    /**
-     * Creates the empty selection for a requirement.
-     *
-     * @param submission the submission's resource, through the session writing it
-     * @param requirement the requirement the selection answers
-     * @throws PersistenceException when it cannot be written
-     */
-    private void createSelection(final Resource submission, final DataRequirement requirement)
-        throws PersistenceException
-    {
-        VersioningUtils.checkOut(submission);
-        final Resource selection = submission.getResourceResolver().create(submission, UUID.randomUUID().toString(),
-            Map.of(PRIMARY_TYPE_PROPERTY, Selection.NODE_TYPE));
-        ReferenceUtils.setReference(selection, FULFILLS_PROPERTY, requirement);
     }
 }

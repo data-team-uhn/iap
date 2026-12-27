@@ -61,7 +61,7 @@ class DocumentTest
     void setUp()
     {
         this.context.addModelsForClasses(Content.class, EntityPart.class, Document.class, DocumentRequirement.class,
-            DocumentVersion.class, Section.class, SectionRequirement.class);
+            DocumentVersion.class, File.class, Section.class, SectionRequirement.class);
     }
 
     @Test
@@ -184,6 +184,29 @@ class DocumentTest
 
         assertTrue(document.getVersions().isEmpty());
         assertNull(document.getCurrentVersion());
+    }
+
+    @Test
+    void readsTheFileOfTheCurrentRevision()
+    {
+        final Resource resource = this.context.create().resource("/Submissions/submission/consent",
+            SLING_RESOURCE_TYPE, Document.RESOURCE_TYPE);
+        for (final String version : List.of("v1", "v2")) {
+            final String path = "/Submissions/submission/consent/" + version;
+            this.context.create().resource(path, SLING_RESOURCE_TYPE, DocumentVersion.RESOURCE_TYPE);
+            this.context.create().resource(path + "/file", SLING_RESOURCE_TYPE, File.RESOURCE_TYPE);
+            this.context.create().resource(path + "/file/uploadedFile", SLING_RESOURCE_TYPE, "nt/file");
+        }
+
+        assertEquals("/Submissions/submission/consent/v2/file/uploadedFile",
+            resource.adaptTo(Document.class).getCurrentFile().getPath());
+    }
+
+    @Test
+    void hasNoFileBeforeAnythingIsUploaded()
+    {
+        assertNull(this.context.create().resource("/Submissions/submission/consent",
+            SLING_RESOURCE_TYPE, Document.RESOURCE_TYPE).adaptTo(Document.class).getCurrentFile());
     }
 
     @Test
