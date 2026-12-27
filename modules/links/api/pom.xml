@@ -122,6 +122,12 @@
       <artifactId>iap-error-tracking-api</artifactId>
       <version>${project.version}</version>
     </dependency>
+    <!-- Writing links in serialized content -->
+    <dependency>
+      <groupId>${project.groupId}</groupId>
+      <artifactId>iap-serialization-json</artifactId>
+      <version>${project.version}</version>
+    </dependency>
     <dependency>
       <groupId>jakarta.json</groupId>
       <artifactId>jakarta.json-api</artifactId>

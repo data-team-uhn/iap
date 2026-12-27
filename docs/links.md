@@ -132,6 +132,21 @@ manager reads them with its own `iap-link-types` service user, which can read no
 else. They are cached until `/LinkTypes` changes. **An access control policy that hides
 a definition from a user does not stop the manager resolving it for that user.**
 
+### In JSON
+
+Content serialized with its children has its links listed under `link:links`, each as the
+path of its type, its label, and the path it points at or the value it records:
+
+```json
+"link:links": [
+  { "type": "/LinkTypes/followUp", "label": "Amendment", "reference": "/Schemas/amendment" }
+]
+```
+
+A target that was deleted, or that the reader may not see, is left out. The `-links`
+selector writes the link nodes themselves instead, with their targets inlined
+([processors](json-serialization.md#the-processors)).
+
 ## Marking content linkable
 
 The `link:Linkable` mixin declares the `link:links` container, kept out of the
