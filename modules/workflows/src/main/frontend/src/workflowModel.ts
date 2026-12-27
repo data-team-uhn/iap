@@ -83,7 +83,7 @@ function text(value: unknown): string {
   return typeof value === "string" ? value : "";
 }
 
-// The versions stored under a serialized workflow definition, in the repository's own order.
+// The versions stored under a serialized workflow definition, in the order they were created.
 function parseVersions(definitionPath: string, definition: SerializedNode): WorkflowVersionSummary[] {
   return Object.entries(definition)
     .filter(([, value]) => isNode(value) && value["jcr:primaryType"] === "wf:WorkflowVersion")

@@ -48,6 +48,9 @@
 
 // A list of the data a submitter may be asked to choose from. What it lists lives in its versions.
 [datareq:Catalogue] > data:Entity, tag:Boundary
+  // The versions are kept in the order they were created
+  orderable
+
   - sling:resourceType (STRING) = "datareq/Catalogue" mandatory autocreated protected
 
   - title (STRING) mandatory
