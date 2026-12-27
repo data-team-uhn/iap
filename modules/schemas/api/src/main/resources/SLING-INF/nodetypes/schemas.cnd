@@ -98,6 +98,9 @@
 // A named schema. It only identifies the schema, and its versions hold what
 // a submission is asked for.
 [sch:Schema] > data:Entity, tag:Boundary
+  // The versions are kept in the order they were created
+  orderable
+
   - sling:resourceType (STRING) = "sch/Schema" mandatory autocreated protected
 
   // The schema's name, as people read it

@@ -88,6 +88,9 @@
 //-----------------------------------------------------------------------------
 // The top-level template describing a workflow process.
 [wf:WorkflowDefinition] > data:Entity, tag:Boundary
+  // The versions are kept in the order they were created
+  orderable
+
   - sling:resourceType (STRING) = "wf/WorkflowDefinition" mandatory autocreated protected
 
   // Human-readable name for this workflow

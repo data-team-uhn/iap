@@ -17,6 +17,7 @@
  */
 package io.uhndata.iap.schemas.editing.internal.handlers;
 
+import java.util.List;
 import java.util.Map;
 
 import org.apache.sling.api.resource.PersistenceException;
@@ -29,6 +30,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 
 import io.uhndata.iap.schemas.editing.internal.SchemaFixture;
+import io.uhndata.iap.schemas.models.Schema;
+import io.uhndata.iap.schemas.models.SchemaVersion;
 import io.uhndata.iap.workflows.api.InvalidPayloadException;
 import io.uhndata.iap.workflows.api.WorkflowDefinitionException;
 import io.uhndata.iap.workflows.api.WorkflowException;
@@ -86,6 +89,20 @@ class CreateSchemaVersionHandlerTest
         this.handler.execute(task(schema, Map.of()));
 
         assertEquals("2.0", this.fixture.get("/Schemas/study/v2").getValueMap().get("version"));
+    }
+
+    @Test
+    void addsEachVersionAfterTheOthers() throws WorkflowException, PersistenceException
+    {
+        this.fixture.schema("study");
+        for (int i = 0; i < 6; ++i) {
+            this.handler.execute(task(this.fixture.get("/Schemas/study"), Map.of()));
+            this.context.resourceResolver().commit();
+        }
+
+        assertEquals(List.of("v1", "v2", "v3", "v4", "v5", "v6"),
+            this.fixture.get("/Schemas/study").adaptTo(Schema.class).getVersions().stream()
+                .map(SchemaVersion::getName).toList());
     }
 
     @Test

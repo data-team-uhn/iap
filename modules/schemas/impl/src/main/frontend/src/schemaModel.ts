@@ -43,7 +43,7 @@ export const childNamesOf = (node: SerializedNode): string[] => childrenOf(node)
 // The name of a node, or undefined for no node, such as the sibling after the last one
 export const nameIfAny = (node?: SerializedNode): string | undefined => node && nameOf(node);
 
-// A schema's versions by label, with numbers compared as numbers. A schema does not keep its versions in order.
+// A schema's versions by label, with numbers compared as numbers.
 export const versionsOf = (schema: SerializedNode): SerializedNode[] => Object.values(schema)
   .filter(value => isOfType(value, "sch:SchemaVersion"))
   .sort((one, other) => versionLabelOf(one).localeCompare(versionLabelOf(other), undefined, { numeric: true }));
