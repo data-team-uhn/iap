@@ -87,10 +87,26 @@ these types under `/LinkTypes`. Starting a follow-up reads `followUp`, and
 
 A version made as a [copy](links.md#copies) of another keeps both kinds of link: it
 offers the same follow-ups, and its parts start from the same parts of the original's
-version. Nothing links to it yet, though. A `carriesOver` link points at one part of one
-version, so when the original's schema gets a new version, the follow-up's parts need
-links to that version's parts too. A part may hold one link for each version of the
-original's schema that it can start from.
+version. A `carriesOver` link points at one part of one version, so a part holds one
+link for each version of the original's schema that it can start from.
+
+Publishing or reactivating a version of the original's schema adds the links into it.
+The `linkFollowUps` step (`LinkFollowUpsHandler`, `schemas/impl`) looks at every part,
+in any version of any schema, that starts from another version of the same schema. It
+links the part to the one at the same place in the version being published, by its path
+within the version. Where a part starts from several versions, the newest that has a
+match decides. A part is left as it is when:
+
+- it already has a link into the version;
+- nothing is at that place any more;
+- the part there takes another answer: it is of another type, a question with another
+  `dataType`, or a data requirement on another catalogue. `SchemaPart.isCompatibleWith`
+  decides this, here and when content is carried over.
+
+Follow-up versions of every state are linked, active ones included: a link does not
+change what a version asks. The older links stay, for submissions filed against the
+older versions. An administrator can run the step again on an active version, with its
+`linkFollowUps` event, to pick up links added since.
 
 ## Opening a dossier
 

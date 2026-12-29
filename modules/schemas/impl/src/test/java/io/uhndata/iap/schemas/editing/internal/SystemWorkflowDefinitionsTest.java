@@ -37,6 +37,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 
+import io.uhndata.iap.schemas.editing.internal.followups.LinkFollowUpsHandler;
 import io.uhndata.iap.schemas.editing.internal.handlers.CreateSchemaVersionHandler;
 import io.uhndata.iap.workflows.api.WorkflowException;
 import io.uhndata.iap.workflows.testing.InstalledWorkflows;
@@ -79,7 +80,8 @@ class SystemWorkflowDefinitionsTest
 
     private static final Set<String> HANDLERS = Set.of("createEntity", "callActivity", "addTag", "removeTag", "delete",
         "addLink", "copyContent", "updateContent", "createContent", "moveContent", "renameContent", "replaceContent",
-        "retireActiveVersions", CreateSchemaVersionHandler.HANDLER_NAME, "checkValid");
+        "retireActiveVersions", CreateSchemaVersionHandler.HANDLER_NAME, "checkValid",
+        LinkFollowUpsHandler.HANDLER_NAME);
 
     private final SlingContext context = new SlingContextBuilder(ResourceResolverType.JCR_OAK)
         .plugin(WorkflowPlugins.ENGINE)
@@ -102,7 +104,7 @@ class SystemWorkflowDefinitionsTest
     @Test
     void everyDefinitionIsReachableAdministrativeAndPerformable()
     {
-        assertEquals(24, this.shipped.names().size());
+        assertEquals(25, this.shipped.names().size());
         for (final String name : this.shipped.names()) {
             assertTrue(BOUND_TYPES.contains(this.shipped.targetType(name)), name);
             assertEquals(List.of("iap-administrators"), this.shipped.performers(name), name);
@@ -127,6 +129,22 @@ class SystemWorkflowDefinitionsTest
         assertEquals("retireSchemaVersion", answering(VERSION, "retire", tagged("active")));
         assertEquals("updatePublishedSchemaVersion", answering(VERSION, UPDATE, tagged("active")));
         assertNull(answering(VERSION, "activate", tagged("active")));
+    }
+
+    @Test
+    void aVersionOpenedToSubmissionsHasFollowUpsLinkedToIt()
+    {
+        for (final String name : List.of("activateSchemaVersion", "reactivateSchemaVersion")) {
+            assertTrue(this.shipped.handlers(name).contains(LinkFollowUpsHandler.HANDLER_NAME), name);
+        }
+    }
+
+    @Test
+    void followUpsAreLinkedByHandToAnActiveVersionOnly() throws WorkflowException, PersistenceException
+    {
+        assertEquals("linkSchemaVersionFollowUps", answering(VERSION, "linkFollowUps", tagged("active")));
+        assertNull(answering(VERSION, "linkFollowUps", tagged(DRAFT)));
+        assertNull(answering(VERSION, "linkFollowUps", tagged(RETIRED)));
     }
 
     @Test

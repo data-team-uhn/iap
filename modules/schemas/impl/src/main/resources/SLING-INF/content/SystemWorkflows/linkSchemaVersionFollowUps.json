@@ -1,0 +1,11 @@
+{
+  "jcr:primaryType": "wf:WorkflowDefinition",
+  "title": "Let follow-ups start from a schema version",
+  "v1": {
+    "jcr:primaryType": "wf:WorkflowVersion",
+    "version": "1.0",
+    "tags": ["active"],
+    "targetResourceType": "sch/SchemaVersion",
+    "description": "Links the follow-ups of the schema's other versions to an active version."
+  }
+}
