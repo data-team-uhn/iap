@@ -108,6 +108,22 @@ change what a version asks. The older links stay, for submissions filed against 
 older versions. An administrator can run the step again on an active version, with its
 `linkFollowUps` event, to pick up links added since.
 
+What stays unlinked no longer carries over. `GET <version>.followUpGaps.json`
+(`FollowUpGapsServlet`) lists those parts, worked out when asked rather than stored. It
+answers for a version from either side:
+
+- An active version is an original. For each follow-up it offers, the active version of
+  that follow-up's schema may have parts it does not fill. A retired schema is passed
+  over, since no follow-up can be started on it.
+- A draft or active version may be a follow-up. It may itself have parts that the active
+  version of an original's schema does not fill. Only originals that offer the
+  follow-up count.
+
+Each part is `linkable` when running `linkFollowUps` again would link it to a matching
+part. The version's page in the admin console lists the same parts in a note, not a
+warning, since a revised schema may have dropped or changed them on purpose. The
+original's page offers to link what can be, and the follow-up's page leads there.
+
 ## Opening a dossier
 
 The `createSubmission` system workflow files each submission it creates with its

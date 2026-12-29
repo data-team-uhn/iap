@@ -21,6 +21,7 @@ import java.util.List;
 import java.util.Map;
 
 import javax.jcr.RepositoryException;
+import javax.jcr.Session;
 
 import org.apache.sling.api.resource.ModifiableValueMap;
 import org.apache.sling.api.resource.PersistenceException;
@@ -33,11 +34,12 @@ import io.uhndata.iap.links.models.Linkable;
 import io.uhndata.iap.links.testing.LinkServices;
 import io.uhndata.iap.schemas.editing.internal.SchemaFixture;
 import io.uhndata.iap.schemas.models.SchemaPart;
+import io.uhndata.iap.tags.testing.PropertyTagging;
 
 /**
  * A study schema with a retired version and the active one that replaced it, and an amendment schema with an active
- * version. Each version has an empty form called {@code form}. Nothing is linked: a test adds the links it needs. The
- * context must be backed by Oak.
+ * version. Each version has an empty form called {@code form}. Nothing is linked: a test adds the links it needs,
+ * the one offering amendments of a study included. The context must be backed by Oak.
  *
  * @version $Id$
  * @since 0.1.0
@@ -62,11 +64,13 @@ final class FollowUpFixture
     {
         this.context = context;
         this.schemas = new SchemaFixture(context);
+        PropertyTagging.installIn(context);
         for (final String base : List.of("FormItem", "Requirement")) {
             context.create().resource("/libs/sch/" + base, "sling:resourceSuperType", SchemaPart.RESOURCE_TYPE);
         }
         this.links = LinkServices.installIn(context);
         this.links.defineInternal(CARRIES_OVER);
+        this.links.defineInternal("followUp");
         this.links.defineInternal("related");
         final Resource study = this.schemas.schema("study");
         this.version(study, "v1", "retired");
@@ -149,6 +153,20 @@ final class FollowUpFixture
         while (System.currentTimeMillis() == now) {
             Thread.onSpinWait();
         }
+    }
+
+    /**
+     * Moves content, as archiving does. Its links stay, and so do those to it.
+     *
+     * @param from its path
+     * @param to its new path
+     * @throws RepositoryException when it cannot be moved
+     */
+    void move(final String from, final String to) throws RepositoryException
+    {
+        final Session session = this.context.resourceResolver().adaptTo(Session.class);
+        session.move(from, to);
+        session.save();
     }
 
     /**

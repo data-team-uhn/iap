@@ -209,7 +209,7 @@ Before writing a dialog or an error state, check `frontend-commons/components`:
 | `WidgetDashboard`, `Widget` | The responsive grid of an extension point's widgets, and the titled frame around each |
 | `WidgetStatList` | The figures inside a widget, read from a tool's `adminSummary.json`: each value, then what it is a figure for, aligned in a grid |
 | `ConfirmActionDialog`, `ResponsiveDialog` | A dialog that asks before an action, and a dialog that fills the screen on a phone |
-| `ActionBar`, `EventAction` | The actions registered on an [action point](ui-extensions.md#action-points), and an icon button that confirms and sends one workflow event |
+| `ActionBar`, `EventAction`, `EventButton` | The actions registered on an [action point](ui-extensions.md#action-points), and an icon or a text button that confirms and sends one workflow event |
 | `ErrorDialog`, `ErrorPage`, `LoadError`, `GenericErrorPage`, `PageNotFound` | Failure states |
 | `LoadingOverlay` | Waiting |
 | `DelayedSpinner` | Content still loading, in its place, once the load has taken a moment |

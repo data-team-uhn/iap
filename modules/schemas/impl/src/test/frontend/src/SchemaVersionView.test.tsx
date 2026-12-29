@@ -130,6 +130,55 @@ describe("SchemaVersionView", () => {
     expect(await screen.findByText(notice)).toBeInTheDocument();
   });
 
+  describe("with answers that no longer carry over", () => {
+    const DRAFT = "/Schemas/study/v3";
+    const NOTICE = /no longer carry over/;
+    const gapOn = (path: string) => ({
+      followUp: { path: "/Schemas/amendment/v1", title: "Amendment", version: "1.0" },
+      original: { path, title: "Clinical study", version: "3.0" },
+      parts: [ { path: "/Schemas/amendment/v1/form/arms", name: "\"Arms\"", linkable: false } ],
+    });
+    const confirm = async (name: string) =>
+      fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name }));
+
+    it("checks again once the version is activated", async () => {
+      const gaps: Record<string, unknown[]> = {};
+      serveSchemas({ gaps });
+      renderVersion("study", "v3");
+      fireEvent.click(await screen.findByRole("button", { name: "Activate" }));
+      expect(screen.queryByText(NOTICE)).not.toBeInTheDocument();
+
+      gaps[DRAFT] = [ gapOn(DRAFT) ];
+      await confirm("Activate");
+
+      expect(await screen.findByText(NOTICE)).toBeInTheDocument();
+    });
+
+    it("checks again once a part is removed", async () => {
+      const gaps: Record<string, unknown[]> = { [DRAFT]: [ gapOn(DRAFT) ] };
+      serveSchemas({ gaps });
+      renderVersion("study", "v3");
+      expect(await screen.findByText(NOTICE)).toBeInTheDocument();
+      fireEvent.click(within(await card("Your age")).getByRole("button", { name: "Remove" }));
+
+      gaps[DRAFT] = [];
+      await confirm("Remove");
+
+      await waitFor(() => expect(screen.queryByText(NOTICE)).not.toBeInTheDocument());
+    });
+
+    it("says when it could not check, and checks again on request", async () => {
+      serveSchemas({ failGaps: true });
+      renderVersion("study", "v3");
+
+      expect(await screen.findByText("What carries over to follow-ups could not be checked")).toBeInTheDocument();
+      vi.unstubAllGlobals();
+      serveSchemas({ gaps: { [DRAFT]: [ gapOn(DRAFT) ] } });
+      fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+      expect(await screen.findByText(NOTICE)).toBeInTheDocument();
+    });
+  });
+
   it("opens a question on what it accepts and when it is asked", async () => {
     serveSchemas();
     renderVersion("study", "v2");

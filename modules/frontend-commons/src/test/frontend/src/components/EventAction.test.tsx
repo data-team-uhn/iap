@@ -19,7 +19,7 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 
-import { ActionIcon, EventAction } from "@iap/frontend-commons/components/EventAction";
+import { ActionIcon, EventAction, EventButton } from "@iap/frontend-commons/components/EventAction";
 import { NoticeProvider } from "@iap/frontend-commons/components/NoticeSnackbar";
 import { jsonResponse, stubFetch } from "@iap/frontend-commons/fetch.fixture";
 
@@ -52,6 +52,23 @@ const openConfirmation = async () => {
   fireEvent.click(screen.getByRole("button", { name: "Retire" }));
   return screen.findByRole("dialog");
 };
+
+describe("EventButton", () => {
+  it("shows its name, and sends the event once confirmed", async () => {
+    const fetch = serve();
+    const reload = vi.fn();
+    render(<EventButton path="/Workflows/review" reload={reload} label="Retire" event="retire" title="Retire Review"
+      explanation="No new reviews will start." />, { wrapper: NoticeProvider });
+
+    expect(screen.getByText("Retire")).toBeInTheDocument();
+    const dialog = await openConfirmation();
+    expect(fetch).not.toHaveBeenCalled();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Retire" }));
+
+    await waitFor(() => { expect(reload).toHaveBeenCalled(); });
+    expect(fetch).toHaveBeenCalledWith("/Workflows/review.retire.json", expect.objectContaining({ method: "POST" }));
+  });
+});
 
 describe("EventAction", () => {
   it("asks before it sends anything", async () => {

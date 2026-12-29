@@ -16,7 +16,7 @@
  * limitations under the License.
  */
 
-import { type ReactNode } from "react";
+import { useCallback, type ReactNode } from "react";
 
 import { Alert, Stack, Typography } from "@mui/material";
 import { useNavigate } from "react-router";
@@ -30,9 +30,11 @@ import { descriptionOf, nameOf, pathOf, titleOf, type SerializedNode } from "@ia
 import { versionLabelOf } from "@iap/frontend-commons/versionNumbers";
 import TagChip from "@iap/tags/TagChip";
 
+import FollowUpGapsNotice from "./FollowUpGapsNotice";
 import { noticeOf, versionsOf } from "./schemaModel";
 import SchemaVersionActions from "./SchemaVersionActions";
 import SchemaVersionTree from "./SchemaVersionTree";
+import { useFollowUpGaps } from "./useFollowUpGaps";
 import { schemaPageUrl } from "./useSchemaList";
 import { useSchemaVersionTree } from "./useSchemaVersionTree";
 
@@ -55,7 +57,13 @@ function SchemaVersionView(
   const schemaPage = schemaPageUrl(nameOf(schema));
   usePageCrumbs([ { path: schemaPage, label: titleOf(schema) } ]);
   const version = versionsOf(schema).find(candidate => nameOf(candidate) === versionName);
-  const { tree, loading, loadError, reload } = useSchemaVersionTree(`${pathOf(schema)}/${versionName}`);
+  const versionPath = `${pathOf(schema)}/${versionName}`;
+  const { tree, loading, loadError, reload: reloadTree } = useSchemaVersionTree(versionPath);
+  const { gaps, loadError: gapsError, reload: reloadGaps } = useFollowUpGaps(versionPath);
+  // Any change to the version or its parts may change what a follow-up starts from
+  const reloadContent = useCallback(async () => {
+    await Promise.all([ reloadTree(), reloadGaps() ]);
+  }, [ reloadTree, reloadGaps ]);
 
   if (!version) {
     return (
@@ -80,7 +88,7 @@ function SchemaVersionView(
             schema={schema}
             reload={() => {
               reloadSchema();
-              void reload();
+              void reloadContent();
             }}
             removed={() => void navigate(schemaPage)}
             comparisonDefaults={comparisonDefaults}
@@ -95,10 +103,14 @@ function SchemaVersionView(
           // A note, not an alert: the guidance stays, and a screen reader does not interrupt with it
           <Alert severity="info" role="note">{notice}</Alert>
         ) }
+        { gapsError
+          ? <LoadError title="What carries over to follow-ups could not be checked" message={gapsError}
+            onRetry={reloadGaps} />
+          : <FollowUpGapsNotice version={version} gaps={gaps} reload={reloadGaps} /> }
         { loadError && <LoadError title="The version's content could not be loaded" message={loadError}
-          onRetry={reload} /> }
+          onRetry={reloadTree} /> }
         <LoadingOverlay open={loading} />
-        { tree && <SchemaVersionTree version={tree} reload={reload} /> }
+        { tree && <SchemaVersionTree version={tree} reload={reloadContent} /> }
       </Stack>
     </AdminScreen>
   );

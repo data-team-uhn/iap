@@ -189,6 +189,14 @@
           <type>test-jar</type>
           <scope>test</scope>
         </dependency>
+        <!-- PropertyTagging, which tells an active version from a retired one -->
+        <dependency>
+          <groupId>${project.groupId}</groupId>
+          <artifactId>iap-tags-api</artifactId>
+          <version>${project.version}</version>
+          <type>test-jar</type>
+          <scope>test</scope>
+        </dependency>
         <!-- LinkServices, for tests of content that holds links -->
         <dependency>
           <groupId>${project.groupId}</groupId>
