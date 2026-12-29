@@ -25,7 +25,6 @@ import org.jetbrains.annotations.Nullable;
 
 import io.uhndata.iap.conditions.models.Condition;
 import io.uhndata.iap.conditions.models.Conditionable;
-import io.uhndata.iap.entities.models.EntityPart;
 import io.uhndata.iap.utils.Referenceable;
 
 /**
@@ -39,7 +38,7 @@ import io.uhndata.iap.utils.Referenceable;
  * @version $Id$
  * @since 0.1.0
  */
-public abstract class Requirement extends EntityPart implements Conditionable, Referenceable
+public abstract class Requirement extends SchemaPart implements Conditionable, Referenceable
 {
     /** The {@code sling:resourceType} of a {@code sch:Requirement} node. */
     public static final String RESOURCE_TYPE = "sch/Requirement";

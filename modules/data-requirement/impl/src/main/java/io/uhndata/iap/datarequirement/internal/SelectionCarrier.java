@@ -19,7 +19,6 @@ package io.uhndata.iap.datarequirement.internal;
 
 import java.util.List;
 import java.util.Objects;
-import java.util.Optional;
 
 import org.apache.sling.api.resource.PersistenceException;
 import org.apache.sling.api.resource.Resource;
@@ -30,7 +29,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import io.uhndata.iap.content.models.Content;
-import io.uhndata.iap.datarequirement.models.CatalogueVersion;
 import io.uhndata.iap.datarequirement.models.DataRequirement;
 import io.uhndata.iap.datarequirement.models.Selection;
 import io.uhndata.iap.errortracking.api.ErrorContext;
@@ -79,7 +77,7 @@ public class SelectionCarrier implements PartCarrier
                 continue;
             }
             final DataRequirement requirement = asRequirement(link.part());
-            if (!offersTheSameCatalogue(requirement, link.source())) {
+            if (!requirement.isCompatibleWith(link.source())) {
                 reportMismatch(link);
                 continue;
             }
@@ -95,27 +93,6 @@ public class SelectionCarrier implements PartCarrier
     {
         final Selection selection = requirement.findSelectionIn(submission);
         return selection == null ? List.of() : selection.getFieldKeys();
-    }
-
-    /**
-     * Whether a part asks for fields a requirement can start from: it is a data requirement on the same catalogue.
-     *
-     * @param requirement the follow-up's requirement
-     * @param source the part its link points at
-     * @return {@code true} when both name a version of one catalogue
-     */
-    private static boolean offersTheSameCatalogue(final DataRequirement requirement, final Content source)
-    {
-        final Optional<String> catalogue = catalogueOf(requirement);
-        return source.isOfType(DataRequirement.RESOURCE_TYPE) && catalogue.isPresent()
-            && catalogue.equals(catalogueOf(asRequirement(source)));
-    }
-
-    private static Optional<String> catalogueOf(final DataRequirement requirement)
-    {
-        return Optional.ofNullable(requirement.findCatalogueVersion())
-            .map(CatalogueVersion::getCatalogue)
-            .map(Content::getPath);
     }
 
     private static DataRequirement asRequirement(final Content part)

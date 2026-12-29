@@ -37,9 +37,11 @@ import io.uhndata.iap.entities.models.EntityPart;
 import io.uhndata.iap.schemas.models.Requirement;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Unit tests for {@link DataRequirement}.
@@ -101,7 +103,7 @@ class DataRequirementTest
     /** A data requirement whose {@code catalogue} reference holds the given identifier. */
     private DataRequirement requirementNaming(final String identifier)
     {
-        return this.context.create().resource(PATH, Map.of(
+        return this.context.create().resource(PATH + "-" + identifier, Map.of(
             TYPE, DataRequirement.RESOURCE_TYPE,
             SUPER_TYPE, Requirement.RESOURCE_TYPE,
             "label", "Which data do you need?",
@@ -184,5 +186,34 @@ class DataRequirementTest
         assertNotNull(requirement);
         assertEquals(DataRequirement.class, requirement.getClass());
         assertEquals("Which data do you need?", requirement.getLabel());
+    }
+
+    @Test
+    void isCompatibleWithARequirementOnTheSameCatalogue() throws RepositoryException
+    {
+        createCatalogue();
+        final DataRequirement requirement = requirement();
+
+        assertTrue(requirement.isCompatibleWith(requirement));
+        // The catalogue itself, where a version of one is expected
+        assertFalse(requirement.isCompatibleWith(requirementNaming(CATALOGUE_ID)));
+    }
+
+    @Test
+    void isCompatibleWithNothingWhenItsCatalogueCannotBeRead()
+    {
+        final DataRequirement requirement = requirement();
+
+        assertFalse(requirement.isCompatibleWith(requirement));
+    }
+
+    @Test
+    void isNotCompatibleWithAnotherKindOfPart() throws RepositoryException
+    {
+        createCatalogue();
+        final Content question = this.context.create().resource("/Schemas/study/v1/arms", Map.of(
+            TYPE, "sch/Question")).adaptTo(Content.class);
+
+        assertFalse(requirement().isCompatibleWith(question));
     }
 }

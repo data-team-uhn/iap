@@ -21,7 +21,6 @@ import org.jetbrains.annotations.Nullable;
 
 import io.uhndata.iap.conditions.models.Condition;
 import io.uhndata.iap.conditions.models.Conditionable;
-import io.uhndata.iap.entities.models.EntityPart;
 
 /**
  * The base of the models of what a form holds: a {@link Question}, or a {@link Section} holding more items. Each item
@@ -33,7 +32,7 @@ import io.uhndata.iap.entities.models.EntityPart;
  * @version $Id$
  * @since 0.1.0
  */
-public abstract class FormItem extends EntityPart implements Conditionable
+public abstract class FormItem extends SchemaPart implements Conditionable
 {
     /** The {@code sling:resourceType} of a {@code sch:FormItem} node. */
     public static final String RESOURCE_TYPE = "sch/FormItem";

@@ -32,8 +32,8 @@ import org.jetbrains.annotations.Nullable;
  * @version $Id$
  * @since 0.1.0
  */
-@Model(adaptables = Resource.class, adapters = FormItem.class, resourceType = Section.RESOURCE_TYPE,
-    defaultInjectionStrategy = DefaultInjectionStrategy.OPTIONAL)
+@Model(adaptables = Resource.class, adapters = { FormItem.class, SchemaPart.class },
+    resourceType = Section.RESOURCE_TYPE, defaultInjectionStrategy = DefaultInjectionStrategy.OPTIONAL)
 public class Section extends FormItem
 {
     /** The {@code sling:resourceType} of a {@code sch:Section} node. */

@@ -33,6 +33,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import io.uhndata.iap.content.models.Content;
 import io.uhndata.iap.links.models.Linkable;
 import io.uhndata.iap.links.testing.LinkServices;
+import io.uhndata.iap.schemas.models.SchemaPart;
 import io.uhndata.iap.schemas.models.SchemaVersion;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -139,7 +140,8 @@ class CarryOverLinksTest
 
     private void part(final String path) throws PersistenceException, RepositoryException
     {
-        this.fixture.referenceable(path, Map.of(DossierFixture.TYPE, "sch/Question"));
+        this.fixture.referenceable(path, Map.of(DossierFixture.TYPE, "sch/Question",
+            "sling:resourceSuperType", SchemaPart.RESOURCE_TYPE));
     }
 
     private void link(final String part, final String source) throws PersistenceException
