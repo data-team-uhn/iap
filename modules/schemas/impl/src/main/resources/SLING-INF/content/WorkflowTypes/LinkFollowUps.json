@@ -1,0 +1,11 @@
+{
+  "jcr:primaryType": "wf:ActivityType",
+  "label": "Link Follow-ups",
+  "category": ["Service Task", "Schemas"],
+  "description": "Lets follow-ups start from the schema version this request is about, as they start from the schema's other versions. Each part of a follow-up's schema is linked to the part at the same place in this version, unless that part takes another kind of answer.",
+  "priority": 10,
+  "xmlElement": "bpmn:serviceTask",
+  "xmlExtensionElement": "linkFollowUps",
+  "jcrNodeType": "wf:Activity",
+  "jcrProperties": "{\"handler\": \"linkFollowUps\"}"
+}

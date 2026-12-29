@@ -83,7 +83,7 @@ public class AnswerCarrier implements PartCarrier
                 continue;
             }
             final Question question = asQuestion(link.part());
-            if (!takesTheSameAnswer(question, link.source())) {
+            if (!question.isCompatibleWith(link.source())) {
                 reportMismatch(link);
             } else if (valuesFor(question, kept).isEmpty()) {
                 this.fill(followUp, question, valuesFor(link.source(), given));
@@ -110,19 +110,6 @@ public class AnswerCarrier implements PartCarrier
     private static List<String> valuesFor(final Content question, final Map<String, List<String>> answers)
     {
         return answers.getOrDefault(question.getPath(), List.of());
-    }
-
-    /**
-     * Whether a part holds an answer a question can start from: it is a question taking the same type of answer.
-     *
-     * @param question the follow-up's question
-     * @param source the part its link points at
-     * @return {@code true} when the source is a question with the same {@code dataType}
-     */
-    private static boolean takesTheSameAnswer(final Question question, final Content source)
-    {
-        return source.isOfType(Question.RESOURCE_TYPE)
-            && Objects.equals(question.getDataType(), asQuestion(source).getDataType());
     }
 
     private static Question asQuestion(final Content part)

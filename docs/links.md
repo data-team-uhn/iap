@@ -89,6 +89,7 @@ final Linkable linkable = submission.as(Linkable.class);
 
 List<Link>         all      = linkable.getLinks();
 List<Link>         someType = linkable.getLinks("references");
+List<Content>      targets  = linkable.getDestinations("references");
 List<InternalLink> incoming = linkable.getBacklinks();
 
 InternalLink link = linkable.addLink(otherSubmission, "references", "see also");

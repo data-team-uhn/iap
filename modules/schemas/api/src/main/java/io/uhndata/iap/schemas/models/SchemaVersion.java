@@ -18,6 +18,7 @@
 package io.uhndata.iap.schemas.models;
 
 import java.util.List;
+import java.util.Objects;
 
 import org.apache.sling.api.resource.Resource;
 import org.apache.sling.models.annotations.DefaultInjectionStrategy;
@@ -90,8 +91,36 @@ public class SchemaVersion extends Entity
      */
     public boolean isActive()
     {
+        return this.hasOwnTag(ACTIVE_TAG);
+    }
+
+    /**
+     * Whether this version is closed for good, by itself or with its whole schema. Retiring a schema closes all of its
+     * versions without changing them.
+     *
+     * @return {@code true} if this version or its schema carries the {@code retired} tag
+     */
+    public boolean isRetired()
+    {
+        final Schema schema = this.getSchema();
+        return this.hasOwnTag(Schema.RETIRED_TAG) || schema != null && schema.isRetired();
+    }
+
+    /**
+     * Whether submissions may be raised against this version: it is {@link #isActive() active}, and neither it nor its
+     * schema is {@link #isRetired() retired}.
+     *
+     * @return {@code true} if it takes new submissions; {@code false} for a version stored outside a schema
+     */
+    public boolean isOpen()
+    {
+        return this.isActive() && this.getSchema() != null && !this.isRetired();
+    }
+
+    private boolean hasOwnTag(final String tag)
+    {
         final Taggable tags = this.as(Taggable.class);
-        return tags != null && tags.hasOwnTag(ACTIVE_TAG);
+        return tags != null && tags.hasOwnTag(tag);
     }
 
     /**
@@ -103,6 +132,18 @@ public class SchemaVersion extends Entity
     public Schema getSchema()
     {
         return this.getParent(Schema.RESOURCE_TYPE, Schema.class);
+    }
+
+    /**
+     * The schema this version belongs to, for a caller that knows it is stored in one, as every live version is.
+     *
+     * @return the schema
+     * @throws NullPointerException if this version is stored outside a schema
+     */
+    @NotNull
+    public Schema requireSchema()
+    {
+        return Objects.requireNonNull(this.getSchema(), "A live schema version is stored in its schema");
     }
 
     /**
@@ -127,6 +168,19 @@ public class SchemaVersion extends Entity
     public WorkflowVersion getWorkflow()
     {
         return this.getReference(this.workflow, WorkflowVersion.class);
+    }
+
+    /**
+     * Every part of this version, at any depth: its requirements, and what they hold.
+     *
+     * @return the parts, in stored order, each before the parts it holds; empty if there are none
+     */
+    @NotNull
+    public List<SchemaPart> getParts()
+    {
+        return this.getChildren(SchemaPart.RESOURCE_TYPE, SchemaPart.class).stream()
+            .flatMap(SchemaPart::streamWithParts)
+            .toList();
     }
 
     /**

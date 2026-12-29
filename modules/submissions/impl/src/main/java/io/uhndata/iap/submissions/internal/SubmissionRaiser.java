@@ -26,7 +26,6 @@ import org.apache.sling.api.resource.Resource;
 import org.apache.sling.api.resource.ResourceResolver;
 import org.osgi.service.component.annotations.Component;
 
-import io.uhndata.iap.schemas.models.Schema;
 import io.uhndata.iap.schemas.models.SchemaVersion;
 import io.uhndata.iap.submissions.models.Submission;
 import io.uhndata.iap.tags.models.Taggable;
@@ -53,9 +52,6 @@ public class SubmissionRaiser
 
     /** The {@code REFERENCE} property holding the schema that version belongs to. */
     private static final String SCHEMA_PROPERTY = "schema";
-
-    /** The lifecycle tag of a closed schema, which its versions inherit. */
-    private static final String RETIRED_TAG = "retired";
 
     /** The node type of the prefix tree's buckets, which hold no data of their own. */
     private static final String BUCKET_TYPE = "sling:Folder";
@@ -89,9 +85,8 @@ public class SubmissionRaiser
     }
 
     /**
-     * Resolves and vets a schema version. It must exist, be a schema version, carry the {@code active} lifecycle
-     * tag, and belong to a schema that is not {@code retired}. A retired schema closes all of its versions, which
-     * inherit the tag and do not carry it. This is where a closed version is refused new submissions.
+     * Resolves and vets a schema version. It must exist, be a schema version, and be
+     * {@linkplain SchemaVersion#isOpen() open}. This is where a closed version is refused new submissions.
      *
      * @param resolver the resolver to read it through
      * @param path the path of the schema version
@@ -107,27 +102,12 @@ public class SubmissionRaiser
         }
         final SchemaVersion version = Objects.requireNonNull(resource.adaptTo(SchemaVersion.class),
             "A sch:SchemaVersion resource failed to adapt to its model");
-        final Schema schema = version.getSchema();
-        if (schema == null || !isOpen(version, schema)) {
+        if (!version.isOpen()) {
             throw new InvalidPayloadException(
                 "The schema version at " + path + " is not accepting new submissions");
         }
-        return new OpenVersion(resource, Objects.requireNonNull(resolver.getResource(schema.getPath()),
+        return new OpenVersion(resource, Objects.requireNonNull(resolver.getResource(version.requireSchema().getPath()),
             "A schema is readable wherever its version is"));
-    }
-
-    /**
-     * Whether a schema version takes new submissions: it carries {@code active}, and its schema is not
-     * {@code retired}.
-     *
-     * @param version the schema version
-     * @param schema the schema it belongs to
-     * @return {@code true} if a submission may be raised against it
-     */
-    private static boolean isOpen(final SchemaVersion version, final Schema schema)
-    {
-        final Taggable schemaTags = schema.as(Taggable.class);
-        return version.isActive() && schemaTags != null && !schemaTags.hasOwnTag(RETIRED_TAG);
     }
 
     /**

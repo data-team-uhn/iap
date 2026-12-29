@@ -204,12 +204,10 @@ public class LinkManagerImpl implements LinkManager, LinkOperations, ResourceCha
         if (definition == null) {
             return List.of();
         }
+        final String definitionId = definition.get(UUID_PROPERTY, String.class);
         return this.getLinks(resource).stream()
-            .filter(link -> {
-                final LinkDefinition linkDefinition = link.getDefinition();
-                return linkDefinition != null && definition.getPath().equals(linkDefinition.getPath());
-            })
-            .collect(Collectors.toList());
+            .filter(link -> Objects.equals(definitionId, link.get(Link.TYPE_PROPERTY, String.class)))
+            .toList();
     }
 
     @Override

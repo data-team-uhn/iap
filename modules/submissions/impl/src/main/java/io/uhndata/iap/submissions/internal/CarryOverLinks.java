@@ -21,10 +21,8 @@ import java.util.List;
 import java.util.Objects;
 import java.util.stream.Stream;
 
-import io.uhndata.iap.content.models.Content;
-import io.uhndata.iap.links.api.LinkManager;
-import io.uhndata.iap.links.models.InternalLink;
 import io.uhndata.iap.links.models.Linkable;
+import io.uhndata.iap.schemas.models.SchemaPart;
 import io.uhndata.iap.schemas.models.SchemaVersion;
 import io.uhndata.iap.submissions.spi.PartLink;
 
@@ -61,25 +59,14 @@ public final class CarryOverLinks
      */
     public List<PartLink> from(final SchemaVersion followUp)
     {
-        return partsOf(followUp).flatMap(this::linkOf).toList();
-    }
-
-    private static Stream<Content> partsOf(final Content parent)
-    {
-        return parent.getChildren(Content.class).stream()
-            .filter(child -> !LinkManager.CONTAINER_NAME.equals(child.getName()))
-            .flatMap(child -> Stream.concat(Stream.of(child), partsOf(child)));
+        return followUp.getParts().stream().flatMap(this::linkOf).toList();
     }
 
     /** A part's link into the original's version. If it has several, only one counts, and which one is not defined. */
-    private Stream<PartLink> linkOf(final Content part)
+    private Stream<PartLink> linkOf(final SchemaPart part)
     {
         return Objects.requireNonNull(part.as(Linkable.class), "Any content holds links")
-            .getLinks(CARRIES_OVER_LINK_TYPE).stream()
-            // The link type is internal, so each of its links points at content in the repository
-            .map(InternalLink.class::cast)
-            .map(InternalLink::getDestination)
-            .filter(Objects::nonNull)
+            .getDestinations(CARRIES_OVER_LINK_TYPE).stream()
             .filter(source -> source.getPath().startsWith(this.originalParts))
             .limit(1)
             .map(source -> new PartLink(part, source));

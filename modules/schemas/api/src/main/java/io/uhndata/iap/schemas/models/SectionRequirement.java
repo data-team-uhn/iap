@@ -36,8 +36,8 @@ import org.jetbrains.annotations.Nullable;
  * @version $Id$
  * @since 0.1.0
  */
-@Model(adaptables = Resource.class, adapters = Requirement.class, resourceType = SectionRequirement.RESOURCE_TYPE,
-    defaultInjectionStrategy = DefaultInjectionStrategy.OPTIONAL)
+@Model(adaptables = Resource.class, adapters = { Requirement.class, SchemaPart.class },
+    resourceType = SectionRequirement.RESOURCE_TYPE, defaultInjectionStrategy = DefaultInjectionStrategy.OPTIONAL)
 public class SectionRequirement extends Requirement
 {
     /** The {@code sling:resourceType} of a {@code sch:SectionRequirement} node. */

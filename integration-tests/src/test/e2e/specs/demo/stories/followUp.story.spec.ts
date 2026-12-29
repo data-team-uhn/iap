@@ -24,6 +24,7 @@ import {
   REGISTRY, requirementOnForm, RESEARCHER, startStudy, VISIT_DATE,
 } from '../../../support/dataStudyDemo';
 import { writePdf } from '../../../support/pdf';
+import { link } from '../../../support/schemas';
 import { uniqueTitle } from '../../../support/titles';
 
 /*
@@ -61,9 +62,8 @@ async function identifierOf(request: APIRequestContext, path: string): Promise<s
 }
 
 /** The properties that make one node point at another. */
-async function reference(request: APIRequestContext, property: string, target: string, typeHint = 'Reference'):
-Promise<Properties> {
-  return { [property]: await identifierOf(request, target), [`${property}@TypeHint`]: typeHint };
+async function reference(request: APIRequestContext, property: string, target: string): Promise<Properties> {
+  return { [property]: await identifierOf(request, target), [`${property}@TypeHint`]: 'Reference' };
 }
 
 /** Creates a schema whose one version asks a question, a document, and data from a version of the registry. */
@@ -92,26 +92,6 @@ async function createSchema(request: APIRequestContext, name: string, catalogueV
   return schema;
 }
 
-/** Offers amendments of a study: a link from its schema version to the amendment's schema, labelled with the kind. */
-async function offerFollowUp(request: APIRequestContext, version: string, schema: string): Promise<void> {
-  await write(request, `${version}/link:links/followUp`, {
-    'jcr:primaryType': 'link:Link',
-    ...await reference(request, 'type', '/LinkTypes/followUp'),
-    ...await reference(request, 'reference', schema),
-    label: KIND,
-  });
-}
-
-/** Has a part of the amendment start from a part of the study. Unlike a version, a part has no container for links. */
-async function carryOver(request: APIRequestContext, part: string, source: string): Promise<void> {
-  await write(request, `${part}/link:links`, {
-    'jcr:primaryType': 'link:Links',
-    'carriesOver/jcr:primaryType': 'link:WeakLink',
-    ...await reference(request, 'carriesOver/type', '/LinkTypes/carriesOver'),
-    ...await reference(request, 'carriesOver/reference', source, 'WeakReference'),
-  });
-}
-
 /** Sends the researcher's event to a submission, and returns the answer. */
 async function send(request: APIRequestContext, path: string, body: Parameters<APIRequestContext['post']>[1]) {
   const response = await request.post(path, { headers: researcherAuth, maxRedirects: 0, ...body });
@@ -122,9 +102,9 @@ async function send(request: APIRequestContext, path: string, body: Parameters<A
 test('an amendment starts from what its study holds', async ({ request }) => {
   const study = await createSchema(request, 'Follow-up story study', `${REGISTRY}/v1`);
   const amendment = await createSchema(request, 'Follow-up story amendment', CURRENT_REGISTRY_VERSION);
-  await offerFollowUp(request, `${study}/v1`, amendment);
+  await link(request, `${study}/v1`, 'followUp', amendment, KIND);
   for (const part of LINKED) {
-    await carryOver(request, `${amendment}/v1/${part}`, `${study}/v1/${part}`);
+    await link(request, `${amendment}/v1/${part}`, 'carriesOver', `${study}/v1/${part}`);
   }
   const protocol = writePdf([ [ 'The study protocol' ] ]);
 

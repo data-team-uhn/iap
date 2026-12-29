@@ -18,6 +18,7 @@
 package io.uhndata.iap.schemas.models;
 
 import java.util.Calendar;
+import java.util.GregorianCalendar;
 import java.util.List;
 import java.util.Map;
 
@@ -33,6 +34,7 @@ import io.uhndata.iap.entities.models.Entity;
 import io.uhndata.iap.tags.testing.PropertyTagging;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -180,5 +182,41 @@ class SchemaTest
             "sling:resourceType", "sch/SchemaVersion", "tags", new String[] {"draft"}));
 
         assertNull(resource.adaptTo(Schema.class).getActiveVersion());
+    }
+
+    @Test
+    void isRetiredOnlyWhileItCarriesTheTag()
+    {
+        PropertyTagging.installIn(this.context);
+        final Resource open = this.context.create().resource("/Schemas/open",
+            "sling:resourceType", Schema.RESOURCE_TYPE);
+        final Resource closed = this.context.create().resource("/Schemas/closed", Map.of(
+            "sling:resourceType", Schema.RESOURCE_TYPE, "tags", new String[] { "retired" }));
+
+        assertFalse(open.adaptTo(Schema.class).isRetired());
+        assertTrue(closed.adaptTo(Schema.class).isRetired());
+    }
+
+    @Test
+    void listsItsVersionsFromTheNewestWhateverTheirStoredOrder()
+    {
+        final Resource schema = this.context.create().resource("/Schemas/study",
+            "sling:resourceType", Schema.RESOURCE_TYPE);
+        this.versionCreatedOn("v11", 3);
+        // These three were created together
+        this.versionCreatedOn("v9", 2);
+        this.versionCreatedOn("v10", 2);
+        this.versionCreatedOn("v8", 2);
+        this.versionCreatedOn("draft", 1);
+
+        assertEquals(List.of("v11", "v10", "v9", "v8", "draft"), schema.adaptTo(Schema.class)
+            .getVersionsNewestFirst().stream().map(SchemaVersion::getName).toList());
+    }
+
+    private void versionCreatedOn(final String name, final int day)
+    {
+        this.context.create().resource("/Schemas/study/" + name, Map.of(
+            "sling:resourceType", SchemaVersion.RESOURCE_TYPE,
+            "jcr:created", new GregorianCalendar(2026, Calendar.JANUARY, day)));
     }
 }

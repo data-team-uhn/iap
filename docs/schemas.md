@@ -6,7 +6,8 @@
 A schema describes what an institutional process asks of a submission: the questions to
 answer, the documents to provide, the approvals to obtain. A schema is a container with
 a name, and its content lives in its **versions**. A submission is filed against one
-version. Once a version is published, only its wording can change.
+version. Once a version is published, only its wording can change. A follow-up's version
+also gains [links](dossiers.md#follow-up-link-types) to the schemas it starts from.
 
 ## Data model
 
@@ -170,8 +171,9 @@ alone. An event no guard admits is refused with a 409, and `@events` (see
 | a schema | `discard` | | delete it, with its versions |
 | a version | `update` (`patch`) | `draft` | edit `version`, `description`, `workflow` |
 | a version | `update` (`patch`) | not `draft` | edit `description` |
-| a version | `activate` | `draft`, schema not retired | check it can be published, retire the active version, tag it `active` |
-| a version | `activate` | `retired`, schema not retired | retire the active version, tag it `active` |
+| a version | `activate` | `draft`, schema not retired | check it can be published, retire the active version, tag it `active`, let follow-ups start from it |
+| a version | `activate` | `retired`, schema not retired | retire the active version, tag it `active`, let follow-ups start from it |
+| a version | `linkFollowUps` | `active` | let follow-ups start from it ([dossiers](dossiers.md#follow-up-link-types)) |
 | a version | `retire` | `active` | tag it `retired` |
 | a version | `discard` | | delete it |
 | a version | `create` (`type`, optional `before`, `patch`) | `draft` | add a form, document or approval requirement |
@@ -301,7 +303,8 @@ version's own label. It then links the copy to the source as `copiedFrom`, and t
 part, option, condition and template. References to anything outside it, such as the
 version's workflow, are kept, and a condition naming a question by path keeps that path,
 which now finds the copied question. The `followUp` and `carriesOver` links the source
-holds are copied too, while links from other schemas still point at the source
+holds are copied too. Links from other schemas still point at the source: publishing the
+copy, as a new version of the same schema, has follow-ups start from it as well
 ([dossiers](dossiers.md#follow-up-link-types)).
 
 ## In the admin console

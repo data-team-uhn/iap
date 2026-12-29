@@ -43,6 +43,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -100,10 +101,10 @@ class SchemaVersionTest
         final Resource resource = this.context.create().resource("/Schemas/schema/1.0",
             SLING_RESOURCE_TYPE, SchemaVersion.RESOURCE_TYPE);
 
-        final Schema schema = resource.adaptTo(SchemaVersion.class).getSchema();
+        final SchemaVersion version = resource.adaptTo(SchemaVersion.class);
 
-        assertNotNull(schema);
-        assertEquals("Owning schema", schema.getTitle());
+        assertEquals("Owning schema", version.getSchema().getTitle());
+        assertEquals("Owning schema", version.requireSchema().getTitle());
     }
 
     @Test
@@ -112,7 +113,10 @@ class SchemaVersionTest
         final Resource resource = this.context.create().resource("/loose",
             SLING_RESOURCE_TYPE, SchemaVersion.RESOURCE_TYPE);
 
-        assertNull(resource.adaptTo(SchemaVersion.class).getSchema());
+        final SchemaVersion version = resource.adaptTo(SchemaVersion.class);
+
+        assertNull(version.getSchema());
+        assertThrows(NullPointerException.class, version::requireSchema);
     }
 
     @Test
@@ -241,5 +245,72 @@ class SchemaVersionTest
         assertEquals("reb", version.getApprovalRequirement("reb").getName());
         assertNull(version.getApprovalRequirement("consent"));
         assertNull(version.getApprovalRequirement("missing"));
+    }
+
+    @Test
+    void isOpenWhileItIsActiveAndNeitherItNorItsSchemaIsRetired()
+    {
+        PropertyTagging.installIn(this.context);
+        this.tagged("/Schemas/open", Schema.RESOURCE_TYPE);
+        this.tagged("/Schemas/closed", Schema.RESOURCE_TYPE, "retired");
+
+        final SchemaVersion active = this.tagged("/Schemas/open/v2", SchemaVersion.RESOURCE_TYPE, "active");
+        assertTrue(active.isOpen());
+        assertFalse(active.isRetired());
+        final SchemaVersion draft = this.tagged("/Schemas/open/v3", SchemaVersion.RESOURCE_TYPE, "draft");
+        assertFalse(draft.isOpen());
+        assertFalse(draft.isRetired());
+        final SchemaVersion retired = this.tagged("/Schemas/open/v1", SchemaVersion.RESOURCE_TYPE, "retired");
+        assertFalse(retired.isOpen());
+        assertTrue(retired.isRetired());
+        // A retired schema closes its versions without changing them
+        final SchemaVersion closed = this.tagged("/Schemas/closed/v1", SchemaVersion.RESOURCE_TYPE, "active");
+        assertFalse(closed.isOpen());
+        assertTrue(closed.isRetired());
+    }
+
+    @Test
+    void isNotOpenOutsideASchema()
+    {
+        PropertyTagging.installIn(this.context);
+
+        final SchemaVersion loose = this.tagged("/loose", SchemaVersion.RESOURCE_TYPE, "active");
+
+        assertFalse(loose.isOpen());
+        assertFalse(loose.isRetired());
+    }
+
+    @Test
+    void listsItsPartsAtAnyDepth()
+    {
+        final Resource version = this.context.create().resource("/Schemas/schema/v1",
+            SLING_RESOURCE_TYPE, SchemaVersion.RESOURCE_TYPE);
+        this.part("/form", FormRequirement.RESOURCE_TYPE);
+        this.part("/form/details", Section.RESOURCE_TYPE);
+        this.part("/form/details/arms", Question.RESOURCE_TYPE);
+        this.context.create().resource("/Schemas/schema/v1/form/details/arms/two", SLING_RESOURCE_TYPE,
+            AnswerOption.RESOURCE_TYPE);
+        this.part("/consent", DocumentRequirement.RESOURCE_TYPE);
+        this.context.create().resource("/Schemas/schema/v1/link:links", SLING_RESOURCE_TYPE, "link/Links");
+
+        final List<SchemaPart> parts = version.adaptTo(SchemaVersion.class).getParts();
+
+        assertEquals(List.of("form", "details", "arms", "consent"), parts.stream().map(SchemaPart::getName).toList());
+        // Each is read as the model of its own type
+        assertEquals(List.of(FormRequirement.class, Section.class, Question.class, DocumentRequirement.class),
+            parts.stream().map(Object::getClass).toList());
+    }
+
+    private void part(final String path, final String type)
+    {
+        this.context.create().resource("/Schemas/schema/v1" + path, Map.of(
+            SLING_RESOURCE_TYPE, type, "sling:resourceSuperType", SchemaPart.RESOURCE_TYPE));
+    }
+
+    /** Creates content with tags, read as a schema version whether it is one or not. */
+    private SchemaVersion tagged(final String path, final String type, final String... tags)
+    {
+        return this.context.create().resource(path, Map.of(SLING_RESOURCE_TYPE, type, "tags", tags))
+            .adaptTo(SchemaVersion.class);
     }
 }

@@ -84,9 +84,17 @@
         <iap:addTag replaceExisting="true" tag="active" />
       </bpmn:extensionElements>
       <bpmn:incoming>toMarkActive</bpmn:incoming>
+      <bpmn:outgoing>toLinkFollowUps</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="toLinkFollowUps" sourceRef="markActive" targetRef="linkFollowUps" />
+    <bpmn:serviceTask id="linkFollowUps" name="Let follow-ups start from it">
+      <bpmn:extensionElements>
+        <iap:linkFollowUps />
+      </bpmn:extensionElements>
+      <bpmn:incoming>toLinkFollowUps</bpmn:incoming>
       <bpmn:outgoing>toDone</bpmn:outgoing>
     </bpmn:serviceTask>
-    <bpmn:sequenceFlow id="toDone" sourceRef="markActive" targetRef="done" />
+    <bpmn:sequenceFlow id="toDone" sourceRef="linkFollowUps" targetRef="done" />
     <bpmn:endEvent id="done" name="Schema version published">
       <bpmn:incoming>toDone</bpmn:incoming>
     </bpmn:endEvent>
@@ -108,10 +116,13 @@
       <bpmndi:BPMNShape id="markActiveShape" bpmnElement="markActive">
         <dc:Bounds x="570" y="158" width="100" height="80" />
       </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="linkFollowUpsShape" bpmnElement="linkFollowUps">
+        <dc:Bounds x="730" y="158" width="100" height="80" />
+      </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="doneShape" bpmnElement="done">
-        <dc:Bounds x="730" y="180" width="36" height="36" />
+        <dc:Bounds x="890" y="180" width="36" height="36" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="692" y="223" width="113" height="14" />
+          <dc:Bounds x="852" y="223" width="113" height="14" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="toCheckEdge" bpmnElement="toCheck">
@@ -126,9 +137,13 @@
         <di:waypoint x="510" y="198" />
         <di:waypoint x="570" y="198" />
       </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="toDoneEdge" bpmnElement="toDone">
+      <bpmndi:BPMNEdge id="toLinkFollowUpsEdge" bpmnElement="toLinkFollowUps">
         <di:waypoint x="670" y="198" />
         <di:waypoint x="730" y="198" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="toDoneEdge" bpmnElement="toDone">
+        <di:waypoint x="830" y="198" />
+        <di:waypoint x="890" y="198" />
       </bpmndi:BPMNEdge>
     </bpmndi:BPMNPlane>
   </bpmndi:BPMNDiagram>

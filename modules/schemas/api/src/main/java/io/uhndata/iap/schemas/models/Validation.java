@@ -26,7 +26,6 @@ import org.apache.sling.models.annotations.injectorspecific.ValueMapValue;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import io.uhndata.iap.entities.models.EntityPart;
 import io.uhndata.iap.utils.Referenceable;
 
 /**
@@ -37,9 +36,9 @@ import io.uhndata.iap.utils.Referenceable;
  * @version $Id$
  * @since 0.1.0
  */
-@Model(adaptables = Resource.class, resourceType = Validation.RESOURCE_TYPE,
-    defaultInjectionStrategy = DefaultInjectionStrategy.OPTIONAL)
-public class Validation extends EntityPart implements Referenceable
+@Model(adaptables = Resource.class, adapters = { Validation.class, SchemaPart.class },
+    resourceType = Validation.RESOURCE_TYPE, defaultInjectionStrategy = DefaultInjectionStrategy.OPTIONAL)
+public class Validation extends SchemaPart implements Referenceable
 {
     /** The {@code sling:resourceType} of a {@code sch:Validation} node. */
     public static final String RESOURCE_TYPE = "sch/Validation";

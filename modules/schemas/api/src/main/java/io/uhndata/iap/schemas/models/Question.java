@@ -29,6 +29,7 @@ import org.apache.sling.models.annotations.injectorspecific.ValueMapValue;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import io.uhndata.iap.content.models.Content;
 import io.uhndata.iap.tags.models.Taggable;
 import io.uhndata.iap.utils.Referenceable;
 
@@ -38,8 +39,8 @@ import io.uhndata.iap.utils.Referenceable;
  * @version $Id$
  * @since 0.1.0
  */
-@Model(adaptables = Resource.class, adapters = FormItem.class, resourceType = Question.RESOURCE_TYPE,
-    defaultInjectionStrategy = DefaultInjectionStrategy.OPTIONAL)
+@Model(adaptables = Resource.class, adapters = { FormItem.class, SchemaPart.class },
+    resourceType = Question.RESOURCE_TYPE, defaultInjectionStrategy = DefaultInjectionStrategy.OPTIONAL)
 public class Question extends FormItem implements Referenceable
 {
     /** The {@code sling:resourceType} of a {@code sch:Question} node. */
@@ -124,6 +125,19 @@ public class Question extends FormItem implements Referenceable
     public String getDataType()
     {
         return this.dataType;
+    }
+
+    /**
+     * {@inheritDoc}
+     *
+     * <p>Another question is compatible if its answers are of the same {@link #getDataType() type}.</p>
+     */
+    @Override
+    public boolean isCompatibleWith(@NotNull final Content other)
+    {
+        return super.isCompatibleWith(other)
+            && Objects.equals(this.dataType, Objects.requireNonNull(other.as(Question.class),
+                "A question adapts to its model").dataType);
     }
 
     /**

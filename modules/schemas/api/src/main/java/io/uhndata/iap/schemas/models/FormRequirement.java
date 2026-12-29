@@ -31,8 +31,8 @@ import org.jetbrains.annotations.NotNull;
  * @version $Id$
  * @since 0.1.0
  */
-@Model(adaptables = Resource.class, adapters = Requirement.class, resourceType = FormRequirement.RESOURCE_TYPE,
-    defaultInjectionStrategy = DefaultInjectionStrategy.OPTIONAL)
+@Model(adaptables = Resource.class, adapters = { Requirement.class, SchemaPart.class },
+    resourceType = FormRequirement.RESOURCE_TYPE, defaultInjectionStrategy = DefaultInjectionStrategy.OPTIONAL)
 public class FormRequirement extends Requirement
 {
     /** The {@code sling:resourceType} of a {@code sch:FormRequirement} node. */

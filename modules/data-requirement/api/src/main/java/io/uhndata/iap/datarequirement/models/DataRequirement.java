@@ -18,6 +18,7 @@
 package io.uhndata.iap.datarequirement.models;
 
 import java.util.Objects;
+import java.util.Optional;
 
 import org.apache.sling.api.resource.Resource;
 import org.apache.sling.models.annotations.DefaultInjectionStrategy;
@@ -28,6 +29,7 @@ import org.jetbrains.annotations.Nullable;
 
 import io.uhndata.iap.content.models.Content;
 import io.uhndata.iap.schemas.models.Requirement;
+import io.uhndata.iap.schemas.models.SchemaPart;
 
 /**
  * A Sling Model wrapping a {@code datareq:DataRequirement} node: a requirement asking the submitter which data
@@ -36,8 +38,8 @@ import io.uhndata.iap.schemas.models.Requirement;
  * @version $Id$
  * @since 0.1.0
  */
-@Model(adaptables = Resource.class, adapters = Requirement.class, resourceType = DataRequirement.RESOURCE_TYPE,
-    defaultInjectionStrategy = DefaultInjectionStrategy.OPTIONAL)
+@Model(adaptables = Resource.class, adapters = { Requirement.class, SchemaPart.class },
+    resourceType = DataRequirement.RESOURCE_TYPE, defaultInjectionStrategy = DefaultInjectionStrategy.OPTIONAL)
 public class DataRequirement extends Requirement
 {
     /** The {@code sling:resourceType} of a {@code datareq:DataRequirement} node. */
@@ -71,6 +73,28 @@ public class DataRequirement extends Requirement
     {
         final CatalogueVersion pinned = this.getReference(this.catalogue, CatalogueVersion.class);
         return pinned != null && pinned.isOfType(CatalogueVersion.RESOURCE_TYPE) ? pinned : null;
+    }
+
+    /**
+     * {@inheritDoc}
+     *
+     * <p>A selection can start from one made on any version of the same catalogue. A requirement whose catalogue
+     * cannot be read is compatible with no other.</p>
+     */
+    @Override
+    public boolean isCompatibleWith(@NotNull final Content other)
+    {
+        final Optional<String> offered = this.findCataloguePath();
+        return super.isCompatibleWith(other) && offered.isPresent()
+            && offered.equals(Objects.requireNonNull(other.as(DataRequirement.class),
+                "A data requirement adapts to its model").findCataloguePath());
+    }
+
+    private Optional<String> findCataloguePath()
+    {
+        return Optional.ofNullable(this.findCatalogueVersion())
+            .map(CatalogueVersion::getCatalogue)
+            .map(Content::getPath);
     }
 
     /**

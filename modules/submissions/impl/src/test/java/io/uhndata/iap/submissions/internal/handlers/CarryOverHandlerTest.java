@@ -36,6 +36,7 @@ import io.uhndata.iap.content.models.Content;
 import io.uhndata.iap.links.models.Linkable;
 import io.uhndata.iap.links.testing.LinkServices;
 import io.uhndata.iap.schemas.models.Question;
+import io.uhndata.iap.schemas.models.SchemaPart;
 import io.uhndata.iap.submissions.internal.DossierFixture;
 import io.uhndata.iap.submissions.internal.RankedServices;
 import io.uhndata.iap.submissions.internal.SubmissionRaiser;
@@ -166,7 +167,8 @@ class CarryOverHandlerTest
         if (this.fixture.resource(version) == null) {
             this.fixture.schemaVersion(version);
         }
-        return this.fixture.referenceable(path, Map.of(DossierFixture.TYPE, Question.RESOURCE_TYPE));
+        return this.fixture.referenceable(path, Map.of(DossierFixture.TYPE, Question.RESOURCE_TYPE,
+            "sling:resourceSuperType", SchemaPart.RESOURCE_TYPE));
     }
 
     private RecordingTaskContext taskContext(final String createdPath)

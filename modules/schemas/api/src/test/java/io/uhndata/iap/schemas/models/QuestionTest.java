@@ -351,4 +351,28 @@ class QuestionTest
         }
         this.context.create().resource(question.getPath() + "/" + name, properties);
     }
+
+    @Test
+    void isCompatibleWithAQuestionOfTheSameDataType()
+    {
+        final Question date = this.questionTaking("date", "start");
+
+        assertTrue(date.isCompatibleWith(this.questionTaking("date", "end")));
+        assertFalse(date.isCompatibleWith(this.questionTaking("text", "reason")));
+    }
+
+    @Test
+    void isNotCompatibleWithAnotherKindOfPart()
+    {
+        final Content section = this.context.create().resource("/Schemas/schema/1.0/details",
+            "sling:resourceType", Section.RESOURCE_TYPE).adaptTo(Content.class);
+
+        assertFalse(this.questionTaking("date", "start").isCompatibleWith(section));
+    }
+
+    private Question questionTaking(final String dataType, final String name)
+    {
+        return this.context.create().resource("/Schemas/schema/1.0/" + name, Map.of(
+            "sling:resourceType", Question.RESOURCE_TYPE, "dataType", dataType)).adaptTo(Question.class);
+    }
 }
