@@ -18,17 +18,17 @@
 
 import { expect, test, type APIRequestContext } from '@playwright/test';
 
-import { adminAuth } from '../../../support/auth';
+import { ADMIN, adminAuth, signInAs } from '../../../support/auth';
 import { copyIntoNewSchema, link, linksOf } from '../../../support/schemas';
 import { TIME_OFF_SCHEMA_VERSION } from '../../../support/timeOffDemo';
 import { uniqueTitle } from '../../../support/titles';
 
 /**
  * A study's schema is revised while its amendments are in use. Publishing the revision lets amendments start from
- * it, except for a question it no longer asks. An administrator can have links added later followed too.
+ * it, except for a question it no longer asks, which the administrator is told about.
  *
- * End to end, because a step of the deployed workflows adds the links, on another schema than the one published. A
- * story, because it adds two schemas.
+ * End to end, because a step of the deployed workflows adds the links, on another schema than the one published. The
+ * page then works out what is missing. A story, because it adds two schemas.
  */
 
 const START = 'details/startDate';
@@ -50,7 +50,7 @@ async function sourcesOf(request: APIRequestContext, part: string): Promise<(str
   return (await linksOf(request, part)).map(({ reference }) => reference).sort();
 }
 
-test('amendments start from a revised study', async ({ request }) => {
+test('amendments start from a revised study', async ({ page, request }) => {
   const title = uniqueTitle('Revised study');
   const { schema: study, copy: { '@path': first } } =
     await copyIntoNewSchema(request, TIME_OFF_SCHEMA_VERSION, title, '1.0');
@@ -72,6 +72,16 @@ test('amendments start from a revised study', async ({ request }) => {
 
   // Linked by hand to the old version, after the new one was published
   await link(request, `${amending}/${ABSENCE}`, 'carriesOver', `${first}/${ABSENCE}`);
-  await send(request, second, 'linkFollowUps');
+  await signInAs(page, ADMIN);
+  await page.goto(`/admin/schemas/${second.replace('/Schemas/', '')}`);
+  const notice = page.getByRole('note').filter({ hasText: 'no longer carry over' });
+  await expect(notice.getByRole('listitem')).toHaveCount(2);
+  await expect(notice.getByRole('listitem').filter({ hasText: 'can be linked to a matching part' })).toHaveCount(1);
+
+  await notice.getByRole('button', { name: 'Link matching parts' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Link matching parts' }).click();
+
+  await expect(notice.getByRole('listitem')).toHaveCount(1);
+  await expect(notice.getByRole('listitem')).toContainText('has no matching part');
   expect(await sourcesOf(request, `${amending}/${ABSENCE}`)).toEqual([ `${first}/${ABSENCE}`, `${second}/${ABSENCE}` ]);
 });

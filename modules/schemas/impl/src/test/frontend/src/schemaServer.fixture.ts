@@ -38,7 +38,7 @@ export interface PostedEvent {
 const OPEN_SCHEMA = [ "createVersion", "discard", "retire", "update" ];
 const RETIRED_SCHEMA = [ "activate", "discard", "update" ];
 const DRAFT = [ "activate", "discard", "update" ];
-const ACTIVE = [ "discard", "retire", "update" ];
+const ACTIVE = [ "discard", "linkFollowUps", "retire", "update" ];
 const RETIRED = [ "activate", "discard", "update" ];
 
 // And the `@fields` their updates would change
@@ -267,13 +267,16 @@ export const FIELD_DEFINITIONS: Record<string, Record<string, unknown>> = {
 
 // Installs the server. `homepage` is what /Schemas serves; a schema is served from its own entry.
 // `answers` picks the answer to an event by the URL it is posted to; `failReads` makes every read of
-// schemas fail with that status, and `failContent` only the reads of a whole version.
+// schemas fail with that status, and `failContent` only the reads of a whole version. `gaps` is what follow-ups leave
+// empty, by the path of the version asked about, and `failGaps` makes asking fail.
 export function serveSchemas(
-  { homepage = HOMEPAGE, answers = {}, failReads, failContent }: {
+  { homepage = HOMEPAGE, answers = {}, failReads, failContent, gaps = {}, failGaps = false }: {
     homepage?: Record<string, unknown>;
     answers?: Record<string, EventAnswer>;
     failReads?: number;
     failContent?: number;
+    gaps?: Record<string, unknown[]>;
+    failGaps?: boolean;
   } = {},
 ): PostedEvent[] {
   const posted: PostedEvent[] = [];
@@ -297,6 +300,9 @@ export function serveSchemas(
     }
     if (failReads) {
       return jsonResponse({}, failReads);
+    }
+    if (url.endsWith(".followUpGaps.json")) {
+      return failGaps ? jsonResponse({}, 500) : jsonResponse({ status: "ok", gaps: gaps[url.replace(".followUpGaps.json", "")] ?? [] });
     }
     const links = /^\/Schemas\/([^./]+)\/([^./]+)\/link:links\./.exec(url);
     if (links) {

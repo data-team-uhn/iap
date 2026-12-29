@@ -28,6 +28,7 @@ import io.uhndata.iap.content.models.Content;
 import io.uhndata.iap.links.models.InternalLink;
 import io.uhndata.iap.links.models.Linkable;
 import io.uhndata.iap.schemas.editing.internal.PartNames;
+import io.uhndata.iap.schemas.models.Schema;
 import io.uhndata.iap.schemas.models.SchemaPart;
 import io.uhndata.iap.schemas.models.SchemaVersion;
 
@@ -54,6 +55,17 @@ final class CarriedPart
     {
         this.part = part;
         this.sources = keepLiveParts(asLinkable(part).getDestinations(CARRIES_OVER_LINK_TYPE).stream()).toList();
+    }
+
+    /**
+     * Reads all the parts of a version, those that start from nothing included.
+     *
+     * @param version a schema version
+     * @return its parts, at any depth
+     */
+    static List<CarriedPart> readPartsOf(final SchemaVersion version)
+    {
+        return version.getParts().stream().map(CarriedPart::new).toList();
     }
 
     /**
@@ -100,6 +112,16 @@ final class CarriedPart
     }
 
     /**
+     * The schemas this part starts from.
+     *
+     * @return the schema of each part it starts from, possibly repeated
+     */
+    Stream<Schema> getSourceSchemas()
+    {
+        return this.sources.stream().map(CarriedPart::versionOf).map(SchemaVersion::requireSchema);
+    }
+
+    /**
      * Whether this part has a link into a schema, or into one version of it.
      *
      * @param original the original's schema or a version of it
@@ -108,6 +130,18 @@ final class CarriedPart
     boolean startsFrom(final Content original)
     {
         return this.findSourcesIn(original).findAny().isPresent();
+    }
+
+    /**
+     * Whether a follow-up of a submission on a version can have this part filled. A link to a part that takes another
+     * kind of answer fills nothing.
+     *
+     * @param original a version of the original's schema
+     * @return {@code true} if this part starts from one of that version that takes the same answer
+     */
+    boolean isFilledFrom(final SchemaVersion original)
+    {
+        return this.findSourcesIn(original).anyMatch(this.part::isCompatibleWith);
     }
 
     /**

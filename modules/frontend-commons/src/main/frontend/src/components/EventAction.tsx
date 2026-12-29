@@ -18,7 +18,7 @@
 
 import { use, useState, type ReactNode, type Ref } from "react";
 
-import { Box, DialogContentText, IconButton, ListItemIcon, ListItemText, MenuItem, Tooltip } from "@mui/material";
+import { Box, Button, DialogContentText, IconButton, ListItemIcon, ListItemText, MenuItem, Tooltip } from "@mui/material";
 import { Link as RouterLink } from "react-router";
 
 import { useAuthenticatedFetch } from "../reLogin";
@@ -29,7 +29,7 @@ import { ActionsMenuContext } from "./ActionsMenu";
 import ConfirmActionDialog from "./ConfirmActionDialog";
 import { useNotice } from "./NoticeSnackbar";
 
-interface EventActionProps {
+interface EventProps {
   // The path of the node the event is sent to
   path: string;
   // Called once the event is done, to read the node again
@@ -48,19 +48,33 @@ interface EventActionProps {
   done?: string;
   // The confirm button's color
   color?: "primary" | "warning" | "error";
-  icon: ReactNode;
 }
 
-// A workflow event sent to a node from an icon button, after a confirmation. A refusal leaves the
-// confirm button disabled.
-export function EventAction(props: EventActionProps) {
-  const { path, reload, label, workingLabel, event, title, explanation, done, color } = props;
+// A workflow event sent to a node from an icon button, after a confirmation.
+export function EventAction({ icon, ...event }: EventProps & { icon: ReactNode }) {
+  return <ConfirmedEvent {...event} trigger={open => <ActionIcon label={event.label} icon={icon} onClick={open} />} />;
+}
+
+// The same from a text button, for the action of an `Alert`, which takes the alert's color.
+export function EventButton(event: EventProps) {
+  return (
+    <ConfirmedEvent
+      {...event}
+      trigger={open => <Button color="inherit" size="small" onClick={open}>{event.label}</Button>}
+    />
+  );
+}
+
+// `trigger` renders what opens the confirmation. A refusal leaves the confirm button disabled.
+function ConfirmedEvent({
+  path, reload, label, workingLabel, event, title, explanation, done, color, trigger,
+}: EventProps & { trigger: (open: () => void) => ReactNode }) {
   const [ confirming, setConfirming ] = useState(false);
   const doFetch = useAuthenticatedFetch();
   const notify = useNotice();
   return (
     <>
-      <ActionIcon label={label} icon={props.icon} onClick={() => setConfirming(true)} />
+      { trigger(() => setConfirming(true)) }
       { confirming && (
         <ConfirmActionDialog
           title={title}
