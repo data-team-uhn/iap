@@ -18,7 +18,6 @@
 package io.uhndata.iap.submissions.internal.properties;
 
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -31,8 +30,6 @@ import org.apache.sling.api.resource.Resource;
 import org.osgi.service.component.annotations.Activate;
 import org.osgi.service.component.annotations.Component;
 import org.osgi.service.component.annotations.Reference;
-import org.osgi.service.component.annotations.ReferenceCardinality;
-import org.osgi.service.component.annotations.ReferencePolicyOption;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -40,8 +37,8 @@ import io.uhndata.iap.errortracking.api.ErrorContext;
 import io.uhndata.iap.errortracking.api.ErrorLogger;
 import io.uhndata.iap.schemas.models.SchemaVersion;
 import io.uhndata.iap.submissions.models.Submission;
-import io.uhndata.iap.submissions.spi.FulfillerData;
 import io.uhndata.iap.templates.api.TemplateException;
+import io.uhndata.iap.templates.api.TemplateVariables;
 import io.uhndata.iap.templates.api.TextTemplate;
 import io.uhndata.iap.templates.api.TextTemplates;
 import io.uhndata.iap.utils.VersioningUtils;
@@ -65,7 +62,7 @@ public class DerivedProperties implements EntityRefresher
 
     private final TextTemplates templateEngine;
 
-    private final TemplateVariables variables;
+    private final TemplateVariables templateVariables;
 
     /** Each template parsed once, by its version, property and text. */
     private final Map<String, TextTemplate> parsed = new ConcurrentHashMap<>();
@@ -74,19 +71,17 @@ public class DerivedProperties implements EntityRefresher
     private final Set<String> reported = ConcurrentHashMap.newKeySet();
 
     /**
-     * Binds what fills in the templates, and what reads each kind of requirement for them. A fulfiller registered
-     * later restarts this component, so it is read from then on.
+     * Binds what fills in the templates, and what they can read.
      *
      * @param templateEngine parses and fills in the templates
-     * @param fulfillers reads each kind of requirement, in ascending {@code service.ranking}
+     * @param templateVariables what a template can read about a submission
      */
     @Activate
     public DerivedProperties(@Reference final TextTemplates templateEngine,
-        @Reference(cardinality = ReferenceCardinality.MULTIPLE, policyOption = ReferencePolicyOption.GREEDY)
-        final List<FulfillerData> fulfillers)
+        @Reference final TemplateVariables templateVariables)
     {
         this.templateEngine = templateEngine;
-        this.variables = new TemplateVariables(fulfillers);
+        this.templateVariables = templateVariables;
     }
 
     @Override
@@ -106,7 +101,7 @@ public class DerivedProperties implements EntityRefresher
         }
         final Resource versionResource = Objects.requireNonNull(
             entity.getResourceResolver().getResource(version.getPath()), "The schema version just read is there");
-        final Map<String, Object> read = this.variables.of(submission, version);
+        final Map<String, Object> read = this.templateVariables.of(entity);
         final Map<String, String> changes = new HashMap<>();
         new PropertyTemplates(versionResource).asMap().forEach((property, template) -> {
             if (Submission.DERIVABLE_PROPERTIES.contains(property)) {

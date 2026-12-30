@@ -15,21 +15,33 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package io.uhndata.iap.submissions.internal.properties;
+package io.uhndata.iap.templates.internal;
 
+import org.apache.sling.api.resource.NonExistingResource;
 import org.junit.jupiter.api.Test;
+
+import io.uhndata.iap.templates.testing.TestTextTemplates;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /**
- * Tests for {@link DateTool}.
+ * Tests for {@link DateVariable}.
  *
  * @version $Id$
  */
-class DateToolTest
+class DateVariableTest
 {
-    private final DateTool date = new DateTool();
+    private final DateVariable date = new DateVariable();
+
+    @Test
+    void formatsADateInATemplateWhateverItIsAbout()
+    {
+        final String filledIn = new TestTextTemplates().parse("greeting", "On $date.format('2026-03-03', 'd MMMM')")
+            .render(this.date.getVariables(new NonExistingResource(null, "/anything")));
+
+        assertEquals("On 3 March", filledIn);
+    }
 
     @Test
     void writesADateTheWayThePatternAsks()

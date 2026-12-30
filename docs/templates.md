@@ -1,7 +1,9 @@
 # Templates
 
 **Module:** `modules/templates` · **Bundle:** `iap-templates` (start-order 24) · **API:**
-`io.uhndata.iap.templates.api` (`TextTemplates`, `TextTemplate`, `TemplateException`)
+`io.uhndata.iap.templates.api` (`TextTemplates`, `TextTemplate`, `TemplateVariables`,
+`TemplateException`) · **SPI:** `io.uhndata.iap.templates.spi`
+(`TemplateVariablesProvider`)
 
 A template is text a deployment can edit, such as the subject and bodies of an email,
 written in [Apache Velocity](https://velocity.apache.org/engine/devel/user-guide.html).
@@ -32,6 +34,43 @@ naming the template, the line and the column. Write `#if($note)` around a variab
 may be missing. A quiet reference, `$!{note}`, is only for a variable supplied as
 `null`, and still fails for one nobody supplied.
 
+## Variables any module can offer
+
+The caller gives a template its values. For a template about a resource,
+`TemplateVariables` gathers what the platform has to say about that resource:
+
+```java
+@Reference
+private TemplateVariables templateVariables;
+
+Map<String, Object> values = templateVariables.of(submission);   // a new map, which can be added to
+title.render(values);
+```
+
+They come from every `TemplateVariablesProvider`, which any bundle may register:
+
+```java
+@Component(service = TemplateVariablesProvider.class)
+public class SubmissionVariables implements TemplateVariablesProvider
+{
+    @Override
+    public Map<String, Object> getVariables(final Resource subject)
+    {
+        // The values by variable name; empty for a resource that is not a submission
+    }
+}
+```
+
+| Variable | Offered about | Holds |
+|---|---|---|
+| `$date` | anything | `format(value, pattern)`, which writes a stored date with a pattern: `$date.format($start, 'd MMMM yyyy')` gives `3 March 2026` |
+| `$submission`, and one for each fulfiller | a submission | What the submission holds ([schemas.md](schemas.md#what-a-submission-derives-from-its-content)) |
+
+**When two providers offer the same variable, the one of the highest `service.ranking`
+wins**, so a deployment can replace a variable of the platform. A provider offers a
+variable that holds nothing yet with an empty value, since a template fails on one
+nobody offers.
+
 ## The sandbox
 
 Templates are content, so they reach nothing but their values:
@@ -48,3 +87,8 @@ Templates are content, so they reach nothing but their values:
 call or index: `answers.startDate` for `$answers.startDate.format('d MMMM')`. Code that
 offers templates a fixed set of names checks a template with it when the template is
 saved, rather than waiting for the first render to fail.
+
+## What is still missing
+
+The texts of emails and notifications do not read these variables. They get the
+notification's own, and a few about its subject that each channel adds.
