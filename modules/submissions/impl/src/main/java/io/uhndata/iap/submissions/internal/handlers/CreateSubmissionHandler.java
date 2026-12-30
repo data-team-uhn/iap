@@ -32,8 +32,9 @@ import io.uhndata.iap.workflows.spi.WorkflowTaskContext;
 
 /**
  * The service task that raises a new submission under the homepage it targets, through {@link SubmissionRaiser}.
- * The event's {@code title} is the submission's title, and its {@code schemaVersion}, the path of a
- * {@code sch:SchemaVersion}, says what is being submitted against.
+ * The event's {@code schemaVersion}, the path of a {@code sch:SchemaVersion}, says what is being submitted against.
+ * Its {@code title}, if it gives one, is the submission's title. Without one, the submission is untitled until its
+ * schema version's templates name it.
  *
  * @version $Id$
  * @since 0.1.0
@@ -72,7 +73,7 @@ public class CreateSubmissionHandler implements ServiceTaskHandler
     @Override
     public void execute(final WorkflowTaskContext context) throws WorkflowException, PersistenceException
     {
-        final String title = Payloads.requireText(context.getEvent(), TITLE_PARAMETER, "A title is required");
+        final String title = Payloads.text(context.getEvent(), TITLE_PARAMETER);
         final String version = Payloads.requireText(context.getEvent(), SCHEMA_VERSION_PARAMETER,
             "A schemaVersion is required");
         final Resource submission = this.raiser.raise(context.getTarget(), title, version);

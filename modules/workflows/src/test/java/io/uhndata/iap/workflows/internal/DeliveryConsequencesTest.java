@@ -40,7 +40,8 @@ class DeliveryConsequencesTest
     private static final WorkflowEvent EVENT = new WorkflowEvent("create", Map.of());
 
     private final DeliveryConsequences consequences =
-        new DeliveryConsequences(new PendingNotifications(Mockito.mock(NotificationService.class)));
+        new DeliveryConsequences(new PendingNotifications(Mockito.mock(NotificationService.class)),
+            new EntityRefreshers());
 
     @Test
     void namesTheFirstInstanceTheDeliveryStarted()

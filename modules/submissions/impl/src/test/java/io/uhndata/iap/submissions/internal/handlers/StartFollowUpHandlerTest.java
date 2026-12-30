@@ -19,10 +19,12 @@ package io.uhndata.iap.submissions.internal.handlers;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 import javax.jcr.RepositoryException;
 import javax.jcr.Session;
 
+import org.apache.sling.api.resource.ModifiableValueMap;
 import org.apache.sling.api.resource.PersistenceException;
 import org.apache.sling.api.resource.Resource;
 import org.apache.sling.testing.mock.sling.ResourceResolverType;
@@ -130,6 +132,14 @@ class StartFollowUpHandlerTest
     void takesTheOriginalsTitleWhenTheEventGivesNone() throws Exception
     {
         assertEquals("Caffeine and code quality", this.start(Map.of(KIND, AMENDMENT)).getTitle());
+    }
+
+    @Test
+    void leavesTheFollowUpOfAnUntitledSubmissionUntitled() throws Exception
+    {
+        Objects.requireNonNull(this.original.adaptTo(ModifiableValueMap.class)).remove("title");
+
+        assertNull(this.start(Map.of(KIND, AMENDMENT)).getTitle());
     }
 
     @Test

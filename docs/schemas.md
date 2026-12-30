@@ -121,6 +121,46 @@ No node means it was never looked for.
 A section whose text was selected by hand follows no heading, so it may be a deviation
 from the expected protocol.
 
+### What a submission derives from its content
+
+A version can say how its submissions are named, in a `sch:propertyTemplates` child
+(`sch:PropertyTemplates`). Each property names a property of the submission and holds
+the [template](templates.md) that makes it:
+
+```json
+"sch:propertyTemplates": {
+  "jcr:primaryType": "sch:PropertyTemplates",
+  "title": "$answers.request.kind from $date.format($answers.request.start, 'd MMMM')"
+}
+```
+
+The submission fills its properties in whenever its content changes, whatever changed
+it, so a property never lags behind the answers. A template reads:
+
+| Variable | Holds |
+|---|---|
+| `$<fulfiller>.<requirement>` | What the submission holds for each requirement that applies, read by its fulfiller (see [below](#what-a-submission-holds-by-requirement)), such as `$answers.request.startDate` |
+| `$submission.serialNumber` | The number a workflow step gave the submission |
+| `$date.format(value, pattern)` | A date written with a pattern, such as `d MMMM yyyy` for `3 March 2026` |
+
+**What the submission does not hold yet is absent**, so a template that may run before a
+question is answered writes `$!answers.request.kind` or `#if($answers.request.kind)`. A
+property that comes out empty is removed. The screens show no title of their own, so a
+title template says what to call a submission nothing names yet, as the shipped schemas
+do:
+
+```
+#if($submission.serialNumber)$submission.serialNumber#{else}New time off request#end
+```
+
+A template that cannot be filled in leaves its property as it was, and the problem is
+recorded once.
+
+Only `title` can be derived; the submission's other properties are the platform's own.
+Publishing a version checks its templates: one that does not parse stops the version
+from going active. What a template reads is checked only when it is filled in, so a
+misspelled name reads as a value the submission does not hold yet.
+
 ### Resource types
 
 Every requirement, form item and validation resolves to the abstract `sch/SchemaPart`

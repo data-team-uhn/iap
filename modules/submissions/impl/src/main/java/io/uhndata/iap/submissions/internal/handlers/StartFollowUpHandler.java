@@ -112,7 +112,7 @@ public class StartFollowUpHandler implements ServiceTaskHandler
 
     /**
      * Raises the follow-up against the active version of the schema its kind names, titled as the event says, or
-     * after the original.
+     * after the original. It is untitled when neither has a title.
      *
      * @param context the executing task's context
      * @param original the submission followed up
@@ -127,8 +127,8 @@ public class StartFollowUpHandler implements ServiceTaskHandler
         final Resource homepage = Objects.requireNonNull(
             context.getResourceResolver().getResource(SubmissionsHomepage.HOMEPAGE_PATH),
             "The submissions module's repoinit creates /Submissions");
-        final String title = Objects.requireNonNullElse(Payloads.text(context.getEvent(), TITLE_PARAMETER),
-            original.getTitle());
+        final String given = Payloads.text(context.getEvent(), TITLE_PARAMETER);
+        final String title = given == null ? original.getTitle() : given;
         final String version = activeVersionOf(followUpSchema(original, kind));
         return this.raiser.raise(homepage, title, version);
     }

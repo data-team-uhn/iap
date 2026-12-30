@@ -38,7 +38,8 @@ public interface FulfillerData
     /**
      * The name this fulfiller's data goes under, the same for every requirement it handles. Templates read it as a
      * variable, so it is a single word: letters and digits, starting with a lowercase letter, in camel case. It is
-     * unique among the fulfillers.
+     * unique among the fulfillers, and neither {@code submission} nor {@code date}, which templates read for the
+     * submission's own values and for formatting dates.
      *
      * @return a name, such as {@code answers} or {@code dataSelection}
      */

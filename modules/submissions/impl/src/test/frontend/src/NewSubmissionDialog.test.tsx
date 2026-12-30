@@ -73,18 +73,17 @@ describe("NewSubmissionDialog", () => {
 
     render(<NewSubmissionDialog onClose={() => {}} onCreated={created} />);
     await userEvent.click(await screen.findByRole("radio"));
-    await userEvent.type(screen.getByLabelText(/Title/), "A long weekend");
     await userEvent.click(screen.getByRole("button", { name: "Create" }));
 
     await waitFor(() => expect(created).toHaveBeenCalledWith("/Submissions/aLongWeekend"));
     const [ , options ] = fetchMock.mock.calls[1] as unknown as [ string, { method: string; body: URLSearchParams } ];
     expect(options.method).toBe("POST");
-    // The two parameters the create workflow requires
-    expect(options.body.get("title")).toBe("A long weekend");
+    // Only what is being submitted: the submission is untitled until an answer names it
     expect(options.body.get("schemaVersion")).toBe("/Schemas/timeOffRequest/v1");
+    expect(options.body.has("title")).toBe(false);
   });
 
-  it("cannot be submitted until both answers the workflow needs are given", async () => {
+  it("cannot be submitted until what is being submitted is chosen, and asks for nothing else", async () => {
     stubSchemas();
 
     render(<NewSubmissionDialog onClose={() => {}} onCreated={() => {}} />);
@@ -93,12 +92,8 @@ describe("NewSubmissionDialog", () => {
 
     expect(create).toBeDisabled();
     await userEvent.click(screen.getByRole("radio"));
-    expect(create).toBeDisabled();
-    // Whitespace is not a title
-    await userEvent.type(screen.getByLabelText(/Title/), "   ");
-    expect(create).toBeDisabled();
-    await userEvent.type(screen.getByLabelText(/Title/), "Named");
     expect(create).toBeEnabled();
+    expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
   });
 
   // A body that parses to null is well-formed JSON and still not a node
@@ -120,7 +115,6 @@ describe("NewSubmissionDialog", () => {
 
     render(<NewSubmissionDialog onClose={() => {}} onCreated={() => {}} />);
     await userEvent.click(await screen.findByRole("radio"));
-    await userEvent.type(screen.getByLabelText(/Title/), "A long weekend");
     await userEvent.click(screen.getByRole("button", { name: "Create" }));
 
     await waitFor(() => expect(screen.getByRole("button", { name: "Cancel" })).toBeDisabled());
@@ -134,7 +128,6 @@ describe("NewSubmissionDialog", () => {
 
     render(<NewSubmissionDialog onClose={() => {}} onCreated={() => {}} />);
     await userEvent.click(await screen.findByRole("radio"));
-    await userEvent.type(screen.getByLabelText(/Title/), "Something");
     await userEvent.click(screen.getByRole("button", { name: "Create" }));
 
     expect(await screen.findByText("The user is not allowed to perform this action")).toBeInTheDocument();
@@ -147,7 +140,6 @@ describe("NewSubmissionDialog", () => {
 
     render(<NewSubmissionDialog onClose={() => {}} onCreated={() => {}} />);
     await userEvent.click(await screen.findByRole("radio"));
-    await userEvent.type(screen.getByLabelText(/Title/), "Something");
     await userEvent.click(screen.getByRole("button", { name: "Create" }));
 
     expect(await screen.findByText(/conflicts with a more recent change.*\(HTTP 409\)/)).toBeInTheDocument();
@@ -159,7 +151,6 @@ describe("NewSubmissionDialog", () => {
 
     render(<NewSubmissionDialog onClose={() => {}} onCreated={created} />);
     await userEvent.click(await screen.findByRole("radio"));
-    await userEvent.type(screen.getByLabelText(/Title/), "Something");
     await userEvent.click(screen.getByRole("button", { name: "Create" }));
 
     await waitFor(() => expect(created).toHaveBeenCalledWith(""));
@@ -180,7 +171,6 @@ describe("NewSubmissionDialog", () => {
 
     render(<NewSubmissionDialog onClose={() => {}} onCreated={() => {}} />);
     await userEvent.click(await screen.findByRole("radio"));
-    await userEvent.type(screen.getByLabelText(/Title/), "Something");
     await userEvent.click(screen.getByRole("button", { name: "Create" }));
 
     expect(await screen.findByText(/Something went wrong: the network went away/)).toBeInTheDocument();
