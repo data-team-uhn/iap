@@ -15,7 +15,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package io.uhndata.iap.submissions.models;
+package io.uhndata.iap.submissions.testing;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -29,6 +29,9 @@ import org.apache.sling.testing.mock.sling.junit5.SlingContext;
 import org.mockito.Mockito;
 import org.mockito.invocation.InvocationOnMock;
 
+import io.uhndata.iap.submissions.models.Document;
+import io.uhndata.iap.submissions.models.DocumentVersion;
+
 /**
  * Documents and their uploads for tests that read a model's runs. The resolver's session finds each upload, and
  * anything else {@link #name named}, by its identifier, as a weak reference is followed.
@@ -36,7 +39,7 @@ import org.mockito.invocation.InvocationOnMock;
  * @version $Id$
  * @since 0.1.0
  */
-final class TestUploads
+public final class TestUploads
 {
     private static final String SLING_RESOURCE_TYPE = "sling:resourceType";
 
@@ -46,7 +49,12 @@ final class TestUploads
 
     private int uploads;
 
-    TestUploads(final SlingContext context)
+    /**
+     * Gives the context's resolver a session that finds what this fixture uploads or names.
+     *
+     * @param context the test's context
+     */
+    public TestUploads(final SlingContext context)
     {
         this.context = context;
         context.registerAdapter(ResourceResolver.class, Session.class, Mockito.mock(Session.class, this::answer));
@@ -58,7 +66,7 @@ final class TestUploads
      * @param documentPath where the document is
      * @return the new revision's identifier
      */
-    String upload(final String documentPath)
+    public String upload(final String documentPath)
     {
         if (this.context.resourceResolver().getResource(documentPath) == null) {
             this.context.create().resource(documentPath, SLING_RESOURCE_TYPE, Document.RESOURCE_TYPE);
@@ -76,7 +84,7 @@ final class TestUploads
      * @param identifier the identifier
      * @param path the node it names
      */
-    void name(final String identifier, final String path)
+    public void name(final String identifier, final String path)
     {
         this.paths.put(identifier, path);
     }
