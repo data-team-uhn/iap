@@ -20,6 +20,10 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 
 import WhatsNewWidget from "@iap/stored-notifications/WhatsNewWidget";
 
+import {
+  NOW, forgetNotifications, holdRequests, markRequests, row, serveNothing, serveNotifications,
+} from "./notifications.fixture";
+
 const navigate = vi.fn();
 
 vi.mock("react-router", async importOriginal => ({
@@ -27,95 +31,79 @@ vi.mock("react-router", async importOriginal => ({
   useNavigate: () => navigate,
 }));
 
-const doFetch = vi.fn();
-
-vi.mock("@iap/frontend-commons/reLogin", async importOriginal => ({
-  ...await importOriginal<Record<string, unknown>>(),
-  useAuthenticatedFetch: () => doFetch,
-}));
-
-function row(name: string, read: boolean, extras: Record<string, unknown> = {}) {
-  return { "@path": `/Notifications/me/${name}`, "@name": name, message: `The REB approved ${name}`, read,
-    subject: `/Submissions/${name}`, "jcr:created": new Date(Date.now() - 2 * 3_600_000).toISOString(), ...extras };
-}
-
-function respond(body: unknown, ok = true) {
-  return { ok, status: ok ? 200 : 500, url: "", json: () => Promise.resolve(body) };
-}
-
-// Answers both the feed's own requests and its background poll, which uses the global fetch
-function serves(rows: Record<string, unknown>[]) {
-  vi.stubGlobal("fetch", doFetch);
-  doFetch.mockImplementation((url: string) => {
-    if (url.includes("fieldName=read")) {
-      const total = rows.filter(one => one.read !== true).length;
-      return Promise.resolve(respond({ rows: [], offset: 0, limit: 1, returnedrows: 0, totalrows: total,
-        totalIsApproximate: false }));
-    }
-    if (url.startsWith("/Notifications.paginate.json")) {
-      return Promise.resolve(respond({ rows, offset: 0, limit: 100, returnedrows: rows.length,
-        totalrows: rows.length, totalIsApproximate: false }));
-    }
-    if (url.endsWith(".markRead.json")) {
-      // Marked as the server would, for the counts after
-      const marked = rows.find(one => `${String(one["@path"])}.markRead.json` === url);
-      if (marked) {
-        marked.read = true;
-      }
-      return Promise.resolve(respond({ status: "ok" }));
-    }
-    return Promise.reject(new Error(`Unexpected request: ${url}`));
-  });
-}
+const markAllButton = () => screen.getByRole("button", { name: "Mark all as read" });
 
 describe("WhatsNewWidget", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    forgetNotifications();
+    // Only the clock, so that the requests still answer on their own
+    vi.useFakeTimers({ toFake: [ "Date" ] });
+    vi.setSystemTime(NOW);
   });
 
   afterEach(() => {
+    vi.useRealTimers();
     vi.unstubAllGlobals();
   });
 
-  it("lists what happened, newest first, saying how long ago, those not read yet marked", async () => {
-    serves([ row("study-a", false), row("study-b", true) ]);
+  it("lists what happened, newest first, saying how long ago", async () => {
+    serveNotifications([ row("study-a", false, 1), row("study-b", true, 3) ]);
 
     render(<WhatsNewWidget />);
 
-    expect(await screen.findByText("The REB approved study-a")).toBeInTheDocument();
-    expect(screen.getAllByText("2 hours ago")).toHaveLength(2);
-    expect(screen.getAllByLabelText("Not read yet")).toHaveLength(1);
+    const messages = await screen.findAllByText(/^Something happened to/);
+    expect(messages.map(message => message.textContent))
+      .toEqual([ "Something happened to study-a", "Something happened to study-b" ]);
+    expect(screen.getByText("1 hour ago")).toBeInTheDocument();
+    expect(screen.getByText("3 hours ago")).toBeInTheDocument();
   });
 
-  it("says what happened apart from what it happened to, with its kind of news, under its day", async () => {
-    serves([ row("study-a", false, { headline: "The REB approved your study", subjectTitle: "Study A",
-      tone: "positive" }), row("study-b", true, { "jcr:created": "2020-01-01T00:00:00.000Z" }) ]);
+  it("marks those not read yet", async () => {
+    serveNotifications([ row("study-a"), row("study-b", true) ]);
 
-    render(<WhatsNewWidget extension={{ "ext:name": "What's new", "ext:subtitle": "What happened lately" }} />);
+    render(<WhatsNewWidget />);
+
+    expect(await screen.findAllByLabelText("Not read yet")).toHaveLength(1);
+  });
+
+  it("takes its title, subtitle and empty message from the extension", async () => {
+    serveNotifications([]);
+
+    render(<WhatsNewWidget extension={{ "ext:name": "What's new", "ext:subtitle": "What happened lately",
+      "ext:emptyMessage": "Come back later" }} />);
+
+    expect(await screen.findByText("Come back later")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "What's new" })).toBeInTheDocument();
+    expect(screen.getByText("What happened lately")).toBeInTheDocument();
+  });
+
+  it("lists them under the day they came on: today, yesterday, earlier this week, or earlier", async () => {
+    serveNotifications([ row("study-a"), row("study-b", true, 24), row("study-c", true, 4 * 24),
+      row("study-d", true, 30 * 24) ]);
+
+    render(<WhatsNewWidget />);
+
+    expect(await screen.findByText("Today")).toBeInTheDocument();
+    expect(screen.getByText("Yesterday")).toBeInTheDocument();
+    expect(screen.getByText("Earlier this week")).toBeInTheDocument();
+    expect(screen.getByText("Earlier")).toBeInTheDocument();
+  });
+
+  it("says what happened apart from what it happened to, with the message for one that does not", async () => {
+    serveNotifications([ row("study-a", false, 1, { headline: "The REB approved your study", subjectTitle: "Study A",
+      tone: "positive" }), row("study-b") ]);
+
+    render(<WhatsNewWidget />);
 
     expect(await screen.findByText("The REB approved your study")).toBeInTheDocument();
     expect(screen.getByText("Study A")).toBeInTheDocument();
-    expect(screen.getByText("Today")).toBeInTheDocument();
-    expect(screen.getByText("Earlier")).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "What's new" })).toBeInTheDocument();
-    // Without a headline, the message names the study itself
-    expect(screen.getByText("The REB approved study-b")).toBeInTheDocument();
-  });
-
-  it("leads to what a notification is about, which reads it", async () => {
-    serves([ row("study-a", false), row("study-b", false) ]);
-
-    render(<WhatsNewWidget />);
-    fireEvent.click(await screen.findByText("The REB approved study-a"));
-
-    expect(navigate).toHaveBeenCalledWith("/Submissions/study-a");
-    await waitFor(() => expect(screen.getAllByLabelText("Not read yet")).toHaveLength(1));
-    const marked = doFetch.mock.calls.map(([ url ]) => String(url)).filter(url => url.endsWith(".markRead.json"));
-    expect(marked).toEqual([ "/Notifications/me/study-a.markRead.json" ]);
+    expect(screen.getByText("Something happened to study-b")).toBeInTheDocument();
   });
 
   it("names who it is from as their chip, apart from what they did", async () => {
-    serves([ row("study-a", false, { headline: "approved your study", subjectTitle: "Study A", by: "REB" }) ]);
+    serveNotifications([ row("study-a", false, 1, { headline: "approved your study", subjectTitle: "Study A",
+      by: "REB" }) ]);
 
     render(<WhatsNewWidget />);
 
@@ -123,47 +111,93 @@ describe("WhatsNewWidget", () => {
     expect(screen.getByText("approved your study")).toBeInTheDocument();
   });
 
-  it("marks them all read when asked, at once on screen, the button busy until the server is done", async () => {
-    serves([ row("study-a", false), row("study-b", false) ]);
-    let release: () => void = () => undefined;
-    const held = new Promise<void>(resolve => {
-      release = resolve;
-    });
-    const serve = doFetch.getMockImplementation() as (url: string) => Promise<unknown>;
-    doFetch.mockImplementation((url: string) => (url.endsWith(".markRead.json") ? held.then(() => serve(url))
-      : serve(url)));
+  it("leads to what a notification is about, which reads it", async () => {
+    const server = serveNotifications([ row("study-a"), row("study-b") ]);
 
     render(<WhatsNewWidget />);
+    fireEvent.click(await screen.findByText("Something happened to study-a"));
+
+    expect(navigate).toHaveBeenCalledWith("/Submissions/study-a");
+    await waitFor(() => expect(screen.getAllByLabelText("Not read yet")).toHaveLength(1));
+    expect(markRequests(server)).toEqual([ "/Notifications/me/aa/bb/cc/study-a.markRead.json" ]);
+  });
+
+  it("marks them all read at once on screen, while the server is still marking them", async () => {
+    const server = serveNotifications([ row("study-a"), row("study-b") ]);
+    const release = holdRequests(server, url => url.endsWith(".markAllRead.json"));
+    render(<WhatsNewWidget />);
+
     fireEvent.click(await screen.findByRole("button", { name: "Mark all as read" }));
 
     expect(screen.queryAllByLabelText("Not read yet")).toHaveLength(0);
-    expect(screen.getByRole("button", { name: "Mark all as read" })).toBeDisabled();
+    expect(screen.getByRole("progressbar", { name: "Marking them read" })).toBeInTheDocument();
+    expect(markAllButton()).toHaveAttribute("aria-disabled", "true");
     release();
-    // Still in its place once they are all read, with nothing left to mark
-    await waitFor(() => expect(screen.getByRole("button", { name: "Mark all as read" })).toBeDisabled());
-    expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole("progressbar")).not.toBeInTheDocument());
   });
 
-  it("lists every notification the feed holds, and marks every one read, not only the newest", async () => {
-    serves(Array.from({ length: 12 }, (_, index) => row(`study-${String(index)}`, false)));
-
+  it("keeps the button, with nothing left to mark, and its focus", async () => {
+    serveNotifications([ row("study-a") ]);
     render(<WhatsNewWidget />);
-    expect(await screen.findAllByLabelText("Not read yet")).toHaveLength(12);
-    fireEvent.click(screen.getByRole("button", { name: "Mark all as read" }));
+    const button = await screen.findByRole("button", { name: "Mark all as read" });
+    button.focus();
+
+    fireEvent.click(button);
 
     await waitFor(() => expect(screen.queryByRole("progressbar")).not.toBeInTheDocument());
-    expect(doFetch.mock.calls.filter(([ url ]) => String(url).endsWith(".markRead.json"))).toHaveLength(12);
+    expect(markAllButton()).toHaveAttribute("aria-disabled", "true");
+    expect(markAllButton()).toHaveFocus();
   });
 
-  it("says when there is nothing yet", async () => {
-    serves([]);
+  it("marks them all read in one request", async () => {
+    const server = serveNotifications(Array.from({ length: 12 }, (_, index) => row(`study-${String(index)}`)));
+    render(<WhatsNewWidget />);
+    expect(await screen.findAllByLabelText("Not read yet")).toHaveLength(12);
+
+    fireEvent.click(markAllButton());
+
+    await waitFor(() => expect(screen.queryByRole("progressbar")).not.toBeInTheDocument());
+    expect(markRequests(server)).toEqual([ "/Notifications.markAllRead.json" ]);
+  });
+
+  it("says when there is nothing yet, under the bell the notifications come from", async () => {
+    serveNotifications([]);
 
     render(<WhatsNewWidget />);
 
-    expect(await screen.findByText(/Nothing new yet/)).toBeInTheDocument();
-    // With nothing listed, there is nothing to mark
+    expect(await screen.findByText("Nothing new yet.")).toBeInTheDocument();
+    expect(screen.getByTestId("NotificationsNoneOutlinedIcon")).toBeInTheDocument();
+  });
+
+  it("has nothing to mark when there is nothing", async () => {
+    serveNotifications([]);
+
+    render(<WhatsNewWidget />);
+
+    expect(await screen.findByText("Nothing new yet.")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Mark all as read" })).not.toBeInTheDocument();
   });
 
+  it("shows a spinner, not that there is nothing new, before the list has loaded", async () => {
+    const server = serveNotifications([]);
+    holdRequests(server, url => url.startsWith("/Notifications.paginate.json"));
 
+    render(<WhatsNewWidget />);
+
+    expect(await screen.findByRole("progressbar", { name: "Loading the notifications" })).toBeInTheDocument();
+    expect(screen.queryByText("Nothing new yet.")).not.toBeInTheDocument();
+  });
+
+  it("says when the list could not be loaded, and loads it again when asked", async () => {
+    serveNothing();
+    render(<WhatsNewWidget />);
+    expect(await screen.findByText("The notifications could not be loaded")).toBeInTheDocument();
+    expect(screen.queryByText("Nothing new yet.")).not.toBeInTheDocument();
+
+    serveNotifications([ row("study-a") ]);
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+
+    expect(await screen.findByText("Something happened to study-a")).toBeInTheDocument();
+    expect(screen.queryByText("The notifications could not be loaded")).not.toBeInTheDocument();
+  });
 });

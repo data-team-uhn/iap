@@ -68,7 +68,6 @@ describe("parseNotification", () => {
 
 describe("markReadUrl", () => {
   it("keeps the json extension, without which Sling matches no servlet", () => {
-    expect(markReadUrl({ path: "/Notifications/me/aa/bb/cc/one", message: "", read: false }))
-      .toBe("/Notifications/me/aa/bb/cc/one.markRead.json");
+    expect(markReadUrl("/Notifications/me/aa/bb/cc/one")).toBe("/Notifications/me/aa/bb/cc/one.markRead.json");
   });
 });

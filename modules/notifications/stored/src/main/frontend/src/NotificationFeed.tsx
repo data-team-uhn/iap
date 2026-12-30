@@ -16,16 +16,19 @@
  * limitations under the License.
  */
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import CheckCircleOutlined from "@mui/icons-material/CheckCircleOutlined";
 import MarkEmailUnreadOutlined from "@mui/icons-material/MarkEmailUnreadOutlined";
 import NotificationsNoneOutlined from "@mui/icons-material/NotificationsNoneOutlined";
-import { Box, Button, CircularProgress, List, ListItemButton, ListSubheader, Typography } from "@mui/material";
+import {
+  Box, Button, CircularProgress, List, ListItem, ListItemButton, ListSubheader, Typography,
+} from "@mui/material";
 import { type SxProps, type Theme } from "@mui/material/styles";
 
 import GroupChip from "@iap/frontend-commons/components/GroupChip";
 import { DAY_HEADINGS, formatTimeAgo, getDayHeading } from "@iap/frontend-commons/dates";
+import { useAsyncAction } from "@iap/frontend-commons/useAsyncAction";
 
 import { type Notification } from "./notificationsModel";
 
@@ -38,12 +41,21 @@ const TONES = {
   plain: { Icon: NotificationsNoneOutlined, colour: "primary" },
 } as const;
 
-// Notifications newest first, grouped by day, each leading to what it is about
-export function NotificationFeed({ notifications, onOpen, sx }: {
+// Notifications newest first, grouped by day; opening one leads to what it is about
+export function NotificationFeed({ notifications, onOpen, focusFirst, sx }: {
   notifications: Notification[];
   onOpen: (notification: Notification) => void;
+  // Puts the keyboard focus on the first notification once shown, for a list that opens over the page
+  focusFirst?: boolean;
   sx?: SxProps<Theme>;
 }) {
+  const list = useRef<HTMLUListElement>(null);
+  // On mount only, so that a notification arriving later does not take the focus away
+  useEffect(() => {
+    if (focusFirst) {
+      list.current?.querySelector<HTMLElement>("[role=button]")?.focus();
+    }
+  }, [ focusFirst ]);
   // The moment "how long ago" is told from, kept up with the list, which is read again every minute
   const [ now, setNow ] = useState(() => Date.now());
   useEffect(() => {
@@ -51,7 +63,7 @@ export function NotificationFeed({ notifications, onOpen, sx }: {
     return () => clearInterval(tick);
   }, []);
   return (
-    <List disablePadding sx={sx}>
+    <List ref={list} disablePadding sx={sx}>
       {DAY_HEADINGS.map(day => {
         const ofDay = notifications.filter(one => getDayHeading(one.created, now) === day);
         return ofDay.length > 0 && (
@@ -73,19 +85,21 @@ export function NotificationFeed({ notifications, onOpen, sx }: {
   );
 }
 
-// Marks them all read, busy until the server is done, and unavailable while none is unread
-export function MarkAllRead({ notifications, unreadCount, readThese }: {
-  notifications: Notification[];
-  unreadCount: number;
-  readThese: (chosen: Notification[]) => Promise<void>;
-}) {
-  const [ marking, setMarking ] = useState(false);
+// The button that marks all the user's notifications read. While it works, and once none is unread, it
+// is aria-disabled rather than disabled, so that it keeps the keyboard focus.
+export function MarkAllRead({ hasUnread, onMarkAll }: { hasUnread: boolean; onMarkAll: () => Promise<void> }) {
+  // Marking never rejects: a refusal shows the notifications as unread again
+  const { working, run } = useAsyncAction<never>({ onFailure: () => undefined });
+  const inactive = working || !hasUnread;
   return (
-    <Button size="small" disabled={marking || unreadCount === 0} sx={{ flexShrink: 0, whiteSpace: "nowrap" }}
-      startIcon={marking ? <CircularProgress size={14} color="inherit" /> : undefined}
+    <Button size="small" aria-disabled={inactive}
+      sx={{ flexShrink: 0, whiteSpace: "nowrap",
+        "&[aria-disabled='true']": { color: "text.disabled", cursor: "default" } }}
+      startIcon={working ? <CircularProgress size={14} color="inherit" aria-label="Marking them read" /> : undefined}
       onClick={() => {
-        setMarking(true);
-        void readThese(notifications).finally(() => setMarking(false));
+        if (!inactive) {
+          run(onMarkAll);
+        }
       }}>
       Mark all as read
     </Button>
@@ -101,37 +115,39 @@ function Entry({ notification, now, onOpen }: { notification: Notification; now:
   const what = notification.headline ?? notification.message;
   const about = notification.headline ? notification.subjectTitle : undefined;
   return (
-    <ListItemButton disabled={!notification.subject} onClick={onOpen}
-      sx={theme => ({ alignItems: "flex-start", gap: 1.5, px: 1, py: 1, borderRadius: 1, mb: 0.5,
-        bgcolor: notification.read ? "transparent" : theme.alpha(theme.palette.primary.main, 0.06) })}>
-      <Box sx={theme => ({ display: "flex", flexShrink: 0, p: 0.75, borderRadius: "50%", color: `${colour}.main`,
-        bgcolor: theme.alpha(theme.palette[colour].main, 0.12) })}>
-        <Icon sx={{ fontSize: "1.2rem" }} />
-      </Box>
-      <Box sx={{ flex: 1, minWidth: 0 }}>
-        {/* Not a paragraph, which may not hold the chip */}
-        <Typography variant="body2" component="div" sx={{ fontWeight: "fontWeightMedium" }}>
-          {notification.headline && notification.by && (
-            <Box component="span" sx={{ mr: 0.75, verticalAlign: "text-bottom" }}>
-              <GroupChip label={notification.by} />
-            </Box>
-          )}
-          {what}
-        </Typography>
-        {about && (
-          <Typography variant="body2" sx={{ color: "text.secondary", overflow: "hidden", textOverflow: "ellipsis",
-            whiteSpace: "nowrap" }}>
-            {about}
+    <ListItem disablePadding sx={{ mb: 0.5 }}>
+      <ListItemButton onClick={onOpen}
+        sx={theme => ({ alignItems: "flex-start", gap: 1.5, px: 1, py: 1, borderRadius: 1,
+          bgcolor: notification.read ? "transparent" : theme.alpha(theme.palette.primary.main, 0.06) })}>
+        <Box sx={theme => ({ display: "flex", flexShrink: 0, p: 0.75, borderRadius: "50%", color: `${colour}.main`,
+          bgcolor: theme.alpha(theme.palette[colour].main, 0.12) })}>
+          <Icon sx={{ fontSize: "1.2rem" }} />
+        </Box>
+        <Box sx={{ flex: 1, minWidth: 0 }}>
+          {/* Not a paragraph, which may not hold the chip */}
+          <Typography variant="body2" component="div" sx={{ fontWeight: "fontWeightMedium" }}>
+            {notification.headline && notification.by && (
+              <Box component="span" sx={{ mr: 0.75, verticalAlign: "text-bottom" }}>
+                <GroupChip label={notification.by} />
+              </Box>
+            )}
+            {what}
           </Typography>
+          {about && (
+            <Typography variant="body2" sx={{ color: "text.secondary", overflow: "hidden", textOverflow: "ellipsis",
+              whiteSpace: "nowrap" }}>
+              {about}
+            </Typography>
+          )}
+          <Typography variant="caption" sx={{ color: "text.secondary" }}>
+            {formatTimeAgo(notification.created, now)}
+          </Typography>
+        </Box>
+        {!notification.read && (
+          <Box role="img" aria-label="Not read yet" sx={{ width: 8, height: 8, mt: 0.75, flexShrink: 0,
+            borderRadius: "50%", bgcolor: "primary.main" }} />
         )}
-        <Typography variant="caption" sx={{ color: "text.secondary" }}>
-          {formatTimeAgo(notification.created, now)}
-        </Typography>
-      </Box>
-      {!notification.read && (
-        <Box aria-label="Not read yet" sx={{ width: 8, height: 8, mt: 0.75, flexShrink: 0, borderRadius: "50%",
-          bgcolor: "primary.main" }} />
-      )}
-    </ListItemButton>
+      </ListItemButton>
+    </ListItem>
   );
 }

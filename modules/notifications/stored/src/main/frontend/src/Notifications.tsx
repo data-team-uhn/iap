@@ -16,27 +16,30 @@
  * limitations under the License.
  */
 
-import { useState } from "react";
+import { useId, useState } from "react";
 
 import DoneAll from "@mui/icons-material/DoneAll";
 import NotificationsNoneIcon from "@mui/icons-material/NotificationsNone";
 import { Badge, Box, Divider, IconButton, Popover, Tooltip, Typography } from "@mui/material";
-import { useNavigate } from "react-router";
+
+import DelayedSpinner from "@iap/frontend-commons/components/DelayedSpinner";
 
 import { MarkAllRead, NotificationFeed } from "./NotificationFeed";
 import { type Notification } from "./notificationsModel";
-import { useNotifications } from "./useNotifications";
+import { useNotificationAnnouncements, useNotifications, useOpenNotification } from "./useNotifications";
 
-// The notifications bell in the app bar. Its badge counts the current user's unread notifications, and it lists them
-// in a dropdown as the What's new panel does, loaded again on opening. Opening an entry reads it and leads to what it
-// is about, and the dropdown's header marks them all read. With none unread, it says so above those read. It is an
-// `iap/appBar/entry` extension, at the end of the bar.
+// The notifications bell in the app bar. Its badge counts the current user's unread notifications, and
+// it lists them in a popover, with the button that marks them all read in its header. Selecting an entry
+// marks it read and leads to what it is about. The bell also announces new notifications in the browser.
+// It is an `iap/appBar/entry` extension, at the end of the bar.
 function Notifications() {
-  const navigate = useNavigate();
   const [ anchor, setAnchor ] = useState<HTMLElement | null>(null);
-  const { notifications, unreadCount, failed, reload, readThese, askToAnnounce } = useNotifications();
+  const { notifications, unreadCount, failed, reload, markAllRead } = useNotifications();
+  const askToAnnounce = useNotificationAnnouncements(Boolean(anchor));
+  const openNotification = useOpenNotification();
+  const headingId = useId();
 
-  const open = (target: HTMLElement) => {
+  const openList = (target: HTMLElement) => {
     setAnchor(target);
     askToAnnounce();
     void reload();
@@ -44,18 +47,17 @@ function Notifications() {
 
   const follow = (notification: Notification) => {
     setAnchor(null);
-    void readThese([ notification ]);
-    if (notification.subject) {
-      void navigate(notification.subject);
-    }
+    openNotification(notification);
   };
+
+  const renderPlaceholder = (text: string) => <Typography variant="placeholder" sx={{ px: 2, py: 2 }}>{text}</Typography>;
 
   return (
     <>
       <Tooltip title="Notifications">
         <IconButton
           aria-label="Notifications"
-          onClick={event => open(event.currentTarget)}
+          onClick={event => openList(event.currentTarget)}
           size="small"
         >
           { /* MUI hides the badge at 0, and shows 99+ above 99 */ }
@@ -67,29 +69,28 @@ function Notifications() {
       <Popover anchorEl={anchor} open={Boolean(anchor)} onClose={() => setAnchor(null)}
         anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
         transformOrigin={{ vertical: "top", horizontal: "right" }}
-        slotProps={{ paper: { sx: { width: 400, maxWidth: "calc(100vw - 32px)", display: "flex",
-          flexDirection: "column", maxHeight: "min(70vh, 560px)" } } }}>
+        slotProps={{ paper: { role: "dialog", "aria-labelledby": headingId, sx: { width: 400,
+          maxWidth: "calc(100vw - 32px)", display: "flex", flexDirection: "column", maxHeight: "min(70vh, 560px)" } } }}>
         <Box sx={{ display: "flex", alignItems: "center", gap: 2, px: 2, py: 1 }}>
-          <Typography variant="subtitle1" component="h2" sx={{ flexGrow: 1 }}>Notifications</Typography>
-          {!failed && notifications.length > 0 && (
-            <MarkAllRead notifications={notifications} unreadCount={unreadCount} readThese={readThese} />
+          <Typography id={headingId} variant="subtitle1" component="h2" sx={{ flexGrow: 1 }}>Notifications</Typography>
+          {notifications && notifications.length > 0 && (
+            <MarkAllRead hasUnread={unreadCount > 0} onMarkAll={markAllRead} />
           )}
         </Box>
         <Divider />
-        {failed || notifications.length === 0 ? (
-          <Typography variant="body2" sx={{ color: "text.secondary", px: 2, py: 2 }}>
-            {failed ? "The notifications could not be loaded" : "You have no notifications"}
-          </Typography>
-        ) : (
+        {failed && renderPlaceholder("The notifications could not be loaded")}
+        {!failed && !notifications && <DelayedSpinner size={24} label="Loading the notifications" />}
+        {notifications?.length === 0 && renderPlaceholder("You have no notifications")}
+        {notifications && notifications.length > 0 && (
           <>
             {unreadCount === 0 && (
-              <Typography variant="body2" sx={{ display: "flex", alignItems: "center", gap: 1, px: 2, pt: 1.5,
-                color: "text.secondary" }}>
+              <Typography variant="description" sx={{ display: "flex", alignItems: "center", gap: 1, px: 2,
+                pt: 1.5 }}>
                 <DoneAll fontSize="small" />
                 You&apos;re all caught up
               </Typography>
             )}
-            <NotificationFeed notifications={notifications} onOpen={follow}
+            <NotificationFeed notifications={notifications} onOpen={follow} focusFirst
               sx={{ overflowY: "auto", minHeight: 0, px: 1, pb: 1 }} />
           </>
         )}
