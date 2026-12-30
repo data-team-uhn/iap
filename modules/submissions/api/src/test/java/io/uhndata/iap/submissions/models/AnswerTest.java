@@ -35,6 +35,7 @@ import org.mockito.Mockito;
 
 import io.uhndata.iap.content.models.Content;
 import io.uhndata.iap.entities.models.EntityPart;
+import io.uhndata.iap.schemas.models.AnswerOption;
 import io.uhndata.iap.schemas.models.Question;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
@@ -52,20 +53,22 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @ExtendWith(SlingContextExtension.class)
 class AnswerTest
 {
+    private static final String SLING_RESOURCE_TYPE = "sling:resourceType";
+
     private final SlingContext context = new SlingContext();
 
     @BeforeEach
     void setUp()
     {
         this.context.addModelsForClasses(Content.class, EntityPart.class, Answer.class, Question.class,
-            Extraction.class);
+            Extraction.class, AnswerOption.class);
     }
 
     @Test
     void exposesItsIdentifier()
     {
         final Resource resource = this.context.create().resource("/Submissions/submission/identified", Map.of(
-            "sling:resourceType", Answer.RESOURCE_TYPE,
+            SLING_RESOURCE_TYPE, Answer.RESOURCE_TYPE,
             "jcr:uuid", "6f1c1e6a-9d2b-4a7e-8c3f-abcdef012345"));
 
         assertEquals("6f1c1e6a-9d2b-4a7e-8c3f-abcdef012345", resource.adaptTo(Answer.class).getIdentifier());
@@ -75,7 +78,7 @@ class AnswerTest
     void adaptsResourceToModel()
     {
         final Resource resource = this.context.create().resource("/Submissions/submission/answer",
-            "sling:resourceType", Answer.RESOURCE_TYPE);
+            SLING_RESOURCE_TYPE, Answer.RESOURCE_TYPE);
         assertNotNull(resource.adaptTo(Answer.class));
     }
 
@@ -84,7 +87,7 @@ class AnswerTest
         throws RepositoryException
     {
         this.context.create().resource("/Schemas/schema/1.0/q1",
-            "sling:resourceType", Question.RESOURCE_TYPE, "text", "Does this involve human subjects?");
+            SLING_RESOURCE_TYPE, Question.RESOURCE_TYPE, "text", "Does this involve human subjects?");
         final Node targetNode = Mockito.mock(Node.class);
         Mockito.when(targetNode.getPath()).thenReturn("/Schemas/schema/1.0/q1");
         final Session session = Mockito.mock(Session.class);
@@ -92,7 +95,7 @@ class AnswerTest
         this.context.registerAdapter(ResourceResolver.class, Session.class, session);
 
         final Resource resource = this.context.create().resource("/Submissions/submission/answer", Map.of(
-            "sling:resourceType", Answer.RESOURCE_TYPE,
+            SLING_RESOURCE_TYPE, Answer.RESOURCE_TYPE,
             "question", "6f1c1e6a-9d2b-4a7e-8c3f-abcdef012345",
             "value", new String[]{ "yes" }));
         final Answer answer = resource.adaptTo(Answer.class);
@@ -104,51 +107,65 @@ class AnswerTest
     @Test
     void toleratesMissingOptionalProperties()
     {
-        final Resource resource = this.context.create().resource("/Submissions/submission/bare",
-            "sling:resourceType", Answer.RESOURCE_TYPE);
-        final Answer answer = resource.adaptTo(Answer.class);
+        final Answer answer = createAnswer("bare");
 
-        assertNotNull(answer);
         assertNull(answer.getQuestion());
         assertNull(answer.getValue());
         assertTrue(answer.getExtractions().isEmpty());
-        assertNull(answer.getLatestExtraction());
     }
 
     @Test
-    void listsExtractionRunsInTheOrderTheyRan()
+    void listsItsRunsInTheOrderTheyRan()
     {
-        final Resource resource = this.context.create().resource("/Submissions/submission/participants",
-            "sling:resourceType", Answer.RESOURCE_TYPE);
-        this.context.create().resource("/Submissions/submission/participants/extraction0", Map.of(
-            "sling:resourceType", Extraction.RESOURCE_TYPE, "extractedAnswer", "40"));
-        this.context.create().resource("/Submissions/submission/participants/extraction1", Map.of(
-            "sling:resourceType", Extraction.RESOURCE_TYPE, "extractedAnswer", "42"));
-        // An answer may hold other children too, and those are not extractions
-        this.context.create().resource("/Submissions/submission/participants/upload",
-            "sling:resourceType", "nt:file");
-        final Answer answer = resource.adaptTo(Answer.class);
+        final Answer answer = createAnswer("participants");
+        addRun(answer, "run0", "40");
+        addRun(answer, "run1", "42");
+        this.context.create().resource(answer.getPath() + "/upload", SLING_RESOURCE_TYPE, "nt:file");
 
-        final List<Extraction> extractions = answer.getExtractions();
+        final List<Extraction> runs = readAnswer(answer).getExtractions();
 
-        assertEquals(2, extractions.size());
-        assertEquals("40", extractions.get(0).getExtractedAnswer());
-        // The newest run is the last, and it is the one a submitter is shown
-        assertEquals("42", answer.getLatestExtraction().getExtractedAnswer());
+        assertEquals(List.of(List.of("40"), List.of("42")), runs.stream().map(Extraction::getExtractedValues).toList());
     }
 
     @Test
-    void keepsAnUnapprovedExtractionOutOfTheValue()
+    void keepsAModelsReadingOutOfTheValue()
     {
-        final Resource resource = this.context.create().resource("/Submissions/submission/participants",
-            "sling:resourceType", Answer.RESOURCE_TYPE);
-        this.context.create().resource("/Submissions/submission/participants/extraction0", Map.of(
-            "sling:resourceType", Extraction.RESOURCE_TYPE, "extractedAnswer", "42"));
-        final Answer answer = resource.adaptTo(Answer.class);
+        final Answer answer = createAnswer("participants");
+        addRun(answer, "run0", "42");
 
-        // The submitter has not accepted it, so the answer is still unanswered
-        assertNull(answer.getValue());
-        assertEquals("42", answer.getLatestExtraction().getExtractedAnswer());
-        assertNull(answer.getLatestExtraction().getEditDistance());
+        assertNull(readAnswer(answer).getValue());
+    }
+
+    @Test
+    void givesTheSubmittersValuesWithoutTheBlankOnes()
+    {
+        final Answer answer = createAnswer("sites", "Sunnybrook", "  ", "St Michael's");
+
+        assertEquals(List.of("Sunnybrook", "St Michael's"), answer.getGivenValues());
+    }
+
+    @Test
+    void givesNothingWithoutAValue()
+    {
+        assertEquals(List.of(), createAnswer("unanswered").getGivenValues());
+    }
+
+    private Answer createAnswer(final String name, final String... values)
+    {
+        final Map<String, Object> properties = values.length == 0 ? Map.of(SLING_RESOURCE_TYPE, Answer.RESOURCE_TYPE)
+            : Map.of(SLING_RESOURCE_TYPE, Answer.RESOURCE_TYPE, "value", values);
+        return this.context.create().resource("/Submissions/submission/" + name, properties).adaptTo(Answer.class);
+    }
+
+    private void addRun(final Answer answer, final String name, final String... values)
+    {
+        this.context.create().resource(answer.getPath() + "/" + name, Map.of(SLING_RESOURCE_TYPE,
+            Extraction.RESOURCE_TYPE, Extraction.EXTRACTED_VALUES_PROPERTY, values));
+    }
+
+    /** Adapts the answer again, since a model keeps the values it had when it was adapted. */
+    private Answer readAnswer(final Answer answer)
+    {
+        return this.context.resourceResolver().getResource(answer.getPath()).adaptTo(Answer.class);
     }
 }

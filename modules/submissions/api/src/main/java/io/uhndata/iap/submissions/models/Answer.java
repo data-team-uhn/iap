@@ -17,6 +17,7 @@
  */
 package io.uhndata.iap.submissions.models;
 
+import java.util.Arrays;
 import java.util.List;
 
 import org.apache.sling.api.resource.Resource;
@@ -26,7 +27,6 @@ import org.apache.sling.models.annotations.injectorspecific.ValueMapValue;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import io.uhndata.iap.entities.models.EntityPart;
 import io.uhndata.iap.schemas.models.Question;
 import io.uhndata.iap.utils.Referenceable;
 
@@ -39,7 +39,7 @@ import io.uhndata.iap.utils.Referenceable;
  */
 @Model(adaptables = Resource.class, resourceType = Answer.RESOURCE_TYPE,
     defaultInjectionStrategy = DefaultInjectionStrategy.OPTIONAL)
-public class Answer extends EntityPart implements Referenceable
+public class Answer extends ExtractablePart implements Referenceable
 {
     /** The {@code sling:resourceType} of a {@code sub:Answer} node. */
     public static final String RESOURCE_TYPE = "sub/Answer";
@@ -73,33 +73,21 @@ public class Answer extends EntityPart implements Referenceable
         return this.value == null ? null : this.value.clone();
     }
 
-    /**
-     * Every extraction run against this answer, in the order they ran.
-     *
-     * @return the runs; empty if extraction has never run
-     */
-    @NotNull
-    public List<Extraction> getExtractions()
-    {
-        return this.getChildren(Extraction.RESOURCE_TYPE, Extraction.class);
-    }
-
-    /**
-     * The most recent extraction run against this answer.
-     *
-     * @return the newest run; {@code null} if extraction has never run
-     */
-    @Nullable
-    public Extraction getLatestExtraction()
-    {
-        final List<Extraction> extractions = this.getExtractions();
-        return extractions.isEmpty() ? null : extractions.get(extractions.size() - 1);
-    }
-
     @Override
     @NotNull
     public String getIdentifier()
     {
         return this.identifier;
+    }
+
+    /**
+     * The submitter's own values, leaving out the blank ones: a blank value is a field clicked past, not an answer.
+     *
+     * @return the non-blank values; empty if the submitter gave none
+     */
+    @NotNull
+    public List<String> getGivenValues()
+    {
+        return this.value == null ? List.of() : Arrays.stream(this.value).filter(each -> !each.isBlank()).toList();
     }
 }

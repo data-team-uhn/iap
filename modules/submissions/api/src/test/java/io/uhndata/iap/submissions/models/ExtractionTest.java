@@ -78,19 +78,34 @@ class ExtractionTest
     }
 
     @Test
+    void keepsTheSubmittersVerdictOnTheEvidence()
+    {
+        final Resource resource = this.context.create().resource(EXTRACTION_PATH, Map.of(
+            "sling:resourceType", Extraction.RESOURCE_TYPE,
+            Extraction.EXTRACTED_VALUES_PROPERTY, "42",
+            Extraction.EVIDENCE_REJECTED_PROPERTY, true));
+        final Extraction extraction = resource.adaptTo(Extraction.class);
+
+        assertTrue(extraction.isEvidenceRejected());
+        assertFalse(extraction.isActedOn(), "judging the quote is not acting on the answer");
+    }
+
+    @Test
     void exposesWhatTheModelRead()
     {
         final Resource resource = this.context.create().resource(EXTRACTION_PATH, Map.of(
             "sling:resourceType", Extraction.RESOURCE_TYPE,
-            "extractedAnswer", "42",
-            "confidence", 0.87,
-            "reasoning", "The recruitment table gives 42 in the final column"));
+            Extraction.EXTRACTED_VALUES_PROPERTY, "42",
+            Extraction.MODEL_CONFIDENCE_PROPERTY, 0.9,
+            Extraction.CONFIDENCE_PROPERTY, 0.87,
+            Extraction.REASONING_PROPERTY, "The recruitment table gives 42 in the final column"));
         final Extraction extraction = resource.adaptTo(Extraction.class);
 
-        assertEquals("42", extraction.getExtractedAnswer());
+        assertEquals(List.of("42"), extraction.getExtractedValues());
+        assertEquals(0.9, extraction.getModelConfidence());
         assertEquals(0.87, extraction.getConfidence());
         assertEquals("The recruitment table gives 42 in the final column", extraction.getReasoning());
-        // Nobody has accepted or edited it yet, so there is nothing to compare against
+        assertFalse(extraction.isEvidenceRejected());
         assertFalse(extraction.isActedOn());
         assertNull(extraction.getEditDistance());
         assertNull(extraction.getPercentageDistance());
@@ -103,11 +118,10 @@ class ExtractionTest
         this.registerVersion();
         final Resource resource = this.context.create().resource(EXTRACTION_PATH, Map.of(
             "sling:resourceType", Extraction.RESOURCE_TYPE,
-            "sources", new String[]{ VERSION_ID }));
+            Extraction.SOURCES_PROPERTY, new String[]{ VERSION_ID }));
         final Extraction extraction = resource.adaptTo(Extraction.class);
 
-        // The run's existence is the record that extraction happened; no answer means it found nothing
-        assertNull(extraction.getExtractedAnswer());
+        assertTrue(extraction.getExtractedValues().isEmpty());
         assertEquals(1, extraction.getSources().size());
         assertEquals("v0", extraction.getSources().get(0).getName());
     }
@@ -119,7 +133,7 @@ class ExtractionTest
         this.registerVersion();
         final Resource resource = this.context.create().resource(EXTRACTION_PATH, Map.of(
             "sling:resourceType", Extraction.RESOURCE_TYPE,
-            "sources", new String[]{ VERSION_ID, GONE_ID }));
+            Extraction.SOURCES_PROPERTY, new String[]{ VERSION_ID, GONE_ID }));
         final Extraction extraction = resource.adaptTo(Extraction.class);
 
         final List<DocumentVersion> sources = extraction.getSources();
@@ -133,14 +147,35 @@ class ExtractionTest
     {
         final Resource resource = this.context.create().resource(EXTRACTION_PATH, Map.of(
             "sling:resourceType", Extraction.RESOURCE_TYPE,
-            "extractedAnswer", "42 participants",
-            "editDistance", 3L,
-            "percentageDistance", 20.0));
+            Extraction.EXTRACTED_VALUES_PROPERTY, "42 participants",
+            Extraction.EDIT_DISTANCE_PROPERTY, 3L,
+            Extraction.PERCENTAGE_DISTANCE_PROPERTY, 20.0));
         final Extraction extraction = resource.adaptTo(Extraction.class);
 
         assertTrue(extraction.isActedOn());
         assertEquals(3L, extraction.getEditDistance());
         assertEquals(20.0, extraction.getPercentageDistance());
+    }
+
+    @Test
+    void saysWhatProducedTheRun()
+    {
+        final Resource resource = this.context.create().resource(EXTRACTION_PATH, Map.of(
+            "sling:resourceType", Extraction.RESOURCE_TYPE,
+            Extraction.MODEL_PROPERTY, "asked",
+            Extraction.SERVED_MODEL_PROPERTY, "served-2026",
+            Extraction.SYSTEM_FINGERPRINT_PROPERTY, "fp_1",
+            Extraction.PROMPT_VERSION_PROPERTY, "prompt12",
+            Extraction.REFERENCE_VERSION_PROPERTY, "reference12",
+            Extraction.CONFIDENCE_THRESHOLD_PROPERTY, 0.8));
+        final Extraction extraction = resource.adaptTo(Extraction.class);
+
+        assertEquals("asked", extraction.getModel());
+        assertEquals("served-2026", extraction.getServedModel());
+        assertEquals("fp_1", extraction.getSystemFingerprint());
+        assertEquals("prompt12", extraction.getPromptVersion());
+        assertEquals("reference12", extraction.getReferenceVersion());
+        assertEquals(0.8, extraction.getConfidenceThreshold());
     }
 
     @Test
@@ -169,13 +204,21 @@ class ExtractionTest
 
         assertNotNull(extraction);
         assertTrue(extraction.getSources().isEmpty());
-        assertNull(extraction.getExtractedAnswer());
+        assertTrue(extraction.getExtractedValues().isEmpty());
+        assertNull(extraction.getModelConfidence());
         assertNull(extraction.getConfidence());
         assertNull(extraction.getReasoning());
+        assertFalse(extraction.isEvidenceRejected());
         assertNull(extraction.getEditDistance());
         assertNull(extraction.getPercentageDistance());
         assertFalse(extraction.isActedOn());
         assertTrue(extraction.getContext().isEmpty());
+        assertNull(extraction.getModel());
+        assertNull(extraction.getServedModel());
+        assertNull(extraction.getSystemFingerprint());
+        assertNull(extraction.getPromptVersion());
+        assertNull(extraction.getReferenceVersion());
+        assertNull(extraction.getConfidenceThreshold());
     }
 
     private void registerVersion()
