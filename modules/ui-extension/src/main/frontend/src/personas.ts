@@ -18,6 +18,8 @@
 
 import { useSyncExternalStore } from "react";
 
+import { createWindowStore } from "@iap/frontend-commons/windowStore";
+
 // A persona, such as "reviewer": a role a user acts in, one at a time. The same account can file its
 // own submissions as a submitter and review someone else's as a reviewer. The UI can show each persona
 // different extensions.
@@ -57,23 +59,17 @@ interface PersonaStore {
   active?: Persona;
 }
 
-// The property of `window` that holds the store, and the event that announces a change. STORE_KEY is
-// exported for code that has to reach the store directly, such as a test resetting it.
+// The property of `window` that holds the store. STORE_KEY is exported for code that has to reach the
+// store directly, such as a test resetting it.
 const STORE_KEY = "__iapPersona";
-const CHANGE_EVENT = "iap:personachange";
 
-// The store, created on first use
-const store = (): PersonaStore => {
-  const holder = window as unknown as Record<string, PersonaStore | undefined>;
-  holder[STORE_KEY] ??= {};
-  return holder[STORE_KEY];
-};
+const store = createWindowStore<PersonaStore>(STORE_KEY, () => ({}));
 
 // The persona the user is acting as: the one chosen, or the first one available if none was chosen or
 // the one chosen is no longer available.
 const getActivePersona = (): Persona => {
   const available = availablePersonas();
-  const active = store().active;
+  const active = store.get().active;
   return active !== undefined && available.includes(active) ? active : available[0];
 };
 
@@ -83,15 +79,11 @@ const setActivePersona = (persona: Persona): void => {
   if (!availablePersonas().includes(persona) || persona === getActivePersona()) {
     return;
   }
-  store().active = persona;
-  window.dispatchEvent(new CustomEvent(CHANGE_EVENT));
+  store.set({ active: persona });
 };
 
 // Calls `onChange` whenever the active persona changes, until the function returned is called
-const subscribeToPersona = (onChange: () => void): (() => void) => {
-  window.addEventListener(CHANGE_EVENT, onChange);
-  return () => window.removeEventListener(CHANGE_EVENT, onChange);
-};
+const subscribeToPersona = (onChange: () => void): (() => void) => store.subscribe(onChange);
 
 // The active persona, rendering the component again whenever it changes
 const usePersona = (): Persona => useSyncExternalStore(subscribeToPersona, getActivePersona);
