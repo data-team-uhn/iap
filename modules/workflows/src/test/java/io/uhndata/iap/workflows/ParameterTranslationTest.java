@@ -26,6 +26,7 @@ import org.apache.jackrabbit.oak.spi.state.NodeBuilder;
 import org.apache.jackrabbit.oak.spi.state.NodeState;
 import org.junit.jupiter.api.Test;
 
+import io.uhndata.iap.utils.NodeTypeRegistry;
 import io.uhndata.iap.workflows.ParseFixture.Parsed;
 import io.uhndata.iap.workflows.models.Parameter;
 import io.uhndata.iap.workflows.testing.NodeTypesFixture;
@@ -315,7 +316,7 @@ class ParameterTranslationTest
 
             assertEquals(VocabularyFixture.id(GENERIC_SERVICE_TASK),
                 after.getChildNode(TASK).getProperty(FLOW_NODE_TYPE).getValue(Type.REFERENCE));
-            assertEquals(List.of("FlowNodeType declares no jcrNodeType"), problems.names());
+            assertEquals(List.of("FlowNodeType declares no usable jcrNodeType"), problems.names());
             assertEquals("Broken", problems.all().get(0).details().get(FLOW_NODE_TYPE));
         }
     }
@@ -1131,8 +1132,10 @@ class ParameterTranslationTest
         entry.setProperty(CHILD_ORDER, List.of("third", "gone", "second"), Type.NAMES);
         offering.setProperty(CHILD_ORDER, List.of("z", "y"), Type.NAMES);
 
-        final List<ParameterInfo> declared = FlowNodeTypeInfo.from("Ordered", entry.getNodeState(),
-            root.getNodeState(), NodeTypesFixture.nodeTypesOf(root.getNodeState())).parameters().declared();
+        final NodeTypeRegistry nodeTypes = NodeTypesFixture.nodeTypesOf(root.getNodeState());
+        final List<ParameterInfo> declared = FlowNodeTypeInfo.from(
+            FlowNodeTypeCandidate.of("Ordered", entry.getNodeState(), nodeTypes), entry.getNodeState(),
+            root.getNodeState(), nodeTypes).parameters().declared();
 
         assertEquals(List.of("third", "second", "first"),
             declared.stream().map(ParameterInfo::name).toList());

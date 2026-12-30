@@ -108,7 +108,7 @@ final class DiagramParser
         final List<String> problems;
         try (InputStream xml = Files.newInputStream(diagram)) {
             problems = WorkflowDefinitionUtils.parse(xml, parsed, this.repository,
-                NodeTypesFixture.nodeTypesOf(this.repository), AUTHOR, version).lines();
+                NodeTypesFixture.nodeTypesOf(this.repository), AUTHOR, version).problems();
         } catch (final ParserConfigurationException | SAXException e) {
             throw new IllegalStateException(diagram + " cannot be parsed", e);
         }

@@ -105,6 +105,16 @@ public final class RecordedProblems implements ErrorLoggerService, AutoCloseable
     }
 
     /**
+     * What each problem reported so far was about, in the order it was reported.
+     *
+     * @return the paths the reports named
+     */
+    public List<String> subjects()
+    {
+        return this.recorded.stream().map(Problem::subject).toList();
+    }
+
+    /**
      * The problems reported, rendered for a failure message that says what actually happened.
      *
      * @return one line per recorded problem
