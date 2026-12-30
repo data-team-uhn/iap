@@ -31,12 +31,6 @@ export const RECIPIENT = "recipient";
 /** The property holding the read marker. A filter value of `false` matches an unread one. */
 export const READ = "read";
 
-/**
- * How many notifications the dropdown shows. Opening it marks those it shows as read, so the markup
- * and the marking both use this one count.
- */
-export const SHOWN = 10;
-
 /** One thing the current user was told. */
 export interface Notification {
   /** The path of the notification, where the read marker is posted. */
@@ -49,6 +43,14 @@ export interface Notification {
   subject?: string;
   /** When it was stored, as an ISO 8601 date and time. */
   created?: string;
+  /** The sentence without the subject, for a list naming the subject apart, when its template has one. */
+  headline?: string;
+  /** The subject's title when it was stored. */
+  subjectTitle?: string;
+  /** What kind of news it is: `positive`, `attention` for something waiting on the recipient, or neither. */
+  tone?: string;
+  /** Who it is from, in a word or two, such as `REB`, which a list shows apart from the headline. */
+  by?: string;
 }
 
 /**
@@ -65,9 +67,15 @@ export function parseNotification(row: EntityRow): Notification {
     read: row.read === true || row.read === "true",
     subject: typeof row.subject === "string" ? row.subject : undefined,
     created: typeof row["jcr:created"] === "string" ? row["jcr:created"] : undefined,
+    headline: typeof row.headline === "string" ? row.headline : undefined,
+    subjectTitle: typeof row.subjectTitle === "string" ? row.subjectTitle : undefined,
+    tone: typeof row.tone === "string" ? row.tone : undefined,
+    by: typeof row.by === "string" ? row.by : undefined,
   };
 }
 
-export function markReadUrl(notification: Notification): string {
-  return `${notification.path}.markRead.json`;
-}
+/** Where to post to mark the notification at this path read. */
+export const markReadUrl = (path: string): string => `${path}.markRead.json`;
+
+/** Where to post to mark all the caller's notifications read. */
+export const MARK_ALL_READ_URL = `${NOTIFICATIONS_PATH}.markAllRead.json`;

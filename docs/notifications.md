@@ -100,20 +100,26 @@ notification.
 
 A notification's template is a folder, kept under `/libs/iap/notificationTemplates/`. It
 holds one rendering per channel. Its `uiMessage` property is the sentence the stored
-notifications show, and its `email` child is the email described below. A folder with no
-`email` child sends no email, and that is not an error. Without a `uiMessage`, a stored
-notification says the subject's title and the event, such as `A long weekend: approved`.
-A subject nothing has titled yet is named after what it was made from, the title of the
-schema a submission answers, such as `Time off request: approved`; that name is
-`$subjectTitle` too.
+notifications show, and its `email` child is the email described below. Two more
+properties serve a list that names the subject apart, such as the dashboard's What's
+new: `uiHeadline`, the sentence without the subject (`The REB approved your study`),
+`uiTone`, what kind of news it is, `positive` or `attention` (something waiting on the
+recipient), drawn as its icon, and `uiBy`, who it is from in a word or two (`REB`),
+shown apart as a chip, the headline then saying only what they did (`approved your
+study`). A folder with no `email` child sends no email, and that is not an error.
+Without a `uiMessage`, a stored notification says the subject's title and the event,
+such as `A long weekend: approved`. A subject nothing has titled yet is named after what
+it was made from, the title of the schema a submission answers, such as `Time off
+request: approved`; that name is `$subjectTitle` too, and what the record keeps.
 
-`uiMessage` is a [template](templates.md). It reads what the platform offers about the
-subject, such as `$date` and a submission's `$answers`, then the variables the workflow
-gave the notification, such as `$days`, then `$subjectTitle`, `$subjectPath` and
-`$event`; each replaces one of the same name before it. A value goes in as it is, so a `$` somebody typed into a title stays as
-typed. A template that cannot be filled in, such as one reading a value the notification
-lacks without `$!`, is recorded once, and the message falls back to the subject's title
-and the event.
+`uiMessage` and `uiHeadline` are [templates](templates.md). They read what the platform
+offers about the subject, such as `$date` and a submission's `$answers`, then the
+variables the workflow gave the notification, such as `$days`, then `$subjectTitle`,
+`$subjectPath` and `$event`; each replaces one of the same name before it. A value goes
+in as it is, so a `$` somebody typed into a title stays as typed. A template that cannot
+be filled in, such as one reading a value the notification lacks without `$!`, is
+recorded once: the message then falls back to the subject's title and the event, and the
+headline is left out.
 
 ## Email
 
@@ -383,33 +389,49 @@ urgency, if it has a message to store: the template's `uiMessage`, or else the s
 title and the event. It declines a notification with neither.
 
 Each record holds the message, the event, the path of the subject, who caused it, the
-urgency, and whether the recipient has marked it read. The message is rendered when the
-notification is stored. It reads the same after the template is reworded or the subject
-is deleted.
+urgency, and whether the recipient has marked it read; and, when its template has them,
+the headline, the tone and who it is from, with the subject's title as it was. The
+message is rendered when the notification is stored. It reads the same after the
+template is reworded or the subject is deleted.
 
 The delivery grants each recipient's folder to that recipient alone, the first time it
 stores a notification for them. Everything in the folder inherits the grant. If the
 grant fails, the notification is not stored. A recipient marks a notification read with
 `POST <notification>.markRead.json`, on their own session. The servlet refuses anybody
 the notification does not name, an administrator included.
+`POST /Notifications.markAllRead.json` marks all of the caller's unread notifications
+read in one commit, and answers how many it marked. It too marks only those that name
+the caller.
 
 **The bell in the app bar shows them.** Every minute it asks the server how many of the
-current user's notifications are unread. Opening it lists the ten newest, and marks the
-unread ones among them as read. An entry leads to what it is about. The listing asks for
-the caller's own notifications by name. Access control does not apply to an
-administrator, whose bell would otherwise list, and mark read, everybody's
-notifications.
+current user's notifications are unread. Opening it lists the newest hundred, grouped by
+day, as the What's new dashboard widget does, and reads none of them. Opening an entry
+reads it and leads to what it is about, if it is about something. The dropdown's header
+marks them all read, the unlisted ones too, in one request. With none unread, it says
+"You're all caught up" above those read. The listing asks for the caller's own
+notifications by name. Access control does not apply to an administrator, whose bell
+would otherwise list, and mark read, everybody's notifications.
 
-**The bell's asking does not keep a session alive.** It is a background request, marked
-with the `X-IAP-Background` header, so a page left open lets the session end (see
-[keycloak-oidc.md](keycloak-oidc.md#session-length)). Once the session has ended, the
-bell stops asking until the page is next shown, rather than asking a user who may not be
-there to sign in.
+**The page holds the notifications once**, for the bell and the widget both, though they
+come from different bundles: one list, one count and one poll a minute. One marked read
+in either shows read in both at once, and one the server refuses shows unread again.
+
+**The asking does not keep a session alive.** It is a background request, marked with
+the `X-IAP-Background` header, so a page left open lets the session end (see [keycloak-
+oidc.md](keycloak-oidc.md#session-length)). Once the session has ended, the page stops
+asking until the page is next shown, rather than asking a user who may not be there to
+sign in.
 
 **Opening the bell asks to show the browser's own notifications**, since a browser asks
-only in answer to a click. A user who allows them is told of each new unread
-notification there, and the bell goes on asking while the page is hidden. Otherwise it
-asks only while the page is shown.
+only in answer to a click. A user who allows them is told there of each new unread
+notification, unless the bell's list is open, and the page goes on asking while it is
+hidden. Otherwise it asks only while the page is shown.
+
+**The What's new widget shows the same list on a dashboard.** It is the `WhatsNewWidget`
+asset, on the `iap/dashboard/widget` point, and takes its title and subtitle from its
+extension, as every widget does. Its `ext:emptyMessage` is what it says while there is
+nothing to list, so that each persona's copy of it can say what will come, such as
+reviewers' actions for a study team; without one, it says "Nothing new yet."
 
 ## Future work
 
@@ -419,5 +441,5 @@ asks only while the page is shown.
 - **Settings that belong to the person, not the workflow.** Each person could choose how
   they hear about a notification, and turn a channel off. A delivery would read the
   settings from the account on `Recipient`.
-- **Somewhere to see all of them.** The bell shows the ten newest, and nothing lists the
-  others. A page over the same listing could also mark chosen notifications read.
+- **Somewhere to see all of them.** The bell and the What's new widget show the newest
+  hundred, and nothing lists the older ones.

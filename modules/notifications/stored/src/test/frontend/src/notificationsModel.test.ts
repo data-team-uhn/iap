@@ -26,12 +26,20 @@ describe("parseNotification", () => {
       read: false,
       subject: "/Submissions/by-id/x",
       "jcr:created": "2026-09-08T10:00:00.000-04:00",
+      headline: "It was approved",
+      subjectTitle: "A long weekend",
+      tone: "positive",
+      by: "HR",
     })).toStrictEqual({
       path: "/Notifications/me/aa/bb/cc/one",
       message: "Your request was approved",
       read: false,
       subject: "/Submissions/by-id/x",
       created: "2026-09-08T10:00:00.000-04:00",
+      headline: "It was approved",
+      subjectTitle: "A long weekend",
+      tone: "positive",
+      by: "HR",
     });
   });
 
@@ -60,7 +68,6 @@ describe("parseNotification", () => {
 
 describe("markReadUrl", () => {
   it("keeps the json extension, without which Sling matches no servlet", () => {
-    expect(markReadUrl({ path: "/Notifications/me/aa/bb/cc/one", message: "", read: false }))
-      .toBe("/Notifications/me/aa/bb/cc/one.markRead.json");
+    expect(markReadUrl("/Notifications/me/aa/bb/cc/one")).toBe("/Notifications/me/aa/bb/cc/one.markRead.json");
   });
 });

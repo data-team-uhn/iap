@@ -16,6 +16,8 @@
  * limitations under the License.
  */
 
+import { createWindowStore } from "./windowStore";
+
 // Picks the component that draws a subject. Each candidate recognizes some subjects, and the most
 // confident one wins. A new kind of subject needs only a new candidate.
 
@@ -50,11 +52,8 @@ export interface CandidateRegistry<Subject, Component> {
  * @return a registry that reads and writes the candidates under `storeKey`
  */
 export function createCandidateRegistry<Subject, Component>(storeKey: string): CandidateRegistry<Subject, Component> {
-  const candidates = (): Candidate<Subject, Component>[] => {
-    const holder = window as unknown as Record<string, Candidate<Subject, Component>[] | undefined>;
-    holder[storeKey] ??= [];
-    return holder[storeKey];
-  };
+  const store = createWindowStore<Candidate<Subject, Component>[]>(storeKey, () => []);
+  const candidates = store.get;
 
   const offerOf = (candidate: Candidate<Subject, Component>, subject: Subject) => {
     try {

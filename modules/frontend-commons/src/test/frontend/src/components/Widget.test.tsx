@@ -21,9 +21,41 @@ import { render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 
 import { appTheme } from "@iap/frontend-commons/appTheme";
-import Widget from "@iap/frontend-commons/components/Widget";
+import Widget, { useWidgetFill, WidgetHeader } from "@iap/frontend-commons/components/Widget";
+
+// MUI reads the breakpoint through matchMedia, which jsdom does not implement
+const screenWide = (wide: boolean) => vi.stubGlobal("matchMedia", (query: string) => ({
+  matches: wide, media: query, onchange: null, addListener: () => undefined, removeListener: () => undefined,
+  addEventListener: () => undefined, removeEventListener: () => undefined, dispatchEvent: () => false,
+}));
+
+function SaysWhetherFilling() {
+  return <div>{useWidgetFill() ? "filling" : "as tall as its content"}</div>;
+}
 
 describe("Widget", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("fills the height it is given on a wide screen, when asked, and tells its content", () => {
+    screenWide(true);
+    render(<Widget fill><SaysWhetherFilling /></Widget>);
+
+    expect(screen.getByText("filling")).toBeInTheDocument();
+  });
+
+  it("is as tall as its content on a narrower screen, or when not asked to fill", () => {
+    screenWide(false);
+    const { unmount } = render(<Widget fill><SaysWhetherFilling /></Widget>);
+    expect(screen.getByText("as tall as its content")).toBeInTheDocument();
+    unmount();
+
+    screenWide(true);
+    render(<Widget><SaysWhetherFilling /></Widget>);
+    expect(screen.getByText("as tall as its content")).toBeInTheDocument();
+  });
+
   it("renders its children on a Paper surface", () => {
     render(<Widget><div>widget body</div></Widget>);
 
@@ -136,5 +168,20 @@ describe("Widget", () => {
     render(<Widget title="My widget" action={<button>Configure</button>} hideHeader><div>body</div></Widget>);
 
     expect(screen.queryByRole("button", { name: "Configure" })).toBeNull();
+  });
+});
+
+describe("WidgetHeader", () => {
+  it("draws nothing without a title, a subtitle or an action", () => {
+    const { container } = render(<WidgetHeader title="" subtitle="" />);
+
+    expect(container).toBeEmptyDOMElement();
+  });
+
+  it("draws an action alone", () => {
+    render(<WidgetHeader action={<button>Configure</button>} />);
+
+    expect(screen.getByRole("button", { name: "Configure" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading")).toBeNull();
   });
 });

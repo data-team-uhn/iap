@@ -87,6 +87,9 @@ interface EntityDataGridProps {
   pageSizeOptions?: number[];
   // The height of the grid; 400 pixels if absent. The grid fills its container's width.
   height?: number | string;
+  // Fits as many rows on a page as the grid's height holds, instead of offering page sizes; for a grid filling a
+  // height it is given, rather than growing to its rows
+  autoPageSize?: boolean;
   // What the grid says when there are no entities to list
   emptyMessage?: string;
   // What the grid says when a search or a filter matches nothing
@@ -128,6 +131,7 @@ function EntityDataGrid(props: EntityDataGridProps) {
     childFilter,
     pageSize = 5,
     pageSizeOptions = [5, 10, 25],
+    autoPageSize = false,
     height = 400,
     emptyMessage = "Nothing to show",
     noResultsMessage = "No results found",
@@ -279,6 +283,8 @@ function EntityDataGrid(props: EntityDataGridProps) {
         paginationModel={paginationModel}
         onPaginationModelChange={setPaginationModel}
         pageSizeOptions={pageSizeOptions}
+        // Cards are as tall as their content, so how many fit cannot be told ahead
+        autoPageSize={autoPageSize && !compactList}
         sortingMode={local ? "client" : "server"}
         sortModel={gridSortModel}
         onSortModelChange={model =>

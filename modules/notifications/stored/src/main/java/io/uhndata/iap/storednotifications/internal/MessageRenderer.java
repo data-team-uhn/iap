@@ -90,12 +90,25 @@ public class MessageRenderer
      */
     public String render(final NotificationContext notification)
     {
-        final String rendered = render(notification, messageTemplate(notification));
+        final String rendered = render(notification,
+            templateText(notification, StoredNotifications.UI_MESSAGE_PROPERTY));
         if (rendered != null) {
             return rendered;
         }
         final String title = nameOf(notification.getSubject());
         return title.isBlank() ? null : title + ": " + notification.getEvent();
+    }
+
+    /**
+     * The headline to store: the template folder's {@code uiHeadline} filled in, the sentence without the subject, for
+     * a list that names the subject apart.
+     *
+     * @param notification what happened
+     * @return the headline, or {@code null} if there is no {@code uiHeadline} or it cannot be filled in
+     */
+    public String renderHeadline(final NotificationContext notification)
+    {
+        return render(notification, templateText(notification, StoredNotifications.UI_HEADLINE_PROPERTY));
     }
 
     /**
@@ -105,7 +118,7 @@ public class MessageRenderer
      * @param subject what the notification is about
      * @return a name; empty if the subject is neither titled nor of a titled kind
      */
-    private static String nameOf(final Resource subject)
+    public String nameOf(final Resource subject)
     {
         final String title = subject.getValueMap().get(TITLE_PROPERTY, "");
         return title.isBlank() ? kindOf(subject) : title;
@@ -163,20 +176,21 @@ public class MessageRenderer
     }
 
     /**
-     * The {@code uiMessage} of the notification's template folder, read through the subject's session.
+     * One property of the notification's template folder, read through the subject's session.
      *
      * @param notification what happened
-     * @return the message's template, or {@code null} if the notification names no template, the folder is missing,
-     *         or it has no {@code uiMessage}
+     * @param property the property, such as {@code uiMessage}
+     * @return its text, or {@code null} if the notification names no template, the folder is missing, or it has no
+     *         such property
      */
-    private static String messageTemplate(final NotificationContext notification)
+    public String templateText(final NotificationContext notification, final String property)
     {
         final String template = notification.getTemplate();
         if (template == null) {
             return null;
         }
         final Resource folder = notification.getSubject().getResourceResolver().getResource(template);
-        return folder == null ? null : folder.getValueMap().get(StoredNotifications.UI_MESSAGE_PROPERTY, String.class);
+        return folder == null ? null : folder.getValueMap().get(property, String.class);
     }
 
     /**

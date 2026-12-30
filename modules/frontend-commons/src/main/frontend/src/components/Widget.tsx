@@ -16,7 +16,7 @@
  * limitations under the License.
  */
 
-import { type ReactNode } from "react";
+import { createContext, useContext, type ReactNode } from "react";
 
 import {
   Box,
@@ -24,8 +24,9 @@ import {
   Paper,
   Stack,
   Typography,
+  useMediaQuery,
 } from "@mui/material";
-import { styled } from "@mui/material/styles";
+import { styled, useTheme } from "@mui/material/styles";
 import { Link as RouterLink } from "react-router";
 
 // The surface a dashboard widget sits on. An emphasised widget sits on the theme's tinted surface,
@@ -45,9 +46,13 @@ const WidgetSurface = styled(Paper, {
   ...(borderless && { backgroundColor: "transparent" }),
 }));
 
-interface WidgetProps {
-  // The heading at the top of the widget, which also names the widget's region. Without it, the
-  // content draws any heading.
+// Whether the widget is filling the height it is given, which its content then shares out, scrolling what it lists,
+// rather than growing to it
+const WidgetFillContext = createContext(false);
+export const useWidgetFill = () => useContext(WidgetFillContext);
+
+interface WidgetHeaderProps {
+  // The heading at the top of the widget.
   title?: string;
   // The in-app path the title links to; the title is plain text without it.
   titleHref?: string;
@@ -55,18 +60,51 @@ interface WidgetProps {
   subtitle?: string;
   // Shown at the end of the header row, such as a button.
   action?: ReactNode;
+}
+
+// A widget's header: a title with a subtitle under it, and an action at the end of the row, each
+// optional. A widget whose content needs the action, such as a button that acts on what it lists,
+// hides the frame's header and draws this one itself.
+export function WidgetHeader({ title, titleHref, subtitle, action }: WidgetHeaderProps) {
+  // An empty title or subtitle counts as absent
+  if (!(title || subtitle || action)) {
+    return null;
+  }
+  return (
+    <Stack direction="row" sx={{ justifyContent: "space-between", alignItems: "flex-start", gap: 1, mb: 2 }}>
+      <Box sx={{ minWidth: 0 }}>
+        { title && (
+          <Typography variant="h6">
+            { titleHref
+              ? <MuiLink component={RouterLink} to={titleHref} color="inherit" underline="hover">{title}</MuiLink>
+              : title }
+          </Typography>
+        ) }
+        { subtitle && <Typography variant="caption">{subtitle}</Typography> }
+      </Box>
+      {action}
+    </Stack>
+  );
+}
+
+interface WidgetProps extends WidgetHeaderProps {
   // Puts the widget on a tinted surface.
   emphasis?: boolean;
   // Drops the surface's fill, so the widget sits on the page.
   borderless?: boolean;
-  // Leaves out the title, subtitle and action, for content that draws its own header.
+  // Leaves out the header, for content that draws its own.
   hideHeader?: boolean;
+  // On a wide screen, fills the height it is given, its content sharing it out (see useWidgetFill); elsewhere, as
+  // tall as its content.
+  fill?: boolean;
   children: ReactNode;
 }
 
-// The frame around one dashboard widget's content: a surface, with a header of a title, a subtitle
-// and an action, each optional.
-function Widget({ title, titleHref, subtitle, action, emphasis, borderless, hideHeader, children }: WidgetProps) {
+// The frame around one dashboard widget's content: a surface, with a header. The title also names
+// the widget's region. Without it, the content draws any heading.
+function Widget({ title, titleHref, subtitle, action, emphasis, borderless, hideHeader, fill = false,
+  children }: WidgetProps) {
+  const filling = useMediaQuery(useTheme().breakpoints.up("lg")) && fill;
   // A titled widget is a region named by its title, even when its header is hidden
   const named = Boolean(title);
   return (
@@ -75,25 +113,13 @@ function Widget({ title, titleHref, subtitle, action, emphasis, borderless, hide
       borderless={borderless}
       role={named ? "region" : undefined}
       aria-label={named ? title : undefined}
+      sx={filling ? { display: "flex", flexDirection: "column" } : undefined}
     >
-      {/* An empty title or subtitle counts as absent, hence `||` rather than `??` */}
-      {/* eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing */}
-      { !hideHeader && (title || subtitle || action) && (
-        <Stack direction="row" sx={{ justifyContent: "space-between", alignItems: "flex-start", gap: 1, mb: 2 }}>
-          <Box>
-            { title && (
-              <Typography variant="h6">
-                { titleHref
-                  ? <MuiLink component={RouterLink} to={titleHref} color="inherit" underline="hover">{title}</MuiLink>
-                  : title }
-              </Typography>
-            ) }
-            { subtitle && <Typography variant="caption">{subtitle}</Typography> }
-          </Box>
-          {action}
-        </Stack>
-      ) }
-      {children}
+      { !hideHeader && <WidgetHeader title={title} titleHref={titleHref} subtitle={subtitle} action={action} /> }
+      {/* The content's own box, the same filling or not, for the content not to be made anew as the screen widens */}
+      <Box sx={filling ? { flex: 1, minHeight: 0, display: "flex", flexDirection: "column" } : undefined}>
+        <WidgetFillContext value={filling}>{children}</WidgetFillContext>
+      </Box>
     </WidgetSurface>
   );
 }
