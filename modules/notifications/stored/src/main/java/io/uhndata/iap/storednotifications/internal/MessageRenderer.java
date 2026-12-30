@@ -17,9 +17,7 @@
  */
 package io.uhndata.iap.storednotifications.internal;
 
-import java.util.HashMap;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -38,6 +36,7 @@ import io.uhndata.iap.errortracking.api.ErrorLogger;
 import io.uhndata.iap.notifications.api.NotificationContext;
 import io.uhndata.iap.storednotifications.api.StoredNotifications;
 import io.uhndata.iap.templates.api.TemplateException;
+import io.uhndata.iap.templates.api.TemplateVariables;
 import io.uhndata.iap.templates.api.TextTemplate;
 import io.uhndata.iap.templates.api.TextTemplates;
 
@@ -60,6 +59,8 @@ public class MessageRenderer
 
     private final TextTemplates templates;
 
+    private final TemplateVariables templateVariables;
+
     /** Each template parsed once, by its text. */
     private final Map<String, TextTemplate> parsed = new ConcurrentHashMap<>();
 
@@ -70,11 +71,14 @@ public class MessageRenderer
      * Binds what fills in the templates.
      *
      * @param templates parses and fills in the {@code uiMessage} templates
+     * @param templateVariables what the platform offers a template about the notification's subject
      */
     @Activate
-    public MessageRenderer(@Reference final TextTemplates templates)
+    public MessageRenderer(@Reference final TextTemplates templates,
+        @Reference final TemplateVariables templateVariables)
     {
         this.templates = templates;
+        this.templateVariables = templateVariables;
     }
 
     /**
@@ -176,16 +180,16 @@ public class MessageRenderer
     }
 
     /**
-     * The values a message can use: the notification's own variables, and {@code subjectPath}, {@code subjectTitle}
-     * and {@code event}. These three replace a notification variable of the same name.
+     * The values a message can use: what the platform offers about the subject, the notification's own variables, and
+     * {@code subjectPath}, {@code subjectTitle} and {@code event}. Each replaces a value of the same name before it.
      *
      * @param notification what happened
-     * @return the values as strings, by variable name
+     * @return the values, by variable name
      */
-    private static Map<String, String> variables(final NotificationContext notification)
+    private Map<String, Object> variables(final NotificationContext notification)
     {
-        final Map<String, String> variables = new HashMap<>();
-        notification.getVariables().forEach((name, value) -> variables.put(name, Objects.toString(value, "")));
+        final Map<String, Object> variables = this.templateVariables.of(notification.getSubject());
+        variables.putAll(notification.getVariables());
         variables.put("subjectPath", notification.getSubject().getPath());
         variables.put("subjectTitle", nameOf(notification.getSubject()));
         variables.put("event", notification.getEvent());

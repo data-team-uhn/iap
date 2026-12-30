@@ -37,6 +37,8 @@ import org.mockito.Mockito;
 
 import io.uhndata.iap.notifications.api.NotificationContext;
 import io.uhndata.iap.notifications.api.Recipient;
+import io.uhndata.iap.templates.spi.TemplateVariablesProvider;
+import io.uhndata.iap.templates.testing.TestTemplateVariables;
 import io.uhndata.iap.templates.testing.TestTextTemplates;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -55,13 +57,18 @@ class EmailDeliveryTest
 {
     private static final String TEMPLATE = "/libs/iap/notificationTemplates/approved";
 
+    /** A module offering what any template can read about a subject, two names of which the notification also has. */
+    private static final TemplateVariablesProvider STUDY = subject -> Map.of(
+        "study", Map.of("phase", "II"), "days", "many", "event", "studied");
+
     /** The template's child holding the email rendering. */
     private static final String EMAIL = TEMPLATE + "/email";
 
     // JCR-backed: a template is read through the JCR API, from nt:file children
     private final SlingContext context = new SlingContext(ResourceResolverType.JCR_MOCK);
 
-    private final EmailDelivery delivery = new EmailDelivery(new TestTextTemplates());
+    private final EmailDelivery delivery = new EmailDelivery(new TestTextTemplates(),
+        new TestTemplateVariables(STUDY));
 
     private MailService mailService;
 
@@ -190,6 +197,44 @@ class EmailDeliveryTest
         final ArgumentCaptor<String> subject = ArgumentCaptor.forClass(String.class);
         Mockito.verify(this.builder).subject(subject.capture());
         assertEquals("Approved for 3 days", subject.getValue());
+    }
+
+    @Test
+    void readsWhatThePlatformOffersAboutTheSubject() throws Exception
+    {
+        this.context.create().resource(TEMPLATE, Map.of("jcr:primaryType", "sling:Folder"));
+        this.context.create().resource(EMAIL, Map.of(
+            "jcr:primaryType", "sling:Folder",
+            "senderAddress", "platform@example.com",
+            "subject", "Phase ${study.phase} on $date.format('2026-03-03', 'd MMMM yyyy')"));
+        this.file(EMAIL + "/bodyTemplate.txt", "text/plain", "Body");
+
+        this.delivery.deliver(this.notification(NotificationContext.IMMEDIATE_URGENCY, TEMPLATE), this.requester);
+
+        final ArgumentCaptor<String> subject = ArgumentCaptor.forClass(String.class);
+        Mockito.verify(this.builder).subject(subject.capture());
+        assertEquals("Phase II on 3 March 2026", subject.getValue());
+    }
+
+    @Test
+    void letsTheNotificationAndTheEventOverWhatThePlatformOffers() throws Exception
+    {
+        this.context.create().resource(TEMPLATE, Map.of("jcr:primaryType", "sling:Folder"));
+        this.context.create().resource(EMAIL, Map.of(
+            "jcr:primaryType", "sling:Folder",
+            "senderAddress", "platform@example.com",
+            "subject", "${event} for ${days} days"));
+        this.file(EMAIL + "/bodyTemplate.txt", "text/plain", "Body");
+
+        this.delivery.deliver(NotificationContext.about(this.submission)
+            .becauseOf("approved")
+            .using(TEMPLATE)
+            .with("days", 3)
+            .build(), this.requester);
+
+        final ArgumentCaptor<String> subject = ArgumentCaptor.forClass(String.class);
+        Mockito.verify(this.builder).subject(subject.capture());
+        assertEquals("approved for 3 days", subject.getValue());
     }
 
     // SecureUberspector has to allow the calls on the subject resource and its ValueMap

@@ -53,7 +53,10 @@ import org.osgi.framework.Constants;
 import io.uhndata.iap.notifications.api.NotificationContext;
 import io.uhndata.iap.notifications.api.Recipient;
 import io.uhndata.iap.storednotifications.api.StoredNotifications;
+import io.uhndata.iap.templates.api.TemplateVariables;
 import io.uhndata.iap.templates.api.TextTemplates;
+import io.uhndata.iap.templates.spi.TemplateVariablesProvider;
+import io.uhndata.iap.templates.testing.TestTemplateVariables;
 import io.uhndata.iap.templates.testing.TestTextTemplates;
 import io.uhndata.iap.utils.PrefixTree;
 import io.uhndata.iap.utils.testing.Referenceables;
@@ -75,6 +78,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class StoredNotificationDeliveryTest
 {
     private static final String TEMPLATE = "/libs/iap/notificationTemplates/approved";
+
+    /** A module offering what any template can read about a subject, two names of which the notification also has. */
+    private static final TemplateVariablesProvider STUDY = subject -> Map.of(
+        "study", Map.of("phase", "II"), "days", "many", "event", "studied");
 
     // JCR-backed, because the delivery creates the folders and buckets as JCR nodes
     private final SlingContext context = new SlingContext(ResourceResolverType.JCR_MOCK);
@@ -108,6 +115,7 @@ class StoredNotificationDeliveryTest
         this.context.registerService(ResourceResolverFactory.class, this.resolverFactory,
             Constants.SERVICE_RANKING, Integer.MAX_VALUE);
         this.context.registerService(TextTemplates.class, new TestTextTemplates());
+        this.context.registerService(TemplateVariables.class, new TestTemplateVariables(STUDY));
         this.context.registerInjectActivateService(MessageRenderer.class);
         this.delivery = this.context.registerInjectActivateService(new StoredNotificationDelivery());
     }
@@ -134,6 +142,33 @@ class StoredNotificationDeliveryTest
         assertEquals("/Submissions/one", stored.getValueMap().get("subject", String.class));
         assertEquals(NotificationContext.IMMEDIATE_URGENCY, stored.getValueMap().get("urgency", String.class));
         assertEquals("an-approver", stored.getValueMap().get("actor", String.class));
+    }
+
+    @Test
+    void readsWhatThePlatformOffersAboutTheSubject()
+    {
+        this.context.create().resource(TEMPLATE,
+            "uiMessage", "${subjectTitle} reached phase ${study.phase} on $date.format('2026-03-03', 'd MMMM yyyy')");
+
+        assertTrue(this.delivery.deliver(this.notification(TEMPLATE), this.requester));
+
+        assertEquals("A long weekend reached phase II on 3 March 2026",
+            this.storedNotification().getValueMap().get(StoredNotifications.MESSAGE_PROPERTY, String.class));
+    }
+
+    @Test
+    void letsTheNotificationAndTheEventOverWhatThePlatformOffers()
+    {
+        this.context.create().resource(TEMPLATE, "uiMessage", "${event} for ${days} days");
+
+        assertTrue(this.delivery.deliver(NotificationContext.about(this.submission)
+            .becauseOf("approved")
+            .using(TEMPLATE)
+            .with("days", 3)
+            .build(), this.requester));
+
+        assertEquals("approved for 3 days",
+            this.storedNotification().getValueMap().get(StoredNotifications.MESSAGE_PROPERTY, String.class));
     }
 
     @Test
