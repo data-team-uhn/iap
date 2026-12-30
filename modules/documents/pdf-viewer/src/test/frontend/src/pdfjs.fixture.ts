@@ -466,7 +466,7 @@ class FakePDFLinkService {
   pdfViewer: FakePDFViewer | null = null;
   pdfDocument: FakeDocument | null = null;
 
-  constructor({ externalLinkTarget = null }: { eventBus: FakeEventBus; externalLinkTarget?: number | null }) {
+  constructor({ externalLinkTarget = null }: { externalLinkTarget?: number | null }) {
     this.externalLinkTarget = externalLinkTarget;
   }
 
