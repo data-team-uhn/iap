@@ -166,19 +166,22 @@ Where local accounts should not be offered, disable the credentials form with
 Tiled on the landing page's dashboard in a responsive grid, each framed with a title
 (`ext:name`) and optional `ext:subtitle`. The frame is set by `ext:widgetWidth`
 (`normal`/`wide`/`full`), `ext:widgetEmphasis`, `ext:widgetBorderless`,
-`ext:widgetHideHeader`, `ext:widgetFill`, and `ext:actionLabel`. A widget with
-`ext:widgetFill` is as tall as the window leaves it on a wide screen, the page's footer
-staying in view, and its content
-shares that height out, scrolling what it lists: `useWidgetFill()` from the `Widget`
-frame tells the content when it is filling. The last is a button in the header
-leading to `ext:targetURL`, an in-app path, and the title then links there too. It
-needs both properties. `ext:personas` restricts a widget, and `ext:widgetGroup` files
-it under a [widget group](#widget-groups).
+`ext:widgetHideHeader`, `ext:widgetFill`, and `ext:actionLabel`. The last is a button in
+the header leading to `ext:targetURL`, an in-app path, and the title then links there
+too. It needs both properties. A widget that hides the frame's header, to put an action
+of its own on the title's line, draws `WidgetHeader` from the `Widget` frame instead. A
+widget with `ext:widgetFill` is as tall as the window leaves it on a wide screen, the
+page's footer staying in view, and its content shares that height out, scrolling what it
+lists: `useWidgetFill()` from the `Widget` frame tells the content when it is filling.
+`ext:personas` restricts a widget, and `ext:widgetGroup` files it under a [widget
+group](#widget-groups).
+
 A run of widgets takes as many columns as its widgets span, up to three, so a `wide`
 widget beside a `normal` one takes two thirds of the row. Each column gets an equal
-share of the dashboard's width, regardless of how wide a widget's content is, so the dashboard always fits on a phone's screen. When a
-widget's content is wider than the widget itself, such as a table with many columns,
-the content scrolls sideways inside the widget.
+share of the dashboard's width, regardless of how wide a widget's content is, so the
+dashboard always fits on a phone's screen. When a widget's content is wider than the
+widget itself, such as a table with many columns, the content scrolls sideways inside
+the widget.
 
 The layout is the shared `WidgetDashboard`
 (`@iap/frontend-commons/components/WidgetDashboard`), which takes the point as a prop.

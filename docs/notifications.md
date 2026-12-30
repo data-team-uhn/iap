@@ -399,33 +399,39 @@ stores a notification for them. Everything in the folder inherits the grant. If 
 grant fails, the notification is not stored. A recipient marks a notification read with
 `POST <notification>.markRead.json`, on their own session. The servlet refuses anybody
 the notification does not name, an administrator included.
+`POST /Notifications.markAllRead.json` marks all of the caller's unread notifications
+read in one commit, and answers how many it marked. It too marks only those that name
+the caller.
 
 **The bell in the app bar shows them.** Every minute it asks the server how many of the
 current user's notifications are unread. Opening it lists the newest hundred, grouped by
 day, as the What's new dashboard widget does, and reads none of them. Opening an entry
-reads it and leads to what it is about, and the dropdown's header marks them all read.
-With none unread, it says "You're all caught up" above those read. Marking them read in
-the bell or in the widget shows them read in both at once. The listing asks for
-the caller's own notifications by name. Access control does not apply to an
-administrator, whose bell would otherwise list, and mark read, everybody's
-notifications.
+reads it and leads to what it is about, if it is about something. The dropdown's header
+marks them all read, the unlisted ones too, in one request. With none unread, it says
+"You're all caught up" above those read. The listing asks for the caller's own
+notifications by name. Access control does not apply to an administrator, whose bell
+would otherwise list, and mark read, everybody's notifications.
 
-**The bell's asking does not keep a session alive.** It is a background request, marked
-with the `X-IAP-Background` header, so a page left open lets the session end (see
-[keycloak-oidc.md](keycloak-oidc.md#session-length)). Once the session has ended, the
-bell stops asking until the page is next shown, rather than asking a user who may not be
-there to sign in.
+**The page holds the notifications once**, for the bell and the widget both, though they
+come from different bundles: one list, one count and one poll a minute. One marked read
+in either shows read in both at once, and one the server refuses shows unread again.
+
+**The asking does not keep a session alive.** It is a background request, marked with
+the `X-IAP-Background` header, so a page left open lets the session end (see [keycloak-
+oidc.md](keycloak-oidc.md#session-length)). Once the session has ended, the page stops
+asking until the page is next shown, rather than asking a user who may not be there to
+sign in.
 
 **Opening the bell asks to show the browser's own notifications**, since a browser asks
-only in answer to a click. A user who allows them is told of each new unread
-notification there, and the bell goes on asking while the page is hidden. Otherwise it
-asks only while the page is shown.
+only in answer to a click. A user who allows them is told there of each new unread
+notification, unless the bell's list is open, and the page goes on asking while it is
+hidden. Otherwise it asks only while the page is shown.
 
-**The What's new widget shows the same list on a dashboard.** It is the
-`WhatsNewWidget` asset, on the `iap/dashboard/widget` point, and takes its title and
-subtitle from its extension, as every widget does. Its `ext:emptyMessage` is what it says
-while there is nothing to list, so that each persona's copy of it can say what will come,
-such as reviewers' actions for a study team; without one, it says "Nothing new yet."
+**The What's new widget shows the same list on a dashboard.** It is the `WhatsNewWidget`
+asset, on the `iap/dashboard/widget` point, and takes its title and subtitle from its
+extension, as every widget does. Its `ext:emptyMessage` is what it says while there is
+nothing to list, so that each persona's copy of it can say what will come, such as
+reviewers' actions for a study team; without one, it says "Nothing new yet."
 
 ## Future work
 
