@@ -41,6 +41,8 @@ import io.uhndata.iap.submissions.internal.CompletenessFixture;
 import io.uhndata.iap.submissions.internal.fulfillers.AnswersData;
 import io.uhndata.iap.submissions.internal.fulfillers.DocumentsData;
 import io.uhndata.iap.submissions.models.Submission;
+import io.uhndata.iap.submissions.spi.FulfillerData;
+import io.uhndata.iap.templates.testing.TestTemplateVariables;
 import io.uhndata.iap.templates.testing.TestTextTemplates;
 
 import static io.uhndata.iap.submissions.internal.CompletenessFixture.DOCTORS_NOTE;
@@ -67,8 +69,7 @@ class DerivedPropertiesTest
 
     private final SlingContext context = new SlingContext(ResourceResolverType.JCR_MOCK);
 
-    private final DerivedProperties properties =
-        new DerivedProperties(new TestTextTemplates(), List.of(new AnswersData(), new DocumentsData()));
+    private final DerivedProperties properties = reading(new AnswersData(), new DocumentsData());
 
     // The schema parts whose condition does not hold, which a test may add to
     private final Set<String> hidden = new HashSet<>();
@@ -208,8 +209,7 @@ class DerivedPropertiesTest
         declare(Map.of(TITLE, "#if($answers.doctorsNote)read#{else}unread#end"));
         CompletenessFixture.document(this.context, DOCTORS_NOTE, true);
 
-        new DerivedProperties(new TestTextTemplates(), List.of(new AnswersData()))
-            .refresh(CompletenessFixture.submission(this.context));
+        reading(new AnswersData()).refresh(CompletenessFixture.submission(this.context));
 
         assertEquals("unread", titleOf());
     }
@@ -232,6 +232,12 @@ class DerivedPropertiesTest
 
         assertEquals("Kept", this.context.resourceResolver().getResource("/Submissions/orphan").getValueMap()
             .get(TITLE, String.class));
+    }
+
+    private static DerivedProperties reading(final FulfillerData... fulfillers)
+    {
+        return new DerivedProperties(new TestTextTemplates(),
+            new TestTemplateVariables(new SubmissionVariables(List.of(fulfillers))));
     }
 
     private void declare(final Map<String, Object> templates)
