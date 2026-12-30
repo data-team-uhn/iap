@@ -108,6 +108,7 @@ class StoredNotificationDeliveryTest
         this.context.registerService(ResourceResolverFactory.class, this.resolverFactory,
             Constants.SERVICE_RANKING, Integer.MAX_VALUE);
         this.context.registerService(TextTemplates.class, new TestTextTemplates());
+        this.context.registerInjectActivateService(MessageRenderer.class);
         this.delivery = this.context.registerInjectActivateService(new StoredNotificationDelivery());
     }
 
