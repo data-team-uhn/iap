@@ -31,7 +31,6 @@ import javax.jcr.security.AccessControlPolicy;
 import javax.jcr.security.AccessControlPolicyIterator;
 import javax.jcr.security.Privilege;
 
-import org.apache.commons.text.StringSubstitutor;
 import org.apache.jackrabbit.api.JackrabbitSession;
 import org.apache.jackrabbit.api.security.user.Authorizable;
 import org.apache.jackrabbit.util.Text;
@@ -81,10 +80,13 @@ public class StoredNotificationDelivery implements NotificationDelivery
     @Reference
     private ResourceResolverFactory resolverFactory;
 
+    @Reference
+    private MessageRenderer messages;
+
     @Override
     public boolean deliver(final NotificationContext notification, final Recipient recipient)
     {
-        final String message = renderMessage(notification);
+        final String message = this.messages.render(notification);
         if (message == null || message.isBlank()) {
             LOGGER.debug("The {} notification has no message, skipping", notification.getEvent());
             return false;
@@ -216,62 +218,5 @@ public class StoredNotificationDelivery implements NotificationDelivery
             }
         }
         throw new RepositoryException("The access control list cannot be put on " + path);
-    }
-
-    /**
-     * Renders the message to store. It is the template folder's {@code uiMessage} with its placeholders filled in,
-     * or else the subject's title and the event name, such as {@code A long weekend: approved}.
-     *
-     * @param notification what happened
-     * @return the message, or {@code null} if there is no {@code uiMessage} and the subject has no title
-     */
-    private static String renderMessage(final NotificationContext notification)
-    {
-        final Map<String, String> variables = variables(notification);
-        final String template = messageTemplate(notification);
-        if (template != null) {
-            final StringSubstitutor substitutor = new StringSubstitutor(variables);
-            // A value is often text somebody typed, so a ${...} inside it is kept as typed.
-            // A placeholder with no value is kept as written.
-            substitutor.setDisableSubstitutionInValues(true);
-            return substitutor.replace(template);
-        }
-        // variables() always sets subjectTitle, to an empty string if the subject has no title
-        final String title = variables.get("subjectTitle");
-        return title.isBlank() ? null : title + ": " + notification.getEvent();
-    }
-
-    /**
-     * The {@code uiMessage} of the notification's template folder, read through the subject's session.
-     *
-     * @param notification what happened
-     * @return the message with its placeholders, or {@code null} if the notification names no template, the folder
-     *         is missing, or it has no {@code uiMessage}
-     */
-    private static String messageTemplate(final NotificationContext notification)
-    {
-        final String template = notification.getTemplate();
-        if (template == null) {
-            return null;
-        }
-        final Resource folder = notification.getSubject().getResourceResolver().getResource(template);
-        return folder == null ? null : folder.getValueMap().get(StoredNotifications.UI_MESSAGE_PROPERTY, String.class);
-    }
-
-    /**
-     * The values a message can use: the notification's own variables, and {@code subjectPath}, {@code subjectTitle}
-     * and {@code event}. These three replace a notification variable of the same name.
-     *
-     * @param notification what happened
-     * @return the values as strings, by variable name
-     */
-    private static Map<String, String> variables(final NotificationContext notification)
-    {
-        final Map<String, String> variables = new HashMap<>();
-        notification.getVariables().forEach((name, value) -> variables.put(name, Objects.toString(value, "")));
-        variables.put("subjectPath", notification.getSubject().getPath());
-        variables.put("subjectTitle", notification.getSubject().getValueMap().get("title", ""));
-        variables.put("event", notification.getEvent());
-        return variables;
     }
 }

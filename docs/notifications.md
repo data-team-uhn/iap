@@ -103,6 +103,17 @@ holds one rendering per channel. Its `uiMessage` property is the sentence the st
 notifications show, and its `email` child is the email described below. A folder with no
 `email` child sends no email, and that is not an error. Without a `uiMessage`, a stored
 notification says the subject's title and the event, such as `A long weekend: approved`.
+A subject nothing has titled yet is named after what it was made from, the title of the
+schema a submission answers, such as `Time off request: approved`; that name is
+`$subjectTitle` too.
+
+`uiMessage` is a [template](templates.md). It reads what the platform offers about the
+subject, such as `$date` and a submission's `$answers`, then the variables the workflow
+gave the notification, such as `$days`, then `$subjectTitle`, `$subjectPath` and
+`$event`; each replaces one of the same name before it. A value goes in as it is, so a `$` somebody typed into a title stays as
+typed. A template that cannot be filled in, such as one reading a value the notification
+lacks without `$!`, is recorded once, and the message falls back to the subject's title
+and the event.
 
 ## Email
 
@@ -113,8 +124,8 @@ is copied from there at each sign-in. No workflow carries an address.
 
 `EmailDelivery` emails a notification as soon as it is offered one, if its urgency is
 `immediate`, the recipient has an address, and its template folder has an `email` child.
-That child is a `mail:Template`. Besides the notification's own variables, it can use
-four more:
+That child is a `mail:Template`. It reads the same variables as `uiMessage`, with
+four of its own about the subject and the event:
 
 | Variable | Value |
 |---|---|

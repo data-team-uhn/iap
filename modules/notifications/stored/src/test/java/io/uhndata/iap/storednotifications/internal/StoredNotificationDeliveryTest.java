@@ -21,6 +21,8 @@ import java.security.Principal;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 
 import javax.jcr.RepositoryException;
 import javax.jcr.Session;
@@ -32,9 +34,11 @@ import javax.jcr.security.Privilege;
 
 import org.apache.jackrabbit.api.JackrabbitSession;
 import org.apache.sling.api.resource.LoginException;
+import org.apache.sling.api.resource.ModifiableValueMap;
 import org.apache.sling.api.resource.Resource;
 import org.apache.sling.api.resource.ResourceResolver;
 import org.apache.sling.api.resource.ResourceResolverFactory;
+import org.apache.sling.api.resource.SyntheticResource;
 import org.apache.sling.api.wrappers.ResourceResolverWrapper;
 import org.apache.sling.testing.mock.sling.ResourceResolverType;
 import org.apache.sling.testing.mock.sling.junit5.SlingContext;
@@ -49,7 +53,13 @@ import org.osgi.framework.Constants;
 import io.uhndata.iap.notifications.api.NotificationContext;
 import io.uhndata.iap.notifications.api.Recipient;
 import io.uhndata.iap.storednotifications.api.StoredNotifications;
+import io.uhndata.iap.templates.api.TemplateVariables;
+import io.uhndata.iap.templates.api.TextTemplates;
+import io.uhndata.iap.templates.spi.TemplateVariablesProvider;
+import io.uhndata.iap.templates.testing.TestTemplateVariables;
+import io.uhndata.iap.templates.testing.TestTextTemplates;
 import io.uhndata.iap.utils.PrefixTree;
+import io.uhndata.iap.utils.testing.Referenceables;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -68,6 +78,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class StoredNotificationDeliveryTest
 {
     private static final String TEMPLATE = "/libs/iap/notificationTemplates/approved";
+
+    /** A module offering what any template can read about a subject, two names of which the notification also has. */
+    private static final TemplateVariablesProvider STUDY = subject -> Map.of(
+        "study", Map.of("phase", "II"), "days", "many", "event", "studied");
 
     // JCR-backed, because the delivery creates the folders and buckets as JCR nodes
     private final SlingContext context = new SlingContext(ResourceResolverType.JCR_MOCK);
@@ -100,6 +114,9 @@ class StoredNotificationDeliveryTest
         // Outranks the factory the test context registers
         this.context.registerService(ResourceResolverFactory.class, this.resolverFactory,
             Constants.SERVICE_RANKING, Integer.MAX_VALUE);
+        this.context.registerService(TextTemplates.class, new TestTextTemplates());
+        this.context.registerService(TemplateVariables.class, new TestTemplateVariables(STUDY));
+        this.context.registerInjectActivateService(MessageRenderer.class);
         this.delivery = this.context.registerInjectActivateService(new StoredNotificationDelivery());
     }
 
@@ -125,6 +142,33 @@ class StoredNotificationDeliveryTest
         assertEquals("/Submissions/one", stored.getValueMap().get("subject", String.class));
         assertEquals(NotificationContext.IMMEDIATE_URGENCY, stored.getValueMap().get("urgency", String.class));
         assertEquals("an-approver", stored.getValueMap().get("actor", String.class));
+    }
+
+    @Test
+    void readsWhatThePlatformOffersAboutTheSubject()
+    {
+        this.context.create().resource(TEMPLATE,
+            "uiMessage", "${subjectTitle} reached phase ${study.phase} on $date.format('2026-03-03', 'd MMMM yyyy')");
+
+        assertTrue(this.delivery.deliver(this.notification(TEMPLATE), this.requester));
+
+        assertEquals("A long weekend reached phase II on 3 March 2026",
+            this.storedNotification().getValueMap().get(StoredNotifications.MESSAGE_PROPERTY, String.class));
+    }
+
+    @Test
+    void letsTheNotificationAndTheEventOverWhatThePlatformOffers()
+    {
+        this.context.create().resource(TEMPLATE, "uiMessage", "${event} for ${days} days");
+
+        assertTrue(this.delivery.deliver(NotificationContext.about(this.submission)
+            .becauseOf("approved")
+            .using(TEMPLATE)
+            .with("days", 3)
+            .build(), this.requester));
+
+        assertEquals("approved for 3 days",
+            this.storedNotification().getValueMap().get(StoredNotifications.MESSAGE_PROPERTY, String.class));
     }
 
     @Test
@@ -179,13 +223,27 @@ class StoredNotificationDeliveryTest
     }
 
     @Test
-    void leavesAnUnknownPlaceholderAsWritten()
+    void namesTheSubjectAndTheEventWhereTheTemplateCannotBeFilledIn()
     {
+        // Strict: a value the notification lacks is refused, unless the template writes $!nonsense
         this.context.create().resource(TEMPLATE, "uiMessage", "${nonsense} was ${event}");
 
         assertTrue(this.delivery.deliver(this.notification(TEMPLATE), this.requester));
+        assertTrue(this.delivery.deliver(this.notification(TEMPLATE), this.requester));
 
-        assertEquals("${nonsense} was approved",
+        assertEquals("A long weekend: approved",
+            this.storedNotification().getValueMap().get(StoredNotifications.MESSAGE_PROPERTY, String.class));
+    }
+
+    @Test
+    void keepsATypedDollarInAValueAsTyped()
+    {
+        this.context.create().resource(TEMPLATE, "uiMessage", "${subjectTitle} was ${event}");
+        Objects.requireNonNull(this.submission.adaptTo(ModifiableValueMap.class)).put("title", "Costs ${budget}");
+
+        assertTrue(this.delivery.deliver(this.notification(TEMPLATE), this.requester));
+
+        assertEquals("Costs ${budget} was approved",
             this.storedNotification().getValueMap().get(StoredNotifications.MESSAGE_PROPERTY, String.class));
     }
 
@@ -205,6 +263,58 @@ class StoredNotificationDeliveryTest
         assertFalse(this.delivery.deliver(NotificationContext.about(untitled).becauseOf("approved").build(),
             this.requester));
         assertNull(this.storedNotification());
+    }
+
+    @Test
+    void namesAnUntitledSubjectAfterTheSchemaItAnswers()
+    {
+        final Resource untitled = this.untitledAnswering("Time off request");
+
+        assertTrue(this.delivery.deliver(NotificationContext.about(untitled).becauseOf("approved").build(),
+            this.requester));
+
+        assertEquals("Time off request: approved",
+            this.storedNotification().getValueMap().get(StoredNotifications.MESSAGE_PROPERTY, String.class));
+    }
+
+    @Test
+    void declinesAnUntitledSubjectWhoseSchemaIsUntitledToo()
+    {
+        final Resource untitled = this.untitledAnswering(null);
+
+        assertFalse(this.delivery.deliver(NotificationContext.about(untitled).becauseOf("approved").build(),
+            this.requester));
+    }
+
+    @Test
+    void declinesAnUntitledSubjectWhoseSchemaVersionCannotBeRead()
+    {
+        final Resource untitled = this.context.create().resource("/Submissions/broken", "schemaVersion", "nowhere");
+
+        assertFalse(this.delivery.deliver(NotificationContext.about(untitled).becauseOf("approved").build(),
+            this.requester));
+    }
+
+    @Test
+    void declinesAnUntitledSubjectOutsideTheRepository()
+    {
+        final Resource synthetic = new SyntheticResource(this.context.resourceResolver(), "/Elsewhere/thing", "t");
+
+        assertFalse(this.delivery.deliver(NotificationContext.about(synthetic).becauseOf("approved").build(),
+            this.requester));
+    }
+
+    // An untitled submission answering a version of a schema with the given title, or with none
+    private Resource untitledAnswering(final String schemaTitle)
+    {
+        this.context.create().resource("/Schemas/timeOff",
+            schemaTitle == null ? Map.of() : Map.of("title", schemaTitle));
+        this.context.create().resource("/Schemas/timeOff/v1");
+        final Resource untitled = this.context.create().resource("/Submissions/untitled");
+        final Referenceables references = new Referenceables(this.context.resourceResolver());
+        references.identify("/Schemas/timeOff/v1");
+        references.setReference(untitled.getPath(), "schemaVersion", "/Schemas/timeOff/v1");
+        return untitled;
     }
 
     @Test

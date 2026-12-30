@@ -71,6 +71,11 @@ wins**, so a deployment can replace a variable of the platform. A provider offer
 variable that holds nothing yet with an empty value, since a template fails on one
 nobody offers.
 
+The texts of a notification, its stored message and its email, read these variables
+about the notification's subject. The notification's own variables, and the few about
+its subject that each channel adds, replace one of the same name
+([notifications.md](notifications.md#where-the-templates-live)).
+
 ## The sandbox
 
 Templates are content, so they reach nothing but their values:
@@ -87,8 +92,3 @@ Templates are content, so they reach nothing but their values:
 call or index: `answers.startDate` for `$answers.startDate.format('d MMMM')`. Code that
 offers templates a fixed set of names checks a template with it when the template is
 saved, rather than waiting for the first render to fail.
-
-## What is still missing
-
-The texts of emails and notifications do not read these variables. They get the
-notification's own, and a few about its subject that each channel adds.

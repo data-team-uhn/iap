@@ -18,7 +18,6 @@
 package io.uhndata.iap.emailnotifications.internal;
 
 import java.io.IOException;
-import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
 
@@ -46,6 +45,7 @@ import io.uhndata.iap.errortracking.api.ErrorLogger;
 import io.uhndata.iap.notifications.api.NotificationContext;
 import io.uhndata.iap.notifications.api.Recipient;
 import io.uhndata.iap.notifications.spi.NotificationDelivery;
+import io.uhndata.iap.templates.api.TemplateVariables;
 import io.uhndata.iap.templates.api.TextTemplates;
 
 /**
@@ -58,7 +58,8 @@ import io.uhndata.iap.templates.api.TextTemplates;
  * </p>
  *
  * <p>
- * Besides the notification's own variables, the template can use four more:
+ * The template can use what the platform offers about the subject (see {@link TemplateVariables}), the
+ * notification's own variables, and four more, each replacing a value of the same name before it:
  * </p>
  * <ul>
  * <li>{@code subjectResource}: the resource the notification is about</li>
@@ -84,15 +85,20 @@ public class EmailDelivery implements NotificationDelivery
 
     private final TextTemplates templates;
 
+    private final TemplateVariables templateVariables;
+
     /**
      * Binds what fills in the templates.
      *
      * @param templates parses and fills in the subject and bodies
+     * @param templateVariables what the platform offers a template about the notification's subject
      */
     @Activate
-    public EmailDelivery(@Reference final TextTemplates templates)
+    public EmailDelivery(@Reference final TextTemplates templates,
+        @Reference final TemplateVariables templateVariables)
     {
         this.templates = templates;
+        this.templateVariables = templateVariables;
     }
 
     @Override
@@ -185,15 +191,15 @@ public class EmailDelivery implements NotificationDelivery
     }
 
     /**
-     * The variables a template can use: those the notification carries, and four about its subject and event. The
-     * four replace a notification variable of the same name.
+     * The variables the template reads, as the class describes them.
      *
      * @param notification the notification to email
      * @return the values, by variable name
      */
-    private static Map<String, Object> variables(final NotificationContext notification)
+    private Map<String, Object> variables(final NotificationContext notification)
     {
-        final Map<String, Object> variables = new HashMap<>(notification.getVariables());
+        final Map<String, Object> variables = this.templateVariables.of(notification.getSubject());
+        variables.putAll(notification.getVariables());
         variables.put("subjectResource", notification.getSubject());
         variables.put("subjectPath", notification.getSubject().getPath());
         variables.put("subjectTitle", notification.getSubject().getValueMap().get("title", ""));
