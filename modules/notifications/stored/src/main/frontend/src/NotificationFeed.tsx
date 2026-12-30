@@ -25,8 +25,9 @@ import { Box, Button, CircularProgress, List, ListItemButton, ListSubheader, Typ
 import { type SxProps, type Theme } from "@mui/material/styles";
 
 import GroupChip from "@iap/frontend-commons/components/GroupChip";
+import { DAY_HEADINGS, formatTimeAgo, getDayHeading } from "@iap/frontend-commons/dates";
 
-import { DAYS, dayOf, howLongAgo, type Notification } from "./notificationsModel";
+import { type Notification } from "./notificationsModel";
 
 // How the bell's dropdown and the What's new panel show notifications, alike
 
@@ -51,8 +52,8 @@ export function NotificationFeed({ notifications, onOpen, sx }: {
   }, []);
   return (
     <List disablePadding sx={sx}>
-      {DAYS.map(day => {
-        const ofDay = notifications.filter(one => dayOf(one.created, now) === day);
+      {DAY_HEADINGS.map(day => {
+        const ofDay = notifications.filter(one => getDayHeading(one.created, now) === day);
         return ofDay.length > 0 && (
           <Box component="li" key={day}>
             <Box component="ul" sx={{ p: 0 }}>
@@ -124,7 +125,7 @@ function Entry({ notification, now, onOpen }: { notification: Notification; now:
           </Typography>
         )}
         <Typography variant="caption" sx={{ color: "text.secondary" }}>
-          {howLongAgo(notification.created, now)}
+          {formatTimeAgo(notification.created, now)}
         </Typography>
       </Box>
       {!notification.read && (
