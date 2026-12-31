@@ -40,6 +40,8 @@ interface EventProps {
   workingLabel?: string;
   // The name of the workflow event, such as "retire"
   event: string;
+  // What the event says besides its name, such as which link to remove
+  params?: Record<string, string>;
   // The confirmation dialog's title
   title: string;
   // What the event does, shown in the confirmation dialog
@@ -67,7 +69,7 @@ export function EventButton(event: EventProps) {
 
 // `trigger` renders what opens the confirmation. A refusal leaves the confirm button disabled.
 function ConfirmedEvent({
-  path, reload, label, workingLabel, event, title, explanation, done, color, trigger,
+  path, reload, label, workingLabel, event, params, title, explanation, done, color, trigger,
 }: EventProps & { trigger: (open: () => void) => ReactNode }) {
   const [ confirming, setConfirming ] = useState(false);
   const doFetch = useAuthenticatedFetch();
@@ -82,7 +84,7 @@ function ConfirmedEvent({
           workingLabel={workingLabel}
           confirmColor={color}
           onConfirm={async () => {
-            await sendEvent(doFetch, path, event);
+            await sendEvent(doFetch, path, event, params);
             if (done) {
               notify({ title: done, severity: "success" });
             }

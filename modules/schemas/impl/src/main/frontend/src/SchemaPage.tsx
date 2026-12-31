@@ -18,7 +18,7 @@
 
 import { type ReactNode, useCallback, useMemo } from "react";
 
-import { Alert } from "@mui/material";
+import { Alert, Stack } from "@mui/material";
 import { useLocation, useNavigate } from "react-router";
 
 import AdminScreen from "@iap/admin-console/AdminScreen";
@@ -30,6 +30,7 @@ import {
 import TagChip from "@iap/tags/TagChip";
 
 import SchemaActions from "./SchemaActions";
+import SchemaFollowUps from "./SchemaFollowUps";
 import { schemaNameFromRoute } from "./schemaModel";
 import SchemaVersionComparison from "./SchemaVersionComparison";
 import SchemaVersionList from "./SchemaVersionList";
@@ -56,10 +57,10 @@ function SchemaNotices({ schema, loadError, reload }: {
   );
 }
 
-// The page of one schema: its versions and where each stands, and the lifecycle actions on them and on the
-// schema. A path naming a version shows that version's page instead. With `?compare=` naming another version too,
-// it shows what changed from that version to this one. The extension names the workflow definitions whose fields
-// are compared, and the rules choosing what a version is compared with by default.
+// The page of one schema: its versions and where each stands, the follow-ups it offers, and the lifecycle actions on
+// its versions and on itself. A path naming a version shows that version's page instead. With `?compare=` naming
+// another version too, it shows what changed from that version to this one. The extension names the workflow
+// definitions whose fields are compared, and the rules choosing what a version is compared with by default.
 function SchemaPage({ extension }: { extension?: Record<string, unknown> }) {
   const { pathname, search } = useLocation();
   const versionName = versionNameFromRoute(pathname);
@@ -111,7 +112,10 @@ function SchemaPage({ extension }: { extension?: Record<string, unknown> }) {
       disablePanel
     >
       {notices}
-      <SchemaVersionList schema={schema} reload={reloadSchema} comparisonDefaults={comparisonDefaults} />
+      <Stack spacing={2}>
+        <SchemaVersionList schema={schema} reload={reloadSchema} comparisonDefaults={comparisonDefaults} />
+        <SchemaFollowUps schema={schema} reload={reload} />
+      </Stack>
     </AdminScreen>
   );
 }

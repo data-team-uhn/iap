@@ -367,10 +367,10 @@ a new version of the same schema, has follow-ups start from it as well
 ## In the admin console
 
 The Schemas tool (`/admin/schemas`) lists every schema with its versions nested under
-it. Each schema has a page, `/admin/schemas/<schema>`, listing its versions, and each
-version a page of its own, `/admin/schemas/<schema>/<version>`, showing everything it
-asks of a submission. A version is edited on its page, and each change is sent as an
-event.
+it. Each schema has a page, `/admin/schemas/<schema>`, listing its versions and the
+[follow-ups](dossiers.md#offering-follow-ups) it offers. Each version has a page of its
+own, `/admin/schemas/<schema>/<version>`, showing everything it asks of a submission. A
+version is edited on its page, and each change is sent as an event.
 
 `/admin/schemas/<schema>/<version>?compare=<other>` shows what changed from `<other>`
 to `<version>`: the parts added, removed, changed and moved, and the fields that

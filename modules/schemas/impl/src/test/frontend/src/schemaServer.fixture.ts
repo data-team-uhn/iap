@@ -35,8 +35,8 @@ export interface PostedEvent {
 }
 
 // Each node carries the `@events` the real guards would offer an administrator in its state
-const OPEN_SCHEMA = [ "createVersion", "discard", "retire", "update" ];
-const RETIRED_SCHEMA = [ "activate", "discard", "update" ];
+const OPEN_SCHEMA = [ "createVersion", "discard", "offerFollowUp", "retire", "update", "withdrawFollowUp" ];
+const RETIRED_SCHEMA = [ "activate", "discard", "offerFollowUp", "update", "withdrawFollowUp" ];
 const DRAFT = [ "activate", "discard", "update" ];
 const ACTIVE = [ "discard", "linkFollowUps", "retire", "update" ];
 const RETIRED = [ "activate", "discard", "update" ];
