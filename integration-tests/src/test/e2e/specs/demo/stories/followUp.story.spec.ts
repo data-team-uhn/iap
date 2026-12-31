@@ -35,7 +35,7 @@ import { uniqueTitle } from '../../../support/titles';
  * deployment may leave out. Only a running instance shows them joined up.
  *
  * A story, because it adds two schemas. They are written straight into the repository: the schema editor cannot
- * link schemas yet.
+ * link their parts yet.
  */
 
 const KIND = 'Amendment';

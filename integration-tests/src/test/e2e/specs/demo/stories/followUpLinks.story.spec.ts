@@ -18,8 +18,8 @@
 
 import { expect, test, type APIRequestContext } from '@playwright/test';
 
-import { ADMIN, adminAuth, signInAs } from '../../../support/auth';
-import { copyIntoNewSchema, link, linksOf } from '../../../support/schemas';
+import { ADMIN, signInAs } from '../../../support/auth';
+import { copyIntoNewSchema, link, linksOf, send } from '../../../support/schemas';
 import { TIME_OFF_SCHEMA_VERSION } from '../../../support/timeOffDemo';
 import { uniqueTitle } from '../../../support/titles';
 
@@ -37,13 +37,6 @@ const START = 'details/startDate';
 const END = 'details/endDate';
 
 const ABSENCE = 'details/absenceType';
-
-/** Sends an administrator's event, and returns the answer. */
-async function send(request: APIRequestContext, path: string, event: string, form: Record<string, string> = {}) {
-  const response = await request.post(`${path}.${event}.json`, { headers: adminAuth, form, maxRedirects: 0 });
-  expect(response.ok(), `${event} on ${path}: ${await response.text()}`).toBeTruthy();
-  return await response.json() as { path?: string };
-}
 
 /** The paths a part of the amendment starts from, sorted. */
 async function sourcesOf(request: APIRequestContext, part: string): Promise<(string | undefined)[]> {
