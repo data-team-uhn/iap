@@ -34,6 +34,7 @@ import {
   Drawer,
   IconButton,
   Tooltip,
+  useMediaQuery,
   type TooltipProps
 } from "@mui/material";
 import {
@@ -42,6 +43,7 @@ import {
   type Theme
 } from "@mui/material/styles";
 
+import { useIsWorkspacePage } from "@iap/frontend-commons/workspacePage";
 import { ExtensionList, type Extension } from "@iap/ui-extension/ExtensionList";
 import { loadExtensions } from "@iap/ui-extension/extensionManager";
 
@@ -156,6 +158,18 @@ interface RegionProps {
   edge: "start" | "end";
 }
 
+// Whether the drawer standing in for a collapsed region is open, and what sets it. It closes once `expandedMedia`
+// matches and the region shows again. Hidden but open, a frame bar's drawer would keep the page's heading and tools in
+// its copy of the app bar.
+function useDrawer(expandedMedia: string) {
+  const [ open, setOpen ] = useState(false);
+  const expanded = useMediaQuery(expandedMedia, { noSsr: true });
+  if (expanded && open) {
+    setOpen(false);
+  }
+  return [ open, setOpen ] as const;
+}
+
 interface PullTabProps {
   // The tab's accessible name, which its tooltip shows
   label: string;
@@ -226,9 +240,9 @@ type FrameBarProps = RegionProps & {
 // bar's collapse height, the bar is hidden, and a pull tab at that edge opens its extensions in a
 // drawer. A bar without extensions renders nothing.
 function FrameBar({ extensions, edge, barRef }: FrameBarProps) {
-  const [ open, setOpen ] = useState(false);
   const theme = useTheme();
   const { collapseHeight } = barConfig(theme, edge);
+  const [ open, setOpen ] = useDrawer(tallerThan(collapseHeight));
   const hint = useCollapseHint(tallerThan(collapseHeight), extensions.length > 0);
 
   if (extensions.length === 0) {
@@ -295,11 +309,11 @@ function FrameBar({ extensions, edge, barRef }: FrameBarProps) {
 // rail's collapse width, the rail is hidden, and a pull tab at that edge opens its extensions in a
 // drawer. A rail without extensions renders nothing, and the main content takes its width.
 function SideRail({ extensions, edge }: RegionProps) {
-  const [ open, setOpen ] = useState(false);
   const theme = useTheme();
   const { width, collapseWidth } = railConfig(theme, edge);
   // The media query under which the rail is shown
   const expanded = theme.breakpoints.up(collapseWidth);
+  const [ open, setOpen ] = useDrawer(expanded);
   const hint = useCollapseHint(expanded, extensions.length > 0);
 
   if (extensions.length === 0) {
@@ -377,11 +391,15 @@ interface PageLayoutProps {
 // region collapses into a pull tab on a screen too narrow for a rail or too short for a bar. The
 // theme's `iapShell` sets each region's threshold.
 //
+// A workspace page has no PageBottom region, and from `md` up nothing scrolls. The shell is as high as the
+// screen, and the main content gets the height the regions leave it. Below `md` the main content scrolls.
+//
 // The shell's styles place things with logical properties, such as `inset-inline-start`, rather
 // than left and right.
 function PageLayout({ children }: PageLayoutProps) {
   const [ regions, setRegions ] = useState<Record<string, Extension[]>>({});
   const region = (point: string) => regions[point] ?? [];
+  const workspace = useIsWorkspacePage();
 
   useEffect(() => {
     async function loadRegion(point: string) {
@@ -429,20 +447,28 @@ function PageLayout({ children }: PageLayoutProps) {
   return (
     <Box
       style={shellVariables}
-      sx={{ display: "flex", flexDirection: "column", minBlockSize: "100dvh" }}
+      sx={{ display: "flex", flexDirection: "column", [workspace ? "blockSize" : "minBlockSize"]: "100dvh" }}
     >
       <FrameBar extensions={region("FrameTop")} edge="start" barRef={frameTopRef} />
       { /* The middle grows, so that the bottom bar stays at the bottom of a short page */ }
-      <Box sx={{ display: "flex", flexGrow: 1 }}>
+      <Box sx={{ display: "flex", flexGrow: 1, minBlockSize: 0 }}>
         <SideRail extensions={region("FrameStart")} edge="start" />
         { /* minInlineSize lets the middle shrink below the width of its content, rather than push
              the rails off the screen */ }
         <Box sx={{ display: "flex", flexDirection: "column", flexGrow: 1, minInlineSize: 0 }}>
           <ExtensionList extensions={region("PageTop")} />
-          <Box component="main" sx={{ flexGrow: 1, p: "var(--iap-content-gutter)" }}>
+          <Box
+            component="main"
+            sx={{
+              flexGrow: 1,
+              p: "var(--iap-content-gutter)",
+              // Below `md`, a page stacks its panels and grows past the screen, so the content scrolls
+              ...(workspace && { minBlockSize: 0, overflow: { xs: "auto", md: "hidden" } }),
+            }}
+          >
             {children}
           </Box>
-          <ExtensionList extensions={region("PageBottom")} />
+          { !workspace && <ExtensionList extensions={region("PageBottom")} /> }
         </Box>
         <SideRail extensions={region("FrameEnd")} edge="end" />
       </Box>

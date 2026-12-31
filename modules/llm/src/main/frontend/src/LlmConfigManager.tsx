@@ -19,13 +19,14 @@
 import { useState } from "react";
 
 import {
-  Button, Card, CardContent, MenuItem, Stack, TextField, Typography,
+  Card, CardContent, MenuItem, Stack, TextField, Typography,
 } from "@mui/material";
 
 import AdminScreen from "@iap/admin-console/AdminScreen";
 import LoadError from "@iap/frontend-commons/components/LoadError";
 import LoadingOverlay from "@iap/frontend-commons/components/LoadingOverlay";
 import { useNotice } from "@iap/frontend-commons/components/NoticeSnackbar";
+import { PageAction } from "@iap/frontend-commons/components/PageActions";
 import { messageOf } from "@iap/frontend-commons/requestFailure";
 import { useAsyncAction } from "@iap/frontend-commons/useAsyncAction";
 
@@ -97,14 +98,13 @@ function LlmConfigManager() {
       title="LLM configuration"
       description="Every request goes to the provider and model selected here."
       action={
-        <Button
+        <PageAction
           variant="contained"
+          label="Save"
           loading={working}
           disabled={!changed || model === ""}
           onClick={() => run(() => save(provider, model))}
-        >
-          Save
-        </Button>
+        />
       }
     >
       <LoadingOverlay open={loading} />

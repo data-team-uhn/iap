@@ -16,26 +16,26 @@
  * limitations under the License.
  */
 
-import { Button } from "@mui/material";
-import { useNavigate } from "react-router";
+import AdminPanelSettingsOutlinedIcon from "@mui/icons-material/AdminPanelSettingsOutlined";
 
-// The application bar's button to the administration console. It is a word, not an icon: a gear
-// beside the user's own controls reads as their personal settings.
+import { useInActionsMenu } from "@iap/frontend-commons/components/ActionsMenu";
+import { PageAction } from "@iap/frontend-commons/components/PageActions";
+
+// The application bar's link to the administration console. It is a word, not an icon: a gear
+// beside the user's own controls reads as their personal settings. In the compact app bar's menu, it is a line,
+// with an icon as the others have.
 //
 // It checks no permission. Its extension node is under /Extensions/Admin, and a user who cannot
 // read that is not served the button.
 function AdminConsoleButton() {
-  const navigate = useNavigate();
-
+  const inMenu = useInActionsMenu();
   return (
-    <Button
-      color="inherit"
-      onClick={() => { void navigate("/admin"); }}
-      size="small"
+    <PageAction
+      label="Administration"
+      icon={inMenu ? <AdminPanelSettingsOutlinedIcon /> : undefined}
+      to="/admin"
       variant="text"
-    >
-      Administration
-    </Button>
+    />
   );
 }
 

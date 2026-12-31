@@ -16,8 +16,9 @@
  * limitations under the License.
  */
 
-import { useEffect, useState } from "react";
+import { use, useState } from "react";
 
+import HomeOutlinedIcon from "@mui/icons-material/HomeOutlined";
 import LogoutIcon from "@mui/icons-material/Logout";
 import {
   Avatar,
@@ -31,23 +32,17 @@ import {
   Tooltip,
   Typography,
 } from "@mui/material";
+import { Link as RouterLink } from "react-router";
 
-import { SESSION_INFO_URL } from "@iap/frontend-commons/reLogin";
-import { readJson } from "@iap/frontend-commons/requestFailure";
+import { useIsAppBarBackShown } from "@iap/frontend-commons/appBarSlot";
+import { ActionsMenuContext } from "@iap/frontend-commons/components/ActionsMenu";
+import { TOUCH_TARGET } from "@iap/frontend-commons/touchTarget";
 
 import PersonaSwitcher from "./PersonaSwitcher";
+import { useCurrentUser, type CurrentUser } from "./useCurrentUser";
 
-// Sling's user manager, which serves a user's properties as JSON
-const userInfoUrl = (userId: string) => `/system/userManager/user/${encodeURIComponent(userId)}.json`;
 // Sling's logout endpoint. Loading it ends the session.
 const LOGOUT_URL = "/system/sling/logout";
-
-// The user's full name: their `displayName`, or else their first and last names, from
-// `firstname` or `givenName` and `lastname` or `familyName`. Empty if none is set.
-const fullNameOf = (user: Record<string, unknown>): string =>
-  ((user.displayName as string | undefined) ?? "").trim()
-  || [ user.firstname ?? user.givenName, user.lastname ?? user.familyName ]
-    .filter(Boolean).join(" ").trim();
 
 // The first letters of a name's first and last words, in upper case. Empty for a blank name.
 const initialsOf = (name: string): string => {
@@ -59,36 +54,63 @@ const initialsOf = (name: string): string => {
   return initials.toUpperCase();
 };
 
+interface AccountSectionProps {
+  user: CurrentUser;
+  // Closes the menu the section is in
+  onChoose: () => void;
+}
+
+// The account's lines of a menu: the username, and the full name where it differs, then the PersonaSwitcher and a
+// link to sign out. While a back arrow takes the logo's place in the app bar, a link to the landing page comes before
+// signing out.
+function AccountSection({ user, onChoose }: AccountSectionProps) {
+  const { userName, fullName } = user;
+  const back = useIsAppBarBackShown();
+  return (
+    <>
+      <Box sx={{ px: 2, py: 1 }}>
+        <Typography variant="subtitle2">{userName}</Typography>
+        {fullName && fullName !== userName && (
+          <Typography variant="description">{fullName}</Typography>
+        )}
+      </Box>
+      <Divider sx={{ mb: 1 }} />
+      <PersonaSwitcher onChoose={onChoose} />
+      { back && (
+        <MenuItem component={RouterLink} to="/" onClick={onChoose}>
+          <ListItemIcon><HomeOutlinedIcon fontSize="small" /></ListItemIcon>
+          <ListItemText>Home</ListItemText>
+        </MenuItem>
+      )}
+      <MenuItem component="a" href={LOGOUT_URL}>
+        <ListItemIcon><LogoutIcon fontSize="small" /></ListItemIcon>
+        <ListItemText>Sign out</ListItemText>
+      </MenuItem>
+    </>
+  );
+}
+
 // The current user's avatar, with the initials of their full name, or of their username without
-// one. It opens a menu with the username, and the full name where it differs. The menu also has
-// the PersonaSwitcher and a link to sign out. Nothing is rendered until the user is known.
+// one. It opens a menu with the account's lines. In the compact app bar's menu, the lines come after the other
+// entries, and there is no avatar. Nothing is rendered until the user is known.
 function UserMenu() {
+  const menu = use(ActionsMenuContext);
   const [ anchor, setAnchor ] = useState<HTMLElement | null>(null);
-  const [ userName, setUserName ] = useState("");
-  const [ fullName, setFullName ] = useState("");
+  const user = useCurrentUser();
 
-  useEffect(() => {
-    fetch(SESSION_INFO_URL)
-      .then(response => response.ok ? readJson<{ userID?: string }>(response) : Promise.reject(new Error(`Failed to load session info: ${response.status}`)))
-      .then(json => setUserName(json.userID ?? ""))
-      .catch((err: unknown) => console.error("Something went wrong identifying the current user", err));
-  }, []);
-
-  useEffect(() => {
-    if (!userName) {
-      return;
-    }
-    fetch(userInfoUrl(userName))
-      .then(response => response.ok ? readJson<Record<string, unknown>>(response) : Promise.reject(new Error(`Failed to load user info: ${response.status}`)))
-      .then(json => setFullName(fullNameOf(json)))
-      // Without the user's properties, the menu shows only the username
-      .catch(() => setFullName(""));
-  }, [ userName ]);
-
-  if (!userName) {
+  if (!user) {
     return null;
   }
+  const { userName, fullName } = user;
 
+  if (menu) {
+    return (
+      <>
+        <Divider />
+        <AccountSection user={user} onChoose={menu.close} />
+      </>
+    );
+  }
   return (
     <>
       <Tooltip title={userName}>
@@ -96,25 +118,15 @@ function UserMenu() {
           aria-label={`Account: ${userName}`}
           onClick={event => setAnchor(event.currentTarget)}
           size="small"
+          sx={TOUCH_TARGET}
         >
-          <Avatar sx={{ width: 30, height: 30, bgcolor: "primary.main", fontSize: "0.875rem" }}>
+          <Avatar sx={{ width: 24, height: 24, bgcolor: "primary.main", fontSize: "0.75rem" }}>
             {initialsOf(fullName || userName)}
           </Avatar>
         </IconButton>
       </Tooltip>
       <Menu anchorEl={anchor} open={Boolean(anchor)} onClose={() => setAnchor(null)}>
-        <Box sx={{ px: 2, py: 1 }}>
-          <Typography variant="subtitle2">{userName}</Typography>
-          {fullName && fullName !== userName && (
-            <Typography variant="description">{fullName}</Typography>
-          )}
-        </Box>
-        <Divider sx={{ mb: 1 }} />
-        <PersonaSwitcher onChoose={() => setAnchor(null)} />
-        <MenuItem component="a" href={LOGOUT_URL}>
-          <ListItemIcon><LogoutIcon fontSize="small" /></ListItemIcon>
-          <ListItemText>Sign out</ListItemText>
-        </MenuItem>
+        <AccountSection user={user} onChoose={() => setAnchor(null)} />
       </Menu>
     </>
   );

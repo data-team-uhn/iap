@@ -845,10 +845,14 @@ so a version named `edit` is read as itself, and a URL that places nowhere names
 nothing.
 
 The console registers a single view, `/admin/workflows/*`, whose page works out what a
-URL addresses and names its breadcrumbs with `usePageCrumbs`: a trail reads
-`Administration / Workflows / Time off requests`. A workflow's page is headed by its
-title and whether it runs; a version's by its label after its workflow's title, its
-lifecycle and its description.
+URL addresses and names its breadcrumbs with `usePageCrumbs`: a workflow's trail reads
+`Administration / Workflows`. A workflow's page is headed by its title and whether it
+runs. A version's page is a [workspace page](ui-extensions.md#page-shell), with its
+heading and buttons in the app bar, and a back arrow to the workflow in place of the
+breadcrumb trail. It is headed by its workflow's title, under a line with the version's
+label and lifecycle, and "Unsaved changes" once there are any. Its description is under
+"More details". Where the bar is compact, a dot on the button of the menu that holds
+Save says that there are unsaved changes.
 
 **The read-only view is a different bpmn-js class**, a `NavigatedViewer` rather than a
 `Modeler`: it pans and zooms with no palette, context pad or editing behaviour.

@@ -17,9 +17,13 @@
  */
 
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { MemoryRouter } from "react-router";
 
+import { inActionsMenu } from "@iap/frontend-commons/actionsMenu.fixture";
+import { STORE_KEY as SLOTS_KEY, useAppBarBack, useAppBarBackArrow } from "@iap/frontend-commons/appBarSlot";
 import { jsonResponse, sessionInfo, stubFetch } from "@iap/frontend-commons/fetch.fixture";
 import { SESSION_INFO_URL } from "@iap/frontend-commons/reLogin";
+import { STORE_KEY as USER_KEY } from "@iap/homepage/useCurrentUser";
 import UserMenu from "@iap/homepage/UserMenu";
 import { STORE_KEY, getActivePersona } from "@iap/ui-extension/personas";
 
@@ -35,6 +39,8 @@ afterEach(() => {
   vi.unstubAllGlobals();
   // The active persona is kept on `window`, which would carry it into the next test
   Reflect.deleteProperty(window, STORE_KEY);
+  Reflect.deleteProperty(window, SLOTS_KEY);
+  Reflect.deleteProperty(window, USER_KEY);
 });
 
 describe("UserMenu", () => {
@@ -128,6 +134,39 @@ describe("UserMenu", () => {
     expect(await screen.findByText("jdoe")).toBeInTheDocument();
   });
 
+  it("falls back to the user name when the profile request fails", async () => {
+    stubFetch(sessionInfo("jdoe"));
+
+    render(<UserMenu />);
+
+    expect(await screen.findByText("J")).toBeInTheDocument();
+  });
+
+  it("shows the avatar at once when mounted again, and then whoever signed in meanwhile", async () => {
+    stubUserEndpoints("jdoe", { displayName: "Jane Doe" });
+    const { unmount } = render(<UserMenu />);
+    await screen.findByText("JD");
+    unmount();
+    stubUserEndpoints("bsmith", { displayName: "Bo Smith" });
+
+    render(<UserMenu />);
+
+    expect(screen.getByRole("button", { name: "Account: jdoe" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Account: bsmith" })).toBeInTheDocument();
+  });
+
+  it("asks Sling again when mounted after the session reported no user", async () => {
+    const fetchMock = stubFetch({ [SESSION_INFO_URL]: jsonResponse({}) });
+    const { unmount } = render(<UserMenu />);
+    await sessionRead();
+    unmount();
+
+    render(<UserMenu />);
+    await sessionRead();
+
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
   it("offers the personas to act as, and closes once one is chosen", async () => {
     stubUserEndpoints("jdoe", {});
     render(<UserMenu />);
@@ -136,6 +175,34 @@ describe("UserMenu", () => {
     fireEvent.click(await screen.findByRole("menuitemradio", { name: "Reviewer" }));
 
     expect(getActivePersona()).toBe("reviewer");
+    await waitFor(() => { expect(screen.queryByText("Sign out")).not.toBeInTheDocument(); });
+  });
+
+  it("gives its lines, without the avatar, to the compact app bar's menu, and closes it once a persona is chosen",
+    async () => {
+      stubUserEndpoints("jdoe", { displayName: "Jane Doe" });
+      const close = vi.fn();
+      render(inActionsMenu(<UserMenu />, close));
+
+      expect(await screen.findByText("Jane Doe")).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Account: jdoe" })).not.toBeInTheDocument();
+      expect(screen.getByText("Sign out").closest("a")).toHaveAttribute("href", "/system/sling/logout");
+      fireEvent.click(screen.getByRole("menuitemradio", { name: "Reviewer" }));
+      expect(close).toHaveBeenCalled();
+    });
+
+  it("leads to the landing page while a back arrow takes the logo's place", async () => {
+    stubUserEndpoints("jdoe", {});
+    function BackPage() {
+      useAppBarBack();
+      useAppBarBackArrow();
+      return null;
+    }
+    render(<MemoryRouter><UserMenu /><BackPage /></MemoryRouter>);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Account: jdoe" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Home" }));
+
     await waitFor(() => { expect(screen.queryByText("Sign out")).not.toBeInTheDocument(); });
   });
 });

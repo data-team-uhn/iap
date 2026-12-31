@@ -20,6 +20,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter, useLocation } from "react-router";
 
 import AdminConsoleButton from "@iap/admin-console/AdminConsoleButton";
+import { inActionsMenu } from "@iap/frontend-commons/actionsMenu.fixture";
 
 // Shows the router's current path, for the test to read
 function LocationProbe() {
@@ -35,8 +36,23 @@ describe("AdminConsoleButton", () => {
       </MemoryRouter>
     );
 
-    fireEvent.click(screen.getByRole("button", { name: "Administration" }));
+    fireEvent.click(screen.getByRole("link", { name: "Administration" }));
 
     expect(screen.getByTestId("location")).toHaveTextContent("/admin");
+  });
+
+  it("is a line leading to the administration console in the compact app bar's menu", () => {
+    const close = vi.fn();
+    render(
+      <MemoryRouter initialEntries={["/"]}>
+        {inActionsMenu(<AdminConsoleButton />, close)}
+        <LocationProbe />
+      </MemoryRouter>
+    );
+
+    fireEvent.click(screen.getByRole("menuitem", { name: "Administration" }));
+
+    expect(screen.getByTestId("location")).toHaveTextContent("/admin");
+    expect(close).toHaveBeenCalled();
   });
 });

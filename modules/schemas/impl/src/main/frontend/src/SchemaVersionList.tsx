@@ -44,7 +44,8 @@ function SchemaVersionList({ schema, reload, comparisonDefaults }: {
   const actionsColumn = useMemo<EntityGridColumn[]>(() => [ {
     field: "__actions__",
     headerName: "Actions",
-    width: 200,
+    // Room for a draft's five actions
+    width: 220,
     // On a phone, one menu at the end of a version's card
     cardSlot: "actions",
     renderCell: params => (

@@ -18,8 +18,11 @@
 
 import { useEffect, useState } from "react";
 
-import { Box, Toolbar } from "@mui/material";
+import MenuIcon from "@mui/icons-material/Menu";
+import { Badge, Box, Toolbar } from "@mui/material";
 
+import { AppBarSlot, useAppBarMenuNoticeText, useIsAppBarCompact } from "@iap/frontend-commons/appBarSlot";
+import { CollapsedActions } from "@iap/frontend-commons/components/ActionsMenu";
 import { ExtensionList, type Extension } from "@iap/ui-extension/ExtensionList";
 import { loadExtensions } from "@iap/ui-extension/extensionManager";
 
@@ -28,8 +31,14 @@ import { loadExtensions } from "@iap/ui-extension/extensionManager";
 // An entry's `ext:appBarSection` puts it in the `start`, `middle` or `end` section of the row. An
 // entry without one is at the start, and an entry naming any other section is not shown. Within a
 // section, entries follow their `defaultOrder`. An entry that needs more room can grow itself.
+//
+// While the bar is compact, the end section keeps only the entries whose `ext:appBarPriority` is `high`. The others
+// are the lines of one hamburger menu, after the page's own actions. An entry reads `ActionsMenuContext` to render as a
+// line there. The menu's button has a dot while the page has a notice about its own actions.
 function AppBar() {
   const [ entries, setEntries ] = useState<Extension[]>([]);
+  const compact = useIsAppBarCompact();
+  const notice = useAppBarMenuNoticeText();
 
   useEffect(() => {
     loadExtensions("AppBarEntry")
@@ -39,15 +48,22 @@ function AppBar() {
 
   const section = (name: string) =>
     entries.filter(entry => (entry["ext:appBarSection"] ?? "start") === name);
+  const isHighPriority = (entry: Extension) => entry["ext:appBarPriority"] === "high";
 
   return (
     <Toolbar
+      // The page's banner, which More details opens below
+      component="header"
       variant="dense"
       sx={{
-        gap: 1,
+        // 4px, so that the logo and four buttons fit a 360px phone
+        gap: 0.5,
         bgcolor: "background.tinted",
         // 48px high below `sm`, as a dense toolbar is, and 64px from `sm` up
         minHeight: { sm: 64 },
+        // MUI lets a button shrink until its name runs over the next control. The page's heading gives up its room
+        // instead.
+        "& > .MuiButton-root": { flexShrink: 0 },
       }}
     >
       <ExtensionList extensions={section("start")} />
@@ -56,7 +72,31 @@ function AppBar() {
       <Box sx={{ flexGrow: 1 }} />
       <ExtensionList extensions={section("middle")} />
       <Box sx={{ flexGrow: 1 }} />
-      <ExtensionList extensions={section("end")} />
+      { compact ? (
+        <>
+          <ExtensionList extensions={section("end").filter(isHighPriority)} />
+          <CollapsedActions
+            label={notice ? `More, ${notice}` : "More"}
+            icon={<Badge color="primary" variant="dot" invisible={!notice}><MenuIcon /></Badge>}
+          >
+            <AppBarSlot
+              name="menu"
+              sx={{
+                display: "none",
+                // The page's lines, then a rule spaced as a Divider in a menu is
+                "&:has([role^='menuitem'])": {
+                  display: "block",
+                  borderBlockEnd: "1px solid",
+                  borderColor: "divider",
+                  pb: 1,
+                  mb: 1,
+                },
+              }}
+            />
+            <ExtensionList extensions={section("end").filter(entry => !isHighPriority(entry))} />
+          </CollapsedActions>
+        </>
+      ) : <ExtensionList extensions={section("end")} /> }
     </Toolbar>
   );
 }

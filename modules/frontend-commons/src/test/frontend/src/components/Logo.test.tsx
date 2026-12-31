@@ -30,9 +30,13 @@ describe("Logo", () => {
     document.head.querySelectorAll("meta").forEach(meta => meta.remove());
   });
 
-  const renderLogo = (source?: "app" | "affiliation", mode: "light" | "dark" = "light") => render(
+  const renderLogo = (
+    source?: "app" | "affiliation",
+    mode: "light" | "dark" = "light",
+    compactOnPhone?: boolean,
+  ) => render(
     <ThemeProvider theme={appTheme} defaultMode={mode}>
-      <Logo source={source} />
+      <Logo source={source} compactOnPhone={compactOnPhone} />
     </ThemeProvider>
   );
 
@@ -99,5 +103,47 @@ describe("Logo", () => {
     // An empty alt makes the image presentational, so it is queried directly rather than by role
     expect(container.querySelector("img")).toHaveAttribute("src", "/affiliation.light.png");
     expect(container.querySelector("img")).toHaveAttribute("alt", "");
+  });
+
+  // What a phone fetches in place of the image
+  const phoneSource = () => screen.getByRole("img", { name: "IAP" }).closest("picture")?.querySelector("source");
+
+  it("gives a phone the compact mark for the active colour scheme, in place of the full logo", () => {
+    seedMetas({ title: "IAP", logoDark: "/logo.dark.png", logoCompactDark: "/mark.dark.svg" });
+
+    renderLogo("app", "dark", true);
+
+    expect(phoneSource()).toHaveAttribute("srcset", "/mark.dark.svg");
+    expect(phoneSource()).toHaveAttribute("media", "(max-width:599.95px)");
+    const img = screen.getByRole("img", { name: "IAP" });
+    expect(img).toHaveAttribute("src", "/logo.dark.png");
+    expect(img).toHaveAttribute("data-compact");
+  });
+
+  it("shows the full logo on a phone too, where the deployment configures no compact mark", () => {
+    seedMetas({ title: "IAP", logoLight: "/logo.light.png" });
+
+    renderLogo("app", "light", true);
+
+    expect(phoneSource()).toBeNull();
+    const img = screen.getByRole("img", { name: "IAP" });
+    expect(img).toHaveAttribute("src", "/logo.light.png");
+    expect(img).not.toHaveAttribute("data-compact");
+  });
+
+  it("gives a phone IAP's own compact mark beside IAP's own full logo", () => {
+    seedMetas({ title: "IAP", logoDark: "/libs/iap/resources/media/default/logo-dark.svg" });
+
+    renderLogo("app", "dark", true);
+
+    expect(phoneSource()).toHaveAttribute("srcset", "/libs/iap/resources/media/default/logo-compact-dark.svg");
+  });
+
+  it("shows the full logo at every width unless asked for the compact mark", () => {
+    seedMetas({ title: "IAP", logoLight: "/logo.light.png", logoCompactLight: "/mark.light.svg" });
+
+    renderLogo();
+
+    expect(phoneSource()).toBeNull();
   });
 });

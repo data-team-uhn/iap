@@ -88,7 +88,7 @@ test.describe('stories: what becomes of something after it is deleted', () => {
 
       // Reached the way she reaches it. The console is offered on the application bar to whoever can
       // read it, which is the same grant that decides everything else in these stories.
-      await page.getByRole('button', { name: 'Administration' }).click();
+      await shell.openAdministration();
       await expect(page).toHaveURL(/\/admin$/);
 
       before = {
@@ -483,10 +483,10 @@ test.describe('stories: what becomes of something after it is deleted', () => {
       await signInAs(page, NADIA);
       await page.goto('/');
       // The account control is itself one of the application bar's extensions, so its arrival says
-      // the bar has finished being assembled. Without that, finding no console button would only
+      // the bar has finished being assembled. Without that, finding no console link would only
       // mean the page had not caught up yet.
       expect(await shell.signedInAs()).toBe(NADIA.username);
-      await expect(page.getByRole('button', { name: 'Administration' })).toHaveCount(0);
+      await expect(page.getByRole('link', { name: 'Administration', exact: true })).toHaveCount(0);
     });
 
     await test.step('the page that would show her the archive is not served to her', async () => {

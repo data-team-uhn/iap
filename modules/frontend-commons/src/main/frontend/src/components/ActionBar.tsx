@@ -18,18 +18,16 @@
 
 import { Fragment, useEffect, useState } from "react";
 
-import { Stack } from "@mui/material";
-
 import { getActions, type ActionComponent } from "../actionsManager";
-import { useInActionsMenu } from "./ActionsMenu";
+import { PageActions } from "./PageActions";
 
 // Shows the actions contributed to an extension point, in order, and passes each one the remaining props.
 // `point` is the node name of the extension point. `place` names where the page shows the actions; without
 // it, only the actions that name no places are shown. Each action decides for itself whether it renders.
-// If the extension point cannot be read, the bar shows nothing.
+// They sit in a row, or are the lines of the menu they are in. If the extension point cannot be read, the bar shows
+// nothing.
 function ActionBar({ point, place, ...props }: { point: string; place?: string } & Record<string, unknown>) {
   const [ actions, setActions ] = useState<ActionComponent[]>([]);
-  const inMenu = useInActionsMenu();
 
   useEffect(() => {
     let cancelled = false;
@@ -45,12 +43,13 @@ function ActionBar({ point, place, ...props }: { point: string; place?: string }
     };
   }, [ point, place ]);
 
-  const shown = actions.map((Action, index) => <Fragment key={`action-${index}`}><Action {...props} /></Fragment>);
-  // In a menu, each action has to be a direct child of the menu
-  return inMenu ? shown : (
-    <Stack direction="row" spacing={0.5} sx={{ alignItems: "center", flexWrap: "wrap" }}>
-      {shown}
-    </Stack>
+  if (actions.length === 0) {
+    return null;
+  }
+  return (
+    <PageActions>
+      { actions.map((Action, index) => <Fragment key={`action-${index}`}><Action {...props} /></Fragment>) }
+    </PageActions>
   );
 }
 

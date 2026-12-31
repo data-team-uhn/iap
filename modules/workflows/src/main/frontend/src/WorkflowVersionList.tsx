@@ -37,8 +37,9 @@ function WorkflowVersionList({ workflow, reload }: {
     headerName: "Actions",
     width: 220,
     cardSlot: "omit",
-    renderCell: params =>
-      <WorkflowVersionActions version={versionOf(params.row)} workflow={workflow} reload={reload} />,
+    renderCell: params => (
+      <WorkflowVersionActions version={versionOf(params.row)} workflow={workflow} reload={reload} />
+    ),
   } ], [ workflow, reload ]);
 
   const versions = useMemo(() => workflow.versions.map(versionRow), [ workflow ]);

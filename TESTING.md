@@ -230,7 +230,9 @@ Stand-ins a test loads as if they were application code are named `*.fixture.ts`
 | --- | --- |
 | `fetch.fixture` | Replaces the global `fetch` with routes answering real `Response`s, and records the requests |
 | `location.fixture` | `LocationProbe` shows where the router is, so a test asserts on navigation without mocking it |
-| `phone.fixture` | `stubPhone()` makes every `max-width` media query match |
+| `phone.fixture` | `stubPhone()` makes every `max-width` media query match, and `stubWideScreen()` every `min-width` one. `stubResizableScreen(matches)` returns a function that resizes the screen |
+| `actionsMenu.fixture` | `inActionsMenu(lines)` shows actions as the lines of an open menu |
+| `intersectionObserver.fixture` | `stubIntersectionObserver()` lets a test say which items of an `AppBarTitle` are clipped |
 | `resizeObserver.fixture` | `stubElementWidth(width)` lays out every measured element at that width |
 
 A request no route answers is rejected with an error naming it, so a test learns about a

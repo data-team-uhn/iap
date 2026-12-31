@@ -39,7 +39,7 @@ function CaughtMailBrowser() {
       title="Caught mail"
       description={"What this instance would have emailed, filed here instead of being delivered. Open a "
         + "message to read it as a recipient would have."}
-      action={status !== null && (
+      status={status !== null && (
         <Chip
           size="small"
           label={status.enabled ? "Catching mail" : "Not catching"}
