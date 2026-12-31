@@ -2,7 +2,7 @@
   "jcr:primaryType": "wf:ActivityType",
   "label": "Add Link",
   "category": ["Service Task", "Links and tags"],
-  "description": "Links the item this step works on (the one an earlier step created, or else the one this request is about) to provided item. If the request leaves the To field empty, no link is made.",
+  "description": "Links the item this step works on (the one an earlier step created, or else the one this request is about) to the item the request names. A request that names none makes no link, but is refused if it has to give the label.",
   "priority": 10,
   "xmlElement": "bpmn:serviceTask",
   "xmlExtensionElement": "addLink",
@@ -24,6 +24,17 @@
     "jcr:primaryType": "wf:Parameter",
     "label": "Link label",
     "description": "A label for the link."
+  },
+  "labelFrom": {
+    "jcr:primaryType": "wf:Parameter",
+    "label": "Label from",
+    "description": "The request entry holding the label of the link, e.g. \"kind\", instead of a fixed one. A request without it is refused."
+  },
+  "uniqueLabel": {
+    "jcr:primaryType": "wf:Parameter",
+    "label": "Unique label",
+    "description": "Refuse a label that another link of the same type already has. Upper and lower case count as the same.",
+    "dataType": "boolean"
   },
   "subject": {
     "jcr:primaryType": "wf:Parameter",

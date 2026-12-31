@@ -63,9 +63,9 @@ class ShippedFlowNodeTypesTest
     @Test
     void keepsWhichResourceEachHandlerActingOnOneWorksOn()
     {
-        assertAll(Stream.of("AddTag", "RemoveTag", "AddLink", "CopyContent", "ReplaceContent", "UpdateContent",
-            "SaveProperties", "StartWorkflow", "CreateWorkflowVersion", "RetireActiveVersions", "SaveWorkflowDiagram",
-            "AssignSerialNumber")
+        assertAll(Stream.of("AddTag", "RemoveTag", "AddLink", "RemoveLinkByLabel", "CopyContent",
+            "ReplaceContent", "UpdateContent", "SaveProperties", "StartWorkflow", "CreateWorkflowVersion",
+            "RetireActiveVersions", "SaveWorkflowDiagram", "AssignSerialNumber")
             .map(type -> (Executable) () -> assertEquals("attribute",
                 readEntry(type).getJsonObject("subject").getString("xmlLocation"), type)));
     }
