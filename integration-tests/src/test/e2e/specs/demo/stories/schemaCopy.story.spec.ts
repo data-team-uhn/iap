@@ -68,10 +68,9 @@ test.describe('a new schema can start as a copy of a version of another', () => 
     expect(copiedApproval.approverGroup).toBe('time-off-approvers');
   });
 
-  test('and a version copied from another keeps its follow-up links', async ({ request }) => {
+  test('and a version copied from another starts from the same parts', async ({ request }) => {
     const { schema, copy: { '@path': source } } =
       await copyIntoNewSchema(request, SOURCE, uniqueTitle('Linked copy story'), 'First');
-    await link(request, source, 'followUp', '/Schemas/timeOffRequest');
     await link(request, `${source}/details/startDate`, 'carriesOver', `${SOURCE}/details/startDate`);
 
     const created = await request.post(`${schema}.createVersion.json`, {
@@ -82,9 +81,8 @@ test.describe('a new schema can start as a copy of a version of another', () => 
     expect(created.ok(), await created.text()).toBeTruthy();
     const { path: copy } = await created.json() as { path: string };
 
-    expect(await linksOf(request, copy), 'the copy keeps the followUp link, and names its source').toEqual([
+    expect(await linksOf(request, copy), 'the copy names its source').toEqual([
       { type: '/LinkTypes/copiedFrom', reference: source },
-      { type: '/LinkTypes/followUp', label: 'A followUp link', reference: '/Schemas/timeOffRequest' },
     ]);
     expect(await linksOf(request, `${copy}/details/startDate`)).toEqual([
       { type: '/LinkTypes/carriesOver', label: 'A carriesOver link', reference: `${SOURCE}/details/startDate` },

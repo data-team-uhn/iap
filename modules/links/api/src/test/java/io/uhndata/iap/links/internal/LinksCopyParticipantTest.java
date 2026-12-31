@@ -47,7 +47,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @ExtendWith(SlingContextExtension.class)
 class LinksCopyParticipantTest
 {
-    private static final String COPIED_TYPE = "followUp";
+    private static final String COPIED_TYPE = "carriesOver";
 
     private static final String UNCOPIED_TYPE = "copiedFrom";
 

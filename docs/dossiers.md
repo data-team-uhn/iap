@@ -82,13 +82,18 @@ these types under `/LinkTypes`. Starting a follow-up reads `followUp`, and
 
 | Type | From | To | Behaviour |
 |---|---|---|---|
-| `followUp` | a `sch:SchemaVersion` | the `sch:Schema` whose active version a follow-up of one kind is filed against; the link's label names the kind | Hard, removed when the target is deleted, which withdraws the kind. Copied |
+| `followUp` | a `sch:Schema` | the `sch:Schema` whose active version a follow-up of one kind is filed against; the link's label names the kind | Hard, removed when the target is deleted, which withdraws the kind |
 | `carriesOver` | any `sch:SchemaPart` of the follow-up's schema version, such as a question or a requirement | the part of the original's version that it starts from | Weak, ignored on delete: the original's version may be discarded. Copied |
 
-A version made as a [copy](links.md#copies) of another keeps both kinds of link: it
-offers the same follow-ups, and its parts start from the same parts of the original's
-version. A `carriesOver` link points at one part of one version, so a part holds one
-link for each version of the original's schema that it can start from.
+A schema offers its follow-ups to every submission filed on any of its versions, and
+`Schema.getFollowUps()` lists them. A link without a label offers nothing, since no
+request could name it. A new schema that starts as a copy of a version of another offers
+none until it is given its own.
+
+A version made as a [copy](links.md#copies) of another keeps its `carriesOver` links: its
+parts start from the same parts of the original's version. A link points at one part of
+one version, so a part holds one for each version of the original's schema that it can
+start from.
 
 Publishing or reactivating a version of the original's schema adds the links into it.
 The `linkFollowUps` step (`LinkFollowUpsHandler`, `schemas/impl`) looks at every part,
@@ -112,12 +117,12 @@ What stays unlinked no longer carries over. `GET <version>.followUpGaps.json`
 (`FollowUpGapsServlet`) lists those parts, worked out when asked rather than stored. It
 answers for a version from either side:
 
-- An active version is an original. For each follow-up it offers, the active version of
-  that follow-up's schema may have parts it does not fill. A retired schema is passed
-  over, since no follow-up can be started on it.
+- An active version is an original. For each follow-up its schema offers, the active
+  version of that follow-up's schema may have parts it does not fill. A retired schema is
+  passed over, since no follow-up can be started on it.
 - A draft or active version may be a follow-up. It may itself have parts that the active
-  version of an original's schema does not fill. Only originals that offer the
-  follow-up count.
+  version of an original's schema does not fill. Only schemas that offer the follow-up
+  count.
 
 Each part is `linkable` when running `linkFollowUps` again would link it to a matching
 part. The version's page in the admin console lists the same parts in a note, not a
@@ -145,7 +150,7 @@ creator and the administrators may send it.
 
 | Parameter | Notes |
 |---|---|
-| `kind` | **Required.** The kind of follow-up, as a `followUp` link from the submission's schema version labels it, such as `Amendment`. |
+| `kind` | **Required.** The kind of follow-up, as a `followUp` link from the submission's schema labels it, such as `Amendment`. |
 | `title` | The follow-up's title; the submission's own when not given. |
 
 The `startFollowUp` service task raises the follow-up against the active version of the
@@ -160,7 +165,7 @@ is `always`. The workflow then [carries the submission's content over](#carrying
 to the follow-up, gives it its other parts, marks what is missing, and starts the
 workflow its schema version names, as `createSubmission` does.
 
-The event is refused, with the reason, when the version offers no follow-up of that
+The event is refused, with the reason, when the schema offers no follow-up of that
 kind, when no version of the follow-up's schema is active, or when that schema is
 retired.
 

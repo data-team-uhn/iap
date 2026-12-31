@@ -24,7 +24,7 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
-import io.uhndata.iap.links.models.Linkable;
+import io.uhndata.iap.schemas.models.FollowUpOffer;
 import io.uhndata.iap.schemas.models.Schema;
 import io.uhndata.iap.schemas.models.SchemaVersion;
 
@@ -41,12 +41,10 @@ import io.uhndata.iap.schemas.models.SchemaVersion;
  */
 record FollowUpGap(SchemaVersion followUp, SchemaVersion original, List<CarriedPart> parts)
 {
-    private static final String FOLLOW_UP_LINK_TYPE = "followUp";
-
     /**
      * Finds the gaps in follow-ups of submissions on a version, and those in follow-ups filed on the version itself.
-     * The first are looked for while the version is active, in the follow-ups it offers that can be started. The
-     * second are looked for until the version is retired, against the active version of each schema that offers it.
+     * The first are looked for while the version is active, in the follow-ups its schema offers that can be started.
+     * The second are looked for until the version is retired, against the active version of each schema that offers it.
      *
      * @param version a schema version
      * @return the gaps with at least one part; empty if there are none
@@ -63,7 +61,7 @@ record FollowUpGap(SchemaVersion followUp, SchemaVersion original, List<CarriedP
         if (!original.isActive()) {
             return Stream.empty();
         }
-        return findSchemasOfferedBy(original)
+        return keepOneOfEach(original.requireSchema().getFollowUps().stream().map(FollowUpOffer::schema))
             .map(Schema::getActiveVersion)
             .filter(Objects::nonNull)
             .filter(SchemaVersion::isOpen)
@@ -76,21 +74,13 @@ record FollowUpGap(SchemaVersion followUp, SchemaVersion original, List<CarriedP
             return Stream.empty();
         }
         final List<CarriedPart> parts = CarriedPart.readPartsOf(followUp);
-        final String schema = followUp.requireSchema().getPath();
+        final String followUpSchemaPath = followUp.requireSchema().getPath();
         return keepOneOfEach(parts.stream().flatMap(CarriedPart::getSourceSchemas))
+            .filter(originalSchema -> originalSchema.getFollowUps().stream()
+                .anyMatch(offer -> followUpSchemaPath.equals(offer.schema().getPath())))
             .map(Schema::getActiveVersion)
             .filter(Objects::nonNull)
-            .filter(original -> findSchemasOfferedBy(original).anyMatch(offered -> schema.equals(offered.getPath())))
             .map(original -> findGapBetween(followUp, parts, original));
-    }
-
-    /** The schemas a version offers follow-ups on. Several kinds of follow-up may share one. */
-    private static Stream<Schema> findSchemasOfferedBy(final SchemaVersion original)
-    {
-        return keepOneOfEach(
-            Objects.requireNonNull(original.as(Linkable.class), "Any content holds links")
-                .getDestinations(FOLLOW_UP_LINK_TYPE).stream()
-                .map(schema -> schema.as(Schema.class)));
     }
 
     /** Reading a schema twice gives two models that are not equal, so {@code distinct()} would keep both. */

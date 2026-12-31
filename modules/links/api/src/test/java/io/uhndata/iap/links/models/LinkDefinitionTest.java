@@ -265,7 +265,7 @@ class LinkDefinitionTest
     @Test
     void documentsThatItsLinksAreCopied()
     {
-        final LinkDefinition definition = this.context.create().resource("/LinkTypes/followUp", Map.of(
+        final LinkDefinition definition = this.context.create().resource("/LinkTypes/carriesOver", Map.of(
             SLING_RESOURCE_TYPE, INTERNAL, "copied", true)).adaptTo(LinkDefinition.class);
 
         assertEquals(List.of("**Copied**: a copy of the linking content gets the link too"),
