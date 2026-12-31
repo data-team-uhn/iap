@@ -158,6 +158,18 @@ interface RegionProps {
   edge: "start" | "end";
 }
 
+// Whether the drawer standing in for a collapsed region is open, and what sets it. It closes once `expandedMedia`
+// matches and the region shows again. Hidden but open, a frame bar's drawer would keep the page's heading and tools in
+// its copy of the app bar.
+function useDrawer(expandedMedia: string) {
+  const [ open, setOpen ] = useState(false);
+  const expanded = useMediaQuery(expandedMedia, { noSsr: true });
+  if (expanded && open) {
+    setOpen(false);
+  }
+  return [ open, setOpen ] as const;
+}
+
 interface PullTabProps {
   // The tab's accessible name, which its tooltip shows
   label: string;
@@ -228,15 +240,10 @@ type FrameBarProps = RegionProps & {
 // bar's collapse height, the bar is hidden, and a pull tab at that edge opens its extensions in a
 // drawer. A bar without extensions renders nothing.
 function FrameBar({ extensions, edge, barRef }: FrameBarProps) {
-  const [ open, setOpen ] = useState(false);
   const theme = useTheme();
   const { collapseHeight } = barConfig(theme, edge);
+  const [ open, setOpen ] = useDrawer(tallerThan(collapseHeight));
   const hint = useCollapseHint(tallerThan(collapseHeight), extensions.length > 0);
-  // The drawer closes once the bar shows again. Hidden but open, it would keep the page's heading and tools in its
-  // copy of the app bar.
-  if (useMediaQuery(tallerThan(collapseHeight), { noSsr: true }) && open) {
-    setOpen(false);
-  }
 
   if (extensions.length === 0) {
     return null;
@@ -302,16 +309,12 @@ function FrameBar({ extensions, edge, barRef }: FrameBarProps) {
 // rail's collapse width, the rail is hidden, and a pull tab at that edge opens its extensions in a
 // drawer. A rail without extensions renders nothing, and the main content takes its width.
 function SideRail({ extensions, edge }: RegionProps) {
-  const [ open, setOpen ] = useState(false);
   const theme = useTheme();
   const { width, collapseWidth } = railConfig(theme, edge);
   // The media query under which the rail is shown
   const expanded = theme.breakpoints.up(collapseWidth);
+  const [ open, setOpen ] = useDrawer(expanded);
   const hint = useCollapseHint(expanded, extensions.length > 0);
-  // The drawer closes once the rail shows again
-  if (useMediaQuery(expanded, { noSsr: true }) && open) {
-    setOpen(false);
-  }
 
   if (extensions.length === 0) {
     return null;

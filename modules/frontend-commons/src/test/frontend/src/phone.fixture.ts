@@ -16,18 +16,46 @@
  * limitations under the License.
  */
 
-const stubScreen = (matches: (query: string) => boolean) => vi.stubGlobal("matchMedia", (query: string) => ({
-  matches: matches(query), media: query, onchange: null,
+import { act } from "@testing-library/react";
+
+type Matches = (query: string) => boolean;
+
+const mediaQueryList = (query: string) => ({
+  media: query, onchange: null,
   addEventListener: () => undefined, removeEventListener: () => undefined,
   addListener: () => undefined, removeListener: () => undefined, dispatchEvent: () => false,
-}));
+});
+
+const stubScreen = (matches: Matches) =>
+  vi.stubGlobal("matchMedia", (query: string) => ({ ...mediaQueryList(query), matches: matches(query) }));
+
+// Which media queries match on a screen narrower than every breakpoint, and on one wider than them all
+export const onNarrowScreen: Matches = query => query.includes("max-width");
+export const onWideScreen: Matches = query => query.includes("min-width");
 
 // Makes the screen as narrow as a phone's, or not, for components that ask through matchMedia
 export function stubPhone(phone = true) {
-  stubScreen(query => phone && query.includes("max-width"));
+  stubScreen(query => phone && onNarrowScreen(query));
 }
 
 // Makes the screen wider than every breakpoint, for components that ask through matchMedia
 export function stubWideScreen() {
-  stubScreen(query => query.includes("min-width"));
+  stubScreen(onWideScreen);
+}
+
+// A screen that the test resizes. `matches` says which media queries match at first. The function returned resizes the
+// screen, given what matches from then on, and tells the components that listen.
+export function stubResizableScreen(matches: Matches): (next: Matches) => void {
+  let current = matches;
+  const tell: (() => void)[] = [];
+  vi.stubGlobal("matchMedia", (query: string) => ({
+    ...mediaQueryList(query),
+    get matches() { return current(query); },
+    addEventListener: (_: string, listener: (event: { matches: boolean }) => void) =>
+      tell.push(() => listener({ matches: current(query) })),
+  }));
+  return next => {
+    current = next;
+    act(() => tell.forEach(change => change()));
+  };
 }

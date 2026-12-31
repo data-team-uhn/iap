@@ -19,7 +19,7 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 
-import { useAppBarBack } from "@iap/frontend-commons/appBarSlot";
+import { useAppBarBack, useAppBarBackArrow } from "@iap/frontend-commons/appBarSlot";
 import { usePageCrumbs } from "@iap/frontend-commons/pageCrumbs";
 import { getRoutes } from "@iap/frontend-commons/routes";
 import { useWorkspacePage } from "@iap/frontend-commons/workspacePage";
@@ -114,20 +114,41 @@ describe("Breadcrumbs", () => {
     expect(container.firstElementChild).toHaveStyle({ paddingTop: "4px", paddingBottom: "4px" });
   });
 
-  it("gives way to the back arrow while a page asks for it", async () => {
+  describe("while a page asks for the back arrow", () => {
     function Leaving() {
       useAppBarBack();
       return null;
     }
-    const { container } = render(
-      <MemoryRouter initialEntries={[ "/admin/categories" ]}>
-        <Breadcrumbs />
-        <Leaving />
-      </MemoryRouter>,
-    );
 
-    await waitFor(() => expect(mockedGetRoutes).toHaveBeenCalled());
-    expect(container).toBeEmptyDOMElement();
+    // An app bar entry that draws the arrow
+    function Arrow() {
+      useAppBarBackArrow();
+      return null;
+    }
+
+    it("gives way to the arrow", async () => {
+      const { container } = render(
+        <MemoryRouter initialEntries={[ "/admin/categories" ]}>
+          <Breadcrumbs />
+          <Leaving />
+          <Arrow />
+        </MemoryRouter>,
+      );
+
+      await waitFor(() => expect(mockedGetRoutes).toHaveBeenCalled());
+      expect(container).toBeEmptyDOMElement();
+    });
+
+    it("stays where the app bar has no entry to draw the arrow", async () => {
+      render(
+        <MemoryRouter initialEntries={[ "/admin/categories" ]}>
+          <Breadcrumbs />
+          <Leaving />
+        </MemoryRouter>,
+      );
+
+      expect(await screen.findByRole("link", { name: "Administration" })).toBeInTheDocument();
+    });
   });
 
   // /Submissions/* matches /Submissions and the three folders under it, and none of them is a page

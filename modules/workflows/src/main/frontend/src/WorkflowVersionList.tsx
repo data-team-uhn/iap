@@ -18,7 +18,6 @@
 
 import { useMemo } from "react";
 
-import { PageActions } from "@iap/frontend-commons/components/PageActions";
 import EntityDataGrid from "@iap/frontend-commons/entityGrid/EntityDataGrid";
 import type { EntityGridColumn } from "@iap/frontend-commons/entityGrid/registry";
 
@@ -39,9 +38,7 @@ function WorkflowVersionList({ workflow, reload }: {
     width: 220,
     cardSlot: "omit",
     renderCell: params => (
-      <PageActions>
-        <WorkflowVersionActions version={versionOf(params.row)} workflow={workflow} reload={reload} />
-      </PageActions>
+      <WorkflowVersionActions version={versionOf(params.row)} workflow={workflow} reload={reload} />
     ),
   } ], [ workflow, reload ]);
 

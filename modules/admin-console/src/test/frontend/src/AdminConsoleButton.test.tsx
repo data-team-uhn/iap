@@ -16,12 +16,11 @@
  * limitations under the License.
  */
 
-import { MenuList } from "@mui/material";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter, useLocation } from "react-router";
 
 import AdminConsoleButton from "@iap/admin-console/AdminConsoleButton";
-import { ActionsMenuContext } from "@iap/frontend-commons/components/ActionsMenu";
+import { inActionsMenu } from "@iap/frontend-commons/actionsMenu.fixture";
 
 // Shows the router's current path, for the test to read
 function LocationProbe() {
@@ -37,7 +36,7 @@ describe("AdminConsoleButton", () => {
       </MemoryRouter>
     );
 
-    fireEvent.click(screen.getByRole("button", { name: "Administration" }));
+    fireEvent.click(screen.getByRole("link", { name: "Administration" }));
 
     expect(screen.getByTestId("location")).toHaveTextContent("/admin");
   });
@@ -46,9 +45,7 @@ describe("AdminConsoleButton", () => {
     const close = vi.fn();
     render(
       <MemoryRouter initialEntries={["/"]}>
-        <ActionsMenuContext value={{ close, trigger: document.body }}>
-          <MenuList><AdminConsoleButton /></MenuList>
-        </ActionsMenuContext>
+        {inActionsMenu(<AdminConsoleButton />, close)}
         <LocationProbe />
       </MemoryRouter>
     );

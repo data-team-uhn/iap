@@ -23,7 +23,6 @@ import { Button, Checkbox, Stack, Typography } from "@mui/material";
 import { useNavigate } from "react-router";
 
 import { ActionsMenu } from "@iap/frontend-commons/components/ActionsMenu";
-import { PageActions } from "@iap/frontend-commons/components/PageActions";
 import EntityDataGrid from "@iap/frontend-commons/entityGrid/EntityDataGrid";
 import type { EntityGridColumn } from "@iap/frontend-commons/entityGrid/registry";
 import { nameOf, type SerializedNode } from "@iap/frontend-commons/serializedNode";
@@ -45,15 +44,14 @@ function SchemaVersionList({ schema, reload, comparisonDefaults }: {
   const actionsColumn = useMemo<EntityGridColumn[]>(() => [ {
     field: "__actions__",
     headerName: "Actions",
-    width: 200,
+    // Room for a draft's five actions
+    width: 220,
     // On a phone, one menu at the end of a version's card
     cardSlot: "actions",
     renderCell: params => (
       <ActionsMenu label={`Actions for version ${versionLabelOf(params.row)}`}>
-        <PageActions>
-          <SchemaVersionActions version={params.row} schema={schema} reload={reload}
-            comparisonDefaults={comparisonDefaults} place="versionList" />
-        </PageActions>
+        <SchemaVersionActions version={params.row} schema={schema} reload={reload}
+          comparisonDefaults={comparisonDefaults} place="versionList" />
       </ActionsMenu>
     ),
   } ], [ schema, reload, comparisonDefaults ]);

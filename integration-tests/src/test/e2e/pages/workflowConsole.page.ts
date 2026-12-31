@@ -73,7 +73,7 @@ export class WorkflowConsolePage {
     return this.page.getByRole('heading', { name: workflow, level: 1 });
   }
 
-  /** The version open in the editor, which the application bar shows beside the workflow's title. */
+  /** The version open in the editor, which the application bar shows above the workflow's title, except on a phone. */
   editorVersion(version: string): Locator {
     return this.page.getByRole('banner').getByText(`Version ${version}`);
   }
@@ -88,7 +88,8 @@ export class WorkflowConsolePage {
     const field = this.page.getByRole('textbox', { name: 'Name', exact: true });
     await field.fill(name);
     await field.press('Enter');
-    await expect(this.page.getByText('Unsaved changes')).toBeVisible();
+    // The bar clips what does not fit in it, and clipped text is still visible to Playwright, but not in the viewport
+    await expect(this.page.getByText('Unsaved changes')).toBeInViewport({ ratio: 1 });
   }
 
   /** Saves the diagram open in the editor, staying in it. */

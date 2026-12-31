@@ -18,10 +18,11 @@
 
 import { useEffect, useState } from "react";
 
-import { Box, Toolbar } from "@mui/material";
+import MenuIcon from "@mui/icons-material/Menu";
+import { Badge, Box, Toolbar } from "@mui/material";
 
-import { AppBarSlot, useIsAppBarCompact } from "@iap/frontend-commons/appBarSlot";
-import { ActionsMenu } from "@iap/frontend-commons/components/ActionsMenu";
+import { AppBarSlot, useAppBarMenuNoticeText, useIsAppBarCompact } from "@iap/frontend-commons/appBarSlot";
+import { CollapsedActions } from "@iap/frontend-commons/components/ActionsMenu";
 import { ExtensionList, type Extension } from "@iap/ui-extension/ExtensionList";
 import { loadExtensions } from "@iap/ui-extension/extensionManager";
 
@@ -33,10 +34,11 @@ import { loadExtensions } from "@iap/ui-extension/extensionManager";
 //
 // While the bar is compact, the end section keeps only the entries whose `ext:appBarPriority` is `high`. The others
 // are the lines of one hamburger menu, after the page's own actions. An entry reads `ActionsMenuContext` to render as a
-// line there.
+// line there. The menu's button has a dot while the page has a notice about its own actions.
 function AppBar() {
   const [ entries, setEntries ] = useState<Extension[]>([]);
   const compact = useIsAppBarCompact();
+  const notice = useAppBarMenuNoticeText();
 
   useEffect(() => {
     loadExtensions("AppBarEntry")
@@ -59,6 +61,9 @@ function AppBar() {
         bgcolor: "background.tinted",
         // 48px high below `sm`, as a dense toolbar is, and 64px from `sm` up
         minHeight: { sm: 64 },
+        // MUI lets a button shrink until its name runs over the next control. The page's heading gives up its room
+        // instead.
+        "& > .MuiButton-root": { flexShrink: 0 },
       }}
     >
       <ExtensionList extensions={section("start")} />
@@ -70,7 +75,10 @@ function AppBar() {
       { compact ? (
         <>
           <ExtensionList extensions={section("end").filter(isHighPriority)} />
-          <ActionsMenu label="More" collapsed hamburger iconSize="medium">
+          <CollapsedActions
+            label={notice ? `More, ${notice}` : "More"}
+            icon={<Badge color="primary" variant="dot" invisible={!notice}><MenuIcon /></Badge>}
+          >
             <AppBarSlot
               name="menu"
               sx={{
@@ -86,7 +94,7 @@ function AppBar() {
               }}
             />
             <ExtensionList extensions={section("end").filter(entry => !isHighPriority(entry))} />
-          </ActionsMenu>
+          </CollapsedActions>
         </>
       ) : <ExtensionList extensions={section("end")} /> }
     </Toolbar>

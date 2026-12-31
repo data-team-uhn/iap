@@ -19,11 +19,13 @@
 import { Fragment, useEffect, useState } from "react";
 
 import { getActions, type ActionComponent } from "../actionsManager";
+import { PageActions } from "./PageActions";
 
 // Shows the actions contributed to an extension point, in order, and passes each one the remaining props.
 // `point` is the node name of the extension point. `place` names where the page shows the actions; without
 // it, only the actions that name no places are shown. Each action decides for itself whether it renders.
-// If the extension point cannot be read, the bar shows nothing. It lays nothing out: put it in `PageActions`.
+// They sit in a row, or are the lines of the menu they are in. If the extension point cannot be read, the bar shows
+// nothing.
 function ActionBar({ point, place, ...props }: { point: string; place?: string } & Record<string, unknown>) {
   const [ actions, setActions ] = useState<ActionComponent[]>([]);
 
@@ -41,7 +43,14 @@ function ActionBar({ point, place, ...props }: { point: string; place?: string }
     };
   }, [ point, place ]);
 
-  return actions.map((Action, index) => <Fragment key={`action-${index}`}><Action {...props} /></Fragment>);
+  if (actions.length === 0) {
+    return null;
+  }
+  return (
+    <PageActions>
+      { actions.map((Action, index) => <Fragment key={`action-${index}`}><Action {...props} /></Fragment>) }
+    </PageActions>
+  );
 }
 
 export default ActionBar;

@@ -32,6 +32,7 @@ import {
   type SxProps,
   type Theme,
 } from "@mui/material";
+import { visuallyHidden } from "@mui/utils";
 
 import { TOUCH_REACH } from "../touchTarget";
 
@@ -50,8 +51,8 @@ export interface FindFieldProps {
   // Styles the field's box, which is as wide as its parent unless this says otherwise
   sx?: SxProps<Theme>;
   onQuery: (query: string) => void;
-  // Goes to the previous occurrence, or the next one
-  onStep: (previous: boolean) => void;
+  onPrevious: () => void;
+  onNext: () => void;
 }
 
 function statusOf({ position, total, busy }: Pick<FindFieldProps, "position" | "total" | "busy">) {
@@ -65,8 +66,8 @@ function statusOf({ position, total, busy }: Pick<FindFieldProps, "position" | "
 }
 
 // A field for finding text in the page, as a browser does: the count, previous and next buttons, and a clear button
-// appear once there is a query. Enter and the arrow keys step to the next occurrence, Shift+Enter and Up to the
-// previous, and Escape clears.
+// appear once there is a query. Enter and Down step to the next occurrence, Shift+Enter and Up to the previous one, and
+// Escape clears.
 function FindField({
   query,
   position,
@@ -76,7 +77,8 @@ function FindField({
   focusOnMount,
   sx,
   onQuery,
-  onStep,
+  onPrevious,
+  onNext,
 }: FindFieldProps) {
   const status = statusOf({ position, total, busy });
   const input = useRef<HTMLInputElement>(null);
@@ -100,7 +102,8 @@ function FindField({
               return;
             }
             event.preventDefault();
-            onStep(event.key === "ArrowUp" || (event.key === "Enter" && event.shiftKey));
+            const back = event.key === "ArrowUp" || (event.key === "Enter" && event.shiftKey);
+            (back ? onPrevious : onNext)();
           } else if (event.key === "Escape") {
             onQuery("");
           }
@@ -112,17 +115,11 @@ function FindField({
             endAdornment: query === "" ? undefined : (
               <InputAdornment position="end" sx={{ gap: 0.25 }}>
                 { status && (
-                  <Typography
-                    variant="caption"
-                    role="status"
-                    sx={{ color: "text.secondary", whiteSpace: "nowrap", mr: 0.5 }}
-                  >
-                    {status}
-                  </Typography>
+                  <Typography variant="caption" aria-hidden sx={{ whiteSpace: "nowrap", mr: 0.5 }}>{status}</Typography>
                 )}
                 <Tooltip title="Previous (Shift+Enter)">
                   <span>
-                    <IconButton size="small" aria-label="Previous" disabled={!total} onClick={() => onStep(true)}
+                    <IconButton size="small" aria-label="Previous" disabled={!total} onClick={onPrevious}
                       sx={TOUCH_REACH}>
                       <KeyboardArrowUpOutlined fontSize="small" />
                     </IconButton>
@@ -130,14 +127,20 @@ function FindField({
                 </Tooltip>
                 <Tooltip title="Next (Enter)">
                   <span>
-                    <IconButton size="small" aria-label="Next" disabled={!total} onClick={() => onStep(false)}
+                    <IconButton size="small" aria-label="Next" disabled={!total} onClick={onNext}
                       sx={TOUCH_REACH}>
                       <KeyboardArrowDownOutlined fontSize="small" />
                     </IconButton>
                   </span>
                 </Tooltip>
                 <Tooltip title="Clear (Esc)">
-                  <IconButton size="small" aria-label="Clear the search" onClick={() => onQuery("")} sx={TOUCH_REACH}>
+                  <IconButton
+                    size="small"
+                    aria-label="Clear the search"
+                    // The button disappears with the query, so the focus moves to the field
+                    onClick={() => { onQuery(""); input.current?.focus(); }}
+                    sx={TOUCH_REACH}
+                  >
                     <CloseOutlined fontSize="small" />
                   </IconButton>
                 </Tooltip>
@@ -147,6 +150,8 @@ function FindField({
           htmlInput: { "aria-label": label },
         }}
       />
+      { /* A screen reader announces only the changes of an element that was already there */ }
+      <Box role="status" sx={visuallyHidden}>{status}</Box>
     </Box>
   );
 }

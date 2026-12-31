@@ -20,7 +20,7 @@ import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import { Link } from "@mui/material";
 import { Link as RouterLink } from "react-router";
 
-import { useAppBarBackRequest } from "@iap/frontend-commons/appBarSlot";
+import { useAppBarBackArrow } from "@iap/frontend-commons/appBarSlot";
 import { ActionIcon } from "@iap/frontend-commons/components/EventAction";
 import Logo from "@iap/frontend-commons/components/Logo";
 import { TOUCH_TARGET } from "@iap/frontend-commons/touchTarget";
@@ -30,7 +30,7 @@ import { useCrumbs } from "./useCrumbs";
 // The application's logo, linking to the landing page, or a back arrow while a page asks for one with useAppBarBack.
 // Below `sm`, the logo is its compact mark.
 function Branding() {
-  const back = useAppBarBackRequest();
+  const back = useAppBarBackArrow();
   const nearest = useCrumbs().at(-1);
 
   if (back) {
@@ -52,15 +52,14 @@ function Branding() {
       sx={{ ...TOUCH_TARGET, display: "flex", alignItems: "center" }}
     >
       <Logo
-        variant="compact"
+        compactOnPhone
         sx={{
-          display: { xs: "block", sm: "none" },
-          blockSize: 32,
-          // The full logo, where the deployment has no compact mark
-          "&[data-variant='full']": { blockSize: 18 },
+          display: "block",
+          // On a phone, the full logo is smaller, where the deployment has no compact mark
+          blockSize: { xs: 18, sm: 32 },
+          "&[data-compact]": { blockSize: 32 },
         }}
       />
-      <Logo sx={{ display: { xs: "none", sm: "block" }, blockSize: 32 }} />
     </Link>
   );
 }

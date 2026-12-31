@@ -141,14 +141,15 @@ rather than the shell. The provider lists no children, so nothing stored below
 Wrap the page in `AdminScreen`:
 
 ```tsx
-<AdminScreen title="Submission categories" action={<Button>New category</Button>}>
+<AdminScreen title="Submission categories" action={<PageAction label="New category" />}>
   {/* tool content */}
 </AdminScreen>
 ```
 
 Every prop is optional. Without a `title`, the page is headed "Administration". With
 one, the heading also has a small "Admin" chip. The `action` is on the heading's row,
-and the `description` of what the tool is for is under the heading.
+and the `description` of what the tool is for is under the heading. Several actions are
+`PageAction`s in a fragment, since `AdminScreen` lays them out.
 A page about something that belongs to something else names the owner in
 `titlePrefix`, before the title in regular weight. A schema version's page, for one,
 is headed with its schema's title, then "Version 1.0". The `status` follows the title,
@@ -157,8 +158,17 @@ The content is on a `Panel`, a paper surface on the page's background. Content w
 surfaces of its own passes `disablePanel` to sit directly on the page. The console's
 landing page does, since its widgets are panels themselves.
 
+A page that needs the height, such as a diagram editor, passes `heading="appBar"`. The
+heading and the `action` are then in the
+[app bar](ui-extensions.md#app-bar--iapappbarentry-node-appbarentry), with no "Admin"
+chip. `titlePrefix` is the title, `title` a version on the line above it, before the
+`status`, and the `description` is under "More details". While the bar is compact, the
+actions are lines of its hamburger menu, which is why each has to be a `PageAction` or
+an `ActionIcon`. A plain `Button` is not shown there.
+
 The way back is the shell's
-[breadcrumb trail](ui-extensions.md#breadcrumb-trail) on `pageTop`. When a page's path
+[breadcrumb trail](ui-extensions.md#breadcrumb-trail) on `pageTop`, or the app bar's
+back arrow on a page that calls `useAppBarBack()`. When a page's path
 does not name its owner, the page adds the owner as a crumb itself, with
 `usePageCrumbs`.
 

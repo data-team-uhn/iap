@@ -23,7 +23,7 @@ import { useNavigate } from "react-router";
 
 import AdminScreen from "@iap/admin-console/AdminScreen";
 import { ActionsMenu } from "@iap/frontend-commons/components/ActionsMenu";
-import { PageAction, PageActions } from "@iap/frontend-commons/components/PageActions";
+import { PageAction } from "@iap/frontend-commons/components/PageActions";
 import EntityDataGrid from "@iap/frontend-commons/entityGrid/EntityDataGrid";
 import type { EntityGridColumn } from "@iap/frontend-commons/entityGrid/registry";
 import { useAuthenticatedFetch } from "@iap/frontend-commons/reLogin";
@@ -64,12 +64,12 @@ function SchemaManager() {
       return version
         ? (
           <ActionsMenu label={`Actions for version ${versionLabelOf(version)}`}>
-            <PageActions><SchemaVersionActions place="versionList" version={version} {...shared} /></PageActions>
+            <SchemaVersionActions place="versionList" version={version} {...shared} />
           </ActionsMenu>
         )
         : (
           <ActionsMenu label={`Actions for “${titleOf(schema)}”`}>
-            <PageActions><SchemaActions {...shared} /></PageActions>
+            <SchemaActions {...shared} />
           </ActionsMenu>
         );
     },

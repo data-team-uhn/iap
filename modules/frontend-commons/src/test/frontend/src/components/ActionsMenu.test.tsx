@@ -18,12 +18,13 @@
 
 import { type ReactNode } from "react";
 
-import { MenuItem, MenuList } from "@mui/material";
+import { Dialog, MenuItem, MenuList, TextField } from "@mui/material";
 import { ThemeProvider } from "@mui/material/styles";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 
+import { inActionsMenu } from "@iap/frontend-commons/actionsMenu.fixture";
 import { appTheme } from "@iap/frontend-commons/appTheme";
-import { ActionsMenu, ActionsMenuContext } from "@iap/frontend-commons/components/ActionsMenu";
+import { ActionsMenu, CollapsedActions } from "@iap/frontend-commons/components/ActionsMenu";
 import { ActionIcon } from "@iap/frontend-commons/components/EventAction";
 import { stubPhone } from "@iap/frontend-commons/phone.fixture";
 
@@ -57,19 +58,6 @@ describe("ActionsMenu", () => {
     await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
   });
 
-  it("makes the actions the lines of a menu on a wider screen when asked", async () => {
-    stubPhone(false);
-    render(
-      <ThemeProvider theme={appTheme}>
-        <ActionsMenu label="More" collapsed><ActionIcon label="Edit" icon={null} onClick={vi.fn()} /></ActionsMenu>
-      </ThemeProvider>,
-    );
-
-    fireEvent.click(screen.getByRole("button", { name: "More" }));
-
-    expect(await screen.findByRole("menuitem", { name: "Edit" })).toBeInTheDocument();
-  });
-
   it("shows no button with nothing to offer", async () => {
     stubPhone(true);
     renderMenu(null);
@@ -83,9 +71,7 @@ describe("ActionsMenu", () => {
     stubPhone(true);
     render(
       <ThemeProvider theme={appTheme}>
-        <ActionsMenuContext value={{ close: vi.fn(), trigger: document.body }}>
-          <ActionsMenu label="Actions for “Consent”"><button>Edit</button></ActionsMenu>
-        </ActionsMenuContext>
+        {inActionsMenu(<ActionsMenu label="Actions for “Consent”"><button>Edit</button></ActionsMenu>)}
       </ThemeProvider>,
     );
 
@@ -93,7 +79,18 @@ describe("ActionsMenu", () => {
     expect(screen.queryByRole("button", { name: "Actions for “Consent”" })).not.toBeInTheDocument();
   });
 
-  it("moves the focus across every line in order, those of a list inside it included", async () => {
+  // From the line named first, a key moves the focus to the line named last. The lines are Edit, Copy and Delete, and
+  // Copy is in a list of its own.
+  it.each([
+    [ "Edit", "ArrowDown", "Copy" ],
+    [ "Copy", "ArrowDown", "Delete" ],
+    [ "Delete", "ArrowDown", "Edit" ],
+    [ "Delete", "ArrowUp", "Copy" ],
+    [ "Edit", "ArrowUp", "Delete" ],
+    [ "Copy", "Home", "Edit" ],
+    [ "Copy", "End", "Delete" ],
+    [ "Copy", "x", "Copy" ],
+  ])("moves the focus from %s on %s to %s", async (from, key, to) => {
     stubPhone(true);
     renderMenu(
       <>
@@ -103,26 +100,46 @@ describe("ActionsMenu", () => {
       </>,
     );
     fireEvent.click(screen.getByRole("button", { name: "Actions for “Consent”" }));
-    const menu = await screen.findByRole("menu");
-    const line = (name: string) => screen.getByRole("menuitem", { name });
-    const press = (key: string) => fireEvent.keyDown(document.activeElement ?? menu, { key });
+    const line = await screen.findByRole("menuitem", { name: from });
+    act(() => line.focus());
 
-    menu.focus();
-    press("ArrowUp");
-    expect(line("Delete")).toHaveFocus();
-    press("Home");
-    expect(line("Edit")).toHaveFocus();
-    press("ArrowDown");
-    expect(line("Copy")).toHaveFocus();
-    press("ArrowDown");
-    expect(line("Delete")).toHaveFocus();
-    press("ArrowDown");
-    expect(line("Edit")).toHaveFocus();
-    press("ArrowUp");
-    expect(line("Delete")).toHaveFocus();
-    press("End");
-    expect(line("Delete")).toHaveFocus();
-    press("x");
-    expect(line("Delete")).toHaveFocus();
+    fireEvent.keyDown(line, { key });
+
+    expect(screen.getByRole("menuitem", { name: to })).toHaveFocus();
+  });
+
+  it("starts from the last line on ArrowUp, while no line has the focus", async () => {
+    stubPhone(true);
+    renderMenu(<><MenuItem>Edit</MenuItem><MenuItem>Delete</MenuItem></>);
+    fireEvent.click(screen.getByRole("button", { name: "Actions for “Consent”" }));
+
+    fireEvent.keyDown(await screen.findByRole("menu"), { key: "ArrowUp" });
+
+    expect(screen.getByRole("menuitem", { name: "Delete" })).toHaveFocus();
+  });
+
+  it.each([ "ArrowDown", "Home", "End" ])("leaves %s to a field of a dialog that an action opened", key => {
+    stubPhone(true);
+    renderMenu(<><MenuItem>Rename</MenuItem><Dialog open><TextField label="Name" /></Dialog></>);
+
+    // False when a handler took the key for itself
+    expect(fireEvent.keyDown(screen.getByRole("textbox", { name: "Name" }), { key })).toBe(true);
+  });
+});
+
+describe("CollapsedActions", () => {
+  it("makes the actions the lines of a menu on a wider screen too, behind the icon it is given", async () => {
+    stubPhone(false);
+    render(
+      <CollapsedActions label="More" icon={<span>three lines</span>}>
+        <ActionIcon label="Edit" icon={null} onClick={vi.fn()} />
+      </CollapsedActions>,
+    );
+    const button = screen.getByRole("button", { name: "More" });
+    expect(button).toHaveTextContent("three lines");
+
+    fireEvent.click(button);
+
+    expect(await screen.findByRole("menuitem", { name: "Edit" })).toBeInTheDocument();
   });
 });

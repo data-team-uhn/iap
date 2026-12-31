@@ -23,21 +23,22 @@ import SearchOutlined from "@mui/icons-material/SearchOutlined";
 import { Badge, Box, IconButton, Tooltip, useMediaQuery } from "@mui/material";
 import { useTheme } from "@mui/material/styles";
 
-import { AppBarSearchPortal } from "../appBarSlot";
+import { AppBarSearchPortal, useAppBarSlot } from "../appBarSlot";
 import { TOUCH_TARGET } from "../touchTarget";
+import { ActionIcon } from "./EventAction";
 import FindField, { type FindFieldProps } from "./FindField";
 
 // For a page: a search field in the app bar, at the start of its end section. From `md` up it is the field, 300px
 // wide and widening while it has the focus. Below `md` it is a search button, with a dot while a query is active, that
-// opens the field across the whole bar. The page keeps the query, and the field's props are those of FindField.
+// opens the field across the whole bar. Where the bar has no search slot, it is the field in its place on the page. The
+// page keeps the query, and the field's props are those of FindField.
 function AppBarSearch(props: Omit<FindFieldProps, "focusOnMount" | "sx">) {
   const wide = useMediaQuery(useTheme().breakpoints.up("md"), { noSsr: true });
+  const inBar = useAppBarSlot("search") !== null;
   const [ open, setOpen ] = useState(false);
-  const [ wasWide, setWasWide ] = useState(wide);
   const button = useRef<HTMLButtonElement>(null);
-  // The overlay closes when the screen crosses `md`, and stays closed when it crosses back
-  if (wasWide !== wide) {
-    setWasWide(wide);
+  // The overlay closes once the screen has room for the field, and stays closed when it narrows again
+  if (wide && open) {
     setOpen(false);
   }
   const close = () => {
@@ -47,10 +48,13 @@ function AppBarSearch(props: Omit<FindFieldProps, "focusOnMount" | "sx">) {
 
   return (
     <AppBarSearchPortal>
-      { wide ? (
+      { wide || !inBar ? (
         <FindField
           {...props}
-          sx={{ width: 300, transition: theme => theme.transitions.create("width"), "&:focus-within": { width: 440 } }}
+          sx={{
+            width: 300, maxWidth: "100%", transition: theme => theme.transitions.create("width"),
+            "&:focus-within": { width: 440 },
+          }}
         />
       ) : (
         <>
@@ -58,7 +62,7 @@ function AppBarSearch(props: Omit<FindFieldProps, "focusOnMount" | "sx">) {
             <IconButton
               ref={button}
               size="small"
-              aria-label={props.label}
+              aria-label={props.query === "" ? props.label : `${props.label}, search active`}
               aria-expanded={open}
               onClick={() => setOpen(true)}
               sx={TOUCH_TARGET}
@@ -81,11 +85,16 @@ function AppBarSearch(props: Omit<FindFieldProps, "focusOnMount" | "sx">) {
                   close();
                 }
               }}
+              // The bar's other controls are under the overlay, so it closes when the focus moves to one of them. A
+              // focus that goes nowhere, as when the window loses it, leaves the search open.
+              onBlur={event => {
+                if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) {
+                  setOpen(false);
+                }
+              }}
             >
               <FindField {...props} focusOnMount sx={{ flex: 1 }} />
-              <IconButton size="small" aria-label="Close the search" onClick={close} sx={TOUCH_TARGET}>
-                <CloseOutlined />
-              </IconButton>
+              <ActionIcon label="Close the search" icon={<CloseOutlined />} onClick={close} />
             </Box>
           )}
         </>

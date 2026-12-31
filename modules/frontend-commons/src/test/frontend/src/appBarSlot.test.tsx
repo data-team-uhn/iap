@@ -18,6 +18,7 @@
 
 import { createContext, use, useState } from "react";
 
+import { Dialog, TextField } from "@mui/material";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 
 import {
@@ -26,11 +27,14 @@ import {
   AppBarTools,
   STORE_KEY,
   useAppBarBack,
-  useAppBarBackRequest,
+  useAppBarBackArrow,
   useAppBarCompact,
+  useAppBarMenuNotice,
+  useAppBarMenuNoticeText,
+  useIsAppBarBackShown,
   useIsAppBarCompact,
 } from "@iap/frontend-commons/appBarSlot";
-import { ActionsMenu } from "@iap/frontend-commons/components/ActionsMenu";
+import { CollapsedActions } from "@iap/frontend-commons/components/ActionsMenu";
 import { ActionIcon } from "@iap/frontend-commons/components/EventAction";
 import { stubPhone, stubWideScreen } from "@iap/frontend-commons/phone.fixture";
 
@@ -173,10 +177,10 @@ describe("AppBarTools", () => {
     render(
       <>
         <header>
-          <ActionsMenu label="More" collapsed>
+          <CollapsedActions label="More" icon={null}>
             <AppBarSlot name="menu" />
             <ActionIcon label="Dark mode" icon={null} onClick={vi.fn()} />
-          </ActionsMenu>
+          </CollapsedActions>
         </header>
         <main><AppBarTools><ActionIcon label="Publish" icon={null} onClick={publish} /></AppBarTools></main>
       </>
@@ -187,6 +191,22 @@ describe("AppBarTools", () => {
     expect(lines.map(line => line.textContent)).toEqual([ "Publish", "Dark mode" ]);
     fireEvent.click(lines[0]);
     expect(publish).toHaveBeenCalled();
+  });
+
+  it.each([ "Home", "End", "ArrowUp" ])("leaves %s to a field of a dialog that a line of the menu opened", key => {
+    stubPhone();
+    render(
+      <>
+        <header><CollapsedActions label="More" icon={null}><AppBarSlot name="menu" /></CollapsedActions></header>
+        <AppBarTools>
+          <ActionIcon label="Rename" icon={null} onClick={vi.fn()} />
+          <Dialog open><TextField label="Name" /></Dialog>
+        </AppBarTools>
+      </>
+    );
+
+    // False when a handler took the key for itself
+    expect(fireEvent.keyDown(screen.getByRole("textbox", { name: "Name" }), { key })).toBe(true);
   });
 });
 
@@ -235,7 +255,7 @@ describe("useAppBarCompact", () => {
 
 describe("useAppBarBack", () => {
   function Arrow() {
-    return <span>{useAppBarBackRequest()?.label ?? "logo"}</span>;
+    return <span>{useAppBarBackArrow()?.label ?? "logo"}</span>;
   }
 
   function BackPage({ label }: { label: string }) {
@@ -252,5 +272,41 @@ describe("useAppBarBack", () => {
 
     rerender(<Arrow />);
     expect(screen.getByText("logo")).toBeInTheDocument();
+  });
+
+  it("is shown only while a page asks for the arrow and an entry of the bar draws it", () => {
+    function Shown() {
+      return <span>{useIsAppBarBackShown() ? "arrow shown" : "no arrow"}</span>;
+    }
+    const { rerender } = render(<><Shown /><BackPage label="Back up" /></>);
+    expect(screen.getByText("no arrow")).toBeInTheDocument();
+
+    rerender(<><Shown /><BackPage label="Back up" /><Arrow /></>);
+    expect(screen.getByText("arrow shown")).toBeInTheDocument();
+
+    rerender(<><Shown /><Arrow /></>);
+    expect(screen.getByText("no arrow")).toBeInTheDocument();
+  });
+});
+
+describe("useAppBarMenuNotice", () => {
+  function Notice() {
+    return <span>{useAppBarMenuNoticeText() ?? "nothing to notice"}</span>;
+  }
+
+  function Page({ notice }: { notice?: string }) {
+    useAppBarMenuNotice(notice);
+    return null;
+  }
+
+  it("gives the bar the page's notice while there is one", () => {
+    const { rerender } = render(<><Notice /><Page /></>);
+    expect(screen.getByText("nothing to notice")).toBeInTheDocument();
+
+    rerender(<><Notice /><Page notice="unsaved changes" /></>);
+    expect(screen.getByText("unsaved changes")).toBeInTheDocument();
+
+    rerender(<Notice />);
+    expect(screen.getByText("nothing to notice")).toBeInTheDocument();
   });
 });

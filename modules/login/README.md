@@ -26,6 +26,7 @@ The texts are content under `/libs/iap/conf`, and reach the page as `<meta>` tag
 | `signInHeading` | `/libs/iap/conf/LoginPage` | The sign-in heading |
 | `title` | `/libs/iap/conf/AppName` | The logo's alternative text, which names the page's heading |
 | `logoLight`/`logoDark`, `affiliationLogo*` | `/libs/iap/conf/Media` | The application's logo, at the top of the brand panel; the institution's logo, at the start of the footer |
+| `logoCompactLight`/`logoCompactDark` | `/libs/iap/conf/Media` | The application's mark in the app bar on a phone. Without one, a phone shows the full logo smaller there, or IAP's own mark beside IAP's own logo |
 
 `tagline`, `signInLabel` and `signInHeading` are repoinit defaults. `introText` is
 initial content, in `SLING-INF/content/libs/iap/conf/LoginPage.json`.

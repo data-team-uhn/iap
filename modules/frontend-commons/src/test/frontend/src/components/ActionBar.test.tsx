@@ -41,6 +41,25 @@ describe("ActionBar", () => {
     expect(mockedGetActions).toHaveBeenCalledWith("ThingActions", "page");
   });
 
+  it("lays its actions out in one row", async () => {
+    mockedGetActions.mockResolvedValue([ Approve, () => <button type="button">Reject</button> ]);
+
+    render(<ActionBar point="ThingActions" subject="Consent" />);
+
+    const row = (await screen.findByRole("button", { name: "Reject" })).parentElement!;
+    expect(row).toContainElement(screen.getByRole("button", { name: "Approve Consent" }));
+    expect(row).toHaveStyle({ display: "flex", flexDirection: "row" });
+  });
+
+  it("leaves nothing on the page without actions", async () => {
+    mockedGetActions.mockResolvedValue([]);
+
+    const { container } = render(<ActionBar point="ThingActions" />);
+
+    await waitFor(() => expect(mockedGetActions).toHaveBeenCalled());
+    expect(container).toBeEmptyDOMElement();
+  });
+
   it("reports an extension point it cannot read, and shows no action", async () => {
     const errorSpy = vi.spyOn(console, "error").mockImplementation(() => { /* keep the output quiet */ });
     const failure = new Error("Failed to load extensions from ThingActions: 500");

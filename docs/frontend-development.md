@@ -210,7 +210,10 @@ Before writing a dialog or an error state, check `frontend-commons/components`:
 | `WidgetStatList` | The figures inside a widget, read from a tool's `adminSummary.json`: each value, then what it is a figure for, aligned in a grid |
 | `ConfirmActionDialog`, `ResponsiveDialog` | A dialog that asks before an action, and a dialog that fills the screen on a phone |
 | `PageActions`, `PageAction` | The row of a page's actions, or the lines of a menu, and one named action in either form |
-| `ActionBar`, `EventAction`, `EventButton` | The actions registered on an [action point](ui-extensions.md#action-points), and an icon or a text button that confirms and sends one workflow event |
+| `ActionsMenu`, `CollapsedActions` | The actions on one thing, in a menu on a phone, or in a menu at any width |
+| `AppBarTitle`, `AppBarSearch` | A page's heading and search field in the [app bar](ui-extensions.md#app-bar--iapappbarentry-node-appbarentry) |
+| `FindField` | A field for finding text in a page, with the count of matches and buttons to step through them |
+| `ActionBar`, `EventAction`, `EventButton` | The row of the actions registered on an [action point](ui-extensions.md#action-points), and an icon or a text button that confirms and sends one workflow event |
 | `ErrorDialog`, `ErrorPage`, `LoadError`, `GenericErrorPage`, `PageNotFound` | Failure states |
 | `LoadingOverlay` | Waiting |
 | `DelayedSpinner` | Content still loading, in its place, once the load has taken a moment |

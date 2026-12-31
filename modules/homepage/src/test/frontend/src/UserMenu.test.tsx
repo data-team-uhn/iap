@@ -16,15 +16,15 @@
  * limitations under the License.
  */
 
-import { MenuList } from "@mui/material";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 
-import { STORE_KEY as SLOTS_KEY, useAppBarBack } from "@iap/frontend-commons/appBarSlot";
-import { ActionsMenuContext } from "@iap/frontend-commons/components/ActionsMenu";
+import { inActionsMenu } from "@iap/frontend-commons/actionsMenu.fixture";
+import { STORE_KEY as SLOTS_KEY, useAppBarBack, useAppBarBackArrow } from "@iap/frontend-commons/appBarSlot";
 import { jsonResponse, sessionInfo, stubFetch } from "@iap/frontend-commons/fetch.fixture";
 import { SESSION_INFO_URL } from "@iap/frontend-commons/reLogin";
-import UserMenu, { STORE_KEY as USER_KEY } from "@iap/homepage/UserMenu";
+import { STORE_KEY as USER_KEY } from "@iap/homepage/useCurrentUser";
+import UserMenu from "@iap/homepage/UserMenu";
 import { STORE_KEY, getActivePersona } from "@iap/ui-extension/personas";
 
 // Answers the two Sling endpoints the menu reads: the session info, with the username, and the
@@ -142,17 +142,17 @@ describe("UserMenu", () => {
     expect(await screen.findByText("J")).toBeInTheDocument();
   });
 
-  it("shows the avatar at once when mounted again, without asking Sling again", async () => {
-    const fetchMock = stubUserEndpoints("jdoe", { displayName: "Jane Doe" });
+  it("shows the avatar at once when mounted again, and then whoever signed in meanwhile", async () => {
+    stubUserEndpoints("jdoe", { displayName: "Jane Doe" });
     const { unmount } = render(<UserMenu />);
     await screen.findByText("JD");
     unmount();
-    fetchMock.mockClear();
+    stubUserEndpoints("bsmith", { displayName: "Bo Smith" });
 
     render(<UserMenu />);
 
-    expect(screen.getByText("JD")).toBeInTheDocument();
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "Account: jdoe" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Account: bsmith" })).toBeInTheDocument();
   });
 
   it("asks Sling again when mounted after the session reported no user", async () => {
@@ -182,11 +182,7 @@ describe("UserMenu", () => {
     async () => {
       stubUserEndpoints("jdoe", { displayName: "Jane Doe" });
       const close = vi.fn();
-      render(
-        <ActionsMenuContext value={{ close, trigger: document.body }}>
-          <MenuList><UserMenu /></MenuList>
-        </ActionsMenuContext>
-      );
+      render(inActionsMenu(<UserMenu />, close));
 
       expect(await screen.findByText("Jane Doe")).toBeInTheDocument();
       expect(screen.queryByRole("button", { name: "Account: jdoe" })).not.toBeInTheDocument();
@@ -199,6 +195,7 @@ describe("UserMenu", () => {
     stubUserEndpoints("jdoe", {});
     function BackPage() {
       useAppBarBack();
+      useAppBarBackArrow();
       return null;
     }
     render(<MemoryRouter><UserMenu /><BackPage /></MemoryRouter>);

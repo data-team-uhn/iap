@@ -19,7 +19,6 @@
 import { useMemo } from "react";
 
 import { ActionsMenu } from "@iap/frontend-commons/components/ActionsMenu";
-import { PageActions } from "@iap/frontend-commons/components/PageActions";
 import EntityDataGrid from "@iap/frontend-commons/entityGrid/EntityDataGrid";
 import type { EntityGridColumn } from "@iap/frontend-commons/entityGrid/registry";
 import type { SerializedNode } from "@iap/frontend-commons/serializedNode";
@@ -40,9 +39,7 @@ function CatalogueVersionList({ catalogue, reload }: { catalogue: SerializedNode
     cardSlot: "actions",
     renderCell: params => (
       <ActionsMenu label={`Actions for version ${versionLabelOf(params.row)}`}>
-        <PageActions>
-          <CatalogueVersionActions version={params.row} catalogue={catalogue} reload={reload} place="versionList" />
-        </PageActions>
+        <CatalogueVersionActions version={params.row} catalogue={catalogue} reload={reload} place="versionList" />
       </ActionsMenu>
     ),
   } ], [ catalogue, reload ]);

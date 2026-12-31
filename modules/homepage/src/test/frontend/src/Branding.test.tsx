@@ -68,15 +68,13 @@ describe("Branding", () => {
   it("displays the wordmark for the active scheme, named by the application name", async () => {
     renderBranding();
 
-    for (const wordmark of await screen.findAllByAltText("Test App")) {
-      expect(wordmark).toHaveAttribute("src", "/light.svg");
-    }
+    expect(await screen.findByAltText("Test App")).toHaveAttribute("src", "/light.svg");
   });
 
   it("links back to the homepage", async () => {
     renderBranding();
 
-    expect((await screen.findAllByAltText("Test App"))[0].closest("a")).toHaveAttribute("href", "/");
+    expect((await screen.findByAltText("Test App")).closest("a")).toHaveAttribute("href", "/");
   });
 
   it("shows a back arrow to the nearest crumb in place of the logo when the page asks", async () => {

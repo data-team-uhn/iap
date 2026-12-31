@@ -19,7 +19,9 @@
 import type { ReactNode } from "react";
 
 import { Button, Stack } from "@mui/material";
+import { Link as RouterLink } from "react-router";
 
+import { TOUCH_TARGET } from "../touchTarget";
 import { useInActionsMenu } from "./ActionsMenu";
 import { ActionIcon } from "./EventAction";
 
@@ -36,6 +38,8 @@ interface PageActionProps {
   // Shown before the label
   icon?: ReactNode;
   onClick?: () => void;
+  // The in-app path of an action that only goes somewhere, which is then a link there
+  to?: string;
   disabled?: boolean;
   // Shows that the action is under way, and refuses another click
   loading?: boolean;
@@ -48,6 +52,7 @@ export function PageAction({
   label,
   icon,
   onClick,
+  to,
   disabled,
   loading,
   variant = "outlined",
@@ -59,6 +64,7 @@ export function PageAction({
         label={label}
         icon={icon}
         onClick={onClick}
+        to={to}
         disabled={disabled === true || loading === true}
       />
     );
@@ -66,10 +72,14 @@ export function PageAction({
   return (
     <Button
       variant={variant}
+      // A word among the bar's own controls takes their color
+      color={variant === "text" ? "inherit" : "primary"}
       startIcon={icon}
       onClick={onClick}
       disabled={disabled}
       loading={loading}
+      sx={TOUCH_TARGET}
+      {...(to !== undefined && { component: RouterLink, to })}
     >
       {label}
     </Button>

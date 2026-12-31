@@ -19,17 +19,17 @@
 import { Breadcrumbs as MuiBreadcrumbs, Link as MuiLink } from "@mui/material";
 import { Link as RouterLink } from "react-router";
 
-import { useAppBarBackRequest } from "@iap/frontend-commons/appBarSlot";
+import { useIsAppBarBackShown } from "@iap/frontend-commons/appBarSlot";
 import { useIsWorkspacePage } from "@iap/frontend-commons/workspacePage";
 
 import { useCrumbs } from "./useCrumbs";
 
 // The breadcrumb trail: a link to each of the current URL's crumbs. Nothing is rendered when there is no crumb, or
-// while a page asks for the back arrow, which leads to the nearest one. A workspace page gets a denser trail.
+// while the app bar shows a back arrow, which leads to the nearest one. A workspace page gets a denser trail.
 function Breadcrumbs() {
   const crumbs = useCrumbs();
   const workspace = useIsWorkspacePage();
-  const back = useAppBarBackRequest();
+  const back = useIsAppBarBackShown();
 
   if (crumbs.length === 0 || back) {
     return null;

@@ -23,9 +23,14 @@ import FindField from "@iap/frontend-commons/components/FindField";
 
 function renderField(props: Partial<Parameters<typeof FindField>[0]> = {}) {
   const onQuery = vi.fn();
-  const onStep = vi.fn();
-  render(<FindField query="" label="Search this page" onQuery={onQuery} onStep={onStep} {...props} />);
-  return { onQuery, onStep, field: screen.getByRole("textbox", { name: "Search this page" }) };
+  const onPrevious = vi.fn();
+  const onNext = vi.fn();
+  render(
+    <FindField
+      query="" label="Search this page" onQuery={onQuery} onPrevious={onPrevious} onNext={onNext} {...props}
+    />
+  );
+  return { onQuery, onPrevious, onNext, field: screen.getByRole("textbox", { name: "Search this page" }) };
 }
 
 describe("FindField", () => {
@@ -33,7 +38,7 @@ describe("FindField", () => {
     renderField();
 
     expect(screen.queryByRole("button", { name: "Next" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    expect(screen.getByRole("status")).toBeEmptyDOMElement();
   });
 
   it("takes the focus when asked to", () => {
@@ -51,24 +56,26 @@ describe("FindField", () => {
   });
 
   it.each([
-    [ "{Enter}", false ],
-    [ "{Shift>}{Enter}{/Shift}", true ],
-    [ "{ArrowDown}", false ],
-    [ "{ArrowUp}", true ],
-  ])("steps on %s", async (keys, previous) => {
-    const { onStep, field } = renderField({ query: "a", total: 3 });
+    [ "{Enter}", "onNext" as const, "onPrevious" as const ],
+    [ "{Shift>}{Enter}{/Shift}", "onPrevious" as const, "onNext" as const ],
+    [ "{ArrowDown}", "onNext" as const, "onPrevious" as const ],
+    [ "{ArrowUp}", "onPrevious" as const, "onNext" as const ],
+  ])("on %s calls %s, not %s", async (keys, called, other) => {
+    const { field, ...handlers } = renderField({ query: "a", total: 3 });
 
     await userEvent.type(field, keys, { initialSelectionStart: 1, initialSelectionEnd: 1 });
 
-    expect(onStep).toHaveBeenCalledExactlyOnceWith(previous);
+    expect(handlers[called]).toHaveBeenCalledOnce();
+    expect(handlers[other]).not.toHaveBeenCalled();
   });
 
   it("does not step while nothing is found", async () => {
-    const { onStep, field } = renderField({ query: "a", total: 0 });
+    const { onPrevious, onNext, field } = renderField({ query: "a", total: 0 });
 
     await userEvent.type(field, "{Enter}{ArrowDown}{ArrowUp}", { initialSelectionStart: 1, initialSelectionEnd: 1 });
 
-    expect(onStep).not.toHaveBeenCalled();
+    expect(onPrevious).not.toHaveBeenCalled();
+    expect(onNext).not.toHaveBeenCalled();
   });
 
   it("clears on Escape and on the clear button", async () => {
@@ -81,13 +88,23 @@ describe("FindField", () => {
     expect(onQuery).toHaveBeenLastCalledWith("");
   });
 
+  it("gives the focus back to the field when the clear button goes with the query", async () => {
+    const { field } = renderField({ query: "a", total: 3 });
+
+    await userEvent.click(screen.getByRole("button", { name: "Clear the search" }));
+
+    expect(field).toHaveFocus();
+  });
+
   it("steps with the previous and next buttons", async () => {
-    const { onStep } = renderField({ query: "a", total: 3, position: 2 });
+    const { onPrevious, onNext } = renderField({ query: "a", total: 3, position: 2 });
 
     await userEvent.click(screen.getByRole("button", { name: "Previous" }));
-    await userEvent.click(screen.getByRole("button", { name: "Next" }));
+    expect(onPrevious).toHaveBeenCalledOnce();
+    expect(onNext).not.toHaveBeenCalled();
 
-    expect(onStep.mock.calls).toEqual([ [ true ], [ false ] ]);
+    await userEvent.click(screen.getByRole("button", { name: "Next" }));
+    expect(onNext).toHaveBeenCalledOnce();
   });
 
   it.each([
@@ -99,12 +116,14 @@ describe("FindField", () => {
     renderField({ query: "a", ...counts });
 
     expect(screen.getByRole("status")).toHaveTextContent(said);
+    // Seen too, not only read out
+    expect(screen.getAllByText(said)).toHaveLength(2);
   });
 
   it("says nothing before the search has counted", () => {
     renderField({ query: "a" });
 
-    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    expect(screen.getByRole("status")).toBeEmptyDOMElement();
     expect(screen.getByRole("button", { name: "Next" })).toBeDisabled();
   });
 });

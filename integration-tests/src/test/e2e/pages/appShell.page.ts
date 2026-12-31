@@ -69,18 +69,18 @@ export class AppShell {
   }
 
   /**
-   * Opens the administration console from the application bar. It is a button where the bar has room, and a line
-   * in the "More" menu on a phone.
+   * Opens the administration console from the application bar. It is a link where the bar has room, and a line
+   * in the "More" menu while the bar is compact, as on a phone or a small tablet.
    */
   async openAdministration(): Promise<void> {
     const more = this.page.getByRole('button', { name: 'More', exact: true });
-    const button = this.page.getByRole('button', { name: 'Administration' });
-    await expect(more.or(button)).toBeVisible();
+    const link = this.page.getByRole('link', { name: 'Administration', exact: true });
+    await expect(more.or(link)).toBeVisible();
     if (await more.isVisible()) {
       await more.click();
       await this.page.getByRole('menuitem', { name: 'Administration' }).click();
     } else {
-      await button.click();
+      await link.click();
     }
   }
 

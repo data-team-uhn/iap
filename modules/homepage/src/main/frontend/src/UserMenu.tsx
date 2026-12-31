@@ -16,7 +16,7 @@
  * limitations under the License.
  */
 
-import { use, useEffect, useState } from "react";
+import { use, useState } from "react";
 
 import HomeOutlinedIcon from "@mui/icons-material/HomeOutlined";
 import LogoutIcon from "@mui/icons-material/Logout";
@@ -34,25 +34,15 @@ import {
 } from "@mui/material";
 import { Link as RouterLink } from "react-router";
 
-import { useAppBarBackRequest } from "@iap/frontend-commons/appBarSlot";
+import { useIsAppBarBackShown } from "@iap/frontend-commons/appBarSlot";
 import { ActionsMenuContext } from "@iap/frontend-commons/components/ActionsMenu";
-import { SESSION_INFO_URL } from "@iap/frontend-commons/reLogin";
-import { readJson } from "@iap/frontend-commons/requestFailure";
 import { TOUCH_TARGET } from "@iap/frontend-commons/touchTarget";
 
 import PersonaSwitcher from "./PersonaSwitcher";
+import { useCurrentUser, type CurrentUser } from "./useCurrentUser";
 
-// Sling's user manager, which serves a user's properties as JSON
-const userInfoUrl = (userId: string) => `/system/userManager/user/${encodeURIComponent(userId)}.json`;
 // Sling's logout endpoint. Loading it ends the session.
 const LOGOUT_URL = "/system/sling/logout";
-
-// The user's full name: their `displayName`, or else their first and last names, from
-// `firstname` or `givenName` and `lastname` or `familyName`. Empty if none is set.
-const fullNameOf = (user: Record<string, unknown>): string =>
-  ((user.displayName as string | undefined) ?? "").trim()
-  || [ user.firstname ?? user.givenName, user.lastname ?? user.familyName ]
-    .filter(Boolean).join(" ").trim();
 
 // The first letters of a name's first and last words, in upper case. Empty for a blank name.
 const initialsOf = (name: string): string => {
@@ -63,11 +53,6 @@ const initialsOf = (name: string): string => {
   const initials = words[0][0] + (words.length > 1 ? words[words.length - 1][0] : "");
   return initials.toUpperCase();
 };
-
-interface CurrentUser {
-  userName: string;
-  fullName: string;
-}
 
 interface AccountSectionProps {
   user: CurrentUser;
@@ -80,7 +65,7 @@ interface AccountSectionProps {
 // signing out.
 function AccountSection({ user, onChoose }: AccountSectionProps) {
   const { userName, fullName } = user;
-  const back = useAppBarBackRequest();
+  const back = useIsAppBarBackShown();
   return (
     <>
       <Box sx={{ px: 2, py: 1 }}>
@@ -105,50 +90,6 @@ function AccountSection({ user, onChoose }: AccountSectionProps) {
   );
 }
 
-// The `window` property that holds the current user once known. The app bar mounts its entries again when it
-// crosses its breakpoint, and the new avatar shows at once.
-export const STORE_KEY = "__iapCurrentUser";
-
-const holder = () => window as unknown as Record<string, CurrentUser | undefined>;
-
-// The username from the session, and the full name from the user's properties. Without the properties, the menu
-// shows only the username.
-async function loadCurrentUser(): Promise<CurrentUser> {
-  const session = await fetch(SESSION_INFO_URL);
-  if (!session.ok) {
-    throw new Error(`Failed to load session info: ${session.status}`);
-  }
-  const userName = (await readJson<{ userID?: string }>(session)).userID ?? "";
-  if (!userName) {
-    return { userName, fullName: "" };
-  }
-  const properties = await fetch(userInfoUrl(userName))
-    .then(response => response.ok ? readJson<Record<string, unknown>>(response) : {})
-    .catch(() => ({}));
-  return { userName, fullName: fullNameOf(properties) };
-}
-
-// The current user, read from Sling once per page. Undefined until it is known.
-function useCurrentUser(): CurrentUser | undefined {
-  const [ user, setUser ] = useState(() => holder()[STORE_KEY]);
-
-  useEffect(() => {
-    if (user) {
-      return;
-    }
-    loadCurrentUser()
-      .then(loaded => {
-        if (loaded.userName) {
-          holder()[STORE_KEY] = loaded;
-        }
-        setUser(loaded);
-      })
-      .catch((err: unknown) => console.error("Something went wrong identifying the current user", err));
-  }, [ user ]);
-
-  return user;
-}
-
 // The current user's avatar, with the initials of their full name, or of their username without
 // one. It opens a menu with the account's lines. In the compact app bar's menu, the lines come after the other
 // entries, and there is no avatar. Nothing is rendered until the user is known.
@@ -157,7 +98,7 @@ function UserMenu() {
   const [ anchor, setAnchor ] = useState<HTMLElement | null>(null);
   const user = useCurrentUser();
 
-  if (!user?.userName) {
+  if (!user) {
     return null;
   }
   const { userName, fullName } = user;

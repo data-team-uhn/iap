@@ -18,7 +18,7 @@
 
 import { fireEvent, render, screen, within } from "@testing-library/react";
 
-import { AppBarTools, STORE_KEY } from "@iap/frontend-commons/appBarSlot";
+import { AppBarTools, STORE_KEY, useAppBarMenuNotice } from "@iap/frontend-commons/appBarSlot";
 import { ActionIcon } from "@iap/frontend-commons/components/EventAction";
 import { stubPhone } from "@iap/frontend-commons/phone.fixture";
 import AppBar from "@iap/homepage/AppBar";
@@ -140,6 +140,21 @@ describe("AppBar", () => {
     expect(screen.queryByRole("button", { name: "Theme" })).not.toBeInTheDocument();
     fireEvent.click(await screen.findByRole("button", { name: "More" }));
     expect(within(screen.getByRole("menu")).getByRole("menuitem", { name: "Theme" })).toBeVisible();
+  });
+
+  it("marks the hamburger menu's button, in words too, while the page has a notice", async () => {
+    stubPhone(true);
+    mockedLoadExtensions.mockResolvedValue([]);
+    function Page({ notice }: { notice?: string }) {
+      useAppBarMenuNotice(notice);
+      return <AppBarTools><ActionIcon label="Save" icon={null} onClick={vi.fn()} /></AppBarTools>;
+    }
+
+    const { rerender } = render(<><AppBar /><Page /></>);
+    expect(await screen.findByRole("button", { name: "More" })).toBeInTheDocument();
+
+    rerender(<><AppBar /><Page notice="unsaved changes" /></>);
+    expect(screen.getByRole("button", { name: "More, unsaved changes" })).toBeInTheDocument();
   });
 
   it("lists the page's actions first in the hamburger menu below md", async () => {

@@ -30,7 +30,7 @@ import {
 import { useBlocker, useNavigate } from "react-router";
 
 import AdminScreen from "@iap/admin-console/AdminScreen";
-import { useAppBarBack } from "@iap/frontend-commons/appBarSlot";
+import { useAppBarBack, useAppBarMenuNotice } from "@iap/frontend-commons/appBarSlot";
 import LoadError from "@iap/frontend-commons/components/LoadError";
 import { useNotice } from "@iap/frontend-commons/components/NoticeSnackbar";
 import { PageAction } from "@iap/frontend-commons/components/PageActions";
@@ -82,6 +82,8 @@ function WorkflowEditor({ path, homepage, editing }: WorkflowEditorProps) {
   useAppBarBack();
 
   const [ dirty, setDirty ] = useState(false);
+  // Where the bar is compact, saving is in its menu, and a phone has no room for the words in the heading
+  useAppBarMenuNotice(dirty ? "unsaved changes" : undefined);
   // The same, readable at once: a save clears it and navigates in one go, before a render could catch up
   const dirtyRef = useRef(false);
   // How many changes the canvas has reported, so that a save can tell whether one arrived while it was out
@@ -217,13 +219,11 @@ function WorkflowEditor({ path, homepage, editing }: WorkflowEditorProps) {
     <AdminScreen
       heading="appBar"
       title={`Version ${label}`}
-      titlePrefix={workflow?.title}
-      status={(
-        <>
-          { version && <LifecycleChip tags={version.tags} /> }
-          { dirty && <Typography variant="description">Unsaved changes</Typography> }
-        </>
-      )}
+      titlePrefix={workflow?.title ?? workflowName}
+      status={[
+        version && <LifecycleChip key="lifecycle" tags={version.tags} />,
+        dirty && <Typography key="dirty" variant="description">Unsaved changes</Typography>,
+      ]}
       description={version?.description}
       action={
         <>

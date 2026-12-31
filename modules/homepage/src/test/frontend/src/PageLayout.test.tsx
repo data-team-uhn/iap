@@ -19,6 +19,7 @@
 import { createTheme, ThemeProvider } from "@mui/material/styles";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 
+import { stubResizableScreen } from "@iap/frontend-commons/phone.fixture";
 import { useWorkspacePage } from "@iap/frontend-commons/workspacePage";
 import PageLayout from "@iap/homepage/PageLayout";
 import { loadExtensions } from "@iap/ui-extension/extensionManager";
@@ -55,9 +56,13 @@ const mediaQueryList = (matches: boolean) => ({
   dispatchEvent: () => false,
 });
 
+// The media queries that match where every region has room, and where each is collapsed. "all" always matches.
+const everyRegionShown = () => true;
+const everyRegionCollapsed = (query: string) => query === "all";
+
 // A matchMedia for a small screen, with every region collapsed: it matches "all" and nothing else
 const stubCollapsedScreen = () =>
-  vi.stubGlobal("matchMedia", vi.fn((query: string) => mediaQueryList(query === "all")));
+  vi.stubGlobal("matchMedia", vi.fn((query: string) => mediaQueryList(everyRegionCollapsed(query))));
 
 // A matchMedia that matches "all" and nothing else, and records every query it is asked
 const recordMediaQueries = () => {
@@ -246,23 +251,6 @@ describe("PageLayout", () => {
     }
   });
 
-  // A matchMedia that matches "all" and none of the queries that expand a region. The function it
-  // returns fires its "change" listeners, as when the viewport crosses a region's breakpoint.
-  const stubResizableMedia = () => {
-    const listeners: ((event: MediaQueryListEvent) => void)[] = [];
-    vi.stubGlobal("matchMedia", vi.fn((query: string) => ({
-      matches: query === "all",
-      media: query,
-      onchange: null,
-      addEventListener: (_: string, listener: (event: MediaQueryListEvent) => void) => listeners.push(listener),
-      removeEventListener: () => { /* the component's cleanup, not observed here */ },
-      dispatchEvent: () => false,
-    })));
-    return (matches: boolean) => {
-      act(() => { listeners.forEach(listener => { listener({ matches } as MediaQueryListEvent); }); });
-    };
-  };
-
   // A storage saying the hint was already shown when a page opened, which leaves only the hint on
   // a collapse
   const stubSeenHint = () => vi.stubGlobal("localStorage", {
@@ -274,7 +262,7 @@ describe("PageLayout", () => {
 
   it("flashes the hint when a region collapses live, and takes it down again after a while", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
-    const crossBreakpoint = stubResizableMedia();
+    const resize = stubResizableScreen(everyRegionShown);
     stubSeenHint();
     try {
       mockPoints({ FrameStart: [ext("Rail")] });
@@ -283,7 +271,7 @@ describe("PageLayout", () => {
       expect(screen.queryByText("The side panel is available here")).toBeNull();
 
       // The region collapses, and the hint appears after its delay
-      crossBreakpoint(false);
+      resize(everyRegionCollapsed);
       await act(async () => { await vi.advanceTimersByTimeAsync(1500); });
       expect(screen.getByText("The side panel is available here")).toBeInTheDocument();
 
@@ -298,17 +286,17 @@ describe("PageLayout", () => {
 
   it("takes the hint down as soon as the region expands again", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
-    const crossBreakpoint = stubResizableMedia();
+    const resize = stubResizableScreen(everyRegionShown);
     stubSeenHint();
     try {
       mockPoints({ FrameStart: [ext("Rail")] });
       render(<PageLayout>main</PageLayout>);
       await screen.findByText("Rail content");
-      crossBreakpoint(false);
+      resize(everyRegionCollapsed);
       await act(async () => { await vi.advanceTimersByTimeAsync(1500); });
       expect(screen.getByText("The side panel is available here")).toBeInTheDocument();
 
-      crossBreakpoint(true);
+      resize(everyRegionShown);
 
       await waitFor(() => { expect(screen.queryByText("The side panel is available here")).toBeNull(); });
     } finally {
@@ -353,34 +341,18 @@ describe("PageLayout", () => {
     await waitFor(() => { expect(screen.getAllByText("Top bar content")).toHaveLength(1); });
   });
 
-  // A matchMedia under which every region is collapsed until the screen grows. The function it returns
-  // expands them all, as when the screen turns from portrait to landscape.
-  const stubGrowingScreen = () => {
-    let grown = false;
-    const listeners: ((event: { matches: boolean }) => void)[] = [];
-    vi.stubGlobal("matchMedia", vi.fn((query: string) => ({
-      ...mediaQueryList(false),
-      get matches() { return query === "all" || grown; },
-      addEventListener: (_: string, listener: (event: { matches: boolean }) => void) => listeners.push(listener),
-    })));
-    return () => {
-      grown = true;
-      act(() => { listeners.forEach(listener => { listener({ matches: true }); }); });
-    };
-  };
-
   it.each([
     [ "FrameTop", "Top bar", "Open the top panel" ],
     [ "FrameStart", "Rail", "Open the side panel" ],
   ])("closes the %s drawer once the region shows again", async (point, name, tab) => {
-    const grow = stubGrowingScreen();
+    const resize = stubResizableScreen(everyRegionCollapsed);
     try {
       mockPoints({ [point]: [ext(name)] });
       const { container } = render(<PageLayout>main</PageLayout>);
       fireEvent.click(await findPullTab(container, tab));
       await waitFor(() => { expect(screen.getAllByText(`${name} content`)).toHaveLength(2); });
 
-      grow();
+      resize(everyRegionShown);
 
       await waitFor(() => { expect(screen.getAllByText(`${name} content`)).toHaveLength(1); });
     } finally {

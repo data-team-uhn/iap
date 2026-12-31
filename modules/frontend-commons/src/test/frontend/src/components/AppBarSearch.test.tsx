@@ -16,19 +16,25 @@
  * limitations under the License.
  */
 
-import { act, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { AppBarSlot } from "@iap/frontend-commons/appBarSlot";
 import AppBarSearch from "@iap/frontend-commons/components/AppBarSearch";
-import { stubPhone, stubWideScreen } from "@iap/frontend-commons/phone.fixture";
+import {
+  onNarrowScreen, onWideScreen, stubPhone, stubResizableScreen, stubWideScreen,
+} from "@iap/frontend-commons/phone.fixture";
+
+const search = (query = "", onQuery = vi.fn()) => (
+  <AppBarSearch query={query} label="Search this page" onQuery={onQuery} onPrevious={vi.fn()} onNext={vi.fn()} />
+);
 
 function renderPage(query = "") {
   const onQuery = vi.fn();
   render(
     <>
-      <header><AppBarSlot name="search" /></header>
-      <main><AppBarSearch query={query} label="Search this page" onQuery={onQuery} onStep={vi.fn()} /></main>
+      <header><AppBarSlot name="search" /><button>Notifications</button></header>
+      <main>{search(query, onQuery)}</main>
     </>
   );
   return onQuery;
@@ -44,9 +50,12 @@ describe("AppBarSearch", () => {
     expect(screen.getByRole("banner")).toContainElement(screen.getByRole("textbox", { name: "Search this page" }));
   });
 
-  it("stays in place where the bar has no search slot", () => {
-    stubWideScreen();
-    render(<AppBarSearch query="" label="Search this page" onQuery={vi.fn()} onStep={vi.fn()} />);
+  it.each([
+    [ "wide", stubWideScreen ],
+    [ "narrow", stubPhone ],
+  ])("is the field in place on a %s screen where the bar has no search slot", (_, stubScreen) => {
+    stubScreen();
+    render(search());
 
     expect(screen.getByRole("textbox", { name: "Search this page" })).toBeInTheDocument();
   });
@@ -56,7 +65,7 @@ describe("AppBarSearch", () => {
 
     it("opens the field from a button, and closes it with the query kept", async () => {
       const onQuery = renderPage("abc");
-      const button = screen.getByRole("button", { name: "Search this page" });
+      const button = screen.getByRole("button", { name: "Search this page, search active" });
       expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
 
       await userEvent.click(button);
@@ -83,7 +92,7 @@ describe("AppBarSearch", () => {
 
     it("clears a query on Escape and stays open", async () => {
       const onQuery = renderPage("abc");
-      await userEvent.click(screen.getByRole("button", { name: "Search this page" }));
+      await userEvent.click(screen.getByRole("button", { name: "Search this page, search active" }));
 
       await userEvent.keyboard("{Escape}");
 
@@ -91,39 +100,38 @@ describe("AppBarSearch", () => {
       expect(screen.getByRole("textbox", { name: "Search this page" })).toBeInTheDocument();
     });
 
-    it("stays closed after the screen widens and narrows again", async () => {
-      let wide = false;
-      const listeners: (() => void)[] = [];
-      vi.stubGlobal("matchMedia", (query: string) => ({
-        get matches() { return query.includes(wide ? "min-width" : "max-width"); },
-        media: query, onchange: null,
-        addEventListener: (_: string, listener: () => void) => listeners.push(listener),
-        removeEventListener: () => undefined, dispatchEvent: () => false,
-      }));
-      const resize = (to: boolean) => {
-        wide = to;
-        act(() => { listeners.forEach(listener => { listener(); }); });
-      };
+    it("closes when the focus moves to a control of the bar it covers", async () => {
       renderPage();
       await userEvent.click(screen.getByRole("button", { name: "Search this page" }));
+      expect(screen.getByRole("textbox")).toHaveFocus();
 
-      resize(true);
-      resize(false);
+      await userEvent.tab();
+      expect(screen.getByRole("button", { name: "Close the search" })).toHaveFocus();
+      await userEvent.tab();
 
-      expect(screen.getByRole("button", { name: "Search this page" })).toHaveAttribute("aria-expanded", "false");
+      expect(screen.getByRole("button", { name: "Notifications" })).toHaveFocus();
       expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
     });
 
-    it("marks the button while a query is active", () => {
-      renderPage("abc");
+    it("stays open when the window loses the focus", async () => {
+      renderPage();
+      await userEvent.click(screen.getByRole("button", { name: "Search this page" }));
 
-      expect(document.querySelector(".MuiBadge-dot:not(.MuiBadge-invisible)")).not.toBeNull();
+      fireEvent.blur(screen.getByRole("textbox"), { relatedTarget: null });
+
+      expect(screen.getByRole("textbox")).toBeInTheDocument();
     });
 
-    it("does not mark the button without a query", () => {
+    it("stays closed after the screen widens and narrows again", async () => {
+      const resize = stubResizableScreen(onNarrowScreen);
       renderPage();
+      await userEvent.click(screen.getByRole("button", { name: "Search this page" }));
 
-      expect(document.querySelector(".MuiBadge-dot:not(.MuiBadge-invisible)")).toBeNull();
+      resize(onWideScreen);
+      resize(onNarrowScreen);
+
+      expect(screen.getByRole("button", { name: "Search this page" })).toHaveAttribute("aria-expanded", "false");
+      expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
     });
   });
 });

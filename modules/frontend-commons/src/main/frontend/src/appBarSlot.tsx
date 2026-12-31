@@ -22,7 +22,7 @@ import { Box, MenuList, useMediaQuery, type SxProps, type Theme } from "@mui/mat
 import { useTheme } from "@mui/material/styles";
 import { createPortal } from "react-dom";
 
-import { ActionsMenuContext, type InMenu } from "./components/ActionsMenu";
+import { ActionsMenuContext, MenuLines, type InMenu } from "./components/ActionsMenu";
 
 // A place in the app bar that the current page fills:
 // - heading: the page's title and what goes with it, after the logo
@@ -44,11 +44,19 @@ interface Slot {
 
 // The slots registered under each name, the latest last. A bar collapsed on a short screen renders its
 // entries again, in a drawer. While the drawer is open, its slot stands in for the hidden one. The count of
-// pages that ask for a compact bar, and the back arrows pages ask for, the latest last, are kept beside them.
-interface Store {
+// pages that ask for a compact bar is kept beside them, and so are the other requests, the latest last.
+interface Store extends Requests {
   slots: Partial<Record<AppBarSlotName, Slot[]>>;
   compactPages: number;
+}
+
+interface Requests {
+  // The back arrows pages ask for
   backs: AppBarBack[];
+  // The app bar entries that draw the back arrow
+  backArrows: symbol[];
+  // What pages want noticed in the hamburger menu
+  menuNotices: { text: string }[];
 }
 
 // A back arrow in place of the logo
@@ -61,7 +69,8 @@ export interface AppBarBack {
 
 const holder = () => window as unknown as Record<string, Store | undefined>;
 
-const store = (): Store => holder()[STORE_KEY] ?? { slots: {}, compactPages: 0, backs: [] };
+const store = (): Store => holder()[STORE_KEY] ??
+  { slots: {}, compactPages: 0, backs: [], backArrows: [], menuNotices: [] };
 
 const update = (change: Partial<Store>): void => {
   holder()[STORE_KEY] = { ...store(), ...change };
@@ -76,6 +85,13 @@ const setSlots = (name: AppBarSlotName, slots: Slot[]): void =>
 const subscribe = (onChange: () => void): (() => void) => {
   window.addEventListener(CHANGE_EVENT, onChange);
   return () => window.removeEventListener(CHANGE_EVENT, onChange);
+};
+
+// Adds a request to its list, and returns what takes it out again
+const ask = <K extends keyof Requests>(list: K, request: Requests[K][number]): (() => void) => {
+  const change = (requests: Requests[keyof Requests][number][]) => update({ [list]: requests });
+  change([ ...store()[list], request ]);
+  return () => change(store()[list].filter(other => other !== request));
 };
 
 const useSlot = (name: AppBarSlotName): Slot | null =>
@@ -102,16 +118,29 @@ export function useIsAppBarCompact(): boolean {
 
 // For a page: shows a back arrow in the app bar in place of the logo while the page is shown
 export function useAppBarBack({ to, label }: AppBarBack = {}): void {
-  useEffect(() => {
-    const back = { to, label };
-    update({ backs: [ ...store().backs, back ] });
-    return () => update({ backs: store().backs.filter(other => other !== back) });
-  }, [ to, label ]);
+  useEffect(() => ask("backs", { to, label }), [ to, label ]);
 }
 
-// The back arrow the current page asks for, or null to show the logo
-export const useAppBarBackRequest = (): AppBarBack | null =>
-  useSyncExternalStore(subscribe, () => store().backs.at(-1) ?? null);
+// For the app bar entry that draws the back arrow: the arrow the current page asks for, or null to show the logo.
+// While no such entry is mounted, the shell keeps the breadcrumb trail.
+export function useAppBarBackArrow(): AppBarBack | null {
+  useEffect(() => ask("backArrows", Symbol("back arrow")), []);
+  return useSyncExternalStore(subscribe, () => store().backs.at(-1) ?? null);
+}
+
+// Whether a back arrow is shown, which takes a page to ask for it and an entry to draw it
+export const useIsAppBarBackShown = (): boolean =>
+  useSyncExternalStore(subscribe, () => store().backs.length > 0 && store().backArrows.length > 0);
+
+// For a page: puts a dot on the hamburger menu's button while there is a `notice` about the page's tools in the menu,
+// such as "unsaved changes". The button's name says it in words.
+export function useAppBarMenuNotice(notice: string | undefined): void {
+  useEffect(() => notice === undefined ? undefined : ask("menuNotices", { text: notice }), [ notice ]);
+}
+
+// For the app bar: the notice the current page has for the hamburger menu
+export const useAppBarMenuNoticeText = (): string | undefined =>
+  useSyncExternalStore(subscribe, () => store().menuNotices.at(-1)?.text);
 
 interface AppBarSlotProps {
   name: AppBarSlotName;
@@ -187,9 +216,9 @@ export function AppBarTools({ priority = "normal", children }: AppBarToolsProps)
     // A MenuItem needs a MenuList above it, and the portal is outside the bar's own. The tools remount as they move
     // into the menu or out of it, and lose their state, such as an open dialog.
     return createPortal(
-      <ActionsMenuContext value={menu.menu}>
-        <MenuList role="group" aria-label="Page actions" disablePadding>{children}</MenuList>
-      </ActionsMenuContext>,
+      <MenuList role="group" aria-label="Page actions" disablePadding>
+        <MenuLines menu={menu.menu}>{children}</MenuLines>
+      </MenuList>,
       menu.element,
     );
   }

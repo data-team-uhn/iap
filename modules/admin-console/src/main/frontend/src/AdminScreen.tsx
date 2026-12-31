@@ -46,7 +46,8 @@ interface AdminScreenProps {
   description?: ReactNode;
   // Where the heading goes:
   // - page: above the content
-  // - appBar: in the app bar for a more compact vertical layout
+  // - appBar: in the app bar for a more compact vertical layout. There `titlePrefix` is the title, and `title` a
+  //   version on the line above it, before `status`. `description` is under "More details", and `action` in the bar.
   heading?: "page" | "appBar";
   // Lays the content directly on the page, not on a panel, for content with surfaces of its own such
   // as the landing page's widgets
@@ -73,7 +74,6 @@ function AdminScreen({
     return (
       <>
         <AppBarHeading>
-          { /* The thing a page is of, such as a workflow, is the title, and its own title the version */ }
           <AppBarTitle
             title={titlePrefix ?? title ?? "Administration"}
             version={titlePrefix && title}
@@ -98,7 +98,9 @@ function AdminScreen({
         <Stack direction="row" sx={{ justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 2 }}>
           <Stack direction="row" sx={{ alignItems: "center", flexWrap: "wrap", gap: 1.5 }}>
             <Typography variant="pageTitle">
-              { titlePrefix && <><Box component="span" sx={{ fontWeight: "fontWeightRegular" }}>{titlePrefix}</Box>{" "}</> }
+              { titlePrefix && (
+                <><Box component="span" sx={{ fontWeight: "fontWeightRegular" }}>{titlePrefix}</Box>{" "}</>
+              )}
               {title ?? "Administration"}
             </Typography>
             {status}
