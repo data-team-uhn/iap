@@ -63,12 +63,12 @@ test.describe('the link types schemas ship', () => {
     return await response.json() as Record<string, unknown>;
   };
 
-  test('include followUp, from a schema version to the schema a follow-up is filed against', async ({ request }) => {
+  test('include followUp, from a schema to the one a follow-up is filed against', async ({ request }) => {
     expect(await linkType(request, 'followUp')).toMatchObject({
       'jcr:primaryType': 'link:InternalDefinition',
       weak: false,
       onDelete: 'REMOVE_LINK',
-      requiredSourceTypes: ['sch:SchemaVersion'],
+      requiredSourceTypes: ['sch:Schema'],
       requiredDestinationTypes: ['sch:Schema'],
     });
   });

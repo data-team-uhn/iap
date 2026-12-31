@@ -56,7 +56,7 @@ test('amendments start from a revised study', async ({ page, request }) => {
     await copyIntoNewSchema(request, TIME_OFF_SCHEMA_VERSION, title, '1.0');
   const { schema: amendment, copy: { '@path': amending } } =
     await copyIntoNewSchema(request, TIME_OFF_SCHEMA_VERSION, uniqueTitle('Amendment'), '1.0');
-  await link(request, first, 'followUp', amendment);
+  await link(request, study, 'followUp', amendment);
   await link(request, `${amending}/${START}`, 'carriesOver', `${first}/${START}`);
   await link(request, `${amending}/${END}`, 'carriesOver', `${first}/${END}`);
   await send(request, amending, 'activate');

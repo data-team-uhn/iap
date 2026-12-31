@@ -20,6 +20,8 @@ package io.uhndata.iap.schemas.models;
 import java.util.Calendar;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Objects;
+import java.util.stream.Stream;
 
 import org.apache.sling.api.resource.Resource;
 import org.apache.sling.models.annotations.DefaultInjectionStrategy;
@@ -28,12 +30,15 @@ import org.apache.sling.models.annotations.injectorspecific.ValueMapValue;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import io.uhndata.iap.content.models.Content;
 import io.uhndata.iap.entities.models.Entity;
+import io.uhndata.iap.links.models.InternalLink;
+import io.uhndata.iap.links.models.Linkable;
 import io.uhndata.iap.tags.models.Taggable;
 
 /**
- * A Sling Model wrapping a {@code sch:Schema} node: a named schema. It only identifies the schema, and its
- * {@link SchemaVersion versions} hold what a submission is asked for.
+ * A Sling Model wrapping a {@code sch:Schema} node: a named schema. It holds the {@link FollowUpOffer follow-ups} it
+ * offers, and its {@link SchemaVersion versions} hold what a submission is asked for.
  *
  * @version $Id$
  * @since 0.1.0
@@ -47,6 +52,9 @@ public class Schema extends Entity
 
     /** The lifecycle tag of a schema, or of one of its versions, that is closed. */
     static final String RETIRED_TAG = "retired";
+
+    /** The link type joining a schema to the one a kind of follow-up is filed on. */
+    private static final String FOLLOW_UP_LINK_TYPE = "followUp";
 
     // Of two names that differ only in their number, the longer one holds the larger number
     private static final Comparator<SchemaVersion> OLDEST_FIRST =
@@ -101,6 +109,34 @@ public class Schema extends Entity
     public List<SchemaVersion> getVersionsNewestFirst()
     {
         return this.getVersions().stream().sorted(OLDEST_FIRST.reversed()).toList();
+    }
+
+    /**
+     * The follow-ups of a submission that can be started, whichever version of this schema the submission is filed on.
+     * The label of each {@code followUp} link names the kind. A link without one offers nothing, since no request could
+     * name it.
+     *
+     * @return the offers; empty if there are none. Several kinds may share a schema
+     */
+    @NotNull
+    public List<FollowUpOffer> getFollowUps()
+    {
+        return Objects.requireNonNull(this.as(Linkable.class), "Any content holds links")
+            .getLinks(FOLLOW_UP_LINK_TYPE).stream()
+            // The link type is internal, so each of its links points at content in the repository
+            .map(InternalLink.class::cast)
+            .flatMap(this::readOffer)
+            .toList();
+    }
+
+    private Stream<FollowUpOffer> readOffer(final InternalLink link)
+    {
+        final String kind = link.getLabel();
+        final Content target = link.getDestination();
+        if (kind == null || target == null || !target.isOfType(RESOURCE_TYPE)) {
+            return Stream.empty();
+        }
+        return Stream.ofNullable(target.as(Schema.class)).map(schema -> new FollowUpOffer(kind, schema));
     }
 
     /**

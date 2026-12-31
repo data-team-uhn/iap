@@ -26,8 +26,7 @@ import org.osgi.service.component.annotations.Activate;
 import org.osgi.service.component.annotations.Component;
 import org.osgi.service.component.annotations.Reference;
 
-import io.uhndata.iap.links.models.InternalLink;
-import io.uhndata.iap.links.models.Linkable;
+import io.uhndata.iap.schemas.models.FollowUpOffer;
 import io.uhndata.iap.schemas.models.Schema;
 import io.uhndata.iap.schemas.models.SchemaVersion;
 import io.uhndata.iap.submissions.internal.DossierFiler;
@@ -43,10 +42,10 @@ import io.uhndata.iap.workflows.spi.ServiceTaskHandler;
 import io.uhndata.iap.workflows.spi.WorkflowTaskContext;
 
 /**
- * The service task that starts a follow-up of the submission it targets. The event's {@code kind} is the label of a
- * {@code followUp} link on the submission's schema version. The follow-up is raised against the active version of
- * the schema that link points at. It follows the submission and records the kind. {@link DossierFiler} files it in
- * the submission's dossier. Its title is the event's {@code title}, or else the submission's.
+ * The service task that starts a follow-up of the submission it targets. The event's {@code kind} names one of the
+ * {@linkplain Schema#getFollowUps() follow-ups} the submission's schema offers. The follow-up is raised against the
+ * active version of the schema it is offered on. It follows the submission and records the kind. {@link DossierFiler}
+ * files it in the submission's dossier. Its title is the event's {@code title}, or else the submission's.
  *
  * @version $Id$
  * @since 0.1.0
@@ -56,9 +55,6 @@ public class StartFollowUpHandler implements ServiceTaskHandler
 {
     /** The name activities use to point at this handler. */
     public static final String HANDLER_NAME = "startFollowUp";
-
-    /** The link type a schema version declares each kind of follow-up with. */
-    private static final String FOLLOW_UP_LINK_TYPE = "followUp";
 
     /** The payload entry naming the kind of follow-up. */
     private static final String KIND_PARAMETER = "kind";
@@ -150,28 +146,19 @@ public class StartFollowUpHandler implements ServiceTaskHandler
     }
 
     /**
-     * The schema a follow-up of this kind is raised against: the one the submission's schema version links to with
-     * a {@code followUp} link labeled with the kind.
+     * The schema a follow-up of this kind is raised against: the one the submission's schema offers it on.
      *
      * @param original the submission followed up
      * @param kind the kind of follow-up
      * @return the follow-up's schema
-     * @throws InvalidPayloadException when the version offers no follow-up of this kind
+     * @throws InvalidPayloadException when the schema offers no follow-up of this kind
      */
     private static Schema followUpSchema(final Submission original, final String kind)
         throws InvalidPayloadException
     {
-        final SchemaVersion version = original.getSchemaVersion();
-        return Objects.requireNonNull(version.as(Linkable.class), "Any content holds links")
-            .getLinks(FOLLOW_UP_LINK_TYPE).stream()
-            .filter(link -> kind.equals(link.getLabel()))
-            // The link type is internal, so each of its links points at content in the repository
-            .map(InternalLink.class::cast)
-            .map(InternalLink::getDestination)
-            .filter(Objects::nonNull)
-            .filter(destination -> destination.isOfType(Schema.RESOURCE_TYPE))
-            .map(destination -> Objects.requireNonNull(destination.as(Schema.class),
-                "A schema adapts to its model"))
+        return original.getSchema().getFollowUps().stream()
+            .filter(offer -> kind.equals(offer.kind()))
+            .map(FollowUpOffer::schema)
             .findFirst()
             .orElseThrow(() -> new InvalidPayloadException("This submission offers no follow-up of the kind " + kind));
     }

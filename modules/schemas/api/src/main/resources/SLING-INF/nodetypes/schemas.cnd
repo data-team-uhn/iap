@@ -95,8 +95,8 @@
   + * (nt:base) = nt:unstructured
 
 //-----------------------------------------------------------------------------
-// A named schema. It only identifies the schema, and its versions hold what
-// a submission is asked for.
+// A named schema. Its links hold the follow-ups it offers, and its versions
+// hold what a submission is asked for.
 [sch:Schema] > data:Entity, tag:Boundary
   // The versions are kept in the order they were created
   orderable

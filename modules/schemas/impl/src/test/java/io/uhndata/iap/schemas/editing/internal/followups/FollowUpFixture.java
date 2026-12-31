@@ -46,13 +46,19 @@ import io.uhndata.iap.tags.testing.PropertyTagging;
  */
 final class FollowUpFixture
 {
-    static final String OLD_STUDY = "/Schemas/study/v1";
+    static final String STUDY_SCHEMA = "/Schemas/study";
 
-    static final String STUDY = "/Schemas/study/v2";
+    static final String OLD_STUDY = STUDY_SCHEMA + "/v1";
 
-    static final String AMENDMENT = "/Schemas/amendment/v1";
+    static final String STUDY = STUDY_SCHEMA + "/v2";
+
+    static final String AMENDMENT_SCHEMA = "/Schemas/amendment";
+
+    static final String AMENDMENT = AMENDMENT_SCHEMA + "/v1";
 
     private static final String CARRIES_OVER = "carriesOver";
+
+    private static final String FOLLOW_UP = "followUp";
 
     private final SlingContext context;
 
@@ -70,7 +76,7 @@ final class FollowUpFixture
         }
         this.links = LinkServices.installIn(context);
         this.links.defineInternal(CARRIES_OVER);
-        this.links.defineInternal("followUp");
+        this.links.defineInternal(FOLLOW_UP);
         this.links.defineInternal("related");
         final Resource study = this.schemas.schema("study");
         this.version(study, "v1", "retired");
@@ -119,6 +125,19 @@ final class FollowUpFixture
     }
 
     /**
+     * Has a schema offer a kind of follow-up.
+     *
+     * @param original the path of the schema whose submissions can be followed up
+     * @param kind what the kind is called
+     * @param followUp the path of the schema the follow-ups are filed on
+     * @throws PersistenceException when the link cannot be saved
+     */
+    void offer(final String original, final String kind, final String followUp) throws PersistenceException
+    {
+        this.link(original, FOLLOW_UP, followUp, kind);
+    }
+
+    /**
      * Links any content to other content.
      *
      * @param from the path of the content holding the link
@@ -128,7 +147,13 @@ final class FollowUpFixture
      */
     void link(final String from, final String type, final String to) throws PersistenceException
     {
-        this.get(from).adaptTo(Linkable.class).addLink(this.get(to).adaptTo(Content.class), type, null);
+        this.link(from, type, to, null);
+    }
+
+    private void link(final String from, final String type, final String to, final String label)
+        throws PersistenceException
+    {
+        this.get(from).adaptTo(Linkable.class).addLink(this.get(to).adaptTo(Content.class), type, label);
         this.context.resourceResolver().commit();
     }
 

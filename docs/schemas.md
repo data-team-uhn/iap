@@ -4,10 +4,11 @@
 **Models:** `io.uhndata.iap.schemas.models`
 
 A schema describes what an institutional process asks of a submission: the questions to
-answer, the documents to provide, the approvals to obtain. A schema is a container with
-a name, and its content lives in its **versions**. A submission is filed against one
-version. Once a version is published, only its wording can change. A follow-up's version
-also gains [links](dossiers.md#follow-up-link-types) to the schemas it starts from.
+answer, the documents to provide, the approvals to obtain. A schema has a name and the
+[follow-ups](dossiers.md#follow-up-link-types) it offers, and the rest of its content
+lives in its **versions**. A submission is filed against one version. Once a version is
+published, only its wording can change. The parts of a follow-up's version also gain
+links to the parts they start from.
 
 ## Data model
 
@@ -356,9 +357,9 @@ version's own label. It then links the copy to the source as `copiedFrom`, and t
 `draft`, which replaces the lifecycle tag copied from the source. The copy keeps every
 part, option, condition and template. References to anything outside it, such as the
 version's workflow, are kept, and a condition naming a question by path keeps that path,
-which now finds the copied question. The `followUp` and `carriesOver` links the source
-holds are copied too. Links from other schemas still point at the source: publishing the
-copy, as a new version of the same schema, has follow-ups start from it as well
+which now finds the copied question. The `carriesOver` links the source's parts hold are
+copied too. Links from other schemas still point at the source: publishing the copy, as
+a new version of the same schema, has follow-ups start from it as well
 ([dossiers](dossiers.md#follow-up-link-types)).
 
 ## In the admin console

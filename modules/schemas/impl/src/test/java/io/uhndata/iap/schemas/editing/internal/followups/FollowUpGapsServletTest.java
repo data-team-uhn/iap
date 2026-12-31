@@ -35,13 +35,13 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 
-import io.uhndata.iap.content.models.Content;
-import io.uhndata.iap.links.models.Linkable;
 import io.uhndata.iap.tags.models.Taggable;
 
 import static io.uhndata.iap.schemas.editing.internal.followups.FollowUpFixture.AMENDMENT;
+import static io.uhndata.iap.schemas.editing.internal.followups.FollowUpFixture.AMENDMENT_SCHEMA;
 import static io.uhndata.iap.schemas.editing.internal.followups.FollowUpFixture.OLD_STUDY;
 import static io.uhndata.iap.schemas.editing.internal.followups.FollowUpFixture.STUDY;
+import static io.uhndata.iap.schemas.editing.internal.followups.FollowUpFixture.STUDY_SCHEMA;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 
@@ -73,7 +73,7 @@ class FollowUpGapsServletTest
         this.fixture.question(STUDY, "arms", "long");
         this.fixture.question(AMENDMENT, "arms", "long");
         this.fixture.question(AMENDMENT, "dropped", "long");
-        this.fixture.link(STUDY, "followUp", "/Schemas/amendment");
+        this.fixture.offer(STUDY_SCHEMA, "Amendment", AMENDMENT_SCHEMA);
     }
 
     @Test
@@ -120,7 +120,6 @@ class FollowUpGapsServletTest
     @Test
     void servesNoneForARetiredOriginal() throws Exception
     {
-        this.fixture.link(OLD_STUDY, "followUp", "/Schemas/amendment");
         this.fixture.carryOver(AMENDMENT + ARMS, STUDY + ARMS);
 
         assertEquals(0, this.gapsOf(OLD_STUDY).size());
@@ -130,7 +129,7 @@ class FollowUpGapsServletTest
     void servesNoneForARetiredFollowUp() throws Exception
     {
         final String retired = "/Schemas/amendment/v0";
-        this.fixture.version(this.fixture.get("/Schemas/amendment"), "v0", "retired");
+        this.fixture.version(this.fixture.get(AMENDMENT_SCHEMA), "v0", "retired");
         this.fixture.question(retired, "arms", "long");
         this.fixture.carryOver(retired + ARMS, OLD_STUDY + ARMS);
 
@@ -141,7 +140,7 @@ class FollowUpGapsServletTest
     void servesNoneForAFollowUpWhoseSchemaIsRetired() throws Exception
     {
         this.fixture.carryOver(AMENDMENT + ARMS, OLD_STUDY + ARMS);
-        this.fixture.get("/Schemas/amendment").adaptTo(Taggable.class).tag("retired");
+        this.fixture.get(AMENDMENT_SCHEMA).adaptTo(Taggable.class).tag("retired");
         this.context.resourceResolver().commit();
 
         assertEquals(0, this.gapsOf(STUDY).size());
@@ -152,9 +151,7 @@ class FollowUpGapsServletTest
     void servesOneGapForSeveralKindsOfFollowUpOnOneSchema() throws Exception
     {
         this.fixture.carryOver(AMENDMENT + ARMS, OLD_STUDY + ARMS);
-        this.fixture.get(STUDY).adaptTo(Linkable.class).addLink(
-            this.fixture.get("/Schemas/amendment").adaptTo(Content.class), "followUp", "Renewal");
-        this.context.resourceResolver().commit();
+        this.fixture.offer(STUDY_SCHEMA, "Renewal", AMENDMENT_SCHEMA);
 
         assertEquals(1, this.gapsOf(STUDY).size());
     }
@@ -169,7 +166,7 @@ class FollowUpGapsServletTest
         this.fixture.carryOver(copy + ARMS, OLD_STUDY + ARMS);
         assertEquals(0, this.gapsOf(copy).size());
 
-        this.fixture.link(STUDY, "followUp", "/Schemas/closure");
+        this.fixture.offer(STUDY_SCHEMA, "Closure", "/Schemas/closure");
 
         assertEquals(1, this.gapsOf(copy).size());
     }
@@ -207,7 +204,8 @@ class FollowUpGapsServletTest
     {
         this.fixture.version(this.fixture.schemas().schema("draft"), "v1");
         this.fixture.question("/Schemas/draft/v1", "arms", "long");
-        this.fixture.link(STUDY, "followUp", "/Schemas/draft");
+        this.fixture.offer(STUDY_SCHEMA, "Draft", "/Schemas/draft");
+        this.fixture.offer("/Schemas/draft", "Amendment", AMENDMENT_SCHEMA);
         this.fixture.carryOver(AMENDMENT + ARMS, "/Schemas/draft/v1" + ARMS);
 
         assertEquals(0, this.gapsOf(STUDY).size());

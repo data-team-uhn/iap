@@ -102,7 +102,7 @@ async function send(request: APIRequestContext, path: string, body: Parameters<A
 test('an amendment starts from what its study holds', async ({ request }) => {
   const study = await createSchema(request, 'Follow-up story study', `${REGISTRY}/v1`);
   const amendment = await createSchema(request, 'Follow-up story amendment', CURRENT_REGISTRY_VERSION);
-  await link(request, `${study}/v1`, 'followUp', amendment, KIND);
+  await link(request, study, 'followUp', amendment, KIND);
   for (const part of LINKED) {
     await link(request, `${amendment}/v1/${part}`, 'carriesOver', `${study}/v1/${part}`);
   }

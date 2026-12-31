@@ -170,6 +170,15 @@ class StartFollowUpHandlerTest
     }
 
     @Test
+    void startsAFollowUpOfASubmissionOnARetiredVersion() throws Exception
+    {
+        this.fixture.resource(STUDY_VERSION).adaptTo(ModifiableValueMap.class).put("tags", new String[] { "retired" });
+        this.context.resourceResolver().commit();
+
+        assertEquals(AMENDMENT_V2, this.start(Map.of(KIND, AMENDMENT)).getSchemaVersion().getPath());
+    }
+
+    @Test
     void refusesAKindTheOriginalDoesNotOffer()
     {
         final InvalidPayloadException refusal = assertThrows(InvalidPayloadException.class,
@@ -335,7 +344,7 @@ class StartFollowUpHandlerTest
 
     private void offer(final String kind, final String schemaPath) throws PersistenceException
     {
-        this.fixture.resource(STUDY_VERSION).adaptTo(Linkable.class)
+        this.fixture.resource("/Schemas/study").adaptTo(Linkable.class)
             .addLink(this.fixture.resource(schemaPath).adaptTo(Content.class), "followUp", kind);
         this.context.resourceResolver().commit();
     }
