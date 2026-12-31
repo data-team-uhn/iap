@@ -332,10 +332,12 @@ describe("PdfViewer", () => {
       await waitFor(() => expect(getFrame().scrollTop).toBe(scrolled));
     });
 
-    it("finds a passage broken across two pages, and marks both parts", async () => {
+    it("marks both parts of a passage broken across two pages, past the footer and header between them", async () => {
       fakePdf.pages = [
         "Cover page of the document.",
-        "The memo covers new volunteers. Volunteers who, on a casual basis,\nPage 2 of 3",
+        // A footer, which the search has to skip. It is not "Page 2 of 3", which the test expects of the viewer's bar.
+        "The memo covers new volunteers. Volunteers who, on a casual basis,\nMemo, page two",
+        // A header, which the search has to skip too
         "Volunteer guidelines\nassist from time to time. They may require a check.",
       ];
       show();
