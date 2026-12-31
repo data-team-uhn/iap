@@ -830,7 +830,8 @@ label is refused, whatever its case. Nothing can be linked to itself.
 
 `removeLinkByLabel` removes the links of its type with the label the event gives in the
 entry `labelFrom` names, wherever they lead, and refuses the event when there are none.
-The label is compared exactly.
+The label is compared exactly. `offerSchemaFollowUp` and `withdrawSchemaFollowUp` use
+the two to keep the [follow-ups](dossiers.md#follow-up-link-types) a schema offers.
 
 ## Managing workflows
 

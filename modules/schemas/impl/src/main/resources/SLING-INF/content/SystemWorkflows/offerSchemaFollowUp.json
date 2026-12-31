@@ -1,0 +1,11 @@
+{
+  "jcr:primaryType": "wf:WorkflowDefinition",
+  "title": "Offer a follow-up on a schema",
+  "v1": {
+    "jcr:primaryType": "wf:WorkflowVersion",
+    "version": "1.0",
+    "tags": ["active"],
+    "targetResourceType": "sch/Schema",
+    "description": "Lets every submission filed on a schema be followed up by one of a new kind, filed on another schema."
+  }
+}

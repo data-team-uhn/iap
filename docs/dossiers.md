@@ -129,6 +129,25 @@ part. The version's page in the admin console lists the same parts in a note, no
 warning, since a revised schema may have dropped or changed them on purpose. The
 original's page offers to link what can be, and the follow-up's page leads there.
 
+### Offering follow-ups
+
+An administrator adds and removes a schema's follow-ups on its page in the admin
+console. Both are events on the schema, whatever its state:
+
+| Event | Parameters | What it does |
+|---|---|---|
+| `offerFollowUp` | `kind`, `schema` | Adds a `followUp` link labelled `kind` to the schema at the path `schema` |
+| `withdrawFollowUp` | `kind` | Removes the `followUp` link with that label |
+
+Two follow-ups of one schema cannot share a name, whatever its case, and a schema cannot
+be its own follow-up. A schema with no active version can be offered while it is being
+written: the page says that none can be started yet. The page does not list retired
+schemas to choose from.
+
+Withdrawing a kind only stops new follow-ups. Those already started stay as they are,
+and so do the `carriesOver` links between the parts, which work again if the kind is
+offered again.
+
 ## Opening a dossier
 
 The `createSubmission` system workflow files each submission it creates with its

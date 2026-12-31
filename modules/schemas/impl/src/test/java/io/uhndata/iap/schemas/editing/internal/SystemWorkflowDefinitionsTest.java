@@ -79,9 +79,9 @@ class SystemWorkflowDefinitionsTest
         Set.of("sch/SchemasHomepage", SCHEMA, VERSION, PART, OPTION);
 
     private static final Set<String> HANDLERS = Set.of("createEntity", "callActivity", "addTag", "removeTag", "delete",
-        "addLink", "copyContent", "updateContent", "createContent", "moveContent", "renameContent", "replaceContent",
-        "retireActiveVersions", CreateSchemaVersionHandler.HANDLER_NAME, "checkValid",
-        LinkFollowUpsHandler.HANDLER_NAME);
+        "addLink", "removeLinkByLabel", "copyContent", "updateContent", "createContent", "moveContent",
+        "renameContent", "replaceContent", "retireActiveVersions", CreateSchemaVersionHandler.HANDLER_NAME,
+        "checkValid", LinkFollowUpsHandler.HANDLER_NAME);
 
     private final SlingContext context = new SlingContextBuilder(ResourceResolverType.JCR_OAK)
         .plugin(WorkflowPlugins.ENGINE)
@@ -104,7 +104,7 @@ class SystemWorkflowDefinitionsTest
     @Test
     void everyDefinitionIsReachableAdministrativeAndPerformable()
     {
-        assertEquals(25, this.shipped.names().size());
+        assertEquals(27, this.shipped.names().size());
         for (final String name : this.shipped.names()) {
             assertTrue(BOUND_TYPES.contains(this.shipped.targetType(name)), name);
             assertEquals(List.of("iap-administrators"), this.shipped.performers(name), name);
@@ -169,6 +169,16 @@ class SystemWorkflowDefinitionsTest
         assertEquals("discardSchema", answering(SCHEMA, "discard", tagged(RETIRED)));
         assertEquals("createSchemaVersion", answering(SCHEMA, "createVersion", tagged()));
         assertNull(answering(SCHEMA, "createVersion", tagged(RETIRED)));
+    }
+
+    @Test
+    void aSchemaIsGivenAndLosesFollowUpsInAnyState() throws WorkflowException, PersistenceException
+    {
+        for (final Tagged state : List.of(tagged(), tagged(RETIRED))) {
+            assertEquals("offerSchemaFollowUp", answering(SCHEMA, "offerFollowUp", state));
+            assertEquals("withdrawSchemaFollowUp", answering(SCHEMA, "withdrawFollowUp", state));
+        }
+        assertNull(answering(VERSION, "offerFollowUp", tagged("active")));
     }
 
     @Test

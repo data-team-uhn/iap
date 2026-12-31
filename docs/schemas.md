@@ -223,6 +223,8 @@ alone. An event no guard admits is refused with a 409, and `@events` (see
 | a schema | `update` (`patch`) | | edit `title` |
 | a schema | `retire` | not `retired` | tag it `retired` |
 | a schema | `activate` | `retired` | remove `retired` |
+| a schema | `offerFollowUp` (`kind`, `schema`) | | offer a follow-up of that name, filed on the other schema ([dossiers](dossiers.md#offering-follow-ups)) |
+| a schema | `withdrawFollowUp` (`kind`) | | stop offering it |
 | a schema | `discard` | | delete it, with its versions |
 | a version | `update` (`patch`) | `draft` | edit `version`, `description`, `workflow` |
 | a version | `update` (`patch`) | not `draft` | edit `description` |
