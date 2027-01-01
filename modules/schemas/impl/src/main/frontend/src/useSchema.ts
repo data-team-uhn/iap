@@ -18,12 +18,12 @@
 
 import { useNode } from "@iap/frontend-commons/useNode";
 
-import { listing, SCHEMAS_ROOT } from "./schemaModel";
+import { LISTING_SELECTORS, SCHEMAS_ROOT } from "./schemaModel";
 
 // One schema and its versions, drafts and retired ones included, with the events the user may send to each.
 export function useSchema(name: string) {
   const path = `${SCHEMAS_ROOT}/${name}`;
-  const { value, loading, loadError, reload } = useNode(path, listing(1));
+  const { value, loading, loadError, reload } = useNode(path, LISTING_SELECTORS);
 
   return {
     schema: value,

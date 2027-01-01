@@ -265,6 +265,18 @@ export const FIELD_DEFINITIONS: Record<string, Record<string, unknown>> = {
   } } } },
 };
 
+// The selector each of these keys is added for. Without it, the key is left out.
+const ADDED_FOR: Record<string, string> = {
+  "@events": "events", "@fields": "fields", "@notice": "fields", "@creatable": "creatable",
+};
+
+// Answers with what the URL's selectors ask for. A list's selectors are in its query.
+const nodeResponse = (url: string, node: Record<string, unknown>) => {
+  const selectors = decodeURIComponent(url).split(/[.?&=]/);
+  const isAsked = (key: string) => !(key in ADDED_FOR) || selectors.includes(ADDED_FOR[key]);
+  return jsonResponse(JSON.parse(JSON.stringify(node, (key, value: unknown) => isAsked(key) ? value : undefined)));
+};
+
 // Installs the server. `homepage` is what /Schemas serves; a schema is served from its own entry.
 // `answers` picks the answer to an event by the URL it is posted to; `failReads` makes every read of
 // schemas fail with that status, and `failContent` only the reads of a whole version. `gaps` is what follow-ups leave
@@ -322,7 +334,7 @@ export function serveSchemas(
       const [ , schema, name ] = version;
       const node = (homepage[schema] as Record<string, unknown> | undefined)?.[name];
       return node
-        ? jsonResponse(withPaths(`/Schemas/${schema}/${name}`, { ...node, ...CONTENT[`${schema}/${name}`] }))
+        ? nodeResponse(url, withPaths(`/Schemas/${schema}/${name}`, { ...node, ...CONTENT[`${schema}/${name}`] }))
         : jsonResponse({}, 404);
     }
     // A listing that does not ask for `-active` would be served without the drafts and the retired
@@ -333,15 +345,15 @@ export function serveSchemas(
       const rows = Object.entries(homepage)
         .filter(([, value]) => (value as Record<string, unknown>)["jcr:primaryType"] === "sch:Schema")
         .map(([name, value]) => withPaths(`/Schemas/${name}`, value as Record<string, unknown>));
-      return jsonResponse({ rows, offset: 0, limit: 25, returnedrows: rows.length, totalrows: rows.length,
+      return nodeResponse(url, { rows, offset: 0, limit: 25, returnedrows: rows.length, totalrows: rows.length,
         totalIsApproximate: false });
     }
     if (url.startsWith("/Schemas.")) {
-      return jsonResponse(withPaths("/Schemas", homepage));
+      return nodeResponse(url, withPaths("/Schemas", homepage));
     }
     const name = /^\/Schemas\/([^./]+)\./.exec(url)?.[1] ?? "";
     return name in homepage
-      ? jsonResponse(withPaths(`/Schemas/${name}`, homepage[name] as Record<string, unknown>)) : jsonResponse({}, 404);
+      ? nodeResponse(url, withPaths(`/Schemas/${name}`, homepage[name] as Record<string, unknown>)) : jsonResponse({}, 404);
   });
   return posted;
 }
