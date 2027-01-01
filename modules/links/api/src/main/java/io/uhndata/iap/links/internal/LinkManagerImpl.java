@@ -31,7 +31,6 @@ import javax.jcr.Node;
 import javax.jcr.PropertyType;
 import javax.jcr.RepositoryException;
 import javax.jcr.Session;
-import javax.jcr.version.VersionManager;
 
 import org.apache.sling.api.resource.LoginException;
 import org.apache.sling.api.resource.PersistenceException;
@@ -57,6 +56,7 @@ import io.uhndata.iap.links.models.InternalLink;
 import io.uhndata.iap.links.models.InternalLinkDefinition;
 import io.uhndata.iap.links.models.Link;
 import io.uhndata.iap.links.models.LinkDefinition;
+import io.uhndata.iap.utils.VersioningUtils;
 
 /**
  * Resolves the link definitions, and carries out the {@link LinkOperations} behind the links models. Every write
@@ -498,11 +498,12 @@ public class LinkManagerImpl implements LinkManager, LinkOperations, ResourceCha
         try (ResourceResolver serviceResolver = this.resolverFactory
             .getServiceResourceResolver(Map.of(ResourceResolverFactory.SUBSERVICE, SUBSERVICE_NAME))) {
             final Resource serviceOwner = serviceResolver.getResource(owner.getPath());
-            if (serviceOwner != null) {
+            // Another request may have created it since this session last looked
+            if (serviceOwner != null && serviceOwner.getChild(CONTAINER_NAME) == null) {
                 this.createContainerCheckedOut(serviceResolver, serviceOwner);
                 owner.getResourceResolver().refresh();
             }
-        } catch (final LoginException | PersistenceException | RepositoryException e) {
+        } catch (final LoginException | PersistenceException e) {
             LOGGER.warn("Failed to create the links container on {} with the {} service user: {}",
                 owner.getPath(), SUBSERVICE_NAME, e.getMessage(), e);
         }
@@ -515,23 +516,23 @@ public class LinkManagerImpl implements LinkManager, LinkOperations, ResourceCha
     }
 
     /**
-     * Creates and commits the links container. A checked-in node accepts no new child, so a checked-in owner is
-     * checked out first, and checked in again after.
+     * Creates and commits the links container. Checked-in content does not accept one, whether it is versionable itself
+     * or held by something that is, though a container already there accepts links. So what is versionable is checked
+     * out first, and checked in again after.
      */
     private void createContainerCheckedOut(final ResourceResolver serviceResolver, final Resource owner)
-        throws PersistenceException, RepositoryException
+        throws PersistenceException
     {
-        final Session session = serviceResolver.adaptTo(Session.class);
-        final VersionManager versionManager =
-            session == null ? null : session.getWorkspace().getVersionManager();
-        final boolean wasCheckedOut = versionManager == null || versionManager.isCheckedOut(owner.getPath());
-        if (!wasCheckedOut) {
-            versionManager.checkout(owner.getPath());
-        }
-        this.createContainer(serviceResolver, owner);
-        serviceResolver.commit();
-        if (!wasCheckedOut) {
-            versionManager.checkin(owner.getPath());
+        final String checkedOut = VersioningUtils.checkOut(owner);
+        try {
+            this.createContainer(serviceResolver, owner);
+            serviceResolver.commit();
+        } finally {
+            if (checkedOut != null) {
+                // A check-in refuses pending changes, which a failed commit leaves behind
+                serviceResolver.revert();
+                VersioningUtils.checkIn(serviceResolver, checkedOut);
+            }
         }
     }
 
