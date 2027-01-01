@@ -1,0 +1,11 @@
+{
+  "jcr:primaryType": "wf:WorkflowDefinition",
+  "title": "Describe a workflow version",
+  "v1": {
+    "jcr:primaryType": "wf:WorkflowVersion",
+    "version": "1.0",
+    "tags": ["active"],
+    "targetResourceType": "wf/WorkflowVersion",
+    "description": "Changes a draft version's description."
+  }
+}

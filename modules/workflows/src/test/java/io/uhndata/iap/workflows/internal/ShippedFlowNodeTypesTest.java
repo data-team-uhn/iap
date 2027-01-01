@@ -19,14 +19,7 @@ package io.uhndata.iap.workflows.internal;
 
 import java.io.IOException;
 import java.io.InputStream;
-import java.net.URISyntaxException;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
 import java.util.Objects;
-import java.util.TreeMap;
 import java.util.stream.Stream;
 
 import jakarta.json.Json;
@@ -38,10 +31,12 @@ import org.junit.jupiter.api.function.Executable;
 
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Unit tests for the flow-node types the module ships: which attributes of a diagram's element are kept on the node it
- * becomes, and which entry an element changed to an element type becomes.
+ * Unit tests for the flow-node types the module ships: which attributes of an element are kept on its node, and which
+ * entries the editor never offers.
  *
  * @version $Id$
  * @since 0.1.0
@@ -71,31 +66,22 @@ class ShippedFlowNodeTypesTest
     }
 
     @Test
-    void flagsOneDefaultEntryForTheElementTypesThatNeedOne() throws IOException, URISyntaxException
+    void requiresTheDurationOfATimerThatWaitsOrStarts() throws IOException
     {
-        // The labels of these element types sort a less likely entry first, which the flag overrules
-        final Map<String, List<String>> flagged = flaggedByElementType();
-
-        assertEquals(Map.of("Gateway", List.of("ExclusiveGateway"),
-            "Intermediate Event", List.of("IntermediateThrowEvent")), flagged);
+        assertAll(Stream.of("TimerIntermediateCatchEvent", "TimerStartEvent")
+            .map(type -> (Executable) () -> assertEquals(1,
+                readEntry(type).getJsonObject("timeDuration").getInt("minValues"), type)));
+        // A deadline without one is still fired by hand, by its performers
+        assertFalse(readEntry("TimerBoundaryEvent").getJsonObject("timeDuration").containsKey("minValues"));
     }
 
-    /** The entries flagged as their element type's default, by element type. */
-    private static Map<String, List<String>> flaggedByElementType() throws IOException, URISyntaxException
+    @Test
+    void marksAbstractTheEntriesThatDoNothingUntilGivenAnotherType()
     {
-        final Map<String, List<String>> flagged = new TreeMap<>();
-        try (Stream<Path> files = Files.list(Path.of(Objects.requireNonNull(ShippedFlowNodeTypesTest.class
-            .getResource(VOCABULARY), "The vocabulary is shipped").toURI()))) {
-            for (final Path file : files.filter(path -> path.toString().endsWith(".json")).sorted().toList()) {
-                final String type = file.getFileName().toString().replace(".json", "");
-                final JsonObject entry = readEntry(type);
-                if (entry.getBoolean("elementTypeDefault", false)) {
-                    flagged.computeIfAbsent(entry.getJsonArray("category").getString(0), key -> new ArrayList<>())
-                        .add(type);
-                }
-            }
-        }
-        return flagged;
+        assertAll(Stream.of("Task", "ServiceTask", "IntermediateCatchEvent", "IntermediateThrowEvent")
+            .map(type -> (Executable) () -> assertTrue(readEntry(type).getBoolean("abstract"), type)));
+        assertAll(Stream.of("UserTask", "CreateContent", "TimerIntermediateCatchEvent", "ExclusiveGateway")
+            .map(type -> (Executable) () -> assertFalse(readEntry(type).getBoolean("abstract", false), type)));
     }
 
     private static JsonObject readEntry(final String type) throws IOException

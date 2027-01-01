@@ -101,8 +101,8 @@ public class AdminViewResourceProvider extends ResourceProvider<Object>
      * </p>
      *
      * <p>
-     * A page asked for with an extension still renders. For {@code /admin/categories.edit}, the provider synthesizes
-     * {@code /admin/categories}, and Sling renders it with the script for {@code edit}.
+     * A page asked for with another extension still resolves. For {@code /admin/categories.json}, the provider
+     * synthesizes {@code /admin/categories}, and Sling renders it with whatever handles {@code json}.
      * </p>
      *
      * @param path the absolute path being resolved

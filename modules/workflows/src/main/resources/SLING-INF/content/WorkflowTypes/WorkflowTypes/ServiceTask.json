@@ -4,6 +4,7 @@
   "description": "An automatic step the system carries out without waiting for a person.",
   "category": ["Service Task", "General"],
   "priority": 0,
+  "abstract": true,
   "xmlElement": "bpmn:serviceTask",
   "jcrNodeType": "wf:Activity",
   "handler": {

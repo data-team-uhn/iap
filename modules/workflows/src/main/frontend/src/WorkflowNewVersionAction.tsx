@@ -47,7 +47,7 @@ function WorkflowNewVersionAction({ workflow }: WorkflowActionProps) {
           onClose={() => setCreating(false)}
           onCreated={versionPath => {
             setCreating(false);
-            void navigate(adminUrl(versionPath, "edit"));
+            void navigate(adminUrl(versionPath));
           }}
         />
       ) }

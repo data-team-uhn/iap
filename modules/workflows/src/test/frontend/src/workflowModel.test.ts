@@ -161,30 +161,9 @@ describe("the console's URLs", () => {
   const HOMEPAGES = [ "/Workflows", "/SystemWorkflows", "/Content/Workflows" ].map(homepage);
   const [ WORKFLOWS, , CONTENT ] = HOMEPAGES;
 
-  it("carries the repository path, and names only the page that needs naming", () => {
+  it("carries the repository path", () => {
     expect(adminUrl("/Workflows/review")).toBe("/admin/workflows/Workflows/review");
     expect(adminUrl("/SystemWorkflows/newEntity/1-0")).toBe("/admin/workflows/SystemWorkflows/newEntity/1-0");
-    // The page is asked for by a suffix, so the path stays the thing being looked at: the editor is
-    // the version's own URL asked a second way, not a URL below it
-    expect(adminUrl("/Workflows/review/2-0", "edit")).toBe("/admin/workflows/Workflows/review/2-0.edit");
-  });
-
-  it("reads the editor's suffix as a mode of the version it is put on", () => {
-    expect(consoleTarget("/admin/workflows/Workflows/review/2-0", HOMEPAGES))
-      .toEqual({ kind: "version", path: "/Workflows/review/2-0", homepage: WORKFLOWS, editing: false });
-    expect(consoleTarget("/admin/workflows/Workflows/review/2-0.edit", HOMEPAGES))
-      .toEqual({ kind: "version", path: "/Workflows/review/2-0", homepage: WORKFLOWS, editing: true });
-    expect(consoleTarget("/admin/workflows/Content/Workflows/review/1-0.edit", HOMEPAGES))
-      .toEqual({ kind: "version", path: "/Content/Workflows/review/1-0", homepage: CONTENT, editing: true });
-  });
-
-  it("names nothing when the editor is asked for on something that has none", () => {
-    // Only a version is edited here. A suffix elsewhere is a URL the console never produces, so it
-    // is said to name nothing rather than being dropped to show the page it was put on
-    expect(consoleTarget("/admin/workflows/Workflows/review.edit", HOMEPAGES)).toEqual({ kind: "unknown" });
-    expect(consoleTarget("/admin/workflows/Workflows.edit", HOMEPAGES)).toEqual({ kind: "unknown" });
-    expect(consoleTarget("/admin/workflows.edit", HOMEPAGES)).toEqual({ kind: "unknown" });
-    expect(consoleTarget("/admin/workflows/Elsewhere/review/1-0.edit", HOMEPAGES)).toEqual({ kind: "unknown" });
   });
 
   it("reads each depth below a homepage as what it is", () => {
@@ -195,7 +174,7 @@ describe("the console's URLs", () => {
     expect(consoleTarget("/admin/workflows/Workflows/review", HOMEPAGES))
       .toEqual({ kind: "workflow", path: "/Workflows/review", homepage: WORKFLOWS });
     expect(consoleTarget("/admin/workflows/Workflows/review/2-0", HOMEPAGES))
-      .toEqual({ kind: "version", path: "/Workflows/review/2-0", homepage: WORKFLOWS, editing: false });
+      .toEqual({ kind: "version", path: "/Workflows/review/2-0", homepage: WORKFLOWS });
   });
 
   it("treats the trailing slash and the .html a bookmark may carry as the same page", () => {
@@ -211,7 +190,7 @@ describe("the console's URLs", () => {
     expect(consoleTarget("/admin/workflows/Content/Workflows/review", HOMEPAGES))
       .toEqual({ kind: "workflow", path: "/Content/Workflows/review", homepage: CONTENT });
     expect(consoleTarget("/admin/workflows/Content/Workflows/review/1-0", HOMEPAGES))
-      .toEqual({ kind: "version", path: "/Content/Workflows/review/1-0", homepage: CONTENT, editing: false });
+      .toEqual({ kind: "version", path: "/Content/Workflows/review/1-0", homepage: CONTENT });
     expect(adminUrl("/Content/Workflows/review")).toBe("/admin/workflows/Content/Workflows/review");
   });
 
@@ -228,12 +207,10 @@ describe("the console's URLs", () => {
   });
 
   it("reads a version named after a page as itself", () => {
-    // Nothing in a path is taken for a page — a page is asked for in the query — so no name below a
-    // homepage is reserved
     expect(consoleTarget("/admin/workflows/Workflows/review/edit", HOMEPAGES))
-      .toEqual({ kind: "version", path: "/Workflows/review/edit", homepage: WORKFLOWS, editing: false });
+      .toEqual({ kind: "version", path: "/Workflows/review/edit", homepage: WORKFLOWS });
     expect(consoleTarget("/admin/workflows/Workflows/edit/edit", HOMEPAGES))
-      .toEqual({ kind: "version", path: "/Workflows/edit/edit", homepage: WORKFLOWS, editing: false });
+      .toEqual({ kind: "version", path: "/Workflows/edit/edit", homepage: WORKFLOWS });
   });
 
   it("knows nothing about a URL it cannot place", () => {

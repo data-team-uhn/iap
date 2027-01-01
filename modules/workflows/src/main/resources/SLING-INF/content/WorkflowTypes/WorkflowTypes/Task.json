@@ -4,6 +4,7 @@
   "description": "A step with no action of its own, as drawn from the palette. Choose another type to give it one.",
   "category": ["Task"],
   "priority": 0,
+  "abstract": true,
   "xmlElement": "bpmn:task",
   "jcrNodeType": "wf:Activity"
 }

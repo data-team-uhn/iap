@@ -10,7 +10,7 @@
   "timeDuration": {
     "jcr:primaryType": "wf:Parameter",
     "label": "Duration",
-    "description": "How long the task may stay open before the event fires, as a duration such as P5D (5 days) or PT2H (2 hours).",
+    "description": "How long the task may stay open before the event fires, as a duration such as P5D (5 days) or PT2H (2 hours). Without one, only its performers can fire it.",
     "xmlLocation": "bpmnElement",
     "xmlPath": "timerEventDefinition"
   },

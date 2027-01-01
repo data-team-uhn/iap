@@ -82,7 +82,7 @@ class FlowNodeTypeTest
         assertEquals("wf:StartEvent", type.getJcrNodeType());
         assertNull(type.getXmlExtensionElement());
         assertTrue(type.getParameters().isEmpty());
-        assertFalse(type.isElementTypeDefault());
+        assertFalse(type.isAbstract());
     }
 
     @Test
@@ -211,7 +211,7 @@ class FlowNodeTypeTest
             "xmlChildElement", "bpmn:messageEventDefinition",
             "jcrNodeType", "wf:StartEvent",
             "jcrProperties", "{\"catching\": true}",
-            "elementTypeDefault", true));
+            "abstract", true));
 
         final JsonObject json = type.toDocumentationJson();
 
@@ -226,7 +226,7 @@ class FlowNodeTypeTest
         assertEquals("bpmn:messageEventDefinition", json.getString("xmlChildElement"));
         assertEquals("wf:StartEvent", json.getString("jcrNodeType"));
         assertTrue(json.getJsonObject("jcrProperties").getBoolean("catching"));
-        assertTrue(json.getBoolean("elementTypeDefault"));
+        assertTrue(json.getBoolean("abstract"));
     }
 
     @Test
@@ -259,7 +259,7 @@ class FlowNodeTypeTest
         assertFalse(json.containsKey("jcrProperties"));
         assertFalse(json.containsKey("xmlExtensionElement"));
         assertFalse(json.containsKey("parameters"));
-        assertFalse(json.containsKey("elementTypeDefault"));
+        assertFalse(json.containsKey("abstract"));
         // The category is never left out: it falls back on the element type the xmlElement names
         assertEquals(1, json.getJsonArray("category").size());
     }
