@@ -270,6 +270,17 @@ class SchemaVersionTest
     }
 
     @Test
+    void isPublishedOnceActivatedWhateverItsSchema()
+    {
+        PropertyTagging.installIn(this.context);
+        this.tagged("/Schemas/closed", Schema.RESOURCE_TYPE, "retired");
+
+        assertTrue(this.tagged("/Schemas/closed/v1", SchemaVersion.RESOURCE_TYPE, "retired").isPublished());
+        assertTrue(this.tagged("/Schemas/closed/v2", SchemaVersion.RESOURCE_TYPE, "active").isPublished());
+        assertFalse(this.tagged("/Schemas/closed/v3", SchemaVersion.RESOURCE_TYPE, "draft").isPublished());
+    }
+
+    @Test
     void isNotOpenOutsideASchema()
     {
         PropertyTagging.installIn(this.context);

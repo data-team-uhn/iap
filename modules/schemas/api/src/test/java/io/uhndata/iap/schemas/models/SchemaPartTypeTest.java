@@ -41,6 +41,8 @@ class SchemaPartTypeTest
 {
     private static final String SCHEMA_PART = "sch/SchemaPart";
 
+    private static final String SUPER_TYPE = "sling:resourceSuperType";
+
     private final SlingContext context = new SlingContext();
 
     @BeforeEach
@@ -73,13 +75,76 @@ class SchemaPartTypeTest
         assertFalse(this.isPart("sch/AnswerOption", "data/EntityPart"));
     }
 
+    @Test
+    void whatASubmitterGivesCanCarryOverAndNothingElse()
+    {
+        assertTrue(this.mayCarryOver("sch/Question", Question.class));
+        assertTrue(this.mayCarryOver("sch/DocumentRequirement", DocumentRequirement.class));
+        assertFalse(this.mayCarryOver("sch/FormRequirement", FormRequirement.class));
+        assertFalse(this.mayCarryOver("sch/Section", Section.class));
+    }
+
+    @Test
+    void aTypeThatSaysNothingTakesWhatTheTypeItExtendsSays()
+    {
+        this.context.create().resource("/libs/ext/Rating", SUPER_TYPE, "sch/Question");
+        this.context.create().resource("/libs/ext/Secret", SUPER_TYPE, "sch/Question", "carriesOver", false);
+        // Extends nothing the repository describes
+        this.context.create().resource("/libs/ext/Odd", SUPER_TYPE, "ext/Missing");
+
+        assertTrue(this.mayCarryOver("ext/Rating", Question.class));
+        assertFalse(this.mayCarryOver("ext/Secret", Question.class));
+        assertFalse(this.mayCarryOver("ext/Odd", Question.class));
+    }
+
+    @Test
+    void aServletBoundToATypeDoesNotHideWhatTheTypeSays()
+    {
+        // Sling answers for such a type under the first search path too, with a resource that has no properties
+        this.context.create().resource("/apps/sch/Question");
+
+        assertTrue(this.mayCarryOver("sch/Question", Question.class));
+    }
+
+    @Test
+    void aServletBoundToATypeDoesNotHideWhatItExtends()
+    {
+        this.context.create().resource("/libs/ext/Rating", SUPER_TYPE, "sch/Question");
+        this.context.create().resource("/apps/ext/Rating");
+
+        assertTrue(this.mayCarryOver("ext/Rating", Question.class));
+    }
+
+    @Test
+    void aPartStartsFromOneThatTakesTheSameAnswerIfItsTypeLetsIt()
+    {
+        final Question question = this.create("sch/Question", Question.class);
+        final Section section = this.create("sch/Section", Section.class);
+
+        assertTrue(question.canStartFrom(question));
+        assertFalse(question.canStartFrom(section));
+        assertFalse(section.canStartFrom(section));
+    }
+
+    private boolean mayCarryOver(final String type, final Class<? extends SchemaPart> model)
+    {
+        return this.create(type, model).mayCarryOver();
+    }
+
+    private <T extends SchemaPart> T create(final String type, final Class<T> model)
+    {
+        this.context.addModelsForClasses(model);
+        return this.context.create().resource("/Schemas/c/v/" + type.replace('/', '-'), "sling:resourceType", type)
+            .adaptTo(model);
+    }
+
     private boolean isPart(final String type, final String superType)
     {
         final Resource resource = superType == null
             ? this.context.create().resource("/Schemas/s/v/" + type.replace('/', '-'), "sling:resourceType", type)
             : this.context.create().resource("/Schemas/s/v/" + type.replace('/', '-'), Map.of(
                 "sling:resourceType", type,
-                "sling:resourceSuperType", superType));
+                SUPER_TYPE, superType));
         return resource.isResourceType(SCHEMA_PART);
     }
 }

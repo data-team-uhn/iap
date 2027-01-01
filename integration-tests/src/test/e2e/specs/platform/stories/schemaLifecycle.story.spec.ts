@@ -207,7 +207,7 @@ test.describe('stories: a schema from its first draft to a second version', () =
     await page.goto(adminPageOf(schema, 'v1'));
     await expand(page, FORM, SECTION);
 
-    await expect(page.getByText('Only the wording of this version can be corrected.', { exact: false })).toBeVisible();
+    await expect(page.getByText('Only the wording of this version can be corrected', { exact: false })).toBeVisible();
     // Nothing can be added, moved, removed or made conditional any more
     await expect(page.getByRole('main').getByRole('button', { name: /^Add/ })).toHaveCount(0);
     await expect(version.action(WHY_TYPO, 'Move')).toHaveCount(0);

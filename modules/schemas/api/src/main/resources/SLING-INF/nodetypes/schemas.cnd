@@ -15,6 +15,7 @@
 // limitations under the License.
 
 <sling = 'http://sling.apache.org/jcr/sling/1.0'>
+<link = 'https://iap.uhndata.io/link/'>
 <tag = 'https://iap.uhndata.io/tag/'>
 <data = 'https://iap.uhndata.io/data/'>
 <cond = 'https://iap.uhndata.io/cond/'>
@@ -172,7 +173,7 @@
 // The base of every part of a schema version: its requirements and the items
 // of its forms. A servlet or a workflow bound to sch/SchemaPart serves every
 // part. It is abstract, and concrete node types extend it.
-[sch:SchemaPart] > data:EntityPart
+[sch:SchemaPart] > data:EntityPart, link:Linkable
   abstract
 
   - sling:resourceSuperType (STRING) = "sch/SchemaPart" mandatory autocreated protected

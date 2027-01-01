@@ -38,6 +38,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 
 import io.uhndata.iap.schemas.editing.internal.followups.LinkFollowUpsHandler;
+import io.uhndata.iap.schemas.editing.internal.followups.SetPartSourceHandler;
 import io.uhndata.iap.schemas.editing.internal.handlers.CreateSchemaVersionHandler;
 import io.uhndata.iap.workflows.api.WorkflowException;
 import io.uhndata.iap.workflows.testing.InstalledWorkflows;
@@ -81,7 +82,7 @@ class SystemWorkflowDefinitionsTest
     private static final Set<String> HANDLERS = Set.of("createEntity", "callActivity", "addTag", "removeTag", "delete",
         "addLink", "removeLinkByLabel", "copyContent", "updateContent", "createContent", "moveContent",
         "renameContent", "replaceContent", "retireActiveVersions", CreateSchemaVersionHandler.HANDLER_NAME,
-        "checkValid", LinkFollowUpsHandler.HANDLER_NAME);
+        "checkValid", LinkFollowUpsHandler.HANDLER_NAME, SetPartSourceHandler.HANDLER_NAME);
 
     private final SlingContext context = new SlingContextBuilder(ResourceResolverType.JCR_OAK)
         .plugin(WorkflowPlugins.ENGINE)
@@ -104,7 +105,7 @@ class SystemWorkflowDefinitionsTest
     @Test
     void everyDefinitionIsReachableAdministrativeAndPerformable()
     {
-        assertEquals(27, this.shipped.names().size());
+        assertEquals(28, this.shipped.names().size());
         for (final String name : this.shipped.names()) {
             assertTrue(BOUND_TYPES.contains(this.shipped.targetType(name)), name);
             assertEquals(List.of("iap-administrators"), this.shipped.performers(name), name);
@@ -179,6 +180,15 @@ class SystemWorkflowDefinitionsTest
             assertEquals("withdrawSchemaFollowUp", answering(SCHEMA, "withdrawFollowUp", state));
         }
         assertNull(answering(VERSION, "offerFollowUp", tagged("active")));
+    }
+
+    @Test
+    void whatAPartStartsFromIsSetInAnyState() throws WorkflowException, PersistenceException
+    {
+        for (final String state : List.of(DRAFT, "active", RETIRED)) {
+            assertEquals("setSchemaPartSource", answeringPart(PART, "startFrom", state));
+        }
+        assertNull(answeringPart(OPTION, "startFrom", DRAFT));
     }
 
     @Test

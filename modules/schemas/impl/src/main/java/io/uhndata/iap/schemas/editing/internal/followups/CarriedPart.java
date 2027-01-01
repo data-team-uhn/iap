@@ -17,11 +17,8 @@
  */
 package io.uhndata.iap.schemas.editing.internal.followups;
 
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Objects;
-import java.util.function.Function;
-import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import io.uhndata.iap.content.models.Content;
@@ -42,16 +39,22 @@ import io.uhndata.iap.schemas.models.SchemaVersion;
  */
 final class CarriedPart
 {
-    private static final String CARRIES_OVER_LINK_TYPE = "carriesOver";
-
     /** What the path of every live schema part starts with. An archived part keeps its links, and those to it. */
-    private static final String LIVE_SCHEMAS_PATH = "/Schemas/";
+    static final String LIVE_SCHEMAS_PATH = "/Schemas/";
+
+    /** The type of the links from a part to what it starts from. */
+    static final String CARRIES_OVER_LINK_TYPE = "carriesOver";
 
     private final SchemaPart part;
 
     private final List<SchemaPart> sources;
 
-    private CarriedPart(final SchemaPart part)
+    /**
+     * Reads what a part starts from.
+     *
+     * @param part a part of a live schema version
+     */
+    CarriedPart(final SchemaPart part)
     {
         this.part = part;
         this.sources = keepLiveParts(asLinkable(part).getDestinations(CARRIES_OVER_LINK_TYPE).stream()).toList();
@@ -82,11 +85,9 @@ final class CarriedPart
             .flatMap(version -> version.getParts().stream())
             .flatMap(source -> asLinkable(source).getBacklinks().stream())
             .map(InternalLink::getSource);
-        // A part comes once for each of its links, as another model every time
+        // A part comes once for each of its links
         return keepLiveParts(linked)
-            .collect(Collectors.toMap(SchemaPart::getPath, Function.identity(), (first, again) -> first,
-                LinkedHashMap::new))
-            .values().stream()
+            .filter(new FirstOfEach<>())
             .map(CarriedPart::new)
             .toList();
     }
@@ -114,11 +115,24 @@ final class CarriedPart
     /**
      * The schemas this part starts from.
      *
-     * @return the schema of each part it starts from, possibly repeated
+     * @return the schema of each part it starts from, each once
      */
     Stream<Schema> getSourceSchemas()
     {
-        return this.sources.stream().map(CarriedPart::versionOf).map(SchemaVersion::requireSchema);
+        return this.sources.stream()
+            .map(CarriedPart::versionOf)
+            .map(SchemaVersion::requireSchema)
+            .filter(new FirstOfEach<>());
+    }
+
+    /**
+     * Whether this part starts from anything.
+     *
+     * @return {@code true} if it has a link to a live part
+     */
+    boolean hasSources()
+    {
+        return !this.sources.isEmpty();
     }
 
     /**
@@ -146,8 +160,8 @@ final class CarriedPart
 
     /**
      * The part of a version this one could start from, and does not yet. It is at the same place as a part this one
-     * starts from in another version of the same schema, and takes the same answer as this one. The newest version
-     * with a match decides.
+     * starts from in another version of the same schema, and this one can start from it. The newest of the versions
+     * this part has a link into decides, since the links into older ones may record a choice that was replaced.
      *
      * @param original a version of the original's schema
      * @return a part of that version; {@code null} if none matches, or if this part already has a link into it
@@ -158,33 +172,35 @@ final class CarriedPart
             return null;
         }
         return original.requireSchema().getVersionsNewestFirst().stream()
+            .filter(this::startsFrom)
+            .limit(1)
             .flatMap(version -> this.findSourcesIn(version)
                 .map(source -> PartNames.pathIn(source.getPath(), version.getPath())))
             .map(place -> original.getChild(place, SchemaPart.RESOURCE_TYPE, SchemaPart.class))
             .filter(Objects::nonNull)
-            .filter(this.part::isCompatibleWith)
+            .filter(this.part::canStartFrom)
             .findFirst()
             .orElse(null);
     }
 
     /**
-     * Has this part start from another part as well. The caller commits the link. The version this part belongs to may
-     * be checked in, since links are not versioned.
+     * The version a part belongs to.
      *
-     * @param source the part to start from
-     * @throws IllegalArgumentException when the link type does not accept the two parts
+     * @param part a part of a live schema version
+     * @return its version
      */
-    void startFrom(final SchemaPart source)
-    {
-        asLinkable(this.part).addLink(source, CARRIES_OVER_LINK_TYPE, null);
-    }
-
-    private static SchemaVersion versionOf(final SchemaPart part)
+    static SchemaVersion versionOf(final SchemaPart part)
     {
         return Objects.requireNonNull(part.getEntity(), "A live part is stored in a version").as(SchemaVersion.class);
     }
 
-    private Stream<SchemaPart> findSourcesIn(final Content original)
+    /**
+     * What this part starts from in a schema, or in one version of it.
+     *
+     * @param original the original's schema or a version of it
+     * @return the parts it starts from there
+     */
+    Stream<SchemaPart> findSourcesIn(final Content original)
     {
         return this.sources.stream().filter(source -> source.getPath().startsWith(original.getPath() + "/"));
     }

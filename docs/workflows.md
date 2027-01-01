@@ -749,7 +749,7 @@ page shows whichever applies without knowing the states:
 ```json
 "v1": {
   "jcr:primaryType": "wf:WorkflowVersion",
-  "notice": "Only the wording of this version can be corrected. Anything else needs a new version.",
+  "notice": "Only the wording of this version can be corrected, and what its parts start from in a follow-up. Anything else needs a new version.",
   ...
 }
 ```

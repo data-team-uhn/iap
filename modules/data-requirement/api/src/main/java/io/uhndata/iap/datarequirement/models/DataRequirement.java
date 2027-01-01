@@ -84,10 +84,12 @@ public class DataRequirement extends Requirement
     @Override
     public boolean isCompatibleWith(@NotNull final Content other)
     {
+        if (!super.isCompatibleWith(other)) {
+            return false;
+        }
         final Optional<String> offered = this.findCataloguePath();
-        return super.isCompatibleWith(other) && offered.isPresent()
-            && offered.equals(Objects.requireNonNull(other.as(DataRequirement.class),
-                "A data requirement adapts to its model").findCataloguePath());
+        return offered.isPresent() && offered.equals(Objects.requireNonNull(other.as(DataRequirement.class),
+            "A data requirement adapts to its model").findCataloguePath());
     }
 
     private Optional<String> findCataloguePath()

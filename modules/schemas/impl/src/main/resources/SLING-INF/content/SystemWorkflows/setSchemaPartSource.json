@@ -1,0 +1,11 @@
+{
+  "jcr:primaryType": "wf:WorkflowDefinition",
+  "title": "Set what a part of a schema version starts from",
+  "v1": {
+    "jcr:primaryType": "wf:WorkflowVersion",
+    "version": "1.0",
+    "tags": ["active"],
+    "targetResourceType": "sch/SchemaPart",
+    "description": "Lets a part of a follow-up start from what a submission gives for a part of the original's schema."
+  }
+}
