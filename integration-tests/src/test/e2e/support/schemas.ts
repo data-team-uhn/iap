@@ -30,6 +30,13 @@ export async function read(request: APIRequestContext, path: string): Promise<Se
   return await response.json() as SerializedNode;
 }
 
+/** Sends an administrator's event, and returns the answer. */
+export async function send(request: APIRequestContext, path: string, event: string, form: Record<string, string> = {}) {
+  const response = await request.post(`${path}.${event}.json`, { headers: adminAuth, form, maxRedirects: 0 });
+  expect(response.ok(), `${event} on ${path}: ${await response.text()}`).toBeTruthy();
+  return await response.json() as { path?: string };
+}
+
 /** Creates a schema from a version of another, and returns its path and its one version, a draft, as listed. */
 export async function copyIntoNewSchema(
   request: APIRequestContext, source: string, title: string, version: string,
@@ -52,7 +59,7 @@ export async function copyIntoNewSchema(
   return { schema, copy: { ...versions[0], '@path': path } };
 }
 
-/** Links some content to other content, writing what the links service would: the schema editor cannot yet. */
+/** Links some content to other content, writing what the links service would. No event links a part to one the sender chooses. */
 export async function link(
   request: APIRequestContext, from: string, type: string, to: string, label = `A ${type} link`,
 ): Promise<void> {

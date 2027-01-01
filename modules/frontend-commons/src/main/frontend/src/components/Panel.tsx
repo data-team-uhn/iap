@@ -18,7 +18,7 @@
 
 import { type ReactNode } from "react";
 
-import { Paper, Stack, Typography } from "@mui/material";
+import { Box, Paper, Stack, Typography } from "@mui/material";
 
 interface PanelProps {
   // The panel's heading, an h2
@@ -42,7 +42,8 @@ function Panel({ title, subtitle, action, children }: PanelProps) {
             { title && <Typography variant="h6" component="h2">{title}</Typography> }
             { subtitle && <Typography variant="description">{subtitle}</Typography> }
           </Stack>
-          {action}
+          {/* On a phone the text wraps, not the button beside it */}
+          { action && <Box sx={{ flexShrink: 0 }}>{action}</Box> }
         </Stack>
       ) }
       {children}

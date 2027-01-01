@@ -1,0 +1,29 @@
+{
+  "jcr:primaryType": "wf:ActivityType",
+  "label": "Remove Link by Label",
+  "category": ["Service Task", "Links and tags"],
+  "description": "Removes the links of one type, with the label the request gives, from the item this step works on (the one an earlier step created, or else the one this request is about). A request for a label no link has is refused.",
+  "priority": 10,
+  "xmlElement": "bpmn:serviceTask",
+  "xmlExtensionElement": "removeLinkByLabel",
+  "jcrNodeType": "wf:Activity",
+  "jcrProperties": "{\"handler\": \"removeLinkByLabel\"}",
+  "linkType": {
+    "jcr:primaryType": "wf:Parameter",
+    "label": "Link type",
+    "description": "The type of the links, e.g. \"followUp\".",
+    "minValues": 1
+  },
+  "labelFrom": {
+    "jcr:primaryType": "wf:Parameter",
+    "label": "Label from",
+    "description": "The request entry holding the label of the links to remove, e.g. \"kind\". A request without it is refused.",
+    "minValues": 1
+  },
+  "subject": {
+    "jcr:primaryType": "wf:Parameter",
+    "label": "Subject",
+    "description": "Which resource the handler works on: \"created\" for what the execution created, if anything, or else the event's target (the default); \"target\" for the event's target even after a creation.",
+    "xmlLocation": "attribute"
+  }
+}

@@ -30,7 +30,7 @@ const serve = (refusal?: string) => stubFetch(() => refusal
   ? jsonResponse({ error: refusal }, 409)
   : jsonResponse({ status: "completed" }));
 
-const renderAction = () => {
+const renderAction = (params?: Record<string, string>) => {
   const reload = vi.fn();
   render(
     <EventAction
@@ -39,6 +39,7 @@ const renderAction = () => {
       icon={<span />}
       label="Retire"
       event="retire"
+      params={params}
       title="Retire Review"
       explanation="No new reviews will start."
       done="Review is retired"
@@ -94,6 +95,18 @@ describe("EventAction", () => {
     expect(notice).toHaveTextContent("Review is retired");
     expect(notice).toHaveClass("MuiAlert-colorSuccess");
     await waitFor(() => { expect(screen.queryByRole("dialog")).not.toBeInTheDocument(); });
+  });
+
+  it("sends what the event says besides its name", async () => {
+    const fetch = serve();
+    renderAction({ reason: "Replaced" });
+
+    fireEvent.click(within(await openConfirmation()).getByRole("button", { name: "Retire" }));
+
+    await waitFor(() => { expect(fetch).toHaveBeenCalled(); });
+    const [ url, init ] = fetch.mock.calls[0];
+    expect(url).toBe("/Workflows/review.retire.json");
+    expect(new URLSearchParams(init?.body as URLSearchParams).get("reason")).toBe("Replaced");
   });
 
   it("shows the engine's refusal and leaves the page as it was", async () => {

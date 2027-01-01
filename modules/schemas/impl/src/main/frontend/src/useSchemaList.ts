@@ -18,7 +18,7 @@
 
 import { useNode } from "@iap/frontend-commons/useNode";
 
-import { listing, schemasOf, SCHEMAS_ROOT } from "./schemaModel";
+import { schemasOf, SCHEMAS_ROOT } from "./schemaModel";
 
 export const schemaPageUrl = (name: string): string => `/admin/schemas/${encodeURIComponent(name)}`;
 
@@ -30,9 +30,10 @@ export const versionPageUrl = (schemaName: string, versionName: string): string 
 export const comparisonPageUrl = (schemaName: string, base: string, compared: string): string =>
   `${versionPageUrl(schemaName, compared)}?compare=${encodeURIComponent(base)}`;
 
-// Every schema with its versions, drafts and retired ones included.
+// Every schema with its versions, drafts and retired ones included. Read without the events and fields of each, which
+// take the server long to work out for them all.
 export function useSchemaList() {
-  const { value, loading, loadError, reload } = useNode(SCHEMAS_ROOT, listing(2), schemasOf);
+  const { value, loading, loadError, reload } = useNode(SCHEMAS_ROOT, "2.simple.-active", schemasOf);
 
   return { schemas: value ?? [], loading, loadError, reload };
 }

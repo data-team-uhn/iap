@@ -223,6 +223,8 @@ alone. An event no guard admits is refused with a 409, and `@events` (see
 | a schema | `update` (`patch`) | | edit `title` |
 | a schema | `retire` | not `retired` | tag it `retired` |
 | a schema | `activate` | `retired` | remove `retired` |
+| a schema | `offerFollowUp` (`kind`, `schema`) | | offer a follow-up of that name, filed on the other schema ([dossiers](dossiers.md#offering-follow-ups)) |
+| a schema | `withdrawFollowUp` (`kind`) | | stop offering it |
 | a schema | `discard` | | delete it, with its versions |
 | a version | `update` (`patch`) | `draft` | edit `version`, `description`, `workflow` |
 | a version | `update` (`patch`) | not `draft` | edit `description` |
@@ -365,10 +367,10 @@ a new version of the same schema, has follow-ups start from it as well
 ## In the admin console
 
 The Schemas tool (`/admin/schemas`) lists every schema with its versions nested under
-it. Each schema has a page, `/admin/schemas/<schema>`, listing its versions, and each
-version a page of its own, `/admin/schemas/<schema>/<version>`, showing everything it
-asks of a submission. A version is edited on its page, and each change is sent as an
-event.
+it. Each schema has a page, `/admin/schemas/<schema>`, listing its versions and the
+[follow-ups](dossiers.md#offering-follow-ups) it offers. Each version has a page of its
+own, `/admin/schemas/<schema>/<version>`, showing everything it asks of a submission. A
+version is edited on its page, and each change is sent as an event.
 
 `/admin/schemas/<schema>/<version>?compare=<other>` shows what changed from `<other>`
 to `<version>`: the parts added, removed, changed and moved, and the fields that

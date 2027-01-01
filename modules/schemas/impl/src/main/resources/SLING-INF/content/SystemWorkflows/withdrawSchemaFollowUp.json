@@ -1,0 +1,11 @@
+{
+  "jcr:primaryType": "wf:WorkflowDefinition",
+  "title": "Withdraw a follow-up from a schema",
+  "v1": {
+    "jcr:primaryType": "wf:WorkflowVersion",
+    "version": "1.0",
+    "tags": ["active"],
+    "targetResourceType": "sch/Schema",
+    "description": "Stops submissions filed on a schema from being followed up by one kind of follow-up. Those already started stay."
+  }
+}

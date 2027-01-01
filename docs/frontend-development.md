@@ -250,6 +250,11 @@ shows what changed since an older version. It is a module of its own,
 `modules/documents/pdf-viewer`, imported as `@iap/documents-pdf-viewer/PdfViewer`, and
 its [README](../modules/documents/pdf-viewer/README.md) describes it.
 
+A list whose items can be removed uses `useFocusAfterRemoval(keys)`. A removed item takes
+the button that was pressed with it, and the keyboard focus would fall to the top of the
+page. The hook moves it to the button that removes the next item, or to an element the
+list chooses, such as its Add button, once none is left.
+
 Before a file is uploaded, check it with `validateUpload` from
 `@iap/frontend-commons/fileValidation`. It refuses an empty or oversized file, a type the
 caller does not take, and a PDF or Word file whose content does not match its name; see

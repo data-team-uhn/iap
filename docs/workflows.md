@@ -652,7 +652,8 @@ the execution has created, once it has created something, and on the target othe
 | `renameContent` | `namePattern` | Renames the target to the event's `name` |
 | `replaceContent` | `child`, `nodeTypes` | Replaces a child with the tree the event gives as `content` |
 | `copyContent` | `sourceType`, `skipProperties`, `dropTagCategories` | Copies what the event's `source` holds |
-| `addLink` | `linkType`, `to`, `linkLabel` | Links to the content the event names in its `to` entry |
+| `addLink` | `linkType`, `to`, `linkLabel`, `labelFrom`, `uniqueLabel` | Links to the content the event names in its `to` entry |
+| `removeLinkByLabel` | `linkType`, `labelFrom` | Removes the links of that type with the label the event gives |
 | `assignSerialNumber` | `series`, `prefix`, `digits`, `property` | Gives the host a serial number such as `IA-00042`, in `serialNumber` or the `property` named: the prefix, if any, then the next number of the series, zero-padded to `digits`; a host with a value there keeps it |
 
 `assignSerialNumber` takes its numbers from the series the activity names, through the
@@ -817,10 +818,20 @@ conditions module repoints `answer` operands naming a question by UUID at its co
 Without a `source`, it does nothing.
 
 `addLink` links what the execution acts on to the content the event names in its `to`
-entry, with a link of `linkType`; an event naming nothing links nothing. That is how a
-copy says where it came from: `createSchemaVersion` links a version made as a copy to
-its source with a `copiedFrom` link, a type the [links](links.md) module ships. That
-type is not `copied`, so a copy of the copy names only its own source.
+entry, with a link of `linkType`. An event naming nothing links nothing, unless it has
+to give the link's label. That is how a copy says where it came from:
+`createSchemaVersion` links a version made as a copy to its source with a `copiedFrom`
+link, a type the [links](links.md) module ships. That type is not `copied`, so a copy of
+the copy names only its own source.
+
+The link's label is what the event gives in the entry `labelFrom` names, or else the
+fixed `linkLabel`, if any. With `uniqueLabel`, a second link of the type with the same
+label is refused, whatever its case. Nothing can be linked to itself.
+
+`removeLinkByLabel` removes the links of its type with the label the event gives in the
+entry `labelFrom` names, wherever they lead, and refuses the event when there are none.
+The label is compared exactly. `offerSchemaFollowUp` and `withdrawSchemaFollowUp` use
+the two to keep the [follow-ups](dossiers.md#follow-up-link-types) a schema offers.
 
 ## Managing workflows
 
