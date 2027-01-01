@@ -1152,7 +1152,7 @@
             <configuration>
               <rules>
                 <requireMavenVersion>
-                  <version>3.8.7</version>
+                  <version>3.9.0</version>
                 </requireMavenVersion>
                 <requirePluginVersions>
                   <message>Best Practice is to always define plugin versions!</message>
