@@ -18,6 +18,7 @@
 package io.uhndata.iap.schemas.editing.internal;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.function.Function;
 
 /**
@@ -47,12 +48,23 @@ public final class PartNames
      */
     public static String of(final Function<String, String> propertyOf, final String pathInVersion)
     {
+        return find(propertyOf)
+            .map(name -> "\"" + name + "\"")
+            .orElse(pathInVersion);
+    }
+
+    /**
+     * What a part is called.
+     *
+     * @param propertyOf reads one of the part's properties by name, returning {@code null} if the part does not have it
+     * @return the first name that is not blank; empty if it has none
+     */
+    public static Optional<String> find(final Function<String, String> propertyOf)
+    {
         return NAMED_BY.stream()
             .map(propertyOf)
             .filter(name -> name != null && !name.isBlank())
-            .findFirst()
-            .map(name -> "\"" + name + "\"")
-            .orElse(pathInVersion);
+            .findFirst();
     }
 
     /**

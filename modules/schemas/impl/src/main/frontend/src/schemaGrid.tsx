@@ -22,7 +22,7 @@ import { nameOf, tagsOf, type SerializedNode } from "@iap/frontend-commons/seria
 import { versionLabelOf } from "@iap/frontend-commons/versionNumbers";
 import LifecycleChip from "@iap/tags/LifecycleChip";
 
-import { listing, SCHEMAS_ROOT, versionsOf } from "./schemaModel";
+import { LISTING_SELECTORS, SCHEMAS_ROOT, versionsOf } from "./schemaModel";
 import { schemaPageUrl, versionPageUrl } from "./useSchemaList";
 
 export const SCHEMA_TYPE = "sch/Schema";
@@ -64,7 +64,7 @@ registerEntityType(SCHEMA_TYPE, {
   homepage: SCHEMAS_ROOT,
   columns: COLUMNS,
   defaultSort: { field: "title", sort: "asc" },
-  children: { selectors: listing(1), rows: versionRows, treeField: "title",
+  children: { selectors: LISTING_SELECTORS, rows: versionRows, treeField: "title",
     countLabel: count => (count === 1 ? "1 version" : `${count} versions`) },
   rowLink: row => (isVersion(row)
     ? versionPageUrl(nameOf(row[SCHEMA_OF] as SerializedNode), nameOf(row))

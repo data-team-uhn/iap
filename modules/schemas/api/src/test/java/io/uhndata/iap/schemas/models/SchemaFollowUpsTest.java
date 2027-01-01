@@ -34,6 +34,8 @@ import io.uhndata.iap.links.models.Linkable;
 import io.uhndata.iap.links.testing.LinkServices;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Unit tests for {@link Schema#getFollowUps()}. JCR-backed, since links are references.
@@ -101,6 +103,17 @@ class SchemaFollowUpsTest
         this.context.resourceResolver().delete(this.get(AMENDMENT));
 
         assertEquals(List.of(), this.offers());
+    }
+
+    @Test
+    void saysWhetherItOffersFollowUpsOnAnotherSchema() throws Exception
+    {
+        this.create("/Schemas/closure", Schema.RESOURCE_TYPE);
+        this.link("Amendment", AMENDMENT);
+        final Schema study = this.get(STUDY).adaptTo(Schema.class);
+
+        assertTrue(study.offersFollowUpsOn(this.get(AMENDMENT).adaptTo(Schema.class)));
+        assertFalse(study.offersFollowUpsOn(this.get("/Schemas/closure").adaptTo(Schema.class)));
     }
 
     /** What the study offers, sorted: links are kept in no particular order. */

@@ -1,4 +1,5 @@
 {
   "jcr:primaryType": "sling:Folder",
-  "sling:resourceSuperType": "sch/Requirement"
+  "sling:resourceSuperType": "sch/Requirement",
+  "carriesOver": true
 }

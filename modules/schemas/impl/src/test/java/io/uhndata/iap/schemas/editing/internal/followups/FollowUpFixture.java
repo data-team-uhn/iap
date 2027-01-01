@@ -74,6 +74,7 @@ final class FollowUpFixture
         for (final String base : List.of("FormItem", "Requirement")) {
             context.create().resource("/libs/sch/" + base, "sling:resourceSuperType", SchemaPart.RESOURCE_TYPE);
         }
+        context.create().resource("/libs/sch/Question", "sling:resourceSuperType", "sch/FormItem", "carriesOver", true);
         this.links = LinkServices.installIn(context);
         this.links.defineInternal(CARRIES_OVER);
         this.links.defineInternal(FOLLOW_UP);

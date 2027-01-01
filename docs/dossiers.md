@@ -99,11 +99,13 @@ Publishing or reactivating a version of the original's schema adds the links int
 The `linkFollowUps` step (`LinkFollowUpsHandler`, `schemas/impl`) looks at every part,
 in any version of any schema, that starts from another version of the same schema. It
 links the part to the one at the same place in the version being published, by its path
-within the version. Where a part starts from several versions, the newest that has a
-match decides. A part is left as it is when:
+within the version. Where a part starts from several versions, the newest of them
+decides: what it starts from in an older one may be a choice that was replaced since. A
+part is left as it is when:
 
 - it already has a link into the version;
 - nothing is at that place any more;
+- its type does not [carry over](#choosing-what-a-part-starts-from);
 - the part there takes another answer: it is of another type, a question with another
   `dataType`, or a data requirement on another catalogue. `SchemaPart.isCompatibleWith`
   decides this, here and when content is carried over.
@@ -147,6 +149,39 @@ schemas to choose from.
 Withdrawing a kind only stops new follow-ups. Those already started stay as they are,
 and so do the `carriesOver` links between the parts, which work again if the kind is
 offered again.
+
+### Choosing what a part starts from
+
+On a follow-up's version, in the admin console, an administrator picks what each part
+starts from in every schema that offers the follow-up. The part's card then says it.
+Saving sends a `startFrom` event to the part, for each schema changed. A version in any
+state accepts it, since links are not part of what publishing freezes.
+
+| Parameter | What it says |
+|---|---|
+| `original` | **Required.** The path of the schema the part starts from |
+| `source` | The path of a part of that schema's active version. Without it, the part starts from nothing in the schema |
+
+The choice is for the whole schema, not for one version of it. The `setPartSource` task
+(`SetPartSourceHandler`, `schemas/impl`) links the part to the one picked, and to the
+one at the same place in each retired version, if it takes the same answer. Each link
+replaces those the part had into that version. A version where nothing matches keeps its
+links, so that submissions filed on it still carry over. Drafts are left alone, since
+publishing one links it. Clearing removes the links into every version.
+
+**Whether a part can start from another is a setting of its type.** A type turns it on
+with `"carriesOver": true` in its own entry under `/libs`, such as
+`/libs/sch/Question/ROOT.json`. A type that says nothing takes what the type it extends
+says. `SchemaPart.mayCarryOver()` reads it. Questions, document requirements and data
+requirements turn it on. Another type needs two things besides. Its nodes must be
+`mix:referenceable`, which a requirement always is and a section is not, or no link can
+point at them. And for its content to be carried, a module has to register a
+[`PartCarrier`](#carrying-over) for it.
+
+`GET <version>.partSources.json` (`PartSourcesServlet`) answers for a whole version. It
+lists the schemas that offer the follow-up and have an active version, with the parts of
+that version whose type can carry over. For each part of the follow-up, it says what it
+can start from, and what it has links to now.
 
 ## Opening a dossier
 

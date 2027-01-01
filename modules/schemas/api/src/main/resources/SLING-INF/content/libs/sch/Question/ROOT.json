@@ -1,4 +1,5 @@
 {
   "jcr:primaryType": "sling:Folder",
-  "sling:resourceSuperType": "sch/FormItem"
+  "sling:resourceSuperType": "sch/FormItem",
+  "carriesOver": true
 }

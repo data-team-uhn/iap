@@ -1,0 +1,11 @@
+{
+  "jcr:primaryType": "wf:ActivityType",
+  "label": "Set Part Source",
+  "category": ["Service Task", "Schemas"],
+  "description": "Sets what the schema part this request is about starts from in a follow-up. The request names the original's schema in \"original\", and a part of its active version in \"source\". A request without a source has the part start from nothing in that schema.",
+  "priority": 10,
+  "xmlElement": "bpmn:serviceTask",
+  "xmlExtensionElement": "setPartSource",
+  "jcrNodeType": "wf:Activity",
+  "jcrProperties": "{\"handler\": \"setPartSource\"}"
+}

@@ -25,11 +25,11 @@ import { nextVersionLabel as labelAfter, versionLabelOf } from "@iap/frontend-co
 
 export const SCHEMAS_ROOT = "/Schemas";
 
-// The selectors for reading schemas and versions in a list. `simple` leaves out the repository's
+// The selectors for reading a schema and its versions in a list. `simple` leaves out the repository's
 // bookkeeping, and the content of each version. `events` and `fields` add the events the current user
 // may send to each node, and the fields an update would change. `-active` keeps the drafts and the
 // retired, which the schema serialization leaves out of a list by default.
-export const listing = (depth: number): string => `${depth}.simple.events.fields.-active`;
+export const LISTING_SELECTORS = "1.simple.events.fields.-active";
 
 const isOfType = (value: unknown, primaryType: string): value is SerializedNode =>
   typeof value === "object" && value !== null && (value as SerializedNode)["jcr:primaryType"] === primaryType;

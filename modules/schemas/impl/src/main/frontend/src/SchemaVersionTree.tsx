@@ -19,6 +19,7 @@
 import { Fragment, useMemo, useState } from "react";
 
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
+import InputOutlinedIcon from "@mui/icons-material/InputOutlined";
 import KeyboardArrowRightIcon from "@mui/icons-material/KeyboardArrowRight";
 import { Box, Chip, Collapse, IconButton, Stack, type Theme, Tooltip, Typography } from "@mui/material";
 import { type SystemStyleObject } from "@mui/system";
@@ -27,6 +28,7 @@ import AppliesWhenLine from "@iap/conditions/AppliesWhenLine";
 import { whenApplies } from "@iap/conditions/conditionModel";
 import { useTagChoices } from "@iap/conditions/useTagChoices";
 import CodePill from "@iap/frontend-commons/components/CodePill";
+import EditableLine from "@iap/frontend-commons/components/EditableLine";
 import { creatableOf } from "@iap/frontend-commons/fields/fieldsModel";
 import { nameOf, pathOf, textOf, type SerializedNode } from "@iap/frontend-commons/serializedNode";
 import { TOUCH_REACH } from "@iap/frontend-commons/touchTarget";
@@ -47,6 +49,7 @@ import {
 } from "./schemaVersionTreeModel";
 import { useConditionEditor } from "./useConditionEditor";
 import { useOptionsFrom } from "./useOptionsFrom";
+import { usePartSourceEditor } from "./usePartSourceEditor";
 import { useVersionConditions, VersionConditionsContext } from "./versionConditions";
 
 // One of a part's chips
@@ -65,21 +68,22 @@ interface PartCardProps {
   siblings: SerializedNode[];
 }
 
-// One requirement, section or question, with what it contains nested inside. A part holding other parts starts
-// open, and any other part starts closed. When the part applies shows either way. While something is moving, a
-// closed part offers a place at its end, under its heading. Choosing it opens the part to show what went there.
-// Opening the part shows the other places.
+// One requirement, section or question, with what it contains nested inside. A part holding other parts starts open,
+// and any other part starts closed. When the part applies, and what it starts from, show either way. While something is
+// moving, a closed part offers a place at its end, under its heading. Choosing it opens the part to show what went
+// there. Opening the part shows the other places.
 function PartCard({ part, parent, siblings }: PartCardProps) {
   const type = schemaPartTypeOf(resourceTypeOf(part));
   const children = partsOf(part);
   const condition = conditionOf(part);
   const { sources } = useVersionConditions();
   const when = condition && whenApplies(condition, sources);
-  const conditionEditor = useConditionEditor(part, type.label.toLowerCase());
+  const conditionEditor = useConditionEditor(part, type.noun);
   const description = textOf(part, "description");
   const details = type.details?.(part) ?? null;
   const [ open, setOpen ] = useState(children.length > 0);
   const { ref, surface, content } = useMoveHighlight<HTMLLIElement>(part);
+  const sourceEditor = usePartSourceEditor(part, type.noun, ref);
   const { Icon } = type;
   const phone = usePhone();
   const typeIcon = (style: SystemStyleObject<Theme>) => (
@@ -145,11 +149,19 @@ function PartCard({ part, parent, siblings }: PartCardProps) {
               </Stack>
             ) }
             { when && <AppliesWhenLine onEdit={conditionEditor.edit}>{when}</AppliesWhenLine> }
+            { sourceEditor.lines.map(({ original, text }) => (
+              <EditableLine key={original} Icon={InputOutlinedIcon} accent="text.secondary" surface="action.hover"
+                editLabel="Change what it starts from" onEdit={sourceEditor.edit}>
+                {text}
+              </EditableLine>
+            )) }
           </Stack>
           <Stack direction="row" sx={{ flexShrink: 0, ml: 1 }}>
-            <SchemaNodeActions node={part} parent={parent} siblings={siblings} what={type.label.toLowerCase()}
-              editCondition={conditionEditor.edit} />
+            <SchemaNodeActions node={part} parent={parent} siblings={siblings} what={type.noun}
+              editCondition={conditionEditor.edit}
+              editSource={sourceEditor.lines.length === 0 ? sourceEditor.edit : undefined} />
             {conditionEditor.dialog}
+            {sourceEditor.dialog}
           </Stack>
         </Stack>
       </Stack>

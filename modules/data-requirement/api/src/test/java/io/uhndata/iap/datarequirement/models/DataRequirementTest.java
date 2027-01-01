@@ -117,6 +117,15 @@ class DataRequirementTest
     }
 
     @Test
+    void mayCarryOverAsItsShippedTypeSays()
+    {
+        this.context.load().json("/SLING-INF/content/libs/datareq/DataRequirement/ROOT.json",
+            "/libs/" + DataRequirement.RESOURCE_TYPE);
+
+        assertTrue(requirement().mayCarryOver());
+    }
+
+    @Test
     void resolvesTheCatalogueVersionItOffers() throws RepositoryException
     {
         createCatalogue();

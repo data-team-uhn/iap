@@ -17,11 +17,8 @@
  */
 package io.uhndata.iap.schemas.editing.internal.followups;
 
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Objects;
-import java.util.function.Function;
-import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import io.uhndata.iap.schemas.models.FollowUpOffer;
@@ -61,7 +58,9 @@ record FollowUpGap(SchemaVersion followUp, SchemaVersion original, List<CarriedP
         if (!original.isActive()) {
             return Stream.empty();
         }
-        return keepOneOfEach(original.requireSchema().getFollowUps().stream().map(FollowUpOffer::schema))
+        return original.requireSchema().getFollowUps().stream()
+            .map(FollowUpOffer::schema)
+            .filter(new FirstOfEach<>())
             .map(Schema::getActiveVersion)
             .filter(Objects::nonNull)
             .filter(SchemaVersion::isOpen)
@@ -74,22 +73,14 @@ record FollowUpGap(SchemaVersion followUp, SchemaVersion original, List<CarriedP
             return Stream.empty();
         }
         final List<CarriedPart> parts = CarriedPart.readPartsOf(followUp);
-        final String followUpSchemaPath = followUp.requireSchema().getPath();
-        return keepOneOfEach(parts.stream().flatMap(CarriedPart::getSourceSchemas))
-            .filter(originalSchema -> originalSchema.getFollowUps().stream()
-                .anyMatch(offer -> followUpSchemaPath.equals(offer.schema().getPath())))
+        final Schema followUpSchema = followUp.requireSchema();
+        return parts.stream()
+            .flatMap(CarriedPart::getSourceSchemas)
+            .filter(new FirstOfEach<>())
+            .filter(originalSchema -> originalSchema.offersFollowUpsOn(followUpSchema))
             .map(Schema::getActiveVersion)
             .filter(Objects::nonNull)
             .map(original -> findGapBetween(followUp, parts, original));
-    }
-
-    /** Reading a schema twice gives two models that are not equal, so {@code distinct()} would keep both. */
-    private static Stream<Schema> keepOneOfEach(final Stream<Schema> schemas)
-    {
-        return schemas
-            .collect(Collectors.toMap(Schema::getPath, Function.identity(), (first, again) -> first,
-                LinkedHashMap::new))
-            .values().stream();
     }
 
     private static FollowUpGap findGapBetween(final SchemaVersion followUp, final List<CarriedPart> parts,

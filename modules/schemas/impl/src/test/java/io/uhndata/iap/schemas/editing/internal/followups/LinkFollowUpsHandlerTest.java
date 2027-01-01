@@ -163,6 +163,31 @@ class LinkFollowUpsHandlerTest
     }
 
     @Test
+    void doesNotBringBackAChoiceThatWasReplaced() throws Exception
+    {
+        this.fixture.question(STUDY, "groups", "long");
+        this.fixture.carryOver(AMENDMENT + ARMS, OLD_STUDY + ARMS);
+        this.fixture.carryOver(AMENDMENT + ARMS, STUDY + "/form/groups");
+        this.fixture.waitForTheClock();
+        this.fixture.version(this.fixture.get(FollowUpFixture.STUDY_SCHEMA), "v3", "active");
+        this.fixture.question("/Schemas/study/v3", "arms", "long");
+
+        this.linkFollowUpsTo("/Schemas/study/v3");
+
+        assertEquals(List.of(OLD_STUDY + ARMS, STUDY + "/form/groups"), this.fixture.sourcesOf(AMENDMENT + ARMS));
+    }
+
+    @Test
+    void leavesAPartOfATypeThatDoesNotCarryOver() throws Exception
+    {
+        this.fixture.carryOver(AMENDMENT + "/form", OLD_STUDY + "/form");
+
+        this.linkFollowUpsTo(STUDY);
+
+        assertEquals(List.of(OLD_STUDY + "/form"), this.fixture.sourcesOf(AMENDMENT + "/form"));
+    }
+
+    @Test
     void linksAPartOfAFollowUpThatIsCheckedIn() throws Exception
     {
         this.fixture.carryOver(AMENDMENT + ARMS, OLD_STUDY + ARMS);

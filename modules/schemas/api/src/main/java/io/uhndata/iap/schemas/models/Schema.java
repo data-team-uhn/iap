@@ -129,6 +129,17 @@ public class Schema extends Entity
             .toList();
     }
 
+    /**
+     * Whether submissions on this schema can be followed up by submissions on another, under any kind.
+     *
+     * @param followUp the other schema
+     * @return {@code true} if one of {@link #getFollowUps the offers} is filed on it
+     */
+    public boolean offersFollowUpsOn(@NotNull final Schema followUp)
+    {
+        return this.getFollowUps().stream().anyMatch(offer -> offer.schema().getPath().equals(followUp.getPath()));
+    }
+
     private Stream<FollowUpOffer> readOffer(final InternalLink link)
     {
         final String kind = link.getLabel();

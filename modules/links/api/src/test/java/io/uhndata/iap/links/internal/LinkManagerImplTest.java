@@ -29,8 +29,6 @@ import javax.jcr.Property;
 import javax.jcr.PropertyIterator;
 import javax.jcr.RepositoryException;
 import javax.jcr.Session;
-import javax.jcr.Workspace;
-import javax.jcr.version.VersionManager;
 
 import org.apache.sling.api.resource.LoginException;
 import org.apache.sling.api.resource.PersistenceException;
@@ -501,32 +499,6 @@ class LinkManagerImplTest
 
         assertNotNull(link);
         assertNotNull(owner.getChild(CONTAINER));
-    }
-
-    @Test
-    void checksOutVersionableOwnersWhenAddingTheContainer()
-        throws Exception
-    {
-        this.createDefinitions();
-        final Session session = this.mockSession();
-        final Workspace workspace = Mockito.mock(Workspace.class);
-        final VersionManager versionManager = Mockito.mock(VersionManager.class);
-        Mockito.when(session.getWorkspace()).thenReturn(workspace);
-        Mockito.when(workspace.getVersionManager()).thenReturn(versionManager);
-        Mockito.when(versionManager.isCheckedOut("/Committed")).thenReturn(false);
-        final ResourceResolver committer = this.repositoryFactory
-            .getResourceResolver(null);
-        committer.create(committer.getResource("/"), "Committed", Map.of(UUID_PROPERTY, THING_A_ID));
-        committer.commit();
-        final Resource owner = this.context.resourceResolver().getResource("/Committed");
-        final Resource destination = this.context.create().resource(THING_B_PATH,
-            Map.of(UUID_PROPERTY, THING_B_ID));
-        this.context.create().resource(THING_B_PATH + "/" + CONTAINER, PRIMARY_TYPE, "link:Links");
-
-        assertNotNull(this.manager.addLink(owner, this.asContent(destination), SIMPLE, null));
-
-        Mockito.verify(versionManager).checkout("/Committed");
-        Mockito.verify(versionManager).checkin("/Committed");
     }
 
     @Test

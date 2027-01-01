@@ -17,6 +17,7 @@
  */
 
 import { jsonResponse, stubFetch } from "@iap/frontend-commons/fetch.fixture";
+import { NO_SOURCES, type VersionSources } from "@iap/schemas/partSourcesModel";
 
 // A stand-in server for the schema tool's tests. It serves the schemas and the lifecycle tag
 // definitions, and records every event posted. It answers each event as a test asks: completed,
@@ -69,11 +70,11 @@ export const HOMEPAGE = {
     "@events": OPEN_SCHEMA, "@fields": TITLE,
     "v1": {
       "jcr:primaryType": "sch:SchemaVersion", "version": "1.0", "tags": ["retired"], "@events": RETIRED,
-      "@fields": PUBLISHED_FIELDS, "@notice": "Only the wording of this version can be corrected.",
+      "@fields": PUBLISHED_FIELDS, "@notice": "Only the wording of this version can be corrected, and what its parts start from.",
     },
     "v2": {
       "jcr:primaryType": "sch:SchemaVersion", "version": "2.0", "description": "Current", "tags": ["active"],
-      "@events": ACTIVE, "@fields": PUBLISHED_FIELDS, "@notice": "Only the wording of this version can be corrected.",
+      "@events": ACTIVE, "@fields": PUBLISHED_FIELDS, "@notice": "Only the wording of this version can be corrected, and what its parts start from.",
     },
     "v3": {
       "jcr:primaryType": "sch:SchemaVersion", "version": "3.0", "tags": ["draft"], "@events": DRAFT,
@@ -153,7 +154,7 @@ export const CONTENT: Record<string, Record<string, unknown>> = {
         "short": { ...option("short", "Short"), "@events": [ "discard", "move", "update" ] },
         "full": { ...option("full", "Full"), "@events": [ "discard", "move", "update" ] },
       }),
-      "age": question({ "jcr:uuid": "uuid-age", "text": "Your age", "@events": [ "condition", "discard", "move" ] }),
+      "age": question({ "jcr:uuid": "uuid-age", "text": "Your age", "@events": [ "condition", "discard", "move", "startFrom" ] }),
     }),
     "followUp": requirement("FormRequirement", {
       "label": "Follow-up", "@events": [ "condition", "create", "discard", "move", "update" ], "@creatable": FORM_ITEMS,
@@ -216,7 +217,7 @@ export const CONTENT: Record<string, Record<string, unknown>> = {
       "cond:condition": { "jcr:primaryType": "cond:ConditionGroup", "requireAll": true },
     }),
     "audit": requirement("AuditRequirement", {
-      label: "Audit", "cond:condition": { "jcr:primaryType": "cond:Mystery" },
+      "label": "Audit", "@events": [ "startFrom" ], "cond:condition": { "jcr:primaryType": "cond:Mystery" },
     }),
   },
 };
@@ -265,18 +266,34 @@ export const FIELD_DEFINITIONS: Record<string, Record<string, unknown>> = {
   } } } },
 };
 
+// The selector each of these keys is added for. Without it, the key is left out.
+const ADDED_FOR: Record<string, string> = {
+  "@events": "events", "@fields": "fields", "@notice": "fields", "@creatable": "creatable",
+};
+
+// Answers with what the URL's selectors ask for. A list's selectors are in its query.
+const nodeResponse = (url: string, node: Record<string, unknown>) => {
+  const selectors = decodeURIComponent(url).split(/[.?&=]/);
+  const isAsked = (key: string) => !(key in ADDED_FOR) || selectors.includes(ADDED_FOR[key]);
+  return jsonResponse(JSON.parse(JSON.stringify(node, (key, value: unknown) => isAsked(key) ? value : undefined)));
+};
+
 // Installs the server. `homepage` is what /Schemas serves; a schema is served from its own entry.
 // `answers` picks the answer to an event by the URL it is posted to; `failReads` makes every read of
 // schemas fail with that status, and `failContent` only the reads of a whole version. `gaps` is what follow-ups leave
-// empty, by the path of the version asked about, and `failGaps` makes asking fail.
+// empty, by the path of the version asked about, and `failGaps` makes asking fail. `sources` and `failSources` are the
+// same for what the parts of a version start from.
 export function serveSchemas(
-  { homepage = HOMEPAGE, answers = {}, failReads, failContent, gaps = {}, failGaps = false }: {
+  { homepage = HOMEPAGE, answers = {}, failReads, failContent, gaps = {}, failGaps = false,
+    sources = {}, failSources = false }: {
     homepage?: Record<string, unknown>;
     answers?: Record<string, EventAnswer>;
     failReads?: number;
     failContent?: number;
     gaps?: Record<string, unknown[]>;
     failGaps?: boolean;
+    sources?: Record<string, VersionSources>;
+    failSources?: boolean;
   } = {},
 ): PostedEvent[] {
   const posted: PostedEvent[] = [];
@@ -304,6 +321,10 @@ export function serveSchemas(
     if (url.endsWith(".followUpGaps.json")) {
       return failGaps ? jsonResponse({}, 500) : jsonResponse({ status: "ok", gaps: gaps[url.replace(".followUpGaps.json", "")] ?? [] });
     }
+    if (url.endsWith(".partSources.json")) {
+      const answer = sources[url.replace(".partSources.json", "")] ?? NO_SOURCES;
+      return failSources ? jsonResponse({}, 500) : jsonResponse({ status: "ok", ...answer });
+    }
     const links = /^\/Schemas\/([^./]+)\/([^./]+)\/link:links\./.exec(url);
     if (links) {
       const held = ((homepage[links[1]] as Record<string, unknown> | undefined)?.[links[2]] as
@@ -322,7 +343,7 @@ export function serveSchemas(
       const [ , schema, name ] = version;
       const node = (homepage[schema] as Record<string, unknown> | undefined)?.[name];
       return node
-        ? jsonResponse(withPaths(`/Schemas/${schema}/${name}`, { ...node, ...CONTENT[`${schema}/${name}`] }))
+        ? nodeResponse(url, withPaths(`/Schemas/${schema}/${name}`, { ...node, ...CONTENT[`${schema}/${name}`] }))
         : jsonResponse({}, 404);
     }
     // A listing that does not ask for `-active` would be served without the drafts and the retired
@@ -333,15 +354,15 @@ export function serveSchemas(
       const rows = Object.entries(homepage)
         .filter(([, value]) => (value as Record<string, unknown>)["jcr:primaryType"] === "sch:Schema")
         .map(([name, value]) => withPaths(`/Schemas/${name}`, value as Record<string, unknown>));
-      return jsonResponse({ rows, offset: 0, limit: 25, returnedrows: rows.length, totalrows: rows.length,
+      return nodeResponse(url, { rows, offset: 0, limit: 25, returnedrows: rows.length, totalrows: rows.length,
         totalIsApproximate: false });
     }
     if (url.startsWith("/Schemas.")) {
-      return jsonResponse(withPaths("/Schemas", homepage));
+      return nodeResponse(url, withPaths("/Schemas", homepage));
     }
     const name = /^\/Schemas\/([^./]+)\./.exec(url)?.[1] ?? "";
     return name in homepage
-      ? jsonResponse(withPaths(`/Schemas/${name}`, homepage[name] as Record<string, unknown>)) : jsonResponse({}, 404);
+      ? nodeResponse(url, withPaths(`/Schemas/${name}`, homepage[name] as Record<string, unknown>)) : jsonResponse({}, 404);
   });
   return posted;
 }

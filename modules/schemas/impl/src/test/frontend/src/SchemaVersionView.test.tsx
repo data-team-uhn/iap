@@ -123,7 +123,7 @@ describe("SchemaVersionView", () => {
 
   it.each([
     [ "v3", "Everything in this version can change until it is activated." ],
-    [ "v2", "Only the wording of this version can be corrected." ],
+    [ "v2", "Only the wording of this version can be corrected, and what its parts start from." ],
   ])("says what can change in %s, as its update does", async (versionName, notice) => {
     serveSchemas();
     renderVersion("study", versionName);

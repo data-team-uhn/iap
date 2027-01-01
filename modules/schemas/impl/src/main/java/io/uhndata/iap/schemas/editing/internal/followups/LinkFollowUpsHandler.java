@@ -28,7 +28,6 @@ import org.osgi.service.component.annotations.Component;
 
 import io.uhndata.iap.schemas.models.SchemaPart;
 import io.uhndata.iap.schemas.models.SchemaVersion;
-import io.uhndata.iap.workflows.api.InvalidPayloadException;
 import io.uhndata.iap.workflows.api.WorkflowDefinitionException;
 import io.uhndata.iap.workflows.api.WorkflowException;
 import io.uhndata.iap.workflows.spi.ExecutionHost;
@@ -74,23 +73,13 @@ public class LinkFollowUpsHandler implements ServiceTaskHandler
         for (final CarriedPart part : CarriedPart.findPartsLinkedToSiblingsOf(version)) {
             final SchemaPart match = part.findMatchIn(version);
             if (match != null) {
-                link(part, match);
+                new PartLinker(part.getPart()).link(match);
                 linked.add(part.getVersion().getPath());
             }
         }
         for (final String followUp : linked) {
             context.recordRole(Objects.requireNonNull(resolver.getResource(followUp), "A part belongs to a version"),
                 "linked to " + version.getPath());
-        }
-    }
-
-    private static void link(final CarriedPart part, final SchemaPart source) throws InvalidPayloadException
-    {
-        try {
-            part.startFrom(source);
-        } catch (final IllegalArgumentException e) {
-            throw new InvalidPayloadException("Cannot link " + part.getPart().getPath() + " to " + source.getPath()
-                + ": " + e.getMessage());
         }
     }
 }

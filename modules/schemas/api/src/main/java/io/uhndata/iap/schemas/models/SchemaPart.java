@@ -17,8 +17,11 @@
  */
 package io.uhndata.iap.schemas.models;
 
+import java.util.Objects;
 import java.util.stream.Stream;
 
+import org.apache.sling.api.resource.Resource;
+import org.apache.sling.api.resource.ResourceResolver;
 import org.jetbrains.annotations.NotNull;
 
 import io.uhndata.iap.content.models.Content;
@@ -39,6 +42,10 @@ public abstract class SchemaPart extends EntityPart
     /** The {@code sling:resourceType} of a {@code sch:SchemaPart} node. */
     public static final String RESOURCE_TYPE = "sch/SchemaPart";
 
+    private static final String CARRIES_OVER_SETTING = "carriesOver";
+
+    private static final String SUPER_TYPE_PROPERTY = "sling:resourceSuperType";
+
     /**
      * Whether what a submission gives for another part can also be given for this one, as when a follow-up starts from
      * the submission it follows. Parts of one type are compatible, unless their type says otherwise.
@@ -49,6 +56,52 @@ public abstract class SchemaPart extends EntityPart
     public boolean isCompatibleWith(@NotNull final Content other)
     {
         return this.getType().equals(other.getType());
+    }
+
+    /**
+     * Whether parts of this type can start from a part of another schema, as a follow-up's question starts from the
+     * answer to one of the original's. The type says so with {@code carriesOver} in its own entry under {@code /libs},
+     * such as {@code /libs/sch/Question}. A type that says nothing takes what the type it extends says.
+     *
+     * @return {@code true} if they can; {@code false} if no type says so
+     */
+    public boolean mayCarryOver()
+    {
+        return Stream.iterate(this.getType(), Objects::nonNull,
+            type -> this.readTypeSetting(type, SUPER_TYPE_PROPERTY, String.class))
+            .map(type -> this.readTypeSetting(type, CARRIES_OVER_SETTING, Boolean.class))
+            .filter(Objects::nonNull)
+            .findFirst()
+            .orElse(false);
+    }
+
+    /**
+     * Whether this part can start from another: its type lets it, and what a submission gives for the other can also
+     * be given for this one.
+     *
+     * @param other any content, such as a part of another schema version
+     * @return {@code true} if both hold
+     */
+    public boolean canStartFrom(@NotNull final Content other)
+    {
+        return this.mayCarryOver() && this.isCompatibleWith(other);
+    }
+
+    /**
+     * What a type's own entry says. A type can have an entry under each root of the search path. Each is read, and not
+     * only the first, because a servlet bound to the type adds one that says nothing.
+     */
+    private <T> T readTypeSetting(final String type, final String name, final Class<T> as)
+    {
+        final ResourceResolver resolver = this.resource.getResourceResolver();
+        return Stream.of(resolver.getSearchPath())
+            .map(root -> resolver.getResource(root + type))
+            .filter(Objects::nonNull)
+            .map(Resource::getValueMap)
+            .map(entry -> entry.get(name, as))
+            .filter(Objects::nonNull)
+            .findFirst()
+            .orElse(null);
     }
 
     /**

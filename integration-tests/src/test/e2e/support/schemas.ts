@@ -59,7 +59,10 @@ export async function copyIntoNewSchema(
   return { schema, copy: { ...versions[0], '@path': path } };
 }
 
-/** Links some content to other content, writing what the links service would. No event links a part to one the sender chooses. */
+/**
+ * Links some content to other content, writing what the links service would. It writes one link only, into any version,
+ * where the `startFrom` event links a part into every published version of a schema.
+ */
 export async function link(
   request: APIRequestContext, from: string, type: string, to: string, label = `A ${type} link`,
 ): Promise<void> {

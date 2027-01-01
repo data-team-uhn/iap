@@ -171,7 +171,7 @@ function UnchangedRun({ parts, fields, names, at }: Omit<PartListProps, "everyth
   if (shown) {
     return parts.map(part => <ComparedPart key={keyOf(part)} part={part} fields={fields} names={names} everything />);
   }
-  const kinds = new Set(parts.map(part => schemaPartTypeOf(part.type).label.toLowerCase()));
+  const kinds = new Set(parts.map(part => schemaPartTypeOf(part.type).noun));
   const kind = kinds.size === 1 ? [ ...kinds ][0] : "part";
   const Icon = UNFOLDING[at];
   return (

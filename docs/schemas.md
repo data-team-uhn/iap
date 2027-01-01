@@ -7,8 +7,8 @@ A schema describes what an institutional process asks of a submission: the quest
 answer, the documents to provide, the approvals to obtain. A schema has a name and the
 [follow-ups](dossiers.md#follow-up-link-types) it offers, and the rest of its content
 lives in its **versions**. A submission is filed against one version. Once a version is
-published, only its wording can change. The parts of a follow-up's version also gain
-links to the parts they start from.
+published, only its wording can change, and what its parts
+[start from](dossiers.md#choosing-what-a-part-starts-from) in a follow-up.
 
 ## Data model
 
@@ -241,6 +241,7 @@ alone. An event no guard admits is refused with a 409, and `@events` (see
 | a requirement, section or question | `move` (optional `parent`, `before`) | its version `draft` | move it, with what it holds, elsewhere in its version |
 | a requirement, section or question | `rename` (`name`) | its version `draft` | give it another identifier, keeping its place |
 | a requirement, section or question | `condition` (`content`) | its version `draft` | set when it applies, or make it always apply with `null` |
+| a part of a type that can carry over, such as a question | `startFrom` (`original`, optional `source`) | | set what it starts from in a follow-up ([dossiers](dossiers.md#choosing-what-a-part-starts-from)) |
 | an answer option | `update` (`patch`) | its version `draft` | edit its `value`, `label` or `description` |
 | an answer option | `discard` | its version `draft` | delete it |
 | an answer option | `move` (optional `parent`, `before`) | its version `draft` | move it before another option of its question, or to the end of its question's options |
@@ -262,8 +263,8 @@ changes is removed.
 
 Each of a version's two update workflows says what it allows as its `notice` (see
 [workflows.md](workflows.md)), which the version's page shows under its title: that
-anything can change in a draft, or that only the wording of a published version can be
-corrected and anything else needs a new version.
+anything can change in a draft, or that only the wording of a published version, and
+what its parts start from, can change and anything else needs a new version.
 
 Parts and options are **added** with the engine's `createContent` task (see
 [workflows.md](workflows.md)), where the node types say they may go: requirements in a
@@ -322,7 +323,8 @@ parts apply: those take a new version. What can be corrected is what people read
 what guides reading answers out of documents: a requirement's `label` and `description`,
 a section's `title` and `description`, a question's `text`, `description`,
 `patternMessage`, `purpose` and `extractionPrompt`, and an option's `label` and
-`description`. An option's `value`, a
+`description`. What a part starts from in a follow-up is set in any state, since it
+changes nothing the version asks. An option's `value`, a
 question's data type, answer counts, bounds, pattern and conditions, and what a
 requirement requires, cannot.
 

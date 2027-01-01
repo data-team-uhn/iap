@@ -107,6 +107,17 @@ public class SchemaVersion extends Entity
     }
 
     /**
+     * Whether submissions have been raised against this version, or may be: it was activated at some time. It does not
+     * matter whether its schema is retired, since a draft of a retired schema is still a draft.
+     *
+     * @return {@code true} if it carries the {@code active} or the {@code retired} tag itself
+     */
+    public boolean isPublished()
+    {
+        return this.isActive() || this.hasOwnTag(Schema.RETIRED_TAG);
+    }
+
+    /**
      * Whether submissions may be raised against this version: it is {@link #isActive() active}, and neither it nor its
      * schema is {@link #isRetired() retired}.
      *
