@@ -17,6 +17,7 @@
  */
 
 import { jsonResponse, stubFetch } from "@iap/frontend-commons/fetch.fixture";
+import { NO_SOURCES, type VersionSources } from "@iap/schemas/partSourcesModel";
 
 // A stand-in server for the schema tool's tests. It serves the schemas and the lifecycle tag
 // definitions, and records every event posted. It answers each event as a test asks: completed,
@@ -69,11 +70,11 @@ export const HOMEPAGE = {
     "@events": OPEN_SCHEMA, "@fields": TITLE,
     "v1": {
       "jcr:primaryType": "sch:SchemaVersion", "version": "1.0", "tags": ["retired"], "@events": RETIRED,
-      "@fields": PUBLISHED_FIELDS, "@notice": "Only the wording of this version can be corrected.",
+      "@fields": PUBLISHED_FIELDS, "@notice": "Only the wording of this version can be corrected, and what its parts start from.",
     },
     "v2": {
       "jcr:primaryType": "sch:SchemaVersion", "version": "2.0", "description": "Current", "tags": ["active"],
-      "@events": ACTIVE, "@fields": PUBLISHED_FIELDS, "@notice": "Only the wording of this version can be corrected.",
+      "@events": ACTIVE, "@fields": PUBLISHED_FIELDS, "@notice": "Only the wording of this version can be corrected, and what its parts start from.",
     },
     "v3": {
       "jcr:primaryType": "sch:SchemaVersion", "version": "3.0", "tags": ["draft"], "@events": DRAFT,
@@ -153,7 +154,7 @@ export const CONTENT: Record<string, Record<string, unknown>> = {
         "short": { ...option("short", "Short"), "@events": [ "discard", "move", "update" ] },
         "full": { ...option("full", "Full"), "@events": [ "discard", "move", "update" ] },
       }),
-      "age": question({ "jcr:uuid": "uuid-age", "text": "Your age", "@events": [ "condition", "discard", "move" ] }),
+      "age": question({ "jcr:uuid": "uuid-age", "text": "Your age", "@events": [ "condition", "discard", "move", "startFrom" ] }),
     }),
     "followUp": requirement("FormRequirement", {
       "label": "Follow-up", "@events": [ "condition", "create", "discard", "move", "update" ], "@creatable": FORM_ITEMS,
@@ -216,7 +217,7 @@ export const CONTENT: Record<string, Record<string, unknown>> = {
       "cond:condition": { "jcr:primaryType": "cond:ConditionGroup", "requireAll": true },
     }),
     "audit": requirement("AuditRequirement", {
-      label: "Audit", "cond:condition": { "jcr:primaryType": "cond:Mystery" },
+      "label": "Audit", "@events": [ "startFrom" ], "cond:condition": { "jcr:primaryType": "cond:Mystery" },
     }),
   },
 };
@@ -280,15 +281,19 @@ const nodeResponse = (url: string, node: Record<string, unknown>) => {
 // Installs the server. `homepage` is what /Schemas serves; a schema is served from its own entry.
 // `answers` picks the answer to an event by the URL it is posted to; `failReads` makes every read of
 // schemas fail with that status, and `failContent` only the reads of a whole version. `gaps` is what follow-ups leave
-// empty, by the path of the version asked about, and `failGaps` makes asking fail.
+// empty, by the path of the version asked about, and `failGaps` makes asking fail. `sources` and `failSources` are the
+// same for what the parts of a version start from.
 export function serveSchemas(
-  { homepage = HOMEPAGE, answers = {}, failReads, failContent, gaps = {}, failGaps = false }: {
+  { homepage = HOMEPAGE, answers = {}, failReads, failContent, gaps = {}, failGaps = false,
+    sources = {}, failSources = false }: {
     homepage?: Record<string, unknown>;
     answers?: Record<string, EventAnswer>;
     failReads?: number;
     failContent?: number;
     gaps?: Record<string, unknown[]>;
     failGaps?: boolean;
+    sources?: Record<string, VersionSources>;
+    failSources?: boolean;
   } = {},
 ): PostedEvent[] {
   const posted: PostedEvent[] = [];
@@ -315,6 +320,10 @@ export function serveSchemas(
     }
     if (url.endsWith(".followUpGaps.json")) {
       return failGaps ? jsonResponse({}, 500) : jsonResponse({ status: "ok", gaps: gaps[url.replace(".followUpGaps.json", "")] ?? [] });
+    }
+    if (url.endsWith(".partSources.json")) {
+      const answer = sources[url.replace(".partSources.json", "")] ?? NO_SOURCES;
+      return failSources ? jsonResponse({}, 500) : jsonResponse({ status: "ok", ...answer });
     }
     const links = /^\/Schemas\/([^./]+)\/([^./]+)\/link:links\./.exec(url);
     if (links) {

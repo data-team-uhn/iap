@@ -220,6 +220,7 @@ Before writing a dialog or an error state, check `frontend-commons/components`:
 | `StepProgress` | Work moving through named steps, as a full stepper or on one compact line |
 | `NoticeBanner` | A full-width announcement, registered as a data-only extension |
 | `useNotice` (`NoticeSnackbar.tsx`) | A notice an action raises over the screen. `NoticeProvider` is mounted once, at the top of the page |
+| `EditableLine` | One line about what it is listed under, such as when a question applies, with an icon, and a button that changes it where that is allowed |
 | `FormattedText` | Markdown from content, such as a definition's description |
 | `EntityDataGrid` (`entityGrid/`) | A server-paged, server-filtered table over an entity homepage |
 

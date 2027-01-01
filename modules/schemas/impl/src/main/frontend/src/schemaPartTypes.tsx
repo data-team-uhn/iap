@@ -44,6 +44,8 @@ export type SchemaPartChip = string | { label: string };
 // type, with a generic icon.
 export interface SchemaPartType {
   label: string;
+  // What a sentence calls a part of the type, such as "question"
+  noun: string;
   Icon: ComponentType<SvgIconProps>;
   // A palette key, for the card's edge and its icon
   accent: string;
@@ -168,7 +170,7 @@ const documentChips = (part: SerializedNode): string[] => [
   ...typeof part.template === "object" ? [ "Template provided" ] : [],
 ];
 
-const PART_TYPES: Record<string, SchemaPartType> = {
+const PART_TYPES: Record<string, Omit<SchemaPartType, "noun">> = {
   "sch/FormRequirement": {
     label: "Form", Icon: AssignmentOutlinedIcon, accent: "text.disabled", weight: "fontWeightBold",
   },
@@ -189,5 +191,10 @@ const PART_TYPES: Record<string, SchemaPartType> = {
   },
 };
 
-export const schemaPartTypeOf = (resourceType: string): SchemaPartType =>
-  PART_TYPES[resourceType] ?? { label: resourceType, Icon: ExtensionOutlinedIcon, accent: "warning.main" };
+export function schemaPartTypeOf(resourceType: string): SchemaPartType {
+  if (!(resourceType in PART_TYPES)) {
+    return { label: resourceType, noun: "part", Icon: ExtensionOutlinedIcon, accent: "warning.main" };
+  }
+  const type = PART_TYPES[resourceType];
+  return { ...type, noun: type.label.toLowerCase() };
+}

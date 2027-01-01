@@ -17,6 +17,7 @@
  */
 
 import AltRouteOutlinedIcon from "@mui/icons-material/AltRouteOutlined";
+import InputOutlinedIcon from "@mui/icons-material/InputOutlined";
 
 import { ActionsMenu } from "@iap/frontend-commons/components/ActionsMenu";
 import { ActionIcon } from "@iap/frontend-commons/components/EventAction";
@@ -42,12 +43,14 @@ interface SchemaNodeActionsProps {
   what: string;
   // Opens the part's condition for editing, where it can be set
   editCondition?: () => void;
+  // Opens what the part starts from in a follow-up, where it can be set and the part's card does not say it already
+  editSource?: () => void;
 }
 
-// What may be done to a part or an answer option where it stands: correct it, set when a part applies, add a part
-// after it, move it, remove it. An option has no Add below, and moves one place up or down at a time. While a part
-// is moving, only Move is offered. On a phone, every action but an option's steps is in a menu.
-function SchemaNodeActions({ node, parent, siblings, what, editCondition }: SchemaNodeActionsProps) {
+// What may be done to a part or an answer option where it stands: correct it, set when a part applies and what it
+// starts from, add a part after it, move it, remove it. An option has no Add below, and moves one place up or down at a
+// time. While a part is moving, only Move is offered. On a phone, every action but an option's steps is in a menu.
+function SchemaNodeActions({ node, parent, siblings, what, editCondition, editSource }: SchemaNodeActionsProps) {
   const { moving } = useMoveMode();
   const phone = usePhone();
   const next = siblings.at(siblings.indexOf(node) + 1);
@@ -66,6 +69,9 @@ function SchemaNodeActions({ node, parent, siblings, what, editCondition }: Sche
       { editCondition && (
         <ActionIcon label="When it applies" onClick={editCondition}
           icon={<AltRouteOutlinedIcon fontSize="small" sx={{ color: "condition.main" }} />} />
+      ) }
+      { editSource && (
+        <ActionIcon label="What it starts from" onClick={editSource} icon={<InputOutlinedIcon fontSize="small" />} />
       ) }
       <AddBelow parent={parent} after={headingOf(node)} next={nameIfAny(next)} />
       <SchemaNodeMoveAction node={node} what={what} />

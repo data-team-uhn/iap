@@ -35,6 +35,7 @@ import { noticeOf, versionsOf } from "./schemaModel";
 import SchemaVersionActions from "./SchemaVersionActions";
 import SchemaVersionTree from "./SchemaVersionTree";
 import { useFollowUpGaps } from "./useFollowUpGaps";
+import { PartSourcesContext, usePartSources } from "./usePartSources";
 import { schemaPageUrl } from "./useSchemaList";
 import { useSchemaVersionTree } from "./useSchemaVersionTree";
 
@@ -60,10 +61,11 @@ function SchemaVersionView(
   const versionPath = `${pathOf(schema)}/${versionName}`;
   const { tree, loading, loadError, reload: reloadTree } = useSchemaVersionTree(versionPath);
   const { gaps, loadError: gapsError, reload: reloadGaps } = useFollowUpGaps(versionPath);
+  const { sources, loadError: sourcesError, reload: reloadSources } = usePartSources(versionPath);
   // Any change to the version or its parts may change what a follow-up starts from
   const reloadContent = useCallback(async () => {
-    await Promise.all([ reloadTree(), reloadGaps() ]);
-  }, [ reloadTree, reloadGaps ]);
+    await Promise.all([ reloadTree(), reloadGaps(), reloadSources() ]);
+  }, [ reloadTree, reloadGaps, reloadSources ]);
 
   if (!version) {
     return (
@@ -106,11 +108,17 @@ function SchemaVersionView(
         { gapsError
           ? <LoadError title="What carries over to follow-ups could not be checked" message={gapsError}
             onRetry={reloadGaps} />
-          : <FollowUpGapsNotice version={version} gaps={gaps} reload={reloadGaps} /> }
+          : <FollowUpGapsNotice version={version} gaps={gaps} reload={reloadContent} /> }
+        { sourcesError && <LoadError title="What the parts start from could not be loaded" message={sourcesError}
+          onRetry={reloadSources} /> }
         { loadError && <LoadError title="The version's content could not be loaded" message={loadError}
           onRetry={reloadTree} /> }
         <LoadingOverlay open={loading} />
-        { tree && <SchemaVersionTree version={tree} reload={reloadContent} /> }
+        { tree && (
+          <PartSourcesContext value={sources}>
+            <SchemaVersionTree version={tree} reload={reloadContent} />
+          </PartSourcesContext>
+        ) }
       </Stack>
     </AdminScreen>
   );
