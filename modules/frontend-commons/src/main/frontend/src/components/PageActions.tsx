@@ -19,7 +19,7 @@
 import type { ReactNode } from "react";
 
 import { Button, Stack } from "@mui/material";
-import { Link as RouterLink } from "react-router";
+import { NavLink } from "react-router";
 
 import { TOUCH_TARGET } from "../touchTarget";
 import { useInActionsMenu } from "./ActionsMenu";
@@ -38,7 +38,8 @@ interface PageActionProps {
   // Shown before the label
   icon?: ReactNode;
   onClick?: () => void;
-  // The in-app path of an action that only goes somewhere, which is then a link there
+  // The in-app path of an action that only goes somewhere, which is then a link there. The link has `aria-current` on
+  // that page and on the pages below it.
   to?: string;
   disabled?: boolean;
   // Shows that the action is under way, and refuses another click
@@ -79,7 +80,7 @@ export function PageAction({
       disabled={disabled}
       loading={loading}
       sx={TOUCH_TARGET}
-      {...(to !== undefined && { component: RouterLink, to })}
+      {...(to !== undefined && { component: NavLink, to })}
     >
       {label}
     </Button>

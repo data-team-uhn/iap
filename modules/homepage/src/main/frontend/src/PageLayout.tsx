@@ -42,6 +42,7 @@ import {
   type Breakpoint,
   type Theme
 } from "@mui/material/styles";
+import { useLocation } from "react-router";
 
 import { useIsWorkspacePage } from "@iap/frontend-commons/workspacePage";
 import { ExtensionList, type Extension } from "@iap/ui-extension/ExtensionList";
@@ -158,12 +159,18 @@ interface RegionProps {
   edge: "start" | "end";
 }
 
-// Whether the drawer standing in for a collapsed region is open, and what sets it. It closes once `expandedMedia`
-// matches and the region shows again. Hidden but open, a frame bar's drawer would keep the page's heading and tools in
-// its copy of the app bar.
+// Whether the drawer standing in for a collapsed region is open, and what sets it. It closes once the page changes, as
+// when a link in it is followed, and once `expandedMedia` matches and the region shows again. Hidden but open, a frame
+// bar's drawer would keep the page's heading and tools in its copy of the app bar.
 function useDrawer(expandedMedia: string) {
   const [ open, setOpen ] = useState(false);
   const expanded = useMediaQuery(expandedMedia, { noSsr: true });
+  const { pathname } = useLocation();
+  const [ shownPath, setShownPath ] = useState(pathname);
+  if (pathname !== shownPath) {
+    setShownPath(pathname);
+    setOpen(false);
+  }
   if (expanded && open) {
     setOpen(false);
   }

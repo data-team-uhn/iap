@@ -19,7 +19,7 @@
 import { use, useState, type ReactNode, type Ref } from "react";
 
 import { Box, Button, DialogContentText, IconButton, ListItemIcon, ListItemText, MenuItem, Tooltip } from "@mui/material";
-import { Link as RouterLink } from "react-router";
+import { Link as RouterLink, NavLink } from "react-router";
 
 import { useAuthenticatedFetch } from "../reLogin";
 import { isRefusal } from "../requestFailure";
@@ -125,7 +125,7 @@ export function ActionIcon({
     </>
   );
   if (menu && to !== undefined) {
-    return <MenuItem component={RouterLink} to={to} onClick={menu.close}>{named}</MenuItem>;
+    return <MenuItem component={NavLink} to={to} onClick={menu.close}>{named}</MenuItem>;
   }
   if (menu) {
     return (
@@ -138,6 +138,7 @@ export function ActionIcon({
     );
   }
   if (to !== undefined) {
+    // Not a NavLink, which would announce a back arrow as the current page, since it leads to a page above that one
     return (
       <Tooltip title={label}>
         <IconButton size={size} edge={edge} aria-label={label} component={RouterLink} to={to} sx={TOUCH_TARGET}>

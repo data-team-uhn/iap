@@ -16,82 +16,84 @@
  * limitations under the License.
  */
 
-import { use, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 
-import { Box, Button, MenuItem, MenuList } from "@mui/material";
-import { matchPath, NavLink, useLocation } from "react-router";
+import { Box } from "@mui/material";
 
-import { useIsAppBarNavShown } from "@iap/frontend-commons/appBarSlot";
-import { ActionsMenuContext } from "@iap/frontend-commons/components/ActionsMenu";
+import { useInActionsMenu } from "@iap/frontend-commons/components/ActionsMenu";
+import { PageAction } from "@iap/frontend-commons/components/PageActions";
+import { useIsWorkspacePage } from "@iap/frontend-commons/workspacePage";
 import { type Extension } from "@iap/ui-extension/ExtensionList";
-import { loadExtensions } from "@iap/ui-extension/extensionManager";
+import { loadExtensions, visibleInPersona } from "@iap/ui-extension/extensionManager";
+import { usePersona } from "@iap/ui-extension/personas";
 
-// Whether a link to `url` is the current page, or a page below it. The landing page `/` matches only itself.
-const isCurrent = (url: string, pathname: string) => matchPath({ path: url, end: url === "/" }, pathname) !== null;
+// The current page's link is tinted, with a line along one edge, since the tint alone is faint
+const CURRENT_LINK = "& [aria-current='page']";
+const CURRENT_LINE = {
+  content: '""',
+  position: "absolute",
+  borderStyle: "solid",
+  borderWidth: 0,
+  borderColor: "primary.main",
+};
 
 // The app bar's navigation: a link for each extension on the `iap/appBar/nav` point, with its label in `ext:name` and
-// its path in `ext:targetURL`. In the compact bar's menu they are its first lines, followed by a rule. A page may hide
-// them with `useAppBarNavHidden`.
+// its path in `ext:targetURL`. Only the links for the active persona are shown. In the compact bar's menu, they are
+// lines. A workspace page needs the room, and has none.
 function AppBarNav() {
-  const shown = useIsAppBarNavShown();
-  const menu = use(ActionsMenuContext);
-  const { pathname } = useLocation();
-  const [ links, setLinks ] = useState<Extension[]>([]);
+  const inMenu = useInActionsMenu();
+  const workspace = useIsWorkspacePage();
+  const persona = usePersona();
+  const [ extensions, setExtensions ] = useState<Extension[]>([]);
 
   useEffect(() => {
     loadExtensions("AppBarNav")
-      .then(extensions => setLinks(extensions))
+      .then(loaded => setExtensions(loaded))
       .catch((err: unknown) => console.error("Something went wrong loading the app bar navigation", err));
   }, []);
 
-  if (!shown || links.length === 0) {
+  const shown = extensions.filter(extension => visibleInPersona(extension, persona));
+  if (workspace || shown.length === 0) {
     return null;
   }
-  const target = (link: Extension) => (link["ext:targetURL"] as string | undefined) ?? "/";
-  const label = (link: Extension) => (link["ext:name"] as string | undefined) ?? target(link);
+  const links = shown.map(extension => {
+    const target = (extension["ext:targetURL"] as string | undefined) ?? "/";
+    const label = (extension["ext:name"] as string | undefined) ?? target;
+    return <PageAction key={target} label={label} to={target} variant="text" />;
+  });
 
-  if (menu) {
+  if (inMenu) {
     return (
-      <MenuList
+      <Box
         role="group"
         aria-label="Navigation"
-        disablePadding
-        // A rule spaced as a Divider in a menu is
-        sx={{ borderBlockEnd: "1px solid", borderColor: "divider", pb: 1, mb: 1 }}
+        sx={{
+          "& [role='menuitem']": { whiteSpace: "normal" },
+          [CURRENT_LINK]: { bgcolor: "action.selected" },
+          [`${CURRENT_LINK}::before`]: {
+            ...CURRENT_LINE, insetBlock: 0, insetInlineStart: 0, borderInlineStartWidth: 3,
+          },
+        }}
       >
-        { links.map(link => (
-          <MenuItem
-            key={target(link)}
-            component={NavLink}
-            to={target(link)}
-            selected={isCurrent(target(link), pathname)}
-            onClick={menu.close}
-          >
-            {label(link)}
-          </MenuItem>
-        )) }
-      </MenuList>
+        {links}
+      </Box>
     );
   }
   return (
-    <Box component="nav" aria-label="Navigation" sx={{ display: "flex", gap: 0.5, flex: "none", ml: 2 }}>
-      { links.map(link => (
-        <Button
-          key={target(link)}
-          component={NavLink}
-          to={target(link)}
-          end={target(link) === "/"}
-          variant="text"
-          color="inherit"
-          sx={{
-            px: 1.5,
-            fontWeight: 500,
-            "&[aria-current='page']": { bgcolor: "action.selected" },
-          }}
-        >
-          {label(link)}
-        </Button>
-      )) }
+    <Box
+      component="nav"
+      aria-label="Main"
+      sx={{
+        display: "flex",
+        gap: 0.5,
+        flex: "none",
+        ml: 2,
+        "& a": { px: 1.5 },
+        [CURRENT_LINK]: { bgcolor: "action.selected" },
+        [`${CURRENT_LINK}::after`]: { ...CURRENT_LINE, insetInline: 0, insetBlockEnd: 0, borderBlockEndWidth: 2 },
+      }}
+    >
+      {links}
     </Box>
   );
 }

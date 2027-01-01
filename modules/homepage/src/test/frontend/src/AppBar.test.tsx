@@ -16,11 +16,20 @@
  * limitations under the License.
  */
 
+import { useState } from "react";
+
 import { fireEvent, render, screen, within } from "@testing-library/react";
 
-import { AppBarTools, STORE_KEY, useAppBarMenuNotice } from "@iap/frontend-commons/appBarSlot";
+import { AppBarTools, STORE_KEY, useAppBarCompact, useAppBarMenuNotice } from "@iap/frontend-commons/appBarSlot";
 import { ActionIcon } from "@iap/frontend-commons/components/EventAction";
-import { onNarrowScreen, stubPhone, stubResizableScreen } from "@iap/frontend-commons/phone.fixture";
+import {
+  onNarrowScreen,
+  onTabletScreen,
+  onWideScreen,
+  stubPhone,
+  stubResizableScreen,
+  stubWideScreen,
+} from "@iap/frontend-commons/phone.fixture";
 import AppBar from "@iap/homepage/AppBar";
 import { loadExtensions } from "@iap/ui-extension/extensionManager";
 
@@ -41,6 +50,18 @@ const entry = (name: string, props: Record<string, unknown> = {}) => ({
   "ext:render": () => <span>{`${name} content`}</span>,
   ...props,
 });
+
+// An entry that is an action, and so a line while it is in the menu
+const action = (label: string, props: Record<string, unknown> = {}) => entry(label, {
+  "ext:render": () => <ActionIcon label={label} icon={null} onClick={vi.fn()} />,
+  ...props,
+});
+
+// Opens the hamburger menu, and gives the names of its lines
+const linesOfMenu = async () => {
+  fireEvent.click(await screen.findByRole("button", { name: "More" }));
+  return within(screen.getByRole("menu")).getAllByRole("menuitem").map(line => line.textContent);
+};
 
 // Asserts that `first` comes before `second` in document order.
 const expectBefore = (first: Element, second: Element) =>
@@ -157,7 +178,7 @@ describe("AppBar", () => {
     expect(screen.getByRole("button", { name: "More, unsaved changes" })).toBeInTheDocument();
   });
 
-  it("lists the page's actions first in the hamburger menu below md", async () => {
+  it("lists the page's actions before the end entries in the hamburger menu below md", async () => {
     stubPhone(true);
     mockedLoadExtensions.mockResolvedValue([
       entry("Theme", { "ext:appBarSection": "end" }),
@@ -187,14 +208,11 @@ describe("AppBar", () => {
     expect(screen.queryByRole("button", { name: "More" })).not.toBeInTheDocument();
   });
 
-  it("lists a normal priority start entry in the hamburger menu below md, before the page's actions", async () => {
+  it("lists the start and middle entries of normal priority in the hamburger menu, before the page's actions", async () => {
     stubPhone(true);
     mockedLoadExtensions.mockResolvedValue([
-      entry("Links", {
-        "ext:appBarSection": "start",
-        "ext:appBarPriority": "normal",
-        "ext:render": () => <ActionIcon label="Links" icon={null} onClick={vi.fn()} />,
-      }),
+      action("Filters", { "ext:appBarSection": "middle", "ext:appBarPriority": "normal" }),
+      action("Links", { "ext:appBarSection": "start", "ext:appBarPriority": "normal" }),
       entry("Brand", { "ext:appBarSection": "start" }),
     ]);
 
@@ -207,32 +225,53 @@ describe("AppBar", () => {
 
     expect(await screen.findByText("Brand content")).toBeVisible();
     expect(screen.queryByRole("button", { name: "Links" })).not.toBeInTheDocument();
-    fireEvent.click(await screen.findByRole("button", { name: "More" }));
-    const line = (name: string) => within(screen.getByRole("menu")).getByRole("menuitem", { name });
-    expectBefore(line("Links"), line("Publish"));
+    expect(await linesOfMenu()).toEqual([ "Links", "Filters", "Publish" ]);
   });
 
-  it("keeps an entry with ext:appBarCompactBelow in the row between sm and md, and moves it below sm", async () => {
-    // At first wider than `sm`, whose query names 599.95px, and narrower than `md`
-    const resize = stubResizableScreen(query => onNarrowScreen(query) && !query.includes("599"));
-    const links = entry("Links", {
-      "ext:appBarSection": "start",
-      "ext:appBarPriority": "normal",
-      "ext:appBarCompactBelow": "sm",
-      "ext:render": () => <ActionIcon label="Links" icon={null} onClick={vi.fn()} />,
+  describe("with an entry that is compact below sm", () => {
+    beforeEach(() => {
+      mockedLoadExtensions.mockResolvedValue([
+        action("Links", { "ext:appBarPriority": "normal", "ext:appBarCompactBelow": "sm" }),
+      ]);
     });
-    // Without a line of its own, the hamburger menu is not shown
-    mockedLoadExtensions.mockResolvedValue([ links, entry("Theme", {
-      "ext:appBarSection": "end",
-      "ext:render": () => <ActionIcon label="Theme" icon={null} onClick={vi.fn()} />,
-    }) ]);
 
+    it("keeps it in the row between sm and md, and moves it into the menu below sm", async () => {
+      const resize = stubResizableScreen(onTabletScreen);
+      render(<AppBar />);
+      expect(await screen.findByRole("button", { name: "Links" })).toBeVisible();
+
+      resize(onNarrowScreen);
+
+      expect(await linesOfMenu()).toEqual([ "Links" ]);
+      expect(screen.queryByRole("button", { name: "Links" })).not.toBeInTheDocument();
+    });
+
+    it("moves it into the menu at any width while a page asks for a compact bar", async () => {
+      stubWideScreen();
+      function CompactPage() {
+        useAppBarCompact();
+        return null;
+      }
+      render(<><AppBar /><CompactPage /></>);
+
+      expect(await linesOfMenu()).toEqual([ "Links" ]);
+    });
+  });
+
+  it("keeps the state of an end entry that stays in the row as the bar turns compact", async () => {
+    const resize = stubResizableScreen(onWideScreen);
+    function Counter() {
+      const [ count, setCount ] = useState(0);
+      return <button onClick={() => setCount(count + 1)}>{`Count ${count}`}</button>;
+    }
+    mockedLoadExtensions.mockResolvedValue([
+      entry("Counter", { "ext:appBarSection": "end", "ext:appBarPriority": "high", "ext:render": Counter }),
+    ]);
     render(<AppBar />);
-    expect(await screen.findByRole("button", { name: "Links" })).toBeVisible();
+    fireEvent.click(await screen.findByRole("button", { name: "Count 0" }));
 
     resize(onNarrowScreen);
 
-    expect(await screen.findByRole("button", { name: "More" })).toBeVisible();
-    expect(screen.queryByRole("button", { name: "Links" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Count 1" })).toBeVisible();
   });
 });

@@ -16,7 +16,9 @@
  * limitations under the License.
  */
 
-import { render, screen } from "@testing-library/react";
+import { useState } from "react";
+
+import { fireEvent, render, screen } from "@testing-library/react";
 
 import { ExtensionList, type Extension } from "@iap/ui-extension/ExtensionList";
 
@@ -46,6 +48,21 @@ describe("ExtensionList", () => {
     const { container } = render(<ExtensionList extensions={[{ "ext:name": "Broken" }, extension("Fine")]} />);
 
     expect(container.textContent).toBe("Fine:");
+  });
+
+  it("keeps an extension's state when one before it leaves the list", () => {
+    function Counter() {
+      const [ count, setCount ] = useState(0);
+      return <button onClick={() => setCount(count + 1)}>{`Count ${count}`}</button>;
+    }
+    const first = extension("First", { "@path": "/Extensions/First" });
+    const counter = { "ext:render": Counter, "@path": "/Extensions/Counter" };
+    const { rerender } = render(<ExtensionList extensions={[first, counter]} />);
+    fireEvent.click(screen.getByRole("button", { name: "Count 0" }));
+
+    rerender(<ExtensionList extensions={[counter]} />);
+
+    expect(screen.getByRole("button", { name: "Count 1" })).toBeInTheDocument();
   });
 
   it("renders nothing for an empty list", () => {

@@ -159,4 +159,12 @@ describe("ActionIcon", () => {
 
     expect(screen.getByRole("link", { name: "Edit" })).toHaveAttribute("href", "/admin/workflows/review/v2");
   });
+
+  it("does not present a link to a page above the current one as the current page", () => {
+    render(
+      <MemoryRouter initialEntries={[ "/admin/workflows" ]}><ActionIcon label="Back" icon={null} to="/admin" /></MemoryRouter>
+    );
+
+    expect(screen.getByRole("link", { name: "Back" })).not.toHaveAttribute("aria-current");
+  });
 });

@@ -25,7 +25,6 @@ import { clearActions } from "@iap/frontend-commons/actionsManager";
 import {
   useAppBarBackArrow,
   useAppBarMenuNoticeText,
-  useIsAppBarNavShown,
 } from "@iap/frontend-commons/appBarSlot";
 import { appTheme } from "@iap/frontend-commons/appTheme";
 import { NoticeProvider } from "@iap/frontend-commons/components/NoticeSnackbar";
@@ -180,20 +179,6 @@ describe("WorkflowEditor", () => {
     expect(await screen.findByText("back arrow, whole screen")).toBeInTheDocument();
     unmount();
     expect(await screen.findByText("logo, ordinary page")).toBeInTheDocument();
-  });
-
-  it("hides the app bar's navigation links", async () => {
-    stubServer();
-    const shown = vi.fn();
-    function Shown() {
-      shown(useIsAppBarNavShown());
-      return null;
-    }
-
-    renderEditor();
-    render(<Shown />);
-
-    await waitFor(() => expect(shown).toHaveBeenLastCalledWith(false));
   });
 
   it("names the version it has open, with its lifecycle", async () => {

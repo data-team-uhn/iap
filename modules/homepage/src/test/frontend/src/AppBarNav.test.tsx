@@ -16,15 +16,17 @@
  * limitations under the License.
  */
 
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 
 import { inActionsMenu } from "@iap/frontend-commons/actionsMenu.fixture";
-import { STORE_KEY, useAppBarNavHidden } from "@iap/frontend-commons/appBarSlot";
+import { useWorkspacePage } from "@iap/frontend-commons/workspacePage";
 import AppBarNav from "@iap/homepage/AppBarNav";
 import { loadExtensions } from "@iap/ui-extension/extensionManager";
+import { STORE_KEY as PERSONA_KEY, setActivePersona } from "@iap/ui-extension/personas";
 
-vi.mock("@iap/ui-extension/extensionManager", () => ({
+vi.mock("@iap/ui-extension/extensionManager", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@iap/ui-extension/extensionManager")>()),
   loadExtensions: vi.fn(),
 }));
 
@@ -35,8 +37,8 @@ const LINKS = [
   { "ext:name": "Submissions", "ext:targetURL": "/Submissions" },
 ];
 
-function HidingPage() {
-  useAppBarNavHidden();
+function WorkspacePage() {
+  useWorkspacePage();
   return null;
 }
 
@@ -48,17 +50,19 @@ const renderInMenu = (path: string, close = vi.fn()) => render(
   <MemoryRouter initialEntries={[ path ]}>{inActionsMenu(<AppBarNav />, close)}</MemoryRouter>
 );
 
-describe("AppBarNav", () => {
-  // Before, not after: the unmount of a page that hid the navigation writes to the store once more
-  beforeEach(() => {
-    Reflect.deleteProperty(window, STORE_KEY);
-    mockedLoadExtensions.mockResolvedValue(LINKS);
-  });
+beforeEach(() => {
+  mockedLoadExtensions.mockResolvedValue(LINKS);
+});
 
+afterEach(() => {
+  Reflect.deleteProperty(window, PERSONA_KEY);
+});
+
+describe("AppBarNav", () => {
   it("shows a link for each extension in the bar", async () => {
     renderNav();
 
-    const nav = await screen.findByRole("navigation", { name: "Navigation" });
+    const nav = await screen.findByRole("navigation", { name: "Main" });
     expect(within(nav).getByRole("link", { name: "Dashboard" })).toHaveAttribute("href", "/");
     expect(within(nav).getByRole("link", { name: "Submissions" })).toHaveAttribute("href", "/Submissions");
     expect(mockedLoadExtensions).toHaveBeenCalledWith("AppBarNav");
@@ -72,13 +76,30 @@ describe("AppBarNav", () => {
     expect(container).toBeEmptyDOMElement();
   });
 
-  it("renders nothing while a page hides it", async () => {
-    const { container } = render(
-      <MemoryRouter><AppBarNav /><HidingPage /></MemoryRouter>
-    );
-    await vi.waitFor(() => expect(mockedLoadExtensions).toHaveBeenCalled());
+  it("leaves its room to a workspace page while one is shown", async () => {
+    const shell = (workspace: boolean) => <MemoryRouter><AppBarNav />{ workspace && <WorkspacePage /> }</MemoryRouter>;
+    const { rerender } = render(shell(false));
+    expect(await screen.findByRole("navigation")).toBeInTheDocument();
 
-    expect(container).toBeEmptyDOMElement();
+    rerender(shell(true));
+    expect(screen.queryByRole("navigation")).not.toBeInTheDocument();
+
+    rerender(shell(false));
+    expect(screen.getByRole("navigation")).toBeInTheDocument();
+  });
+
+  it("shows a link only to the personas it is for", async () => {
+    mockedLoadExtensions.mockResolvedValue([
+      ...LINKS,
+      { "ext:name": "Reviews", "ext:targetURL": "/Reviews", "ext:personas": [ "reviewer" ] },
+    ]);
+    renderNav();
+    expect(await screen.findByRole("link", { name: "Dashboard" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Reviews" })).not.toBeInTheDocument();
+
+    act(() => setActivePersona("reviewer"));
+
+    expect(screen.getByRole("link", { name: "Reviews" })).toBeInTheDocument();
   });
 
   it("falls back to the target for a missing label, and to the landing page for a missing target", async () => {
@@ -118,12 +139,12 @@ describe("AppBarNav", () => {
   });
 
   describe("in a menu", () => {
-    it("lists the links as lines, the current one selected", async () => {
+    it("lists the links as lines, and marks the current one", async () => {
       renderInMenu("/Submissions");
 
       const group = await screen.findByRole("group", { name: "Navigation" });
-      expect(within(group).getByRole("menuitem", { name: "Submissions" })).toHaveClass("Mui-selected");
-      expect(within(group).getByRole("menuitem", { name: "Dashboard" })).not.toHaveClass("Mui-selected");
+      expect(within(group).getByRole("menuitem", { name: "Submissions" })).toHaveAttribute("aria-current", "page");
+      expect(within(group).getByRole("menuitem", { name: "Dashboard" })).not.toHaveAttribute("aria-current");
     });
 
     it("closes the menu when a line is chosen", async () => {

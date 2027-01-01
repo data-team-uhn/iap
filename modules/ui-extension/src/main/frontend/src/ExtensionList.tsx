@@ -32,7 +32,9 @@ function ExtensionList({ extensions }: { extensions: Extension[] }) {
       {
         extensions.map((extension, index) => {
           const ExtensionContent = extension["ext:render"] as ComponentType<{ extension: Extension }> | undefined;
-          return ExtensionContent ? <ExtensionContent extension={extension} key={"extension-" + index} /> : null;
+          // Its path, so that it keeps its state when one before it leaves the list
+          const key = (extension["@path"] as string | undefined) ?? `extension-${index}`;
+          return ExtensionContent ? <ExtensionContent extension={extension} key={key} /> : null;
         })
       }
     </>

@@ -26,6 +26,23 @@ import { CollapsedActions } from "@iap/frontend-commons/components/ActionsMenu";
 import { ExtensionList, type Extension } from "@iap/ui-extension/ExtensionList";
 import { loadExtensions } from "@iap/ui-extension/extensionManager";
 
+// The section an entry is in, and whether it stays in the row of a compact bar, as `high`, or joins the menu
+const sectionOf = (entry: Extension) => entry["ext:appBarSection"] ?? "start";
+const priorityOf = (entry: Extension) =>
+  entry["ext:appBarPriority"] ?? (sectionOf(entry) === "end" ? "normal" : "high");
+
+// A group of the hamburger menu's lines, and after them a rule spaced as a Divider in a menu is. Hidden without lines.
+const MENU_GROUP = {
+  display: "none",
+  "&:has([role^='menuitem'])": {
+    display: "block",
+    borderBlockEnd: "1px solid",
+    borderColor: "divider",
+    pb: 1,
+    mb: 1,
+  },
+};
+
 // The application bar: a row of the extensions on the `iap/appBar/entry` point.
 //
 // An entry's `ext:appBarSection` puts it in the `start`, `middle` or `end` section of the row. An
@@ -49,12 +66,9 @@ function AppBar() {
       .catch((err: unknown) => console.error("Something went wrong loading the app bar entries", err));
   }, []);
 
-  const section = (name: string) =>
-    entries.filter(entry => (entry["ext:appBarSection"] ?? "start") === name);
-  const isHighPriority = (entry: Extension) =>
-    (entry["ext:appBarPriority"] ?? (entry["ext:appBarSection"] === "end" ? "normal" : "high")) === "high";
+  const section = (name: string) => entries.filter(entry => sectionOf(entry) === name);
   const isCompact = (entry: Extension) => (entry["ext:appBarCompactBelow"] === "sm" ? compactBelowSm : compact);
-  const staysInRow = (entry: Extension) => isHighPriority(entry) || !isCompact(entry);
+  const staysInRow = (entry: Extension) => priorityOf(entry) === "high" || !isCompact(entry);
   const inRow = (name: string) => section(name).filter(staysInRow);
   const inMenu = (name: string) => section(name).filter(entry => !staysInRow(entry));
 
@@ -80,32 +94,19 @@ function AppBar() {
       <Box sx={{ flexGrow: 1 }} />
       <ExtensionList extensions={inRow("middle")} />
       <Box sx={{ flexGrow: 1 }} />
-      { compact ? (
-        <>
-          <ExtensionList extensions={inRow("end")} />
-          <CollapsedActions
-            label={notice ? `More, ${notice}` : "More"}
-            icon={<Badge color="primary" variant="dot" invisible={!notice}><MenuIcon /></Badge>}
-          >
+      <ExtensionList extensions={inRow("end")} />
+      { compact && (
+        <CollapsedActions
+          label={notice ? `More, ${notice}` : "More"}
+          icon={<Badge color="primary" variant="dot" invisible={!notice}><MenuIcon /></Badge>}
+        >
+          <Box sx={MENU_GROUP}>
             <ExtensionList extensions={[ ...inMenu("start"), ...inMenu("middle") ]} />
-            <AppBarSlot
-              name="menu"
-              sx={{
-                display: "none",
-                // The page's lines, then a rule spaced as a Divider in a menu is
-                "&:has([role^='menuitem'])": {
-                  display: "block",
-                  borderBlockEnd: "1px solid",
-                  borderColor: "divider",
-                  pb: 1,
-                  mb: 1,
-                },
-              }}
-            />
-            <ExtensionList extensions={inMenu("end")} />
-          </CollapsedActions>
-        </>
-      ) : <ExtensionList extensions={inRow("end")} /> }
+          </Box>
+          <AppBarSlot name="menu" sx={MENU_GROUP} />
+          <ExtensionList extensions={inMenu("end")} />
+        </CollapsedActions>
+      ) }
     </Toolbar>
   );
 }

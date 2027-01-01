@@ -44,11 +44,10 @@ interface Slot {
 
 // The slots registered under each name, the latest last. A bar collapsed on a short screen renders its
 // entries again, in a drawer. While the drawer is open, its slot stands in for the hidden one. Kept beside the slots
-// are the counts of pages that ask for a compact bar or for no navigation, and the other requests, the latest last.
+// are the count of pages that ask for a compact bar, and the other requests, the latest last.
 interface Store extends Requests {
   slots: Partial<Record<AppBarSlotName, Slot[]>>;
   compactPages: number;
-  navHiddenPages: number;
 }
 
 interface Requests {
@@ -71,7 +70,7 @@ export interface AppBarBack {
 const holder = () => window as unknown as Record<string, Store | undefined>;
 
 const store = (): Store => holder()[STORE_KEY] ??
-  { slots: {}, compactPages: 0, navHiddenPages: 0, backs: [], backArrows: [], menuNotices: [] };
+  { slots: {}, compactPages: 0, backs: [], backArrows: [], menuNotices: [] };
 
 const update = (change: Partial<Store>): void => {
   holder()[STORE_KEY] = { ...store(), ...change };
@@ -110,23 +109,12 @@ export function useAppBarCompact(): void {
   }, []);
 }
 
-// Whether the bar is compact: below `md` or the given breakpoint, or while a page asks for it
+// Whether the bar is compact: on a screen narrower than `below`, or while a page asks for it
 export function useIsAppBarCompact(below: "sm" | "md" = "md"): boolean {
   const narrow = useMediaQuery(useTheme().breakpoints.down(below), { noSsr: true });
   const asked = useSyncExternalStore(subscribe, () => store().compactPages > 0);
   return narrow || asked;
 }
-
-// For a page: hides the bar's navigation links while the page is shown
-export function useAppBarNavHidden(): void {
-  useEffect(() => {
-    update({ navHiddenPages: store().navHiddenPages + 1 });
-    return () => update({ navHiddenPages: store().navHiddenPages - 1 });
-  }, []);
-}
-
-// Whether the bar shows its navigation links: unless a page hides them
-export const useIsAppBarNavShown = (): boolean => useSyncExternalStore(subscribe, () => store().navHiddenPages === 0);
 
 // For a page: shows a back arrow in the app bar in place of the logo while the page is shown
 export function useAppBarBack({ to, label }: AppBarBack = {}): void {

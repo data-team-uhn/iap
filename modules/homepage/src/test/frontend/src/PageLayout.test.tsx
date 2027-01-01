@@ -18,6 +18,7 @@
 
 import { createTheme, ThemeProvider } from "@mui/material/styles";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { Link, MemoryRouter } from "react-router";
 
 import { stubResizableScreen } from "@iap/frontend-commons/phone.fixture";
 import { useWorkspacePage } from "@iap/frontend-commons/workspacePage";
@@ -98,7 +99,7 @@ describe("PageLayout", () => {
   it("renders the main content even when every extension point is empty", async () => {
     mockPoints();
 
-    render(<PageLayout><div>Main content</div></PageLayout>);
+    render(<PageLayout><div>Main content</div></PageLayout>, { wrapper: MemoryRouter });
 
     expect(await screen.findByText("Main content")).toBeInTheDocument();
     for (const point of SHELL_POINTS) {
@@ -116,7 +117,7 @@ describe("PageLayout", () => {
       PageBottom: [ext("Page footer")],
     });
 
-    render(<PageLayout><div>Main content</div></PageLayout>);
+    render(<PageLayout><div>Main content</div></PageLayout>, { wrapper: MemoryRouter });
 
     const topBar = await screen.findByText("Top bar content");
     const bottomBar = await screen.findByText("Bottom bar content");
@@ -140,7 +141,7 @@ describe("PageLayout", () => {
       PageTop: [ext("Page header")],
     });
 
-    render(<PageLayout>main</PageLayout>);
+    render(<PageLayout>main</PageLayout>, { wrapper: MemoryRouter });
 
     expect((await screen.findByText("Top bar content")).parentElement).toHaveStyle({ position: "sticky" });
     expect((await screen.findByText("Bottom bar content")).parentElement).toHaveStyle({ position: "sticky" });
@@ -154,7 +155,7 @@ describe("PageLayout", () => {
       return <div>Workspace</div>;
     }
 
-    render(<PageLayout><Workspace /></PageLayout>);
+    render(<PageLayout><Workspace /></PageLayout>, { wrapper: MemoryRouter });
 
     expect(await screen.findByText("Page header content")).toBeInTheDocument();
     expect(screen.queryByText("Page footer content")).not.toBeInTheDocument();
@@ -167,7 +168,7 @@ describe("PageLayout", () => {
   it("renders no rail at all for an empty side point", async () => {
     mockPoints({ FrameEnd: [ext("End rail")] });
 
-    const { container } = render(<PageLayout>main</PageLayout>);
+    const { container } = render(<PageLayout>main</PageLayout>, { wrapper: MemoryRouter });
 
     await screen.findByText("End rail content");
     expect(container.querySelectorAll("aside").length).toBe(1);
@@ -176,7 +177,7 @@ describe("PageLayout", () => {
   it("pulls a rail over the content as a drawer from its narrow-screen pull tab", async () => {
     mockPoints({ FrameStart: [ext("Rail")] });
 
-    const { container } = render(<PageLayout>main</PageLayout>);
+    const { container } = render(<PageLayout>main</PageLayout>, { wrapper: MemoryRouter });
 
     // Once in the rail, which CSS hides on a narrow screen
     expect((await screen.findAllByText("Rail content")).length).toBe(1);
@@ -188,7 +189,7 @@ describe("PageLayout", () => {
   it("pulls a frame bar over the content as a drawer from its short-screen pull tab", async () => {
     mockPoints({ FrameTop: [ext("Top bar")] });
 
-    const { container } = render(<PageLayout>main</PageLayout>);
+    const { container } = render(<PageLayout>main</PageLayout>, { wrapper: MemoryRouter });
 
     expect((await screen.findAllByText("Top bar content")).length).toBe(1);
     fireEvent.click(await findPullTab(container, "Open the top panel"));
@@ -210,7 +211,7 @@ describe("PageLayout", () => {
         FrameStart: [ext("Rail")],
       });
 
-      const { container } = render(<PageLayout>main</PageLayout>);
+      const { container } = render(<PageLayout>main</PageLayout>, { wrapper: MemoryRouter });
 
       await screen.findByText("Rail content");
       const shell = container.firstChild as HTMLElement;
@@ -238,7 +239,7 @@ describe("PageLayout", () => {
     try {
       mockPoints({ FrameStart: [ext("Rail")] });
 
-      render(<PageLayout>main</PageLayout>);
+      render(<PageLayout>main</PageLayout>, { wrapper: MemoryRouter });
 
       await screen.findByText("Rail content");
       // The hint appears after a delay, and is remembered
@@ -266,7 +267,7 @@ describe("PageLayout", () => {
     stubSeenHint();
     try {
       mockPoints({ FrameStart: [ext("Rail")] });
-      render(<PageLayout>main</PageLayout>);
+      render(<PageLayout>main</PageLayout>, { wrapper: MemoryRouter });
       await screen.findByText("Rail content");
       expect(screen.queryByText("The side panel is available here")).toBeNull();
 
@@ -290,7 +291,7 @@ describe("PageLayout", () => {
     stubSeenHint();
     try {
       mockPoints({ FrameStart: [ext("Rail")] });
-      render(<PageLayout>main</PageLayout>);
+      render(<PageLayout>main</PageLayout>, { wrapper: MemoryRouter });
       await screen.findByText("Rail content");
       resize(everyRegionCollapsed);
       await act(async () => { await vi.advanceTimersByTimeAsync(1500); });
@@ -307,7 +308,7 @@ describe("PageLayout", () => {
 
   it("names the pull tab in a tooltip while it is hovered", async () => {
     mockPoints({ FrameStart: [ext("Rail")] });
-    const { container } = render(<PageLayout>main</PageLayout>);
+    const { container } = render(<PageLayout>main</PageLayout>, { wrapper: MemoryRouter });
     const tab = await findPullTab(container, "Open the side panel");
 
     fireEvent.mouseOver(tab);
@@ -321,7 +322,7 @@ describe("PageLayout", () => {
 
   it("closes the rail drawer again", async () => {
     mockPoints({ FrameStart: [ext("Rail")] });
-    const { container } = render(<PageLayout>main</PageLayout>);
+    const { container } = render(<PageLayout>main</PageLayout>, { wrapper: MemoryRouter });
     fireEvent.click(await findPullTab(container, "Open the side panel"));
     await waitFor(() => { expect(screen.getAllByText("Rail content")).toHaveLength(2); });
 
@@ -332,13 +333,24 @@ describe("PageLayout", () => {
 
   it("closes the frame bar drawer again", async () => {
     mockPoints({ FrameTop: [ext("Top bar")] });
-    const { container } = render(<PageLayout>main</PageLayout>);
+    const { container } = render(<PageLayout>main</PageLayout>, { wrapper: MemoryRouter });
     fireEvent.click(await findPullTab(container, "Open the top panel"));
     await waitFor(() => { expect(screen.getAllByText("Top bar content")).toHaveLength(2); });
 
     fireEvent.keyDown(screen.getAllByText("Top bar content")[1], { key: "Escape", code: "Escape" });
 
     await waitFor(() => { expect(screen.getAllByText("Top bar content")).toHaveLength(1); });
+  });
+
+  it("closes a drawer when a link in it is followed", async () => {
+    mockPoints({ FrameTop: [ext("Top bar", { "ext:render": () => <Link to="/admin">Administration</Link> })] });
+    const { container } = render(<PageLayout>main</PageLayout>, { wrapper: MemoryRouter });
+    fireEvent.click(await findPullTab(container, "Open the top panel"));
+    await waitFor(() => { expect(screen.getAllByText("Administration")).toHaveLength(2); });
+
+    fireEvent.click(screen.getAllByText("Administration")[1]);
+
+    await waitFor(() => { expect(screen.getAllByText("Administration")).toHaveLength(1); });
   });
 
   it.each([
@@ -348,7 +360,7 @@ describe("PageLayout", () => {
     const resize = stubResizableScreen(everyRegionCollapsed);
     try {
       mockPoints({ [point]: [ext(name)] });
-      const { container } = render(<PageLayout>main</PageLayout>);
+      const { container } = render(<PageLayout>main</PageLayout>, { wrapper: MemoryRouter });
       fireEvent.click(await findPullTab(container, tab));
       await waitFor(() => { expect(screen.getAllByText(`${name} content`)).toHaveLength(2); });
 
@@ -372,7 +384,8 @@ describe("PageLayout", () => {
       render(
         <ThemeProvider theme={theme}>
           <PageLayout>main</PageLayout>
-        </ThemeProvider>
+        </ThemeProvider>,
+        { wrapper: MemoryRouter }
       );
 
       expect((await screen.findByText("Rail content")).closest("aside")).toHaveStyle({ inlineSize: "321px" });
@@ -398,7 +411,7 @@ describe("PageLayout", () => {
       mockPoints({ FrameStart: [ext("Rail")] });
       const FreshPageLayout = await freshPageLayout();
 
-      render(<FreshPageLayout>main</FreshPageLayout>);
+      render(<FreshPageLayout>main</FreshPageLayout>, { wrapper: MemoryRouter });
       await screen.findByText("Rail content");
       // Well past the delay after which a page opening with the region collapsed shows the hint
       await act(async () => { await vi.advanceTimersByTimeAsync(HINT_APPEAR_DELAY * 2); });
@@ -415,7 +428,7 @@ describe("PageLayout", () => {
     mockedLoadExtensions.mockImplementation(point =>
       point === "FrameEnd" ? Promise.reject("uixp error") : Promise.resolve([ext(point)]));
 
-    render(<PageLayout><div>Main content</div></PageLayout>);
+    render(<PageLayout><div>Main content</div></PageLayout>, { wrapper: MemoryRouter });
 
     expect(await screen.findByText("FrameTop content")).toBeInTheDocument();
     expect(await screen.findByText("PageBottom content")).toBeInTheDocument();

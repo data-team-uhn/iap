@@ -31,7 +31,7 @@ Properties of every extension:
 | `ext:renderURL` | String | `asset:<entry>.js`. With `?lazy` appended, the asset loads only when first rendered |
 | `defaultOrder` | Long | The position within the point, lowest first, 0 by default |
 | `ext:defaultDisabled` | Boolean | `true` leaves the extension out, without deleting it |
-| `ext:personas` | String[] | The personas the extension is for; absent means all. The dashboards show an extension only to its personas, and other points ignore the property |
+| `ext:personas` | String[] | The personas the extension is for; absent means all. The dashboards and the app bar's navigation show an extension only to its personas, and other points ignore the property |
 
 ## Catalogue
 
@@ -63,11 +63,11 @@ middle that scrolls. Each region is an extension point:
 | `iap/coreUI/pageBottom` | Below the main content, between the rails | Scrolls with the content |
 
 A page that fills the screen, such as a diagram editor, calls `useWorkspacePage()` from
-`frontend-commons/workspacePage`. While it is shown, the shell leaves out `pageBottom`,
-keeps any breadcrumb trail to one dense line, and, from `md` up, stops scrolling: it is
-as high as the screen, and the main content takes the height the other regions leave, so
-the page can size itself with `height: 100%`. Below `md` the main content scrolls
-instead, for a page that stacks its panels.
+`frontend-commons/workspacePage`. While it is shown, the shell leaves out `pageBottom`
+and the app bar's navigation links, keeps any breadcrumb trail to one dense line, and,
+from `md` up, stops scrolling: it is as high as the screen, and the main content takes
+the height the other regions leave, so the page can size itself with `height: 100%`.
+Below `md` the main content scrolls instead, for a page that stacks its panels.
 
 An empty region renders nothing: no rail, no bar and no pull tab. Thresholds and widths
 are per region, in the theme's `iapShell` section
@@ -132,7 +132,7 @@ own. These properties place an entry:
 | `ext:appBarSection` | `start` | The `start`, `middle` or `end` section. The middle one is centered between the other two |
 | `defaultOrder` | none | The entry's order within its section |
 | `ext:appBarPriority` | `normal` in the `end` section, `high` elsewhere | Whether the entry stays in a compact bar, as `high`, or becomes a line of its hamburger menu |
-| `ext:appBarCompactBelow` | `md` | Set to `sm`, the entry follows the compact bar only below `sm` |
+| `ext:appBarCompactBelow` | `md` | Set to `sm`, a `normal` entry stays in the row down to `sm`, unless a page asks for a compact bar |
 
 The entries are the logo, the navigation and the page heading (start), then at the end
 the page search, the page tools, the Administration button for administrators, the dark
@@ -140,14 +140,8 @@ mode toggle, the notifications bell, and the user menu with the persona choice. 
 uses `middle`.
 
 The navigation is the entry at `defaultOrder` 15, between the logo and the page heading.
-Its links are extensions on a point of their own, `iap/appBar/nav` (node `AppBarNav`),
-and the module that owns a page ships its link. `ext:name` is the link's label,
-`ext:targetURL` its path, `defaultOrder` its place and `ext:personas` who sees it. No
-link ships by default, and the entry shows nothing until a module adds one. The active
-link has `aria-current="page"`: the one whose path is the current page's or a parent of
-it, with `/` matching only itself. A page that needs the room calls
-`useAppBarNavHidden()` while it is shown, as the workflow editor does, and
-`useIsAppBarNavShown()` tells the entry whether to render.
+Its links are on a [point of their own](#navigation-links--iapappbarnav-node-appbarnav).
+It shows nothing until a module adds one.
 
 The page heading, the page search and the page tools are empty slots that the current
 page fills. A page reaches the bar with these, from `frontend-commons`:
@@ -158,7 +152,6 @@ page fills. A page reaches the bar with these, from `frontend-commons`:
 | `appBarSlot` | `useAppBarBack({ to, label })` | A back arrow in the logo's place |
 | `appBarSlot` | `useAppBarCompact()` | A compact bar at any width |
 | `appBarSlot` | `useAppBarMenuNotice(notice)` | A dot on the hamburger menu's button |
-| `appBarSlot` | `useAppBarNavHidden()` | Hiding the navigation, for the room it takes |
 | `components/AppBarTitle` | `<AppBarTitle>` | Laying the heading out |
 | `components/AppBarSearch` | `<AppBarSearch>` | A search field |
 
@@ -210,16 +203,16 @@ the bar, and the `normal` ones become the lines of one hamburger menu: the start
 middle sections' first, then the page's own actions, then the end section's. The default
 entries give the page search, the page tools and the notifications bell `high`, and the
 navigation `normal`, so that its links lead the menu. An entry that opens a menu of its
-own needs `high`, since a menu does not nest in a menu. Between `sm` and `md`, an entry
-with `ext:appBarCompactBelow` set to `sm` stays in the row, and the navigation has it. A
-page that asks for a compact bar compacts every entry.
+own needs `high`, since a menu does not nest in a menu. Between `sm` and `md`, a
+`normal` entry with `ext:appBarCompactBelow` set to `sm` stays in the row, as the
+navigation does, unless a page asks for a compact bar.
 
 Page tools follow the same rule: `<AppBarTools priority="high">` stays in the bar, and
-the default, `normal`, goes into the hamburger menu while the bar is compact, between the
-navigation and the end section's lines. There they are portaled inside a list of their
-own, which gives MUI's `MenuItem` the list it needs above it. The hamburger menu moves the focus
-across both lists with the arrow keys, Home and End. A page that has something to say
-about its tools while they are in the menu, such as "unsaved changes" beside Save, calls
+the default, `normal`, goes into the hamburger menu while the bar is compact, after the
+start and middle sections' lines. There they are portaled inside a list of their own,
+which gives MUI's `MenuItem` the list it needs above it. The arrow keys, Home and End
+move the focus among all the menu's lines. A page that has something to say about its
+tools while they are in the menu, such as "unsaved changes" beside Save, calls
 `useAppBarMenuNotice`. The menu's button then has a dot, and the notice in its name.
 
 A page does not lay its actions out. It gives `AdminScreen` its actions, which the
@@ -227,7 +220,8 @@ screen puts in a `PageActions`: a row on the page or in the bar, and the bare li
 the menu inside the hamburger menu. Each action is a `PageAction`, or an `ActionIcon` or
 an `ActionBar`'s extension, and takes the form its place needs, so no two differ in
 spacing. A page has no `Stack` of its own to wrap them in. A `PageAction` given `to` is
-a link to that in-app path.
+a link to that in-app path, with `aria-current="page"` on that page and on the pages
+below it.
 
 An entry or a page tool tells which form to take from `ActionsMenuContext`, which is set
 inside the hamburger menu. An icon action rendered through `ActionIcon` takes care of
@@ -243,6 +237,38 @@ optional `ext:severity`.
 
 With `ext:visibleBeforeLogin: true`, it shows on the login page too. The login page
 shows the `frameTop` extensions that carry it, and nothing else of the frame.
+
+### Navigation links — `iap/appBar/nav` (node `AppBarNav`)
+
+The links between the logo and the page heading in the app bar. Each is a **data-only
+extension**, shipped by the module that owns the page it leads to:
+
+| Property | Meaning |
+|---|---|
+| `ext:name` | The link's label |
+| `ext:targetURL` | The in-app path it leads to; the landing page by default |
+| `defaultOrder` | Its place among the links |
+| `ext:personas` | The personas it is for; absent means all |
+
+```json
+{
+  "jcr:primaryType": "ext:Extension",
+  "ext:pointId": "iap/appBar/nav",
+  "ext:name": "Submissions",
+  "ext:targetURL": "/Submissions",
+  "defaultOrder": 10
+}
+```
+
+No link ships by default. A link is not tied to its page's view, so it needs the same
+access and the same `ext:defaultDisabled`. Otherwise it stays when the page is turned
+off or hidden from a user. A link to an administration page goes under
+`/Extensions/Admin`, as that page's view does.
+
+A link has `aria-current="page"` and a line along its edge on its own page and on every
+page below it, so a link and the one above it can both have them. `/` matches only
+itself. In a compact bar, the links lead the hamburger menu. A page that fills the
+screen, with `useWorkspacePage()`, has no navigation links.
 
 ### Footer links — `iap/footer/link` (node `FooterLink`)
 

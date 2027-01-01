@@ -31,10 +31,8 @@ import {
   useAppBarCompact,
   useAppBarMenuNotice,
   useAppBarMenuNoticeText,
-  useAppBarNavHidden,
   useIsAppBarBackShown,
   useIsAppBarCompact,
-  useIsAppBarNavShown,
 } from "@iap/frontend-commons/appBarSlot";
 import { CollapsedActions } from "@iap/frontend-commons/components/ActionsMenu";
 import { ActionIcon } from "@iap/frontend-commons/components/EventAction";
@@ -173,7 +171,7 @@ describe("AppBarTools", () => {
     expect(screen.getByRole("banner")).toContainElement(screen.getByRole("button", { name: "Save" }));
   });
 
-  it("makes the other tools the first lines of the bar's menu on a narrow screen", async () => {
+  it("makes the other tools lines of the bar's menu on a narrow screen", async () => {
     stubPhone();
     const publish = vi.fn();
     render(
@@ -248,11 +246,10 @@ describe("AppBarTools, as the bar turns compact", () => {
           { drawer && <CollapsedActions label="Drawer" icon={null}><AppBarSlot name="menu" /></CollapsedActions> }
         </header>
         <main><AppBarTools><Counter /></AppBarTools></main>
-        <CompactPage />
       </>
     );
     // The menus stay mounted while closed, and show no button while they hold no lines
-    const { rerender, unmount } = render(menus(false));
+    const { rerender } = render(menus(false));
     fireEvent.click(screen.getByText("Count 0"));
 
     rerender(menus(true));
@@ -261,7 +258,6 @@ describe("AppBarTools, as the bar turns compact", () => {
 
     rerender(menus(false));
     expect(screen.getByText("Count 1")).toBe(tool);
-    unmount();
   });
 });
 
@@ -277,36 +273,6 @@ describe("useAppBarCompact", () => {
 
     rerender(<Mode />);
     expect(screen.getByText("full")).toBeInTheDocument();
-  });
-});
-
-describe("useAppBarNavHidden", () => {
-  function Nav() {
-    return <span>{useIsAppBarNavShown() ? "shown" : "hidden"}</span>;
-  }
-
-  function HidingPage() {
-    useAppBarNavHidden();
-    return null;
-  }
-
-  it("shows the navigation by default", () => {
-    render(<Nav />);
-    expect(screen.getByText("shown")).toBeInTheDocument();
-  });
-
-  it("hides the navigation while a page that hides it is shown, and shows it again after", () => {
-    const { rerender } = render(<><Nav /><HidingPage /></>);
-    expect(screen.getByText("hidden")).toBeInTheDocument();
-
-    rerender(<Nav />);
-    expect(screen.getByText("shown")).toBeInTheDocument();
-  });
-
-  it("keeps the navigation hidden until every page that hides it is gone", () => {
-    const { rerender } = render(<><Nav /><HidingPage /><HidingPage /></>);
-    rerender(<><Nav /><HidingPage /></>);
-    expect(screen.getByText("hidden")).toBeInTheDocument();
   });
 });
 

@@ -30,7 +30,7 @@ import {
 import { useBlocker, useNavigate } from "react-router";
 
 import AdminScreen from "@iap/admin-console/AdminScreen";
-import { useAppBarBack, useAppBarMenuNotice, useAppBarNavHidden } from "@iap/frontend-commons/appBarSlot";
+import { useAppBarBack, useAppBarMenuNotice } from "@iap/frontend-commons/appBarSlot";
 import LoadError from "@iap/frontend-commons/components/LoadError";
 import { useNotice } from "@iap/frontend-commons/components/NoticeSnackbar";
 import { PageAction } from "@iap/frontend-commons/components/PageActions";
@@ -79,7 +79,6 @@ function WorkflowEditor({ path, homepage, editing }: WorkflowEditorProps) {
   const navigate = useNavigate();
   // Use a focused, compact screen: no footer, no navigation links, and a back arrow in place of the breadcrumb trail.
   useWorkspacePage();
-  useAppBarNavHidden();
   useAppBarBack();
 
   const [ dirty, setDirty ] = useState(false);
