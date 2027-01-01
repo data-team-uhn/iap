@@ -33,6 +33,9 @@ const stubScreen = (matches: Matches) =>
 export const onNarrowScreen: Matches = query => query.includes("max-width");
 export const onWideScreen: Matches = query => query.includes("min-width");
 
+// Which media queries match on a screen between `sm` and `md`, such as a tablet held upright
+export const onTabletScreen: Matches = query => Number(/max-width:\s*([\d.]+)px/.exec(query)?.[1]) >= 768;
+
 // Makes the screen as narrow as a phone's, or not, for components that ask through matchMedia
 export function stubPhone(phone = true) {
   stubScreen(query => phone && onNarrowScreen(query));

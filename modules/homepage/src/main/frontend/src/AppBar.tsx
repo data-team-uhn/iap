@@ -26,18 +26,38 @@ import { CollapsedActions } from "@iap/frontend-commons/components/ActionsMenu";
 import { ExtensionList, type Extension } from "@iap/ui-extension/ExtensionList";
 import { loadExtensions } from "@iap/ui-extension/extensionManager";
 
+// The section an entry is in, and whether it stays in the row of a compact bar, as `high`, or joins the menu
+const sectionOf = (entry: Extension) => entry["ext:appBarSection"] ?? "start";
+const priorityOf = (entry: Extension) =>
+  entry["ext:appBarPriority"] ?? (sectionOf(entry) === "end" ? "normal" : "high");
+
+// A group of the hamburger menu's lines, and after them a rule spaced as a Divider in a menu is. Hidden without lines.
+const MENU_GROUP = {
+  display: "none",
+  "&:has([role^='menuitem'])": {
+    display: "block",
+    borderBlockEnd: "1px solid",
+    borderColor: "divider",
+    pb: 1,
+    mb: 1,
+  },
+};
+
 // The application bar: a row of the extensions on the `iap/appBar/entry` point.
 //
 // An entry's `ext:appBarSection` puts it in the `start`, `middle` or `end` section of the row. An
 // entry without one is at the start, and an entry naming any other section is not shown. Within a
 // section, entries follow their `defaultOrder`. An entry that needs more room can grow itself.
 //
-// While the bar is compact, the end section keeps only the entries whose `ext:appBarPriority` is `high`. The others
-// are the lines of one hamburger menu, after the page's own actions. An entry reads `ActionsMenuContext` to render as a
-// line there. The menu's button has a dot while the page has a notice about its own actions.
+// While the bar is compact, only the entries whose `ext:appBarPriority` is `high` stay in the row, which is the default
+// in the start and middle sections. The others are the lines of one hamburger menu: the start and middle sections'
+// first, then the page's own actions, then the end section's. An entry reads `ActionsMenuContext` to render as a line
+// there. An entry with `ext:appBarCompactBelow` set to `sm` stays in the row down to that width, unless a page asks for
+// a compact bar. The menu's button has a dot while the page has a notice about its own actions.
 function AppBar() {
   const [ entries, setEntries ] = useState<Extension[]>([]);
   const compact = useIsAppBarCompact();
+  const compactBelowSm = useIsAppBarCompact("sm");
   const notice = useAppBarMenuNoticeText();
 
   useEffect(() => {
@@ -46,9 +66,11 @@ function AppBar() {
       .catch((err: unknown) => console.error("Something went wrong loading the app bar entries", err));
   }, []);
 
-  const section = (name: string) =>
-    entries.filter(entry => (entry["ext:appBarSection"] ?? "start") === name);
-  const isHighPriority = (entry: Extension) => entry["ext:appBarPriority"] === "high";
+  const section = (name: string) => entries.filter(entry => sectionOf(entry) === name);
+  const isCompact = (entry: Extension) => (entry["ext:appBarCompactBelow"] === "sm" ? compactBelowSm : compact);
+  const staysInRow = (entry: Extension) => priorityOf(entry) === "high" || !isCompact(entry);
+  const inRow = (name: string) => section(name).filter(staysInRow);
+  const inMenu = (name: string) => section(name).filter(entry => !staysInRow(entry));
 
   return (
     <Toolbar
@@ -66,37 +88,25 @@ function AppBar() {
         "& > .MuiButton-root": { flexShrink: 0 },
       }}
     >
-      <ExtensionList extensions={section("start")} />
+      <ExtensionList extensions={inRow("start")} />
       { /* The spacers share the free space, so that the middle section is centered between the
            other two, and the end section is at the far edge */ }
       <Box sx={{ flexGrow: 1 }} />
-      <ExtensionList extensions={section("middle")} />
+      <ExtensionList extensions={inRow("middle")} />
       <Box sx={{ flexGrow: 1 }} />
-      { compact ? (
-        <>
-          <ExtensionList extensions={section("end").filter(isHighPriority)} />
-          <CollapsedActions
-            label={notice ? `More, ${notice}` : "More"}
-            icon={<Badge color="primary" variant="dot" invisible={!notice}><MenuIcon /></Badge>}
-          >
-            <AppBarSlot
-              name="menu"
-              sx={{
-                display: "none",
-                // The page's lines, then a rule spaced as a Divider in a menu is
-                "&:has([role^='menuitem'])": {
-                  display: "block",
-                  borderBlockEnd: "1px solid",
-                  borderColor: "divider",
-                  pb: 1,
-                  mb: 1,
-                },
-              }}
-            />
-            <ExtensionList extensions={section("end").filter(entry => !isHighPriority(entry))} />
-          </CollapsedActions>
-        </>
-      ) : <ExtensionList extensions={section("end")} /> }
+      <ExtensionList extensions={inRow("end")} />
+      { compact && (
+        <CollapsedActions
+          label={notice ? `More, ${notice}` : "More"}
+          icon={<Badge color="primary" variant="dot" invisible={!notice}><MenuIcon /></Badge>}
+        >
+          <Box sx={MENU_GROUP}>
+            <ExtensionList extensions={[ ...inMenu("start"), ...inMenu("middle") ]} />
+          </Box>
+          <AppBarSlot name="menu" sx={MENU_GROUP} />
+          <ExtensionList extensions={inMenu("end")} />
+        </CollapsedActions>
+      ) }
     </Toolbar>
   );
 }

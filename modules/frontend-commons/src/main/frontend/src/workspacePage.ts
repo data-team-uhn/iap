@@ -18,8 +18,8 @@
 
 import { useEffect, useSyncExternalStore } from "react";
 
-// A workspace page fills the screen, such as a diagram editor. The shell leaves out the footer, keeps the
-// breadcrumb trail to one dense line, and gives the page a fixed height.
+// A workspace page fills the screen, such as a diagram editor. The shell leaves out the footer and the app
+// bar's navigation links, keeps the breadcrumb trail to one dense line, and gives the page a fixed height.
 
 // The `window` property that counts the workspace pages shown, so that the page and the shell share it,
 // whichever bundles they come from

@@ -28,7 +28,7 @@ import { ActionsMenuContext, MenuLines, type InMenu } from "./components/Actions
 // - heading: the page's title and what goes with it, after the logo
 // - search: the page's search field, at the start of the bar's end section
 // - tools: the page's actions that stay in the bar, before the bar's own controls
-// - menu: the page's other actions while the bar is compact, at the top of its hamburger menu
+// - menu: the page's other actions while the bar is compact, in its hamburger menu
 export type AppBarSlotName = "heading" | "search" | "tools" | "menu";
 
 // The `window` property that holds the slots, so that the page and the bar share them, whichever bundles
@@ -43,8 +43,8 @@ interface Slot {
 }
 
 // The slots registered under each name, the latest last. A bar collapsed on a short screen renders its
-// entries again, in a drawer. While the drawer is open, its slot stands in for the hidden one. The count of
-// pages that ask for a compact bar is kept beside them, and so are the other requests, the latest last.
+// entries again, in a drawer. While the drawer is open, its slot stands in for the hidden one. Kept beside the slots
+// are the count of pages that ask for a compact bar, and the other requests, the latest last.
 interface Store extends Requests {
   slots: Partial<Record<AppBarSlotName, Slot[]>>;
   compactPages: number;
@@ -109,9 +109,9 @@ export function useAppBarCompact(): void {
   }, []);
 }
 
-// Whether the bar is compact: below `md`, or while a page asks for it
-export function useIsAppBarCompact(): boolean {
-  const narrow = useMediaQuery(useTheme().breakpoints.down("md"), { noSsr: true });
+// Whether the bar is compact: on a screen narrower than `below`, or while a page asks for it
+export function useIsAppBarCompact(below: "sm" | "md" = "md"): boolean {
+  const narrow = useMediaQuery(useTheme().breakpoints.down(below), { noSsr: true });
   const asked = useSyncExternalStore(subscribe, () => store().compactPages > 0);
   return narrow || asked;
 }
@@ -205,7 +205,7 @@ interface AppBarToolsProps {
 }
 
 // For a page: shows its tools in the app bar, before the bar's own controls. While the bar is compact, tools
-// of normal priority are the first lines of its hamburger menu, and render as lines through ActionsMenuContext. The
+// of normal priority are lines of its hamburger menu, and render as lines through ActionsMenuContext. The
 // tools stay in place where the bar has no slot for them.
 export function AppBarTools({ priority = "normal", children }: AppBarToolsProps) {
   const compact = useIsAppBarCompact();
@@ -215,11 +215,12 @@ export function AppBarTools({ priority = "normal", children }: AppBarToolsProps)
   if (toMenu && menu?.menu) {
     // A MenuItem needs a MenuList above it, and the portal is outside the bar's own. The tools remount as they move
     // into the menu or out of it, and lose their state, such as an open dialog.
-    return createPortal(
-      <MenuList role="group" aria-label="Page actions" disablePadding>
-        <MenuLines menu={menu.menu}>{children}</MenuLines>
-      </MenuList>,
-      menu.element,
+    return (
+      <SlotPortal slot={menu.element}>
+        <MenuList role="group" aria-label="Page actions" disablePadding>
+          <MenuLines menu={menu.menu}>{children}</MenuLines>
+        </MenuList>
+      </SlotPortal>
     );
   }
   return <SlotPortal slot={toMenu ? null : tools}>{children}</SlotPortal>;

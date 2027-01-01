@@ -77,7 +77,7 @@ interface WorkflowEditorProps {
 function WorkflowEditor({ path, homepage, editing }: WorkflowEditorProps) {
   const requestedEdit = editing;
   const navigate = useNavigate();
-  // Use a focused, compact screen: no footer, and a back arrow in place of the breadcrumb trail.
+  // Use a focused, compact screen: no footer, no navigation links, and a back arrow in place of the breadcrumb trail.
   useWorkspacePage();
   useAppBarBack();
 

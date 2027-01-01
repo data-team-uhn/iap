@@ -72,6 +72,15 @@ describe("PageAction", () => {
     expect(screen.getByRole("menuitem", { name: "Open" })).toHaveAttribute("href", "/admin");
   });
 
+  it("marks a link to the current page, or to a page above it, in a row and in a menu", () => {
+    const link = <PageAction label="Administration" to="/admin" />;
+    const { rerender } = render(<MemoryRouter initialEntries={[ "/admin/workflows" ]}>{link}</MemoryRouter>);
+    expect(screen.getByRole("link")).toHaveAttribute("aria-current", "page");
+
+    rerender(<MemoryRouter>{inActionsMenu(link)}</MemoryRouter>);
+    expect(screen.getByRole("menuitem")).toHaveAttribute("aria-current", "page");
+  });
+
   it("is a disabled line while it is under way", () => {
     render(inActionsMenu(<PageAction label="Save" loading />));
 

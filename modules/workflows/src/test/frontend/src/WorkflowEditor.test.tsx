@@ -22,7 +22,10 @@ import userEvent from "@testing-library/user-event";
 import { createMemoryRouter, RouterProvider, useLocation } from "react-router";
 
 import { clearActions } from "@iap/frontend-commons/actionsManager";
-import { useAppBarBackArrow, useAppBarMenuNoticeText } from "@iap/frontend-commons/appBarSlot";
+import {
+  useAppBarBackArrow,
+  useAppBarMenuNoticeText,
+} from "@iap/frontend-commons/appBarSlot";
 import { appTheme } from "@iap/frontend-commons/appTheme";
 import { NoticeProvider } from "@iap/frontend-commons/components/NoticeSnackbar";
 import { jsonResponse, stubFailingFetch, stubFetch, type FetchRoute } from "@iap/frontend-commons/fetch.fixture";
