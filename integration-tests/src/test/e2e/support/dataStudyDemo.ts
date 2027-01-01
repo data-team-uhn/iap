@@ -83,6 +83,29 @@ export async function startStudy(request: APIRequestContext, title: string,
   return path;
 }
 
+/**
+ * Sends the researcher's event to a study, such as `save` or `followUp`.
+ *
+ * @param study the path of the `sub:Submission`, as {@link startStudy} returns it
+ * @param event the event's name
+ * @param body what the event says, as Playwright's `form` or `multipart`
+ * @returns the engine's response: a success status when accepted, or a refusal carrying an `error` message
+ */
+export function askAsResearcher(
+  request: APIRequestContext, study: string, event: string, body: Parameters<APIRequestContext['post']>[1],
+) {
+  return request.post(`${study}.${event}.json`, { headers: basicAuth(RESEARCHER), maxRedirects: 0, ...body });
+}
+
+/** Sends the researcher's event to a study, checks that it is accepted, and returns the answer. */
+export async function sendAsResearcher(
+  request: APIRequestContext, study: string, event: string, body: Parameters<APIRequestContext['post']>[1],
+): Promise<{ path: string }> {
+  const response = await askAsResearcher(request, study, event, body);
+  expect(response.ok(), `${event} on ${study} was refused: ${await response.text()}`).toBeTruthy();
+  return await response.json() as { path: string };
+}
+
 /** Options for a test checking that a save is refused: who saves, and which requirement the save answers. */
 export interface ChoiceOptions {
   /** Who saves; the researcher by default. */

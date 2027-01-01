@@ -19,7 +19,7 @@
 import { expect, test, type APIRequestContext } from '@playwright/test';
 
 import { ADMIN, basicAuth, signInAs } from '../../../support/auth';
-import { DATA_STUDY_SCHEMA_VERSION, RESEARCHER, startStudy } from '../../../support/dataStudyDemo';
+import { askAsResearcher, DATA_STUDY_SCHEMA_VERSION, RESEARCHER, startStudy } from '../../../support/dataStudyDemo';
 import { copyIntoNewSchema, send } from '../../../support/schemas';
 import { uniqueTitle } from '../../../support/titles';
 
@@ -34,9 +34,8 @@ import { uniqueTitle } from '../../../support/titles';
 const KIND = 'Amendment';
 
 /** The researcher's request to amend a study. */
-const amend = (request: APIRequestContext, study: string) => request.post(`${study}.followUp.json`, {
-  headers: basicAuth(RESEARCHER), form: { kind: KIND }, maxRedirects: 0,
-});
+const amend = (request: APIRequestContext, study: string) =>
+  askAsResearcher(request, study, 'followUp', { form: { kind: KIND } });
 
 /** Checks that the researcher cannot amend a study, and is told why. */
 async function cannotAmend(request: APIRequestContext, study: string, reason: string): Promise<void> {

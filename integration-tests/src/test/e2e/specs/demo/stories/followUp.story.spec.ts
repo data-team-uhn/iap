@@ -21,10 +21,10 @@ import { expect, test, type APIRequestContext } from '@playwright/test';
 import { adminAuth, basicAuth } from '../../../support/auth';
 import {
   chooseData, CURRENT_REGISTRY_VERSION, DATA_REQUIREMENT_NAME, DATA_STUDY_WORKFLOW_VERSION, IN_BOTH, ONLY_IN_V1,
-  REGISTRY, requirementOnForm, RESEARCHER, startStudy, VISIT_DATE,
+  REGISTRY, requirementOnForm, RESEARCHER, sendAsResearcher, startStudy, VISIT_DATE,
 } from '../../../support/dataStudyDemo';
 import { writePdf } from '../../../support/pdf';
-import { link } from '../../../support/schemas';
+import { send } from '../../../support/schemas';
 import { uniqueTitle } from '../../../support/titles';
 
 /*
@@ -34,8 +34,8 @@ import { uniqueTitle } from '../../../support/titles';
  * End to end, because a different component carries each kind of content, and one of them comes from a module a
  * deployment may leave out. Only a running instance shows them joined up.
  *
- * A story, because it adds two schemas. They are written straight into the repository: the schema editor cannot
- * link their parts yet.
+ * A story, because it adds two schemas. They are written straight into the repository: the schema editor cannot add
+ * a data requirement.
  */
 
 const KIND = 'Amendment';
@@ -92,25 +92,18 @@ async function createSchema(request: APIRequestContext, name: string, catalogueV
   return schema;
 }
 
-/** Sends the researcher's event to a submission, and returns the answer. */
-async function send(request: APIRequestContext, path: string, body: Parameters<APIRequestContext['post']>[1]) {
-  const response = await request.post(path, { headers: researcherAuth, maxRedirects: 0, ...body });
-  expect(response.ok(), `${path} was refused: ${await response.text()}`).toBeTruthy();
-  return await response.json() as { path: string };
-}
-
 test('an amendment starts from what its study holds', async ({ request }) => {
   const study = await createSchema(request, 'Follow-up story study', `${REGISTRY}/v1`);
   const amendment = await createSchema(request, 'Follow-up story amendment', CURRENT_REGISTRY_VERSION);
-  await link(request, study, 'followUp', amendment, KIND);
+  await send(request, study, 'offerFollowUp', { kind: KIND, schema: amendment });
   for (const part of LINKED) {
-    await link(request, `${amendment}/v1/${part}`, 'carriesOver', `${study}/v1/${part}`);
+    await send(request, `${amendment}/v1/${part}`, 'startFrom', { original: study, source: `${study}/v1/${part}` });
   }
   const protocol = writePdf([ [ 'The study protocol' ] ]);
 
   const original = await startStudy(request, uniqueTitle('Caffeine and code quality'), `${study}/v1`);
-  await send(request, `${original}.save.json`, { form: { [QUESTION]: 'Does caffeine help?' } });
-  await send(request, `${original}.attachDocument.json`, { multipart: {
+  await sendAsResearcher(request, original, 'save', { form: { [QUESTION]: 'Does caffeine help?' } });
+  await sendAsResearcher(request, original, 'attachDocument', { multipart: {
     requirement: PROTOCOL,
     file: { name: 'protocol.pdf', mimeType: 'application/pdf', buffer: protocol },
   } });
@@ -118,7 +111,7 @@ test('an amendment starts from what its study holds', async ({ request }) => {
   const chosen = await chooseData(request, original, [ IN_BOTH, ONLY_IN_V1 ]);
   expect(chosen.ok(), `the data could not be chosen: ${await chosen.text()}`).toBeTruthy();
 
-  const { path: followUp } = await send(request, `${original}.followUp.json`, { form: { kind: KIND } });
+  const { path: followUp } = await sendAsResearcher(request, original, 'followUp', { form: { kind: KIND } });
 
   expect(followUp).not.toBe(original);
   const about = await requirementOnForm(request, followUp, 'about');
