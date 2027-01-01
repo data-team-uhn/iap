@@ -89,4 +89,4 @@ export function resolveDisplayConfig(override?: DisplayOverride): DisplayConfig 
 }
 
 /** What a host gets when it overrides nothing. */
-export const defaultDisplayConfig: DisplayConfig = resolveDisplayConfig();
+export const defaultDisplayConfig = resolveDisplayConfig();

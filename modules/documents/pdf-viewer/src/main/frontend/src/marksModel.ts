@@ -382,7 +382,7 @@ export class MarkLocator {
     const getDistance = ({ read }: Candidate) => Math.abs(read[0].span.page - start.page);
     const best = this.#findAll(searchText, anchor)
       .filter(({ likeness }) => trusted || likeness > 0)
-      .sort((one: Candidate, other: Candidate) => (
+      .sort((one, other) => (
         other.likeness - one.likeness || one.read.length - other.read.length || getDistance(one) - getDistance(other)
       ))
       .at(0);

@@ -127,7 +127,7 @@ export interface BpmnChild {
 // moddle writes as the property itself, an expression among them, take the property's name.
 export function bpmnChildren(element: ModdleElement): BpmnChild[] {
   return (element.$descriptor?.properties ?? []).filter(property => !property.isAttr).flatMap(property => {
-    const held: unknown = element[property.name];
+    const held = element[property.name];
     return (Array.isArray(held) ? held as unknown[] : [ held ]).filter(value => value !== undefined && value !== null)
       .map(value => ({
         name: property.isReference || property.xml?.serialize !== undefined || typeof value !== "object"

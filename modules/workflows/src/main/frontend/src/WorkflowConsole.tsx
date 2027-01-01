@@ -25,7 +25,7 @@ import LoadError from "@iap/frontend-commons/components/LoadError";
 import { useWorkflowHomepages } from "./useWorkflowHomepages";
 import WorkflowEditor from "./WorkflowEditor";
 import WorkflowManager from "./WorkflowManager";
-import { adminUrl, consoleTarget, WORKFLOWS_ROOT, type ConsoleTarget } from "./workflowModel";
+import { adminUrl, consoleTarget, WORKFLOWS_ROOT } from "./workflowModel";
 import WorkflowsView from "./WorkflowsView";
 
 // Everything the console shows below /admin/workflows, chosen by what the URL is about.
@@ -55,7 +55,7 @@ function WorkflowConsole() {
   // The root is the one URL the homepages have no say in, so it is answered straight away rather
   // than behind a spinner the redirect would throw away. It shows the homepage every admin user has
   // access to, since a listing belongs to a homepage and the root is not a page of its own.
-  const target: ConsoleTarget = consoleTarget(repositoryPath(location.pathname), homepages);
+  const target = consoleTarget(repositoryPath(location.pathname), homepages);
   if (target.kind === "root") {
     return <Navigate to={adminUrl(WORKFLOWS_ROOT)} replace />;
   }

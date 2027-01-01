@@ -30,7 +30,6 @@ import {
   getWords,
   joinChanges,
   mapPoint,
-  type Comparison,
   type RevisionChange,
 } from "@iap/documents-pdf-viewer/revisionDiffModel";
 
@@ -342,7 +341,7 @@ describe("compareRevisions", () => {
   });
 
   it("gives up on versions that differ past its limits", async () => {
-    const comparison: Comparison = await compareRevisions(pages("a b c d"), pages("w x y z"), {
+    const comparison = await compareRevisions(pages("a b c d"), pages("w x y z"), {
       limits: { timeout: 1000, maxEditLength: 2 },
     });
 
