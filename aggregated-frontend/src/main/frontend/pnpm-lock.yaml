@@ -204,13 +204,13 @@ importers:
         version: 5.1.2(@types/node@26.6.12)(@vitest/coverage-v8@5.1.2)(jsdom@31.0.1(@napi-rs/canvas@1.1.0))(vite@8.4.6(@types/node@26.6.12)(terser@5.51.4))
       webpack:
         specifier: 5.114.5
-        version: 5.114.5(postcss@8.5.35)(webpack-cli@7.3.3)
+        version: 5.114.5(postcss@8.5.35)(webpack-cli@8.0.0)
       webpack-assets-manifest:
         specifier: 6.5.7
         version: 6.5.7(webpack@5.114.5)
       webpack-cli:
-        specifier: 7.3.3
-        version: 7.3.3(js-yaml@4.3.2)(json5@2.2.3)(webpack@5.114.5)
+        specifier: 8.0.0
+        version: 8.0.0(js-yaml@4.3.2)(json5@2.2.3)(webpack@5.114.5)
 
 packages:
 
@@ -1939,9 +1939,9 @@ packages:
   comma-separated-tokens@2.0.3:
     resolution: {integrity: sha512-Fu4hJdvzeylCfQPp9SGWidpzrMs7tTrlu6Vb8XGaRGck8QSNZJJp538Wrb60Lax4fPwR64ViY468OIUTbRlGZg==}
 
-  commander@14.0.3:
-    resolution: {integrity: sha512-H+y0Jo/T1RZ9qPP4Eh1pkcQcLRglraJaSLoyOtHxu6AapkjWVCy2Sit1QQ4x3Dng8qDlSsZEet7g5Pq06MvTgw==}
-    engines: {node: '>=20'}
+  commander@15.1.0:
+    resolution: {integrity: sha512-cgnQ88TRrWcC7pVq46RzJVRMktu3W2RcbnoidnfBsl1bmDCBwJS/udcIZpKoCrbAYYaCqsz1yZCVIgbIaU3ddQ==}
+    engines: {node: '>=22.12.0'}
 
   commander@2.20.3:
     resolution: {integrity: sha512-GpVkmM8vF2vQUkj2LvZmD35JxeJOLCwJ9cUkugyk2nuhbv3+mJvpLYYt+0+USMxE+oj+ey/lJEnhZw75x/OMcQ==}
@@ -2574,10 +2574,6 @@ packages:
   internal-slot@1.1.0:
     resolution: {integrity: sha512-4gd7VpWNQNB4UKKCFFVcp1AVv+FMOgs9NKzjHKusc8jTMhd5eL1NqQqOpE0KzMds804/yHlglp3uxgluOqAPLw==}
     engines: {node: '>= 0.4'}
-
-  interpret@3.1.1:
-    resolution: {integrity: sha512-6xwYfHbajpoF0xLW+iwLkhwgvLoZDfjYfoFNu8ftMoXINzwuymNLd9u/KmwtdT2GbR+/Cz66otEGEVVUHX9QLQ==}
-    engines: {node: '>=10.13.0'}
 
   is-alphabetical@2.0.1:
     resolution: {integrity: sha512-FWyyY60MeTNyeSRpkM2Iry0G9hpr7/9kD40mD/cGQEuilcZYS4okz8SN2Q6rLCJ8gbCt6fN+rC+6tMGS99LaxQ==}
@@ -3436,10 +3432,6 @@ packages:
     resolution: {integrity: sha512-QNhWdt7nrgVWWQG58QuGsAR3jv3Hbe4mb4vz7w2csnHavciZJgda1CPNaldF6eVxv90ud3jUXpKlHL69gO38yw==}
     engines: {node: '>=0.10.0'}
 
-  rechoir@1.0.0:
-    resolution: {integrity: sha512-vyBa7bWz11iJRwzJR0nGLt6r45bymWfYXAgd1FmP08BNP/DHAVabgpGPyEXQmBtKvhgxi17SQz2szhvkberQsg==}
-    engines: {node: '>= 22.15.0'}
-
   redent@3.0.0:
     resolution: {integrity: sha512-6tDA8g98We0zd0GvVeMT9arEOnTw9qM03L9cJXaCjrip1OO764RDBLBfrB4cwzNGDj5OA5ioymC9GkizgWJDUg==}
     engines: {node: '>=8'}
@@ -3986,18 +3978,18 @@ packages:
     peerDependencies:
       webpack: ^5.61.0
 
-  webpack-cli@7.3.3:
-    resolution: {integrity: sha512-oAceugsrptqM8+nPAfIh0MNBAbdm16PnH/+cOoLn1i9LZZU7jztYiqpcQm+ixlM/8lNCNtUPRdg9hYgLdwklsw==}
-    engines: {node: '>=20.9.0'}
+  webpack-cli@8.0.0:
+    resolution: {integrity: sha512-FJ8aCC68T4kij2joPPXeRHfIaFdaCiR0U4l/Cze7D+wmiL6xOHWHVHDJLlB7kVQtr4aiwvif1UILijbrHr84hQ==}
+    engines: {node: '>=22.18.0'}
     hasBin: true
     peerDependencies:
-      '@bomb.sh/tab': ^0.0.22 || ^0.0.23
+      '@bomb.sh/tab': ~0.0.22
       js-yaml: ^4.0.0 || ^5.0.0
       json5: ^2.2.3
       toml: ^3.0.0 || ^4.0.0 || ^5.0.0
-      webpack: ^5.101.0
+      webpack: ^5.112.0
       webpack-bundle-analyzer: ^4.0.0 || ^5.0.0
-      webpack-dev-server: ^5.0.0 || ^6.0.0
+      webpack-dev-server: ^6.2.0
     peerDependenciesMeta:
       '@bomb.sh/tab':
         optional: true
@@ -5827,7 +5819,7 @@ snapshots:
       '@babel/core': 8.1.9
       find-up: 5.0.0
     optionalDependencies:
-      webpack: 5.114.5(postcss@8.5.35)(webpack-cli@7.3.3)
+      webpack: 5.114.5(postcss@8.5.35)(webpack-cli@8.0.0)
 
   babel-plugin-macros@3.1.0:
     dependencies:
@@ -5968,7 +5960,7 @@ snapshots:
 
   comma-separated-tokens@2.0.3: {}
 
-  commander@14.0.3: {}
+  commander@15.1.0: {}
 
   commander@2.20.3: {}
 
@@ -6007,7 +5999,7 @@ snapshots:
       postcss-value-parser: 4.2.0
       semver: 7.8.6
     optionalDependencies:
-      webpack: 5.114.5(postcss@8.5.35)(webpack-cli@7.3.3)
+      webpack: 5.114.5(postcss@8.5.35)(webpack-cli@8.0.0)
 
   css-select@4.3.0:
     dependencies:
@@ -6425,7 +6417,7 @@ snapshots:
       micromatch: 4.0.8
       normalize-path: 3.0.0
       schema-utils: 4.8.8(webpack@5.114.5)
-      webpack: 5.114.5(postcss@8.5.35)(webpack-cli@7.3.3)
+      webpack: 5.114.5(postcss@8.5.35)(webpack-cli@8.0.0)
 
   eslint@9.24.0:
     dependencies:
@@ -6699,7 +6691,7 @@ snapshots:
       pretty-error: 4.0.0
       tapable: 2.3.6
     optionalDependencies:
-      webpack: 5.114.5(postcss@8.5.35)(webpack-cli@7.3.3)
+      webpack: 5.114.5(postcss@8.5.35)(webpack-cli@8.0.0)
 
   htmlparser2@6.1.0:
     dependencies:
@@ -6738,8 +6730,6 @@ snapshots:
       es-errors: 1.3.0
       hasown: 2.0.4
       side-channel: 1.1.1
-
-  interpret@3.1.1: {}
 
   is-alphabetical@2.0.1: {}
 
@@ -7455,7 +7445,7 @@ snapshots:
       jest-worker: 27.5.1
       schema-utils: 4.8.8(webpack@5.114.5)
       terser: 5.51.4
-      webpack: 5.114.5(postcss@8.5.35)(webpack-cli@7.3.3)
+      webpack: 5.114.5(postcss@8.5.35)(webpack-cli@8.0.0)
     optionalDependencies:
       postcss: 8.5.35
 
@@ -7758,8 +7748,6 @@ snapshots:
 
   react@19.3.1: {}
 
-  rechoir@1.0.0: {}
-
   redent@3.0.0:
     dependencies:
       indent-string: 4.0.0
@@ -7936,7 +7924,7 @@ snapshots:
       ajv-formats: 3.0.1(ajv@8.21.0)
       ajv-keywords: 5.2.0(ajv@8.21.0)
     optionalDependencies:
-      webpack: 5.114.5(postcss@8.5.35)(webpack-cli@7.3.3)
+      webpack: 5.114.5(postcss@8.5.35)(webpack-cli@8.0.0)
 
   semver@6.3.1: {}
 
@@ -8094,7 +8082,7 @@ snapshots:
 
   style-loader@4.0.0(webpack@5.114.5):
     dependencies:
-      webpack: 5.114.5(postcss@8.5.35)(webpack-cli@7.3.3)
+      webpack: 5.114.5(postcss@8.5.35)(webpack-cli@8.0.0)
 
   style-to-js@1.1.21:
     dependencies:
@@ -8364,16 +8352,14 @@ snapshots:
       proper-lockfile: 4.1.2
       schema-utils: 4.8.8(webpack@5.114.5)
       tapable: 2.3.6
-      webpack: 5.114.5(postcss@8.5.35)(webpack-cli@7.3.3)
+      webpack: 5.114.5(postcss@8.5.35)(webpack-cli@8.0.0)
 
-  webpack-cli@7.3.3(js-yaml@4.3.2)(json5@2.2.3)(webpack@5.114.5):
+  webpack-cli@8.0.0(js-yaml@4.3.2)(json5@2.2.3)(webpack@5.114.5):
     dependencies:
       '@discoveryjs/json-ext': 1.1.0
-      commander: 14.0.3
+      commander: 15.1.0
       envinfo: 7.21.0
-      interpret: 3.1.1
-      rechoir: 1.0.0
-      webpack: 5.114.5(postcss@8.5.35)(webpack-cli@7.3.3)
+      webpack: 5.114.5(postcss@8.5.35)(webpack-cli@8.0.0)
       webpack-merge: 6.0.1
     optionalDependencies:
       js-yaml: 4.3.2
@@ -8387,7 +8373,7 @@ snapshots:
 
   webpack-sources@3.8.1: {}
 
-  webpack@5.114.5(postcss@8.5.35)(webpack-cli@7.3.3):
+  webpack@5.114.5(postcss@8.5.35)(webpack-cli@8.0.0):
     dependencies:
       '@types/estree': 1.0.11
       '@types/json-schema': 7.0.15
@@ -8406,7 +8392,7 @@ snapshots:
       watchpack: 2.8.1
       webpack-sources: 3.8.1
     optionalDependencies:
-      webpack-cli: 7.3.3(js-yaml@4.3.2)(json5@2.2.3)(webpack@5.114.5)
+      webpack-cli: 8.0.0(js-yaml@4.3.2)(json5@2.2.3)(webpack@5.114.5)
     transitivePeerDependencies:
       - '@minify-html/node'
       - '@napi-rs/image'
